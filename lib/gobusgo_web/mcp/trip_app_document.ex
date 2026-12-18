@@ -7,8 +7,11 @@ defmodule GobusgoWeb.Mcp.TripAppDocument do
   The document holds no script of its own: it loads the one bundle and the
   one stylesheet from the origin, and names the origin in `data-file-origin`
   so the bundle fetches the routing, places, address, and intersection files
-  from the same place. The credits are text the server writes, from
-  `GobusgoWeb.AppInfo`, the source the Settings tab reads them from.
+  from the same place. It names the region's search center in
+  `data-search-center`, the JSON of `{lat, lon}` the app's search ranks by
+  until it knows an end or the rider's position. The credits are text the
+  server writes, from `GobusgoWeb.AppInfo`, the source the Settings tab
+  reads them from.
 
   The credits follow the region the document is for, as the Settings tab's
   do: the transit data terms stand where the region runs OneBusAway, the
@@ -28,8 +31,8 @@ defmodule GobusgoWeb.Mcp.TripAppDocument do
   @doc """
   The document for `files` and `region`: `origin`, the scheme and host the
   files are served from, `script_path`, and `stylesheet_path`, each a path
-  that begins with a slash, and `region`, the region whose credits it
-  carries.
+  that begins with a slash, and `region`, the region whose credits and
+  search center it carries.
   """
   @spec render(%{
           origin: String.t(),
@@ -53,7 +56,7 @@ defmodule GobusgoWeb.Mcp.TripAppDocument do
     <link rel="stylesheet" href="#{escape(origin <> stylesheet_path)}">
     <script defer src="#{escape(origin <> script_path)}"></script>
     </head>
-    <body class="bg-white text-slate-900" data-file-origin="#{escape(origin)}">
+    <body class="bg-white text-slate-900" data-file-origin="#{escape(origin)}" data-search-center="#{escape(JSON.encode!(region.search_center))}">
     <main id="mcp-trip-app" class="mcp-trip-app">
     <noscript><p>The trip planner needs scripts.</p></noscript>
     </main>

@@ -553,6 +553,7 @@ defmodule GobusgoWeb.VehicleLive do
             data-name-count-max={Trip.name_count_max()}
             data-route-count-max={Trip.route_count_max()}
             data-open-count-max={OpenStops.open_count_max()}
+            data-search-center={JSON.encode!(@region.search_center)}
             class="trip-planner"
           >
           </section>
@@ -621,6 +622,7 @@ defmodule GobusgoWeb.VehicleLive do
         tile_archive_url={@tile_archive_url}
         kept_route_ids={@kept_route_ids}
         shared_vehicles={@shared_vehicles}
+        region={@region}
         filter_sentence={
           MapDescription.filter_sentence(%{filter: @filter, tokens: @filter_bar.tokens, trip: @trip})
         }
@@ -716,6 +718,7 @@ defmodule GobusgoWeb.VehicleLive do
   attr :kept_route_ids, :any, required: true
   attr :shared_vehicles, :map, required: true
   attr :filter_sentence, :string, required: true
+  attr :region, Gobusgo.Region, required: true
 
   defp map_elements(assigns) do
     ~H"""
@@ -810,6 +813,7 @@ defmodule GobusgoWeb.VehicleLive do
       id="follow-location"
       phx-hook="FollowLocation"
       data-bounds={JSON.encode!(@basemap.archive_bounds)}
+      data-magnetic-declination-degrees={JSON.encode!(@region.magnetic_declination_degrees)}
       hidden
     >
     </div>

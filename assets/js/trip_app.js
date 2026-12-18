@@ -7,9 +7,11 @@
 //
 // The bundle loads no LiveView and no map. Every file is fetched from the
 // origin the document names in `data-file-origin`, since the app runs in a
-// sandbox of another origin, and no request names a place, a time, or the
-// rider's position. Every text is a text node: names come from outside the
-// application and are never parsed as HTML.
+// sandbox of another origin, and a search ranks by the point it names in
+// `data-search-center` until it knows an end or the rider's position. No
+// request names a place, a time, or the rider's position. Every text is a
+// text node: names come from outside the application and are never parsed
+// as HTML.
 
 import {assertCondition, unreachable} from "#core/assert.js"
 import {button, element} from "./dom_element"
@@ -23,7 +25,7 @@ import {InputKind, StartKind, searchWords, toolInputArguments, toolResultArgumen
 import {chosenMessage, journeyContext, journeysContext} from "./mcp_trip_journey"
 import {PlanKind, planTrip} from "./mcp_trip_plan"
 import {unmatchedContext} from "./mcp_trip_unmatched"
-import {PositionKind, SEARCH_CENTER_DEFAULT, searchPoints} from "./where_to"
+import {PositionKind, searchCenterOf, searchPoints} from "./where_to"
 import {createSearchFiles} from "./where_to_files"
 import {createWalkTiles} from "./walk_tiles"
 import {EndKind, LOCATION_END, QueryKind, StateKind, TimeMode, TripEnd, journeyRows, journeysAnnouncement, queryOf, stateMessage} from "#core/trip_plan.js"
@@ -252,9 +254,11 @@ function endElement({end, state, isLocationOffered, handlers}) {
 
 /**
  * Starts the app in `root`, the element of the document's `main`, with its
- * files fetched from `origin` and its conversation with the host over `host`.
+ * files fetched from `origin`, its conversation with the host over `host`,
+ * and `searchCenter`, `{lat, lon}`, the point a search ranks by while
+ * neither the other end nor the rider's position is known.
  */
-export function startTripApp({root, origin, host}) {
+export function startTripApp({root, origin, host, searchCenter}) {
   assertCondition(PROTOCOL_PREFIX.test(origin), "trip app: the file origin is not an http address: " + origin)
   const files = createSearchFiles({origin})
   const walkTiles = createWalkTiles({fileOrigin: origin})
@@ -282,7 +286,7 @@ export function startTripApp({root, origin, host}) {
       anchor = files.endPosition({end: otherState.end, rider: app.position})
     }
 
-    return searchPoints({anchor, rider: app.position, fallback: SEARCH_CENTER_DEFAULT})
+    return searchPoints({anchor, rider: app.position, fallback: searchCenter})
   }
 
   function setEnd({end, state}) {
@@ -666,9 +670,10 @@ async function main() {
   const root = document.getElementById("mcp-trip-app")
   assertCondition(root !== null, "trip app: the document has no element for the app")
   const origin = document.body.dataset.fileOrigin
+  const searchCenter = searchCenterOf(document.body.dataset.searchCenter)
   const timers = {setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window)}
   const host = createHost({target: window.parent, events: window, appInfo: APP_INFO, timers})
-  const planner = startTripApp({root, origin, host})
+  const planner = startTripApp({root, origin, host, searchCenter})
   let isStarted = false
 
   function startWith(value) {

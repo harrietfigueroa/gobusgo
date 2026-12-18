@@ -53,7 +53,7 @@ import {
   tripRouteIds,
   windowText
 } from "#core/trip_plan.js"
-import {ChoiceKind, OSM_CREDIT, OptionMove, PositionKind, RECENT_TRIP_COUNT_MAX, SEARCH_CENTER_DEFAULT, movedOptionIndex, searchPoints, suggestionList, suggestionsAnnouncement} from "./where_to"
+import {ChoiceKind, OSM_CREDIT, OptionMove, PositionKind, RECENT_TRIP_COUNT_MAX, movedOptionIndex, searchCenterOf, searchPoints, suggestionList, suggestionsAnnouncement} from "./where_to"
 import {SORT_LABELS, SortKind, firstRideLive, journeyCard, liveStopIds, sortedCards} from "./journey_cards"
 import {button, element} from "./dom_element"
 import {cardElement} from "./journey_card_view"
@@ -381,6 +381,8 @@ export const TripPlanner = {
     this.nameCountMax = Number(this.el.dataset.nameCountMax)
     this.routeCountMax = Number(this.el.dataset.routeCountMax)
     this.openCountMax = Number(this.el.dataset.openCountMax)
+    // The point a search ranks by while the map has no center: the region's.
+    this.searchCenter = searchCenterOf(this.el.dataset.searchCenter)
     // The sort the cards stand in, the stops held open for the live times
     // of the journeys' first rides, and the latest arrivals of each.
     this.sort = SortKind.soonest
@@ -906,7 +908,7 @@ export const TripPlanner = {
   },
 
   // The point a search ranks its results by when it has neither the other
-  // end nor the rider's position: the map's center.
+  // end nor the rider's position: the map's center, else the region's.
   mapSearchCenter() {
     const center = this.tripMap.center()
 
@@ -914,7 +916,7 @@ export const TripPlanner = {
       return {lat: center.lat, lon: center.lon}
     }
 
-    return SEARCH_CENTER_DEFAULT
+    return this.searchCenter
   },
 
   writeList(list) {
