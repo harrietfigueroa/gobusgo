@@ -88,7 +88,8 @@ defmodule Gobusgo.Application do
          {:ok, _revision} <- Config.revision(),
          {:ok, _donation_url} <- Config.donation_url(),
          {:ok, _file_origin} <- Config.file_origin(),
-         {:ok, _walk_basis} <- Config.walk_basis() do
+         {:ok, _walk_basis} <- Config.walk_basis(),
+         {:ok, _region} <- Config.region() do
       # A scheduler starts its runs under the task supervisor, so the task
       # supervisor starts before the schedulers and stops after them. Every
       # run's requests take their permits from the gate, which starts first.
@@ -183,8 +184,14 @@ defmodule Gobusgo.Application do
         name: Gobusgo.Supervisor
       )
     else
-      {:error, {:invalid, key}} -> {:error, {:invalid_setting, key}}
-      {:error, {:missing, key}} -> {:error, {:missing_setting, key}}
+      {:error, {:invalid, :region_name}} ->
+        {:error, {:invalid_setting, :region_name, accepted: Config.region_name_texts()}}
+
+      {:error, {:invalid, key}} ->
+        {:error, {:invalid_setting, key}}
+
+      {:error, {:missing, key}} ->
+        {:error, {:missing_setting, key}}
     end
   end
 

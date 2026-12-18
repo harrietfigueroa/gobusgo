@@ -30,6 +30,7 @@ set -a; source .env; set +a
 | `ONEBUSAWAY_BASE_URL`, `ONEBUSAWAY_API_KEY` | The transit data source. Without them the server starts and fetches nothing. |
 | `GOBUSGO_HTTP_HOST`, `GOBUSGO_HTTP_PORT` | Where the server listens, `127.0.0.1` and `4000` by default. `0.0.0.0` lets a phone on the same network connect. |
 | `GOBUSGO_DATA_DIR` | Where responses, usage records, and published files are stored, `data/` by default. |
+| `GOBUSGO_REGION` | The region the instance serves, `puget_sound` or `washington_dc`; `puget_sound` when unset or blank. Any other value stops the start. |
 | `GOBUSGO_FILE_ORIGIN` | Another origin to fetch the routing, trip path, places, address, and intersection files from. See [running against production](../README.md#running-locally-against-production). |
 | `SECRET_KEY_BASE` | Signs the browser session. Leave unset in development, where each start makes a random one. |
 | `GOBUSGO_PUBLIC_HOST` | The host name pages are served on. Leave unset in development. |

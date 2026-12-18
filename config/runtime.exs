@@ -76,6 +76,10 @@ config :gobusgo, :public,
   host: System.get_env("GOBUSGO_PUBLIC_HOST"),
   required: config_env() == :prod
 
+# The region the instance serves; unset or blank, `Gobusgo.Config` reads it
+# as Puget Sound.
+config :gobusgo, :region, name: System.get_env("GOBUSGO_REGION")
+
 # The commit the application was built from, which the image build sets.
 config :gobusgo, :revision, revision: System.get_env("GOBUSGO_REVISION")
 

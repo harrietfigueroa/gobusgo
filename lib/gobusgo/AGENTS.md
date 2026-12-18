@@ -4,8 +4,9 @@
 
 ## Files
 
-- `application.ex` is the OTP application entry point. It validates the HTTP listener, public host, ingestion, usage, shared vehicle, vehicle motion, and storage settings, and starts the S3 credentials process where a bucket is configured, the views, the GBFS processes, the demand registry, the usage recorder where usage is recorded, the request gate, the endpoint, the rebuilds of the route views and of the route schedule view where the sources are scheduled, and one scheduler per source and one for the cleanup of stored content.
+- `application.ex` is the OTP application entry point. It validates the HTTP listener, public host, ingestion, usage, shared vehicle, vehicle motion, storage, and region settings, and starts the S3 credentials process where a bucket is configured, the views, the GBFS processes, the demand registry, the usage recorder where usage is recorded, the request gate, the endpoint, the rebuilds of the route views and of the route schedule view where the sources are scheduled, and one scheduler per source and one for the cleanup of stored content.
 - `config.ex` validates runtime settings as pure functions over the application environment. `config/one_bus_away.ex` is the struct of the OneBusAway settings, whose inspected form leaves the API key out.
+- `region.ex` defines the regions an instance serves, and is pure; see "Region" below.
 - `cadence.ex` decides how often a poller polls, and is pure; see "Cadences and schedulers" below.
 - `scheduler.ex` runs one source at its cadence, and `scheduler/state.ex` holds its cadence and backoff rules and is pure.
 - `demand.ex` is the registry of what the node's processes want kept fresh, and `demand/state.ex` holds its rules and bounds and is pure.
@@ -45,6 +46,12 @@ A tick during a run starts nothing and counts the elapsed intervals as skipped, 
 A source whose policy pauses starts paused and starts no run while paused; once a read decides an interval again, the next tick starts a run when that interval has elapsed since the last run started, and at once after a start. The scheduler logs `Scheduler interval changed`, `Scheduler paused`, and `Scheduler resumed` at `info`, and nothing for a read that decides the interval it has.
 
 The schedulers start only when the OneBusAway settings are present, and never under test. The OneBusAway sources and their cadences are in `one_bus_away/AGENTS.md` ("Scheduled sources"), and the shared vehicle source in `gbfs/AGENTS.md`.
+
+## Region
+
+One image serves either of two regions, chosen per instance by `GOBUSGO_REGION` (GOB-502). `Gobusgo.Region` defines each as data: `:puget_sound`, the Puget Sound region, and `:washington_dc`, the Washington DC region, each with the name a page shows, the point a search ranks by before it knows where the rider is (downtown Seattle, and downtown Washington DC), the magnetic declination east of true north by the World Magnetic Model of 2025 (14.86° and -10.70°, with their dates in the module), and the source families it runs: Puget Sound runs OneBusAway, the Lime Seattle GBFS system, and the county address build, and Washington DC runs none.
+
+`Gobusgo.Config.region/0` reads the variable's text: `puget_sound` or `washington_dc`, and Puget Sound where it is unset or blank. The start refuses any other text with `{:invalid_setting, :region_name, accepted: ["puget_sound", "washington_dc"]}`. Only that check reads the region: the sources, the pages' text, and the browser do not.
 
 ## Demand registry
 
