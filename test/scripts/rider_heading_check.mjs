@@ -41,7 +41,9 @@ import {MeasureKind} from "../../assets/js/position_watch.js"
 
 // The declinations of the two regions, east of true north: Puget Sound's
 // lies east and Washington DC's west.
-const DECLINATIONS = Object.freeze([14.86, -10.7])
+const PUGET_SOUND_DECLINATION_DEGREES = 14.86
+const WASHINGTON_DC_DECLINATION_DEGREES = -10.7
+const DECLINATIONS = Object.freeze([PUGET_SOUND_DECLINATION_DEGREES, WASHINGTON_DC_DECLINATION_DEGREES])
 const NOW_MS = 1_800_000_000_000
 const CLOSE_DEGREES = 1e-9
 const DEGREES_PER_TURN = 360
@@ -150,8 +152,16 @@ for (const declinationDegrees of DECLINATIONS) {
 }
 
 // A reading is corrected by a declination the page has read; one that is no number is refused.
-throws(() => compassReading({source: CompassSource.webkit, event: {webkitCompassHeading: 0, webkitCompassAccuracy: 10}, screenAngle: 0, declinationDegrees: Number.NaN, timeMs: NOW_MS}), AssertionError, "compass: a declination that is no number")
-throws(() => compassReading({source: CompassSource.webkit, event: {webkitCompassHeading: 0, webkitCompassAccuracy: 10}, screenAngle: 0, timeMs: NOW_MS}), AssertionError, "compass: no declination")
+function readWithNaNDeclination() {
+  return compassReading({source: CompassSource.webkit, event: {webkitCompassHeading: 0, webkitCompassAccuracy: 10}, screenAngle: 0, declinationDegrees: Number.NaN, timeMs: NOW_MS})
+}
+
+function readWithNoDeclination() {
+  return compassReading({source: CompassSource.webkit, event: {webkitCompassHeading: 0, webkitCompassAccuracy: 10}, screenAngle: 0, timeMs: NOW_MS})
+}
+
+throws(readWithNaNDeclination, AssertionError, "compass: a declination that is no number")
+throws(readWithNoDeclination, AssertionError, "compass: no declination")
 
 // The declination is the JSON number the server writes from the region the
 // instance serves, read as that number; an attribute that is missing or holds
