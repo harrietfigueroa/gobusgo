@@ -7,12 +7,9 @@ defmodule Gobusgo.Application do
   alias Gobusgo.Assert
   alias Gobusgo.Config
   alias Gobusgo.Demand
-  alias Gobusgo.Gbfs.VehicleStatusCycle
-  alias Gobusgo.Gbfs.VehicleStatusRetention
   alias Gobusgo.Gbfs.VehicleStatusView
   alias Gobusgo.Gbfs.VehicleTiles
   alias Gobusgo.Gbfs.VehicleTypeRecords
-  alias Gobusgo.Gbfs.VehicleTypesCycle
   alias Gobusgo.OneBusAway.AgencyView
   alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.FetchView
@@ -23,12 +20,11 @@ defmodule Gobusgo.Application do
   alias Gobusgo.OneBusAway.RouteRebuild
   alias Gobusgo.OneBusAway.RouteScheduleRebuild
   alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.Sources
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.OneBusAway.VehicleView
-  alias Gobusgo.RetentionPolicy
   alias Gobusgo.S3.Credentials
+  alias Gobusgo.ScheduledSources
   alias Gobusgo.Scheduler
   alias Gobusgo.Usage
 
@@ -89,7 +85,18 @@ defmodule Gobusgo.Application do
          {:ok, _donation_url} <- Config.donation_url(),
          {:ok, _file_origin} <- Config.file_origin(),
          {:ok, _walk_basis} <- Config.walk_basis(),
-         {:ok, _region} <- Config.region() do
+         {:ok, region} <- Config.region() do
+      %{specs: specs, one_bus_away: one_bus_away} =
+        ScheduledSources.plan(%{
+          region: region,
+          scheduled: scheduled,
+          one_bus_away: Config.one_bus_away(),
+          shared_vehicles: shared_vehicles,
+          storage: storage
+        })
+
+      :ok = log_one_bus_away(one_bus_away)
+
       # A scheduler starts its runs under the task supervisor, so the task
       # supervisor starts before the schedulers and stops after them. Every
       # run's requests take their permits from the gate, which starts first.
@@ -166,16 +173,7 @@ defmodule Gobusgo.Application do
              [http: [ip: ip, port: port], secret_key_base: configured_secret || generate_secret()] ++
                GobusgoWeb.PublicHost.endpoint_options(public_host)}
           ] ++
-          rebuild_children(scheduled) ++
-          [
-            scheduler_supervisor(
-              source_specs(scheduled) ++
-                gbfs_specs(scheduled, shared_vehicles) ++
-                tile_specs(scheduled) ++
-                routing_specs(scheduled) ++
-                address_specs(scheduled) ++ cleanup_specs(scheduled, storage)
-            )
-          ]
+          rebuild_children(scheduled) ++ [scheduler_supervisor(specs)]
 
       Supervisor.start_link(children,
         strategy: :one_for_one,
@@ -229,65 +227,12 @@ defmodule Gobusgo.Application do
     @generated_secret_byte_count |> :crypto.strong_rand_bytes() |> Base.encode64()
   end
 
-  # The cleanup of stored content runs wherever the sources are scheduled
-  # and the content is in local files, with or without the OneBusAway
-  # settings. A bucket expires its own objects by its lifecycle rules.
-  defp cleanup_specs(true, :local), do: [RetentionPolicy.cleanup_spec([])]
-  defp cleanup_specs(true, %{bucket: _bucket}), do: []
-  defp cleanup_specs(false, _storage), do: []
-
-  # The tile archive is built from the route views wherever the sources are
-  # scheduled, which is where the views are filled.
-  defp tile_specs(true), do: [GobusgoWeb.RouteStopTiles.spec(server: GobusgoWeb.RouteStopTiles)]
-  defp tile_specs(false), do: []
-
-  # The routing snapshots are built from the schedule view wherever the
-  # sources are scheduled, which is where the view is filled.
-  defp routing_specs(true),
-    do: [Gobusgo.Routing.Snapshots.spec(server: Gobusgo.Routing.Snapshots)]
-
-  defp routing_specs(false), do: []
-
-  # The address shards are built wherever the sources are scheduled. The
-  # county's export is a public download, so the build needs no setting.
-  defp address_specs(true), do: [Gobusgo.Addresses.spec(server: Gobusgo.Addresses)]
-  defp address_specs(false), do: []
-
-  # The GBFS feeds are public, so their sources need no settings and run
-  # wherever the sources are scheduled. The retention source deletes the
-  # stored shared vehicle files whether or not the shared vehicle source
-  # runs.
-  defp gbfs_specs(true, shared_vehicles) do
-    [
-      VehicleTypesCycle.spec([]),
-      VehicleStatusCycle.spec(shared_vehicles,
-        demand: Demand,
-        cycle_options: [view: VehicleStatusView, tile_options: [server: VehicleTiles]]
-      ),
-      VehicleStatusRetention.spec([])
-    ]
+  defp log_one_bus_away({:missing_setting, key}) do
+    Logger.warning("OneBusAway sources not scheduled", missing_setting: key)
   end
 
-  defp gbfs_specs(false, _shared_vehicles), do: []
-
-  defp source_specs(false), do: []
-
-  defp source_specs(true) do
-    case Config.one_bus_away() do
-      {:ok, settings} ->
-        Sources.specs(settings,
-          demand: Demand,
-          vehicle_cycle_options: [task_supervisor: Gobusgo.IngestionTaskSupervisor],
-          route_cycle_options: [task_supervisor: Gobusgo.IngestionTaskSupervisor],
-          route_schedule_cycle_options: [task_supervisor: Gobusgo.IngestionTaskSupervisor],
-          arrival_cycle_options: [task_supervisor: Gobusgo.IngestionTaskSupervisor]
-        )
-
-      {:error, {:missing, key}} ->
-        Logger.warning("OneBusAway sources not scheduled", missing_setting: key)
-        []
-    end
-  end
+  defp log_one_bus_away(:scheduled), do: :ok
+  defp log_one_bus_away(:not_scheduled), do: :ok
 
   defp scheduler_supervisor(specs) do
     # One run is in flight per source, so the sources fit the task supervisor.

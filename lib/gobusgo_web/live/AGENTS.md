@@ -147,7 +147,7 @@
 
 ## Shared vehicles layer
 
-- `GobusgoWeb.SharedVehicleToggle`, under the filter form, offers the shared scooter and bike layer (GOB-258). Its hook sends `shared-vehicles:show` and `shared-vehicles:hide` and keeps the choice under `gobusgo:shared-vehicles` through `assets/js/stored_settings.js`, sending `shared-vehicles:show` again on mount and on a reconnect while the choice is on.
+- `GobusgoWeb.SharedVehicleToggle`, under the filter form, offers the shared scooter and bike layer (GOB-258) in a region whose source families hold `:lime_seattle`, as `GobusgoWeb.VehicleLive.SharedVehicles.offered?/1` decides; a page of any other region renders no toggle and ignores `shared-vehicles:show`, so it holds no key and polls no index. Its hook sends `shared-vehicles:show` and `shared-vehicles:hide` and keeps the choice under `gobusgo:shared-vehicles` through `assets/js/stored_settings.js`, sending `shared-vehicles:show` again on mount and on a reconnect while the choice is on.
 - Showing the layer holds `Gobusgo.Gbfs.DemandKey.shared_vehicles/0` in `Gobusgo.Demand`, which has the shared vehicle source fetch; hiding it, or the page going away, releases it.
 - While the layer is on, `GobusgoWeb.VehicleLive.SharedVehicles` hands the browser the address of each system's current index whose fetch is at most three minutes old, the oldest fetch GOB-259 settled on planning from, through `#shared-vehicles-layer`. The `SharedVehicles` hook reads the index and the tiles in view from `/shared-vehicles` alone; the view never reaches the server.
 - The layer draws from a neighborhood's zoom, colors by form factor, fades a vehicle with low range, and draws nothing with no current index.

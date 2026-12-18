@@ -239,7 +239,8 @@ defmodule GobusgoWeb.VehicleLive do
         open_stops: %{},
         viewer_monitor: nil,
         service_alerts: %{current: [], upcoming: [], routes: %{}},
-        shared_vehicles: @shared_vehicles_hidden
+        shared_vehicles: @shared_vehicles_hidden,
+        shared_vehicles_offered: shared_vehicles_offered?()
       )
 
     case connected?(socket) do
@@ -420,6 +421,16 @@ defmodule GobusgoWeb.VehicleLive do
     {:noreply, push_every_agency(socket)}
   end
 
+  # A page that offers no layer has no source to hold, so it ignores the
+  # event.
+  def handle_event(
+        "shared-vehicles:show",
+        _params,
+        %{assigns: %{shared_vehicles_offered: false}} = socket
+      ) do
+    {:noreply, socket}
+  end
+
   def handle_event("shared-vehicles:show", _params, socket) do
     case socket.assigns.shared_vehicles do
       %{shown: true} -> {:noreply, socket}
@@ -576,6 +587,7 @@ defmodule GobusgoWeb.VehicleLive do
             supplied={@filter_supplied}
           />
           <SharedVehicleToggle.toggle
+            :if={@shared_vehicles_offered}
             shown={@shared_vehicles.shown}
             status={@shared_vehicles.status}
           />
@@ -917,6 +929,11 @@ defmodule GobusgoWeb.VehicleLive do
   end
 
   defp register_shared_vehicles(socket), do: socket
+
+  defp shared_vehicles_offered? do
+    {:ok, region} = Gobusgo.Config.region()
+    SharedVehicles.offered?(region)
+  end
 
   defp refresh_shared_vehicles(%{assigns: %{shared_vehicles: %{shown: false}}} = socket),
     do: socket

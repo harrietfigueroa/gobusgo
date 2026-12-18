@@ -38,6 +38,7 @@ defmodule GobusgoWeb.VehicleLive.SharedVehicles do
   alias Gobusgo.Gbfs.Systems
   alias Gobusgo.Gbfs.VehicleStatusCycle
   alias Gobusgo.Gbfs.VehicleTiles
+  alias Gobusgo.Region
   alias Gobusgo.Scheduler
 
   @form_colors [
@@ -73,6 +74,13 @@ defmodule GobusgoWeb.VehicleLive.SharedVehicles do
   @spec first_fetch_wait_ms() :: pos_integer()
   def first_fetch_wait_ms,
     do: VehicleStatusCycle.run_deadline_ms() + Scheduler.evaluation_period_ms()
+
+  @doc """
+  Whether a page of an instance serving `region` offers the layer: only a
+  region that runs the Lime Seattle source has shared vehicles to show.
+  """
+  @spec offered?(Region.t()) :: boolean()
+  def offered?(%Region{source_families: source_families}), do: :lime_seattle in source_families
 
   @doc "Each form factor's label and color, in display order."
   @spec form_colors() :: [
