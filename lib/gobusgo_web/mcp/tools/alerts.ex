@@ -36,11 +36,14 @@ defmodule GobusgoWeb.Mcp.Tools.Alerts do
 
   @impl GobusgoWeb.Mcp.Tool
   def definition do
+    {:ok, region} = Gobusgo.Config.region()
+
     %{
       "name" => "alerts",
       "title" => "Service alerts for routes and stops",
       "description" =>
         Answer.description(
+          region,
           "Lists the current and upcoming service alerts that name the given routes or " <>
             "stops, current ones first, at most #{Answer.item_count_max()}; give at least one " <>
             "of route and stop. Find identifiers with the find tool. The alerts are those " <>

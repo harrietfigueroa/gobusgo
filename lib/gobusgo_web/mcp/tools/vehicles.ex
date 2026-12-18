@@ -23,11 +23,14 @@ defmodule GobusgoWeb.Mcp.Tools.Vehicles do
 
   @impl GobusgoWeb.Mcp.Tool
   def definition do
+    {:ok, region} = Gobusgo.Config.region()
+
     %{
       "name" => "vehicles",
       "title" => "Vehicles on the map",
       "description" =>
         Answer.description(
+          region,
           "Lists the transit vehicles the map shows, in agency order, at most " <>
             "#{Answer.item_count_max()}, optionally only those of the given agencies and " <>
             "routes. Find identifiers with the find tool. A vehicle's lateness and next " <>

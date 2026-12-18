@@ -20,10 +20,11 @@ defmodule GobusgoWeb.AppInfo do
   Everything here is pure, so the cadences a text states are the ones it is
   given and a test reads every text.
 
-  A text that names the region, or credits a source the region may not
-  run, takes the region it is for: it names the region by its display name,
-  and credits OneBusAway and Sound Transit only where the region's source
-  families hold `:one_bus_away`.
+  A text that names the region, or names a source the region may not run,
+  takes the region it is for: it names the region by its display name,
+  credits OneBusAway and Sound Transit only where the region's source
+  families hold `:one_bus_away`, and lists the shared scooters and bikes
+  among what needs a connection only where they hold `:lime_seattle`.
 
   The panel shows each setting and each fact as a message, a headline and
   a short caption, and holds the full sentences of a topic behind a
@@ -748,14 +749,21 @@ defmodule GobusgoWeb.AppInfo do
   @doc """
   What a map page does while it is offline: `works`, the sentences of what
   still works, and `needs_connection`, one sentence per part of the page
-  that needs a connection, each the text that part says in place.
+  that needs a connection, each the text that part says in place. The
+  shared scooters and bikes are a part only where `region` runs Lime
+  Seattle, the one source of them.
   """
-  @spec offline() :: %{works: [String.t()], needs_connection: [String.t()]}
-  def offline do
+  @spec offline(Region.t()) :: %{works: [String.t()], needs_connection: [String.t()]}
+  def offline(%Region{source_families: source_families}) do
+    parts =
+      case :lime_seattle in source_families do
+        true -> @needs_connection_order
+        false -> List.delete(@needs_connection_order, :shared_vehicles)
+      end
+
     %{
       works: @offline_works,
-      needs_connection:
-        for(part <- @needs_connection_order, do: needs_connection(part).headline <> ".")
+      needs_connection: for(part <- parts, do: needs_connection(part).headline <> ".")
     }
   end
 

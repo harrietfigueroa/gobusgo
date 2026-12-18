@@ -619,7 +619,9 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
 
     test "lists what works offline and what needs a connection in the offline section" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
-      %{works: works, needs_connection: needs_connection} = AppInfo.offline()
+
+      %{works: works, needs_connection: needs_connection} =
+        AppInfo.offline(Gobusgo.Region.definition(:puget_sound))
 
       items = fn list ->
         view

@@ -12,11 +12,14 @@ defmodule GobusgoWeb.Mcp.Resources.Agencies do
 
   @impl GobusgoWeb.Mcp.Resource
   def definition do
+    {:ok, region} = Gobusgo.Config.region()
+
     %{
       "uri" => "gobusgo://api/agencies",
       "name" => "agencies",
       "description" =>
         Answer.description(
+          region,
           "Every transit agency with coverage, with its identifier and its area."
         ),
       "mimeType" => "application/json"

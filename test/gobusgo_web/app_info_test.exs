@@ -487,15 +487,15 @@ defmodule GobusgoWeb.AppInfoTest do
     end
   end
 
-  describe "offline/0" do
+  describe "offline/1" do
     test "says the map draws its background offline only from a saved map" do
-      %{works: works} = AppInfo.offline()
+      %{works: works} = AppInfo.offline(Region.definition(:puget_sound))
 
       assert Enum.any?(works, &(&1 =~ "draws its streets and places from the saved map"))
     end
 
     test "names the setting in every sentence that relies on what it saves" do
-      %{works: works} = AppInfo.offline()
+      %{works: works} = AppInfo.offline(Region.definition(:puget_sound))
 
       saved = Enum.filter(works, &(&1 =~ "saved"))
 
@@ -504,7 +504,7 @@ defmodule GobusgoWeb.AppInfoTest do
     end
 
     test "says the vehicles and the arrivals come from the saved schedules" do
-      %{works: works} = AppInfo.offline()
+      %{works: works} = AppInfo.offline(Region.definition(:puget_sound))
 
       assert Enum.any?(works, &(&1 =~ "where the saved schedules place them"))
       assert Enum.any?(works, &(&1 =~ "delays, cancellations, and detours unknown"))
@@ -512,25 +512,41 @@ defmodule GobusgoWeb.AppInfoTest do
     end
 
     test "says the browser keeps the favorites, the filter, and the settings" do
-      %{works: works} = AppInfo.offline()
+      %{works: works} = AppInfo.offline(Region.definition(:puget_sound))
 
       assert Enum.any?(works, &(&1 =~ "favorite stops, your filter, and your settings"))
     end
 
     test "says trip planning and centering on a favorite work from the saved schedules" do
-      %{works: works} = AppInfo.offline()
+      %{works: works} = AppInfo.offline(Region.definition(:puget_sound))
 
       assert Enum.any?(works, &(&1 =~ "plan a trip and center the map on a favorite stop"))
     end
 
     test "lists each thing that needs a connection by the text it says in place" do
-      %{needs_connection: needs_connection} = AppInfo.offline()
+      %{needs_connection: needs_connection} = AppInfo.offline(Region.definition(:puget_sound))
 
       assert needs_connection ==
                Enum.map(
                  [:arrivals, :alerts, :suggestions, :shared_vehicles],
                  &(AppInfo.needs_connection(&1).headline <> ".")
                )
+    end
+
+    for region_name <- Region.names() do
+      test "lists the scooters and bikes on the #{region_name} region only where it runs Lime Seattle" do
+        region = Region.definition(unquote(region_name))
+        %{needs_connection: needs_connection} = AppInfo.offline(region)
+        shared_vehicles = AppInfo.needs_connection(:shared_vehicles).headline <> "."
+
+        assert shared_vehicles in needs_connection == :lime_seattle in region.source_families
+      end
+    end
+
+    test "lists the same works offline on every region" do
+      [puget_sound, washington_dc] = Enum.map(Region.names(), &Region.definition/1)
+
+      assert AppInfo.offline(puget_sound).works == AppInfo.offline(washington_dc).works
     end
   end
 

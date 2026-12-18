@@ -60,9 +60,22 @@ defmodule GobusgoWeb.AppInfoPanelTest do
       assert count(html, "#app-info-intersection-source") == 1
       assert text(html) =~ "Map data © OpenStreetMap contributors"
     end
+
+    test "the #{region_name} region's panel lists what needs a connection on that region" do
+      region = Region.definition(unquote(region_name))
+
+      items =
+        region
+        |> render_panel()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#app-info-offline-needs-connection li")
+        |> Enum.map(&LazyHTML.text/1)
+
+      assert items == AppInfo.offline(region).needs_connection
+    end
   end
 
-  for word <- ["Puget Sound", "Sound Transit", "OneBusAway", "Lime", "King County"] do
+  for word <- ["Puget Sound", "Sound Transit", "OneBusAway", "Lime", "King County", "Scooters"] do
     test "the Washington DC region's panel never says #{word}" do
       refute :washington_dc |> Region.definition() |> render_panel() |> text() =~ unquote(word)
     end

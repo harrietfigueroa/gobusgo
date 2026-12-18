@@ -262,12 +262,14 @@ defmodule Gobusgo.Test.CorePages.Scenarios do
 
   defp show_board(conn, board) do
     {:ok, base_url} = Application.fetch_env(:phoenix_test, :base_url)
+    {:ok, region} = Gobusgo.Config.region()
 
     resource =
       ArrivalsBoardDocument.render(%{
         origin: base_url,
         script_path: "/assets/js/arrivals_board.js",
-        stylesheet_path: "/assets/css/app.css"
+        stylesheet_path: "/assets/css/app.css",
+        region: region
       })
 
     conn

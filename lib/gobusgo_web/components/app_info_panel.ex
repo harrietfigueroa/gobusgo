@@ -20,7 +20,8 @@ defmodule GobusgoWeb.AppInfoPanel do
   source's credit and the account of how its data is used stand only where
   that region runs the source's family: OneBusAway and Sound Transit's
   terms for `:one_bus_away`, the counties' address points for
-  `:county_addresses`, and Lime's shared vehicles for `:lime_seattle`.
+  `:county_addresses`, and Lime's shared vehicles, with the offline
+  section's line that they need a connection, for `:lime_seattle`.
 
   Each setting and each fact is a bold headline over a muted caption, and
   the full sentences of a topic stand behind a disclosure under it.
@@ -82,7 +83,7 @@ defmodule GobusgoWeb.AppInfoPanel do
         <h2 id="app-info-settings-title" class="text-base font-semibold">Settings</h2>
         <.install_app />
         <.theme_setting />
-        <.offline />
+        <.offline region={@region} />
         <.offline_use offline_archive={@offline_archive} />
         <section
           id="app-info-show-direction"
@@ -133,8 +134,10 @@ defmodule GobusgoWeb.AppInfoPanel do
     """
   end
 
+  attr :region, Region, required: true
+
   defp offline(assigns) do
-    assigns = assign(assigns, offline: AppInfo.offline())
+    assigns = assign(assigns, offline: AppInfo.offline(assigns.region))
 
     ~H"""
     <section id="app-info-offline" class="flex flex-col gap-2">
