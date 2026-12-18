@@ -450,7 +450,7 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
 
       assert view |> element(@panel <> " #app-info-disclaimer") |> render() =~
-               AppInfo.disclaimer()
+               AppInfo.disclaimer(Gobusgo.Region.definition(:puget_sound))
     end
 
     for %{status: status, label: label} <- VehicleMarkers.statuses() do

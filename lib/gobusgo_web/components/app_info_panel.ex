@@ -16,6 +16,12 @@ defmodule GobusgoWeb.AppInfoPanel do
   names one, from `GobusgoWeb.AppInfo` and the statuses of
   `GobusgoWeb.VehicleMarkers`. It sends the server no event.
 
+  The texts that name a region name the one the panel is given, and a
+  source's credit and the account of how its data is used stand only where
+  that region runs the source's family: OneBusAway and Sound Transit's
+  terms for `:one_bus_away`, the counties' address points for
+  `:county_addresses`, and Lime's shared vehicles for `:lime_seattle`.
+
   Each setting and each fact is a bold headline over a muted caption, and
   the full sentences of a topic stand behind a disclosure under it.
   """
@@ -27,6 +33,7 @@ defmodule GobusgoWeb.AppInfoPanel do
   alias Gobusgo.Gbfs.Systems
   alias Gobusgo.Gbfs.VehicleStatusRetention
   alias Gobusgo.OneBusAway.Sources
+  alias Gobusgo.Region
   alias Gobusgo.RetentionPolicy
   alias GobusgoWeb.AppInfo
   alias GobusgoWeb.ConnectionSignal
@@ -57,9 +64,12 @@ defmodule GobusgoWeb.AppInfoPanel do
   of the basemap's offline extract, which the offline use setting saves with
   the schedules, or `nil` for a page whose basemap has none, whose setting
   saves the schedules alone.
+  `region` is the region the page serves, whose source families decide the
+  credits and the accounts of data use the panel holds.
   """
   attr :agencies, :list, required: true
   attr :offline_archive, :map, default: nil
+  attr :region, Region, required: true
 
   def content(assigns) do
     ~H"""
@@ -92,17 +102,17 @@ defmodule GobusgoWeb.AppInfoPanel do
       </section>
       <section id="app-info-about" class="flex flex-col gap-5" aria-labelledby="app-info-about-title">
         <h2 id="app-info-about-title" class="text-base font-semibold">About</h2>
-        <p id="app-info-what"><Message.message {AppInfo.about()} /></p>
+        <p id="app-info-what"><Message.message {AppInfo.about(@region)} /></p>
         <section id="app-info-disclaimer" class="flex flex-col gap-2">
           <.heading message={AppInfo.summary(:disclaimer)} />
           <.more id="app-info-disclaimer-more" summary="Full disclaimer">
-            <p>{AppInfo.disclaimer()}</p>
+            <p>{AppInfo.disclaimer(@region)}</p>
           </.more>
         </section>
         <DonationButton.section />
         <.legend />
-        <.data_use />
-        <.shared_vehicles />
+        <.data_use :if={runs?(@region, :one_bus_away)} />
+        <.shared_vehicles :if={runs?(@region, :lime_seattle)} />
         <section id="app-info-location" class="flex flex-col gap-2">
           <.heading message={AppInfo.summary(:location)} />
           <.more id="app-info-location-more" summary="How your location is used">
@@ -116,7 +126,7 @@ defmodule GobusgoWeb.AppInfoPanel do
           </.more>
         </section>
         <.recorded />
-        <.credits agencies={@agencies} />
+        <.credits agencies={@agencies} region={@region} />
         <.licenses />
       </section>
     </div>
@@ -498,21 +508,24 @@ defmodule GobusgoWeb.AppInfoPanel do
   end
 
   attr :agencies, :list, required: true
+  attr :region, Region, required: true
 
   defp credits(assigns) do
     assigns =
       assign(assigns,
+        summary: AppInfo.credits_summary(assigns.region),
+        transit_terms_credited: runs?(assigns.region, :one_bus_away),
         terms: AppInfo.terms(),
         provision: AppInfo.provision(),
-        address_sources: AppInfo.address_sources(),
+        address_sources: credited_address_sources(assigns.region),
         intersection_source: AppInfo.intersection_source()
       )
 
     ~H"""
     <section id="app-info-credits" class="flex flex-col gap-2">
-      <.heading message={AppInfo.summary(:credits)} />
+      <.heading message={@summary} />
       <.more id="app-info-credits-more" summary="Credits and data terms">
-        <p>
+        <p :if={@transit_terms_credited}>
           {@provision.lead}{AppInfo.agencies_credit(@agencies)}, under the
           <a href={@terms.url} class="underline" rel="noopener">{@terms.name}</a>
           {@provision.trail}
@@ -548,6 +561,16 @@ defmodule GobusgoWeb.AppInfoPanel do
     </section>
     """
   end
+
+  defp credited_address_sources(region) do
+    case runs?(region, :county_addresses) do
+      true -> AppInfo.address_sources()
+      false -> []
+    end
+  end
+
+  defp runs?(%Region{source_families: source_families}, source_family),
+    do: source_family in source_families
 
   defp licenses(assigns) do
     {:ok, revision} = Gobusgo.Config.revision()

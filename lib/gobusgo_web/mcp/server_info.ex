@@ -5,11 +5,14 @@ defmodule GobusgoWeb.Mcp.ServerInfo do
   pure.
 
   The name carries no agency's name, which the data terms forbid. The
-  instructions credit the transit data and link the terms with the wording
-  and the address of `GobusgoWeb.AppInfo`, the ones the info panel shows,
-  and ask the client to pass the terms on to whoever it gives the data to.
+  instructions name the region the server is given. Where that region runs
+  OneBusAway, whose data the terms cover, they also credit the transit data
+  and link the terms with the wording and the address of
+  `GobusgoWeb.AppInfo`, the ones the info panel shows, and ask the client to
+  pass the terms on to whoever it gives the data to.
   """
 
+  alias Gobusgo.Region
   alias GobusgoWeb.AppInfo
 
   @name "gobusgo"
@@ -45,12 +48,14 @@ defmodule GobusgoWeb.Mcp.ServerInfo do
       ", under the #{terms_name} (#{terms_url}) " <> trail
   end
 
-  @doc "The instructions a client reads on connecting."
-  @spec instructions() :: String.t()
-  def instructions do
-    Enum.join(
-      ["Gobusgo serves transit data for the Puget Sound region.", credit(), @pass_on],
-      " "
-    )
+  @doc "The instructions a client reads on connecting to the server of `region`."
+  @spec instructions(Region.t()) :: String.t()
+  def instructions(%Region{display_name: display_name, source_families: source_families}) do
+    opening = "Gobusgo serves transit data for the #{display_name} region."
+
+    case :one_bus_away in source_families do
+      true -> Enum.join([opening, credit(), @pass_on], " ")
+      false -> opening
+    end
   end
 end

@@ -26,7 +26,8 @@ defmodule GobusgoWeb.McpController do
   are described in `priv/openapi.json`.
 
   The tools and resources are those the `GobusgoWeb.Mcp` application
-  environment names, read on every request.
+  environment names, and the region is the one `Gobusgo.Config.region/0`
+  reads, each read on every request.
   """
 
   use Phoenix.Controller, formats: [:json]
@@ -90,7 +91,7 @@ defmodule GobusgoWeb.McpController do
     case read_body(conn, read_options) do
       {:ok, body, conn} ->
         input = %{body: body, headers: headers(conn)}
-        write(conn, Server.respond(input, registry()))
+        write(conn, Server.respond(input, served()))
 
       {:more, _partial, conn} ->
         write(conn, Server.failure(Error.payload_too_large()))
@@ -126,13 +127,17 @@ defmodule GobusgoWeb.McpController do
     end
   end
 
-  defp registry do
+  defp served do
     environment = Application.fetch_env!(:gobusgo, GobusgoWeb.Mcp)
+    {:ok, region} = Config.region()
 
-    Registry.new(%{
-      tools: Keyword.fetch!(environment, :tools),
-      resources: Keyword.fetch!(environment, :resources)
-    })
+    registry =
+      Registry.new(%{
+        tools: Keyword.fetch!(environment, :tools),
+        resources: Keyword.fetch!(environment, :resources)
+      })
+
+    %{registry: registry, region: region}
   end
 
   defp record(conn) do

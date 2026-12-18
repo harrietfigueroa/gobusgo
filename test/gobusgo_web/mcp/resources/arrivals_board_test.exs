@@ -11,7 +11,10 @@ defmodule GobusgoWeb.Mcp.Resources.ArrivalsBoardTest do
   alias GobusgoWeb.Mcp.Server
 
   @legacy "2025-11-25"
-  @registry Registry.new(%{tools: [], resources: [ArrivalsBoard]})
+  @served %{
+    registry: Registry.new(%{tools: [], resources: [ArrivalsBoard]}),
+    region: Gobusgo.Region.definition(:puget_sound)
+  }
   @origin "https://gobusgo.example"
 
   setup do
@@ -29,7 +32,7 @@ defmodule GobusgoWeb.Mcp.Resources.ArrivalsBoardTest do
         body: JSON.encode!(message),
         headers: %{protocol_version: @legacy, method: nil, name: nil}
       },
-      @registry
+      @served
     )
   end
 

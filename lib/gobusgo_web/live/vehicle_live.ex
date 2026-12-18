@@ -221,6 +221,8 @@ defmodule GobusgoWeb.VehicleLive do
 
   @impl Phoenix.LiveView
   def mount(_params, _session, socket) do
+    {:ok, region} = Gobusgo.Config.region()
+
     socket =
       assign(socket,
         page_title: "Vehicle map",
@@ -240,7 +242,8 @@ defmodule GobusgoWeb.VehicleLive do
         viewer_monitor: nil,
         service_alerts: %{current: [], upcoming: [], routes: %{}},
         shared_vehicles: @shared_vehicles_hidden,
-        shared_vehicles_offered: shared_vehicles_offered?()
+        region: region,
+        shared_vehicles_offered: SharedVehicles.offered?(region)
       )
 
     case connected?(socket) do
@@ -607,6 +610,7 @@ defmodule GobusgoWeb.VehicleLive do
           <AppInfoPanel.content
             agencies={@agencies}
             offline_archive={@basemap && @basemap.offline_archive}
+            region={@region}
           />
         </:tab>
       </PanelSheet.sheet>
@@ -929,11 +933,6 @@ defmodule GobusgoWeb.VehicleLive do
   end
 
   defp register_shared_vehicles(socket), do: socket
-
-  defp shared_vehicles_offered? do
-    {:ok, region} = Gobusgo.Config.region()
-    SharedVehicles.offered?(region)
-  end
 
   defp refresh_shared_vehicles(%{assigns: %{shared_vehicles: %{shown: false}}} = socket),
     do: socket

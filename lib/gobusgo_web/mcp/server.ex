@@ -28,6 +28,9 @@ defmodule GobusgoWeb.Mcp.Server do
 
   @type response :: %{status: pos_integer(), body: %{required(String.t()) => term()} | nil}
 
+  @typedoc "What the server serves: the tools and resources of `registry`, for `region`."
+  @type served :: %{registry: Registry.t(), region: Gobusgo.Region.t()}
+
   @server_info_key "io.modelcontextprotocol/serverInfo"
 
   # The registry is fixed for the life of a deploy, so a listing is fresh for
@@ -43,13 +46,13 @@ defmodule GobusgoWeb.Mcp.Server do
     "resources/read" => @read_ttl_ms
   }
 
-  @doc "The status and the body that answer `input`, with the tools and resources of `registry`."
-  @spec respond(input(), Registry.t()) :: response()
-  def respond(%{body: body, headers: headers}, registry) when is_binary(body) do
+  @doc "The status and the body that answer `input`, with what `served` holds."
+  @spec respond(input(), served()) :: response()
+  def respond(%{body: body, headers: headers}, served) when is_binary(body) do
     case Message.parse(body) do
       {:error, %{error: error, id: id}} -> failure(error, id)
       {:ok, %{kind: :notification}} -> %{status: 202, body: nil}
-      {:ok, %{kind: :request} = request} -> answer(request, headers, registry)
+      {:ok, %{kind: :request} = request} -> answer(request, headers, served)
     end
   end
 
@@ -57,9 +60,9 @@ defmodule GobusgoWeb.Mcp.Server do
   @spec failure(Error.t()) :: response()
   def failure(error), do: failure(error, nil)
 
-  defp answer(request, headers, registry) do
+  defp answer(request, headers, served) do
     with {:ok, revision} <- Revision.resolve(request, headers),
-         {:ok, result} <- Methods.call(request, revision, registry) do
+         {:ok, result} <- Methods.call(request, revision, served) do
       success(finish(result, revision, request.method), request.id)
     else
       {:error, error} -> failure(error, request.id)
