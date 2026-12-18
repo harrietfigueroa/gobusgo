@@ -1,7 +1,8 @@
 defmodule GobusgoWeb.Router do
   @moduledoc """
-  The routes of the application: browser pages, the health and readiness
-  endpoints, the MCP endpoint at `/mcp`, and the JSON API under `/api`. Every browser page is in one live session whose
+  The routes of the application: browser pages, the web app manifest at
+  `/manifest.webmanifest`, the health and readiness endpoints, the MCP
+  endpoint at `/mcp`, and the JSON API under `/api`. Every browser page is in one live session whose
   mount hook, `GobusgoWeb.UsageHook`, registers the page's connection with
   the usage recorder. A request under `/api` that no route matches is
   answered with problem details by `GobusgoWeb.FallbackController`. Any
@@ -40,6 +41,13 @@ defmodule GobusgoWeb.Router do
       live "/agencies", AgencyLive
       live "/vehicles", VehicleLive
     end
+  end
+
+  # The web app manifest a browser reads to install the site, answered
+  # whatever media types the request accepts.
+  scope "/", GobusgoWeb do
+    get "/manifest.webmanifest", WebAppManifestController, :show
+    head "/manifest.webmanifest", WebAppManifestController, :show
   end
 
   scope "/", GobusgoWeb do
