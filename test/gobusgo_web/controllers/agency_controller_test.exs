@@ -108,6 +108,15 @@ defmodule GobusgoWeb.AgencyControllerTest do
                "detail" => "No agency fetch is available yet."
              }
     end
+
+    test "answers 503 under washington_dc, whose region runs no OneBusAway source" do
+      Gobusgo.Test.AppEnv.put(:region, name: "washington_dc")
+
+      conn = get(build_conn(), "/api/agencies")
+
+      assert conn.status == 503
+      assert get_resp_header(conn, "retry-after") == ["5"]
+    end
   end
 
   describe "GET /api/agencies/:id" do

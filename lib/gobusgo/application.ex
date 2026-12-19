@@ -17,8 +17,6 @@ defmodule Gobusgo.Application do
   alias Gobusgo.OneBusAway.RequestGate
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch
-  alias Gobusgo.OneBusAway.RouteRebuild
-  alias Gobusgo.OneBusAway.RouteScheduleRebuild
   alias Gobusgo.OneBusAway.RouteScheduleView
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleBatch
@@ -86,7 +84,7 @@ defmodule Gobusgo.Application do
          {:ok, _file_origin} <- Config.file_origin(),
          {:ok, _walk_basis} <- Config.walk_basis(),
          {:ok, region} <- Config.region() do
-      %{specs: specs, one_bus_away: one_bus_away} =
+      %{specs: specs, rebuilds: rebuilds, one_bus_away: one_bus_away} =
         ScheduledSources.plan(%{
           region: region,
           scheduled: scheduled,
@@ -173,7 +171,7 @@ defmodule Gobusgo.Application do
              [http: [ip: ip, port: port], secret_key_base: configured_secret || generate_secret()] ++
                GobusgoWeb.PublicHost.endpoint_options(public_host)}
           ] ++
-          rebuild_children(scheduled) ++ [scheduler_supervisor(specs)]
+          rebuild_children(rebuilds) ++ [scheduler_supervisor(specs)]
 
       Supervisor.start_link(children,
         strategy: :one_for_one,
@@ -201,16 +199,9 @@ defmodule Gobusgo.Application do
     [{Credentials, name: Credentials, source: source}]
   end
 
-  # The views are rebuilt wherever the sources are scheduled, from whatever
-  # the reader holds.
-  defp rebuild_children(true) do
-    [
-      {RouteRebuild, task_supervisor: Gobusgo.IngestionTaskSupervisor},
-      {RouteScheduleRebuild, task_supervisor: Gobusgo.IngestionTaskSupervisor}
-    ]
+  defp rebuild_children(rebuilds) do
+    for rebuild <- rebuilds, do: {rebuild, task_supervisor: Gobusgo.IngestionTaskSupervisor}
   end
-
-  defp rebuild_children(false), do: []
 
   # The recorder starts before the endpoint and stops after it, so the
   # connections the endpoint's shutdown ends are in the recorder's last file.

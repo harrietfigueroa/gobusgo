@@ -399,7 +399,7 @@ Measured against the live server on 2026-10-08, from a container on a developer 
 - An attempt counts whether or not its response reached the view, so an item whose response does not process leaves the node ready after its one attempt, as it leaves the cycle waiting for the item's slot.
 - An item that is due because its slot has come has an attempt, so the daily refresh leaves the node ready. With about 400 items, one comes due every three and a half minutes, which is why readiness does not read what is due.
 - It reads the same items the cycle fetches, so the two agree on what a full view is. It reads no vehicle fetch: the vehicle source fills in its first cycle.
-- `GobusgoWeb.ReadinessController` serves it at `GET /ready` (decided in GOB-186).
+- `GobusgoWeb.ReadinessController` serves it at `GET /ready` (decided in GOB-186) where the region runs `:one_bus_away`; a region that runs none is ready once started.
 
 With the 12 agencies and 391 routes of 2026-10-05, a first start records the 12 route lists in its first cycle and the 391 paths over the nine cycles after it, and from then on about one item every three and a half minutes. On the first day each item is fetched twice, at the fill and when its slot first comes. This is not measured against the live server.
 
@@ -740,7 +740,7 @@ Reconciliation logs one line per call: `info` `Reconciliation finished`, `warnin
 
 ## Route rebuild
 
-`Gobusgo.OneBusAway.RouteRebuild` fills the route view, the route path view, and the stop view from the stored responses at a start, so a start fetches from OneBusAway only what the store does not hold. The application runs it once, after the views and the endpoint and before the schedulers, wherever the sources are scheduled.
+`Gobusgo.OneBusAway.RouteRebuild` fills the route view, the route path view, and the stop view from the stored responses at a start, so a start fetches from OneBusAway only what the store does not hold. The application runs it once, after the views and the endpoint and before the schedulers, wherever the sources are scheduled and the region runs `:one_bus_away`, as `Gobusgo.ScheduledSources.plan/1` decides; `RouteScheduleRebuild` starts after it on the same terms.
 
 - `run/1` discovers the stored `routes-for-agency` and `stops-for-route` responses of the last two UTC days through `Gobusgo.Reader`, the newer day first, keeps the newest destination of each agency and of each route, by the fetch time its name starts with, and calls `RouteBatch.process/2` or `RoutePathBatch.process/2` with each, at most eight at a time and 10 seconds each. The processors publish to the views as they do for a fresh fetch, and each logs its own line.
 - A record keeps the fetch time of its response, so `RouteSchedule` holds a rebuilt item until its slot next comes, and `Readiness` counts it as attempted. An item with no stored response in the two days, one whose response cannot be read, and one whose response fails to process stay without a fetch and are due in the first route cycles.

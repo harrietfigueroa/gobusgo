@@ -1,9 +1,10 @@
 defmodule Gobusgo.ScheduledSources do
   @moduledoc """
-  The scheduler specs an instance runs, decided from the region it serves,
-  whether its sources are scheduled, and its settings. Everything here is
-  pure: a spec names the processes its runs reach, and building one starts
-  nothing, so the decision is checked without starting the application.
+  The scheduler specs and the view rebuilds an instance runs, decided from
+  the region it serves, whether its sources are scheduled, and its
+  settings. Everything here is pure: a spec names the processes its runs
+  reach, and building one starts nothing, so the decision is checked
+  without starting the application.
   """
 
   alias Gobusgo.Assert
@@ -14,6 +15,8 @@ defmodule Gobusgo.ScheduledSources do
   alias Gobusgo.Gbfs.VehicleStatusView
   alias Gobusgo.Gbfs.VehicleTiles
   alias Gobusgo.Gbfs.VehicleTypesCycle
+  alias Gobusgo.OneBusAway.RouteRebuild
+  alias Gobusgo.OneBusAway.RouteScheduleRebuild
   alias Gobusgo.OneBusAway.Sources
   alias Gobusgo.Region
   alias Gobusgo.RetentionPolicy
@@ -38,15 +41,22 @@ defmodule Gobusgo.ScheduledSources do
 
   @doc """
   The specs of every source `input` schedules, in the order their
-  schedulers start, and what became of the OneBusAway sources. The
-  region's source families decide whether the OneBusAway, the Lime Seattle
-  GBFS, and the county address sources run; the route and stop tiles, the
-  routing snapshots, and the cleanup of local content run in every region.
+  schedulers start, the rebuild modules that fill the OneBusAway views from
+  the stored responses, in the order they start, and what became of the
+  OneBusAway sources. The region's source families decide whether the
+  OneBusAway sources and rebuilds, the Lime Seattle GBFS, and the county
+  address sources run; the route and stop tiles, the routing snapshots, and
+  the cleanup of local content run in every region. The rebuilds run in a
+  region that runs OneBusAway whether or not its settings are present.
   Nothing runs where the sources are not scheduled.
   """
-  @spec plan(input()) :: %{specs: [Scheduler.spec()], one_bus_away: one_bus_away_outcome()}
+  @spec plan(input()) :: %{
+          specs: [Scheduler.spec()],
+          rebuilds: [module()],
+          one_bus_away: one_bus_away_outcome()
+        }
   def plan(%{region: %Region{}, scheduled: false}) do
-    %{specs: [], one_bus_away: :not_scheduled}
+    %{specs: [], rebuilds: [], one_bus_away: :not_scheduled}
   end
 
   def plan(%{region: %Region{source_families: families}, scheduled: true} = input) do
@@ -71,7 +81,11 @@ defmodule Gobusgo.ScheduledSources do
       "spec names must be unique, got: #{inspect(names)}"
     )
 
-    %{specs: specs, one_bus_away: one_bus_away}
+    %{
+      specs: specs,
+      rebuilds: one_bus_away_rebuilds(:one_bus_away in families),
+      one_bus_away: one_bus_away
+    }
   end
 
   # A region that runs OneBusAway needs its settings, and runs none of its
@@ -94,6 +108,9 @@ defmodule Gobusgo.ScheduledSources do
     %{specs: specs, outcome: :scheduled}
   end
 
+  defp one_bus_away_rebuilds(false), do: []
+  defp one_bus_away_rebuilds(true), do: [RouteRebuild, RouteScheduleRebuild]
+
   # The GBFS feeds are public, so their sources need no settings. The
   # retention source deletes the stored shared vehicle files whether or not
   # the shared vehicle source is paused.
@@ -110,12 +127,7 @@ defmodule Gobusgo.ScheduledSources do
     ]
   end
 
-  # The tile archive is built from the route views, which are filled where
-  # the sources are scheduled.
   defp tile_spec, do: GobusgoWeb.RouteStopTiles.spec(server: GobusgoWeb.RouteStopTiles)
-
-  # The routing snapshots are built from the schedule view, which is filled
-  # where the sources are scheduled.
   defp routing_spec, do: Gobusgo.Routing.Snapshots.spec(server: Gobusgo.Routing.Snapshots)
 
   # The counties' address points are a public download, so the build needs

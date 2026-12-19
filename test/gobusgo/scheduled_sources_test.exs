@@ -1,8 +1,9 @@
 defmodule Gobusgo.ScheduledSourcesTest do
-  # Verifies which scheduler specs an instance runs for each region, whether
-  # its sources are scheduled, and its settings, by the names of the specs
-  # the plan returns and what it says of the OneBusAway sources. Building a
-  # spec starts nothing, so the plan is checked without the application.
+  # Verifies which scheduler specs and rebuilds an instance runs for each
+  # region, whether its sources are scheduled, and its settings, by the
+  # names of the specs the plan returns, the rebuild modules it names, and
+  # what it says of the OneBusAway sources. Building a spec starts nothing,
+  # so the plan is checked without the application.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Config.OneBusAway
@@ -24,6 +25,10 @@ defmodule Gobusgo.ScheduledSourcesTest do
   @view_names [GobusgoWeb.RouteStopTilesScheduler, Gobusgo.Routing.SnapshotScheduler]
   @address_names [Gobusgo.AddressScheduler]
   @cleanup_names [Gobusgo.CleanupScheduler]
+  @one_bus_away_rebuilds [
+    Gobusgo.OneBusAway.RouteRebuild,
+    Gobusgo.OneBusAway.RouteScheduleRebuild
+  ]
 
   @settings %OneBusAway{base_url: "https://oba.example.test", api_key: "test-key"}
   @bucket %{
@@ -66,8 +71,23 @@ defmodule Gobusgo.ScheduledSourcesTest do
 
       assert plan(%{region: region, scheduled: false}) == %{
                specs: [],
+               rebuilds: [],
                one_bus_away: :not_scheduled
              }
+    end
+  end
+
+  for {region_name, one_bus_away, expected} <- [
+        {:puget_sound, {:ok, @settings}, @one_bus_away_rebuilds},
+        {:puget_sound, {:error, {:missing, :api_key}}, @one_bus_away_rebuilds},
+        {:washington_dc, {:ok, @settings}, []},
+        {:washington_dc, {:error, {:missing, :base_url}}, []}
+      ] do
+    test "the #{region_name} region with OneBusAway settings #{inspect(elem(one_bus_away, 0))} rebuilds #{inspect(expected)}" do
+      region = Region.definition(unquote(region_name))
+      one_bus_away = unquote(Macro.escape(one_bus_away))
+
+      assert plan(%{region: region, one_bus_away: one_bus_away}).rebuilds == unquote(expected)
     end
   end
 
