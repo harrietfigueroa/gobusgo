@@ -53,7 +53,7 @@ The server fetches, stores, and publishes. The browser does the thinking. Read h
 
 A fresh local server knows nothing yet: it has no routing schedule until it has fetched every route, and no places, address, or intersection files until someone builds them. So point the page at production's published files instead, and let your server fetch the live vehicles, arrivals, and alerts itself.
 
-You need the toolchain from [Development](docs/development.md#setup), a basemap in `data/basemap` ([building one](docs/development.md#basemap)), and a OneBusAway API key of your own. Use your own key, never production's, so a local run takes nothing from production's rate limit.
+You need the toolchain from [Development](docs/development.md#setup), a basemap in `data/puget_sound/basemap` ([building one](docs/development.md#basemap)), and a OneBusAway API key of your own. Use your own key, never production's, so a local run takes nothing from production's rate limit.
 
 ```sh
 cp .env.example .env          # then fill in ONEBUSAWAY_BASE_URL and ONEBUSAWAY_API_KEY

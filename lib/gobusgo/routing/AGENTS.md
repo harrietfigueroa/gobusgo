@@ -97,7 +97,7 @@ The shared fixtures are in `test/fixtures/routing/trip-paths-v1/`: `shard.bin`, 
 
 The names file left `formatVersion` at 2: no packed file changed, and the entry gained one key under `files`, which a deployed page ignores, since `routing_journeys.js` fetches the four tables by name and the offline bundle of a page loaded before the change saves the files it names.
 
-The files are served under `/routing`: locally from `<GOBUSGO_DATA_DIR>/routing` by a `Plug.Static` plug, and with a bucket from the bucket through CloudFront, both cacheable for a year as immutable, since a file's address never holds other content. Binary payloads never travel over the LiveView socket; a page may hand a reader the manifest's address.
+The files are served under `/routing`: locally from `<base directory>/routing` by a `Plug.Static` plug, and with a bucket from the bucket through CloudFront, both cacheable for a year as immutable, since a file's address never holds other content. Binary payloads never travel over the LiveView socket; a page may hand a reader the manifest's address.
 
 ## Routing in the browser
 

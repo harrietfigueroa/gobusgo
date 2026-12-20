@@ -208,9 +208,8 @@ defmodule Gobusgo.Application do
   defp usage_children(true), do: [{Usage, name: Usage}]
   defp usage_children(false), do: []
 
-  # The pace table learns from the vehicle fetches, which run wherever the
-  # sources are scheduled, and writes its day through the storage the
-  # credentials above open.
+  # The pace table writes its day through the storage the credentials above
+  # open, so it starts after them and stops before them.
   defp pace_children(true), do: [{Gobusgo.Pace, name: Gobusgo.Pace}]
   defp pace_children(false), do: []
 

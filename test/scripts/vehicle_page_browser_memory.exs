@@ -1,6 +1,6 @@
 # Measures the memory the vehicle page holds in the browser and prints it.
 #
-#     MIX_ENV=test GOBUSGO_DATA_DIR=<base directory with a basemap> \
+#     MIX_ENV=test GOBUSGO_DATA_DIR=<data directory whose puget_sound/basemap holds a basemap> \
 #       mix run --no-start test/scripts/vehicle_page_browser_memory.exs <path of the Chrome executable> [<page path>]
 #
 # The page path is the page's address with its filter, `/vehicles?agency=1`

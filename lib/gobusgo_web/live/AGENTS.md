@@ -174,4 +174,4 @@ The DOM events on the window or bubbling from an element, which no server sees: 
 
 ## Memory checks
 
-`mix test --only memory` prints the memory the vehicle page holds on the server, and `MIX_ENV=test GOBUSGO_DATA_DIR=<base directory with a basemap> mix run --no-start test/scripts/vehicle_page_browser_memory.exs <path of the Chrome executable>` prints what it holds in a headless Chrome, after `mix assets.build`. `test/support/` holds the synthetic fetches and memory readings these measurements drive. Run both before and after a change meant to move those numbers; CI runs neither.
+`mix test --only memory` prints the memory the vehicle page holds on the server, and `MIX_ENV=test GOBUSGO_DATA_DIR=<data directory whose puget_sound/basemap holds a basemap> mix run --no-start test/scripts/vehicle_page_browser_memory.exs <path of the Chrome executable>` prints what it holds in a headless Chrome, after `mix assets.build`. `test/support/` holds the synthetic fetches and memory readings these measurements drive. Run both before and after a change meant to move those numbers; CI runs neither.

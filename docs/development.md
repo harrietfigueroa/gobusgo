@@ -29,7 +29,7 @@ set -a; source .env; set +a
 | --- | --- |
 | `ONEBUSAWAY_BASE_URL`, `ONEBUSAWAY_API_KEY` | The transit data source. Without them the server starts and fetches nothing. |
 | `GOBUSGO_HTTP_HOST`, `GOBUSGO_HTTP_PORT` | Where the server listens, `127.0.0.1` and `4000` by default. `0.0.0.0` lets a phone on the same network connect. |
-| `GOBUSGO_DATA_DIR` | Where responses, usage records, and published files are stored, `data/` by default. |
+| `GOBUSGO_DATA_DIR` | The data directory, `data/` by default. An instance stores responses, usage records, and published files in its region's directory of it, `puget_sound/` or `washington_dc/`, so it reads nothing an instance of the other region stored there. |
 | `GOBUSGO_REGION` | The region the instance serves, `puget_sound` or `washington_dc`; `puget_sound` when unset or blank. Any other value stops the start. |
 | `GOBUSGO_FILE_ORIGIN` | Another origin to fetch the routing, trip path, places, address, and intersection files from. See [running against production](../README.md#running-locally-against-production). |
 | `SECRET_KEY_BASE` | Signs the browser session. Leave unset in development, where each start makes a random one. |
@@ -81,17 +81,17 @@ The image is a production build, so it needs `SECRET_KEY_BASE` (generate one wit
 
 ## Basemap
 
-The map reads a self-hosted basemap: a [PMTiles](https://docs.protomaps.com/pmtiles/) archive cut from a [Protomaps daily build](https://docs.protomaps.com/basemaps/downloads) to the agencies' coverage. `mise install` installs the `pmtiles` command. With a stored agency response under `data/` (any server run with an API key stores one within a minute):
+The map reads a self-hosted basemap: a [PMTiles](https://docs.protomaps.com/pmtiles/) archive cut from a [Protomaps daily build](https://docs.protomaps.com/basemaps/downloads) to the agencies' coverage. `mise install` installs the `pmtiles` command. With a stored agency response under `data/puget_sound/` (any server run with an API key stores one within a minute):
 
 ```sh
 mise exec -- mix gobusgo.basemap.extract \
   --response "raw/oba/agencies-with-coverage/dt=<date>/<name>.json.gz" \
   --snapshot <YYYYMMDD> \
-  --output-dir data/basemap \
+  --output-dir data/puget_sound/basemap \
   --offline-zoom-max 13
 ```
 
-`--snapshot` is a build date from <https://maps.protomaps.com/builds>, which keeps the past week's builds. The server serves `data/basemap` under `/basemap` with no further step. The full archive is about 189 MB and the zoom-13 offline extract about 34 MB. The basemap is an ODbL produced work, so every page that shows it shows the OpenStreetMap attribution.
+`--snapshot` is a build date from <https://maps.protomaps.com/builds>, which keeps the past week's builds. The server serves its region's basemap directory, `data/puget_sound/basemap` or `data/washington_dc/basemap`, under `/basemap` with no further step. The full archive is about 189 MB and the zoom-13 offline extract about 34 MB. The basemap is an ODbL produced work, so every page that shows it shows the OpenStreetMap attribution.
 
 ## Places and intersections
 
@@ -106,7 +106,7 @@ mix gobusgo.places.build --extract washington-latest.osm.pbf          # about 3 
 mix gobusgo.intersections.build --extract washington-latest.osm.pbf
 ```
 
-Both store their files and a manifest under `GOBUSGO_DATA_DIR`. Nothing deletes an earlier build's files, so remove them by hand. Both are derivative databases of OpenStreetMap and are offered under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/), with the license and credit in their manifests. The selection and merge rules are in `lib/gobusgo/places/AGENTS.md` and `lib/gobusgo/intersections/AGENTS.md`; the county address files are in `lib/gobusgo/addresses/AGENTS.md`.
+Both store their files and a manifest in the region's store (`lib/gobusgo/AGENTS.md`, "Storage"). Nothing deletes an earlier build's files, so remove them by hand. Both are derivative databases of OpenStreetMap and are offered under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/), with the license and credit in their manifests. The selection and merge rules are in `lib/gobusgo/places/AGENTS.md` and `lib/gobusgo/intersections/AGENTS.md`; the county address files are in `lib/gobusgo/addresses/AGENTS.md`.
 
 ## Vendored front-end assets
 

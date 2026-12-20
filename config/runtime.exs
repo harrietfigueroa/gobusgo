@@ -1,11 +1,26 @@
 import Config
 
+# The region the instance serves; unset or blank, `Gobusgo.Config` reads it
+# as Puget Sound.
+region_name = System.get_env("GOBUSGO_REGION")
+
+# Each region keeps its own store, in a directory of the data directory and
+# under a key segment named after it, so an instance finds nothing an
+# instance of another region stored in the same data directory or bucket. A
+# name `fetch_region/1` refuses takes no segment.
+store_segments =
+  case Gobusgo.Config.fetch_region(name: region_name) do
+    {:ok, %Gobusgo.Region{name: name}} -> [Atom.to_string(name)]
+    {:error, _reason} -> []
+  end
+
 # The writer and the reader share one base directory, so content one stores
 # is content the other finds. A release evaluates this file when it starts, so
 # a relative directory resolves against the directory the release runs in.
 data_dir_default = "data"
 data_dir = System.get_env("GOBUSGO_DATA_DIR", data_dir_default)
-base_dir = Path.expand(if String.trim(data_dir) == "", do: data_dir_default, else: data_dir)
+data_dir = Path.expand(if String.trim(data_dir) == "", do: data_dir_default, else: data_dir)
+base_dir = Path.join([data_dir | store_segments])
 
 # With a bucket named, the writer, the reader, and the deleter keep content
 # in it. The credentials address is the one the container is given.
@@ -19,12 +34,23 @@ s3_setting = fn name ->
   end
 end
 
+# The region's segments go after a key prefix that is empty or ends in `/`;
+# any other prefix stays as it is, for `Gobusgo.Config` to refuse.
+s3_prefix_configured = s3_setting.("GOBUSGO_S3_PREFIX") || ""
+
+s3_prefix =
+  if s3_prefix_configured == "" or String.ends_with?(s3_prefix_configured, "/") do
+    s3_prefix_configured <> Enum.map_join(store_segments, &(&1 <> "/"))
+  else
+    s3_prefix_configured
+  end
+
 config :gobusgo, Gobusgo.Deleter.LocalFile, base_dir: base_dir
 config :gobusgo, Gobusgo.Reader.LocalFile, base_dir: base_dir
 
 config :gobusgo, Gobusgo.S3,
   bucket: s3_bucket,
-  prefix: s3_setting.("GOBUSGO_S3_PREFIX") || "",
+  prefix: s3_prefix,
   region: s3_setting.("GOBUSGO_S3_REGION"),
   endpoint: s3_setting.("GOBUSGO_S3_ENDPOINT"),
   credentials_relative_uri: System.get_env("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI"),
@@ -76,9 +102,7 @@ config :gobusgo, :public,
   host: System.get_env("GOBUSGO_PUBLIC_HOST"),
   required: config_env() == :prod
 
-# The region the instance serves; unset or blank, `Gobusgo.Config` reads it
-# as Puget Sound.
-config :gobusgo, :region, name: System.get_env("GOBUSGO_REGION")
+config :gobusgo, :region, name: region_name
 
 # The commit the application was built from, which the image build sets.
 config :gobusgo, :revision, revision: System.get_env("GOBUSGO_REVISION")
