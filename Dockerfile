@@ -62,9 +62,8 @@ RUN mix assets.tools
 COPY assets assets
 COPY core core
 COPY lib lib
-# The web app manifest and its icons are checked in where the endpoint
-# serves them; the rest of priv/static is built here.
-COPY priv/static/manifest.webmanifest priv/static/manifest.webmanifest
+# The web app manifest's icons are checked in where the endpoint serves
+# them; the rest of priv/static is built here.
 COPY priv/static/icons priv/static/icons
 # GobusgoWeb.OpenApiController reads the public OpenAPI document when it
 # compiles, so the document is needed here and not in the running image.

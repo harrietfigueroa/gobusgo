@@ -1,8 +1,9 @@
 defmodule GobusgoWeb.Mcp.ServerTest do
   # Hands the server what the controller reads off a request, a body and
   # the three MCP headers, with registries built from the fake tools of the
-  # test support, and checks the status and the body it decides on. The
-  # server is pure, so no connection and no process takes part.
+  # test support for the Puget Sound region, and checks the status and the
+  # body it decides on. The server is pure, so no connection and no process
+  # takes part.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Test.McpFakes.EchoTool
@@ -17,11 +18,16 @@ defmodule GobusgoWeb.Mcp.ServerTest do
   @modern "2026-07-28"
   @older_legacy ["2025-06-18", "2025-03-26"]
   @supported [@modern, @legacy | @older_legacy]
-  @empty Registry.new(%{tools: [], resources: []})
-  @full Registry.new(%{
-          tools: [EchoTool, RefusingTool],
-          resources: [NoticeResource, UnavailableResource]
-        })
+  @region Gobusgo.Region.definition(:puget_sound)
+  @empty %{registry: Registry.new(%{tools: [], resources: []}), region: @region}
+  @full %{
+    registry:
+      Registry.new(%{
+        tools: [EchoTool, RefusingTool],
+        resources: [NoticeResource, UnavailableResource]
+      }),
+    region: @region
+  }
   @no_headers %{protocol_version: nil, method: nil, name: nil}
   @initialize_params %{
     "protocolVersion" => @legacy,
@@ -67,12 +73,12 @@ defmodule GobusgoWeb.Mcp.ServerTest do
     {message, %{protocol_version: @modern, method: method, name: name}}
   end
 
-  defp respond({message, headers}, registry) do
-    Server.respond(%{body: JSON.encode!(message), headers: headers}, registry)
+  defp respond({message, headers}, served) do
+    Server.respond(%{body: JSON.encode!(message), headers: headers}, served)
   end
 
-  defp respond_legacy(message, registry \\ @empty) do
-    respond({message, legacy_headers()}, registry)
+  defp respond_legacy(message, served \\ @empty) do
+    respond({message, legacy_headers()}, served)
   end
 
   defp error_code(%{body: %{"error" => %{"code" => code}}}), do: code

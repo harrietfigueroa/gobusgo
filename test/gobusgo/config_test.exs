@@ -4,6 +4,7 @@ defmodule Gobusgo.ConfigTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Config
+  alias Gobusgo.Region
 
   describe "fetch_one_bus_away/1" do
     test "returns the settings when the URL and API key are present" do
@@ -572,6 +573,37 @@ defmodule Gobusgo.ConfigTest do
 
     test "is the streets in the configuration the application ships" do
       assert Config.walk_basis() == {:ok, :streets}
+    end
+  end
+
+  describe "fetch_region/1" do
+    for {name_text, name} <- [{"puget_sound", :puget_sound}, {"washington_dc", :washington_dc}] do
+      test "reads #{name_text} as the #{inspect(name)} region" do
+        assert Config.fetch_region(name: unquote(name_text)) ==
+                 {:ok, Region.definition(unquote(name))}
+      end
+    end
+
+    for {reason, env} <- [{"unset", []}, {"nil", [name: nil]}, {"blank", [name: "  "]}] do
+      test "reads a name that is #{reason} as the Puget Sound region" do
+        assert Config.fetch_region(unquote(env)) == {:ok, Region.definition(:puget_sound)}
+      end
+    end
+
+    for name_text <- [
+          "seattle",
+          "Puget_Sound",
+          "puget sound",
+          " washington_dc",
+          "puget_sound,washington_dc"
+        ] do
+      test "refuses #{inspect(name_text)}" do
+        assert Config.fetch_region(name: unquote(name_text)) == {:error, {:invalid, :region_name}}
+      end
+    end
+
+    test "names the text of every region as an accepted value" do
+      assert Config.region_name_texts() == ["puget_sound", "washington_dc"]
     end
   end
 end

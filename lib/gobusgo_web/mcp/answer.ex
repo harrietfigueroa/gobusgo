@@ -12,6 +12,7 @@ defmodule GobusgoWeb.Mcp.Answer do
   """
 
   alias Gobusgo.Assert
+  alias Gobusgo.Region
   alias GobusgoWeb.Mcp.ServerInfo
 
   @meta_schema {:map,
@@ -67,11 +68,17 @@ defmodule GobusgoWeb.Mcp.Answer do
   def iso(%DateTime{} = datetime), do: DateTime.to_iso8601(datetime, :extended)
 
   @doc """
-  `purpose` followed by the credit and the link to the data terms, which
-  every live-data tool carries.
+  `purpose`, followed, where `region` runs OneBusAway, by the credit and the
+  link to the data terms that cover OneBusAway's data, which every
+  live-data tool of such a region carries.
   """
-  @spec description(String.t()) :: String.t()
-  def description(purpose) when is_binary(purpose), do: purpose <> " " <> ServerInfo.credit()
+  @spec description(Region.t(), String.t()) :: String.t()
+  def description(%Region{source_families: source_families}, purpose) when is_binary(purpose) do
+    case :one_bus_away in source_families do
+      true -> purpose <> " " <> ServerInfo.credit()
+      false -> purpose
+    end
+  end
 
   @doc "The `outputSchema` of an answer whose `data` is `data_schema`, a JSON Schema."
   @spec output_schema(map()) :: map()

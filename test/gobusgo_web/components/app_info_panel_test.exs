@@ -1,0 +1,83 @@
+defmodule GobusgoWeb.AppInfoPanelTest do
+  # Renders the info panel for each region and reads which sections and
+  # credits it holds: a source family's credit and the text of how its data
+  # is used stand only where the region runs that family, and the texts that
+  # name a region name the one given. The panel is rendered as a function
+  # component, so no page and no view takes part.
+  use ExUnit.Case, async: true
+
+  import Phoenix.LiveViewTest
+
+  alias Gobusgo.Region
+  alias GobusgoWeb.AppInfo
+  alias GobusgoWeb.AppInfoPanel
+
+  defp render_panel(region) do
+    render_component(&AppInfoPanel.content/1, agencies: [], offline_archive: nil, region: region)
+  end
+
+  defp count(html, selector) do
+    html |> LazyHTML.from_fragment() |> LazyHTML.query(selector) |> Enum.count()
+  end
+
+  defp text(html) do
+    html |> LazyHTML.from_fragment() |> LazyHTML.text() |> String.replace(~r/\s+/, " ")
+  end
+
+  @terms_link ~s(a[href="#{AppInfo.terms().url}"])
+
+  # Each section or credit a source family brings, as a selector of the
+  # rendered panel.
+  @family_selectors [
+    one_bus_away: "#app-info-data-use",
+    one_bus_away: "#app-info-credits " <> @terms_link,
+    county_addresses: "#app-info-address-source-king",
+    county_addresses: "#app-info-address-source-pierce",
+    county_addresses: "#app-info-address-source-snohomish",
+    lime_seattle: "#app-info-shared-vehicles"
+  ]
+
+  for region_name <- Region.names(),
+      {family, selector} <- @family_selectors do
+    test "the #{region_name} region's panel holds #{selector} only where it runs #{family}" do
+      region = Region.definition(unquote(region_name))
+      expected_count = if unquote(family) in region.source_families, do: 1, else: 0
+
+      assert region |> render_panel() |> count(unquote(selector)) == expected_count
+    end
+  end
+
+  for region_name <- Region.names() do
+    test "the #{region_name} region's panel names the region in its headline" do
+      region = Region.definition(unquote(region_name))
+
+      assert region |> render_panel() |> text() =~ AppInfo.about(region).headline
+    end
+
+    test "the #{region_name} region's panel credits OpenStreetMap for the map and intersections" do
+      html = render_panel(Region.definition(unquote(region_name)))
+
+      assert count(html, "#app-info-intersection-source") == 1
+      assert text(html) =~ "Map data © OpenStreetMap contributors"
+    end
+
+    test "the #{region_name} region's panel lists what needs a connection on that region" do
+      region = Region.definition(unquote(region_name))
+
+      items =
+        region
+        |> render_panel()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#app-info-offline-needs-connection li")
+        |> Enum.map(&LazyHTML.text/1)
+
+      assert items == AppInfo.offline(region).needs_connection
+    end
+  end
+
+  for word <- ["Puget Sound", "Sound Transit", "OneBusAway", "Lime", "King County", "Scooters"] do
+    test "the Washington DC region's panel never says #{word}" do
+      refute :washington_dc |> Region.definition() |> render_panel() |> text() =~ unquote(word)
+    end
+  end
+end

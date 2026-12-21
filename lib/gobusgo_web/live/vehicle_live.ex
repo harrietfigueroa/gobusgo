@@ -221,6 +221,8 @@ defmodule GobusgoWeb.VehicleLive do
 
   @impl Phoenix.LiveView
   def mount(_params, _session, socket) do
+    {:ok, region} = Gobusgo.Config.region()
+
     socket =
       assign(socket,
         page_title: "Vehicle map",
@@ -239,7 +241,9 @@ defmodule GobusgoWeb.VehicleLive do
         open_stops: %{},
         viewer_monitor: nil,
         service_alerts: %{current: [], upcoming: [], routes: %{}},
-        shared_vehicles: @shared_vehicles_hidden
+        shared_vehicles: @shared_vehicles_hidden,
+        region: region,
+        shared_vehicles_offered: SharedVehicles.offered?(region)
       )
 
     case connected?(socket) do
@@ -420,6 +424,16 @@ defmodule GobusgoWeb.VehicleLive do
     {:noreply, push_every_agency(socket)}
   end
 
+  # A page that offers no layer has no source to hold, so it ignores the
+  # event.
+  def handle_event(
+        "shared-vehicles:show",
+        _params,
+        %{assigns: %{shared_vehicles_offered: false}} = socket
+      ) do
+    {:noreply, socket}
+  end
+
   def handle_event("shared-vehicles:show", _params, socket) do
     case socket.assigns.shared_vehicles do
       %{shown: true} -> {:noreply, socket}
@@ -539,6 +553,7 @@ defmodule GobusgoWeb.VehicleLive do
             data-name-count-max={Trip.name_count_max()}
             data-route-count-max={Trip.route_count_max()}
             data-open-count-max={OpenStops.open_count_max()}
+            data-search-center={JSON.encode!(@region.search_center)}
             class="trip-planner"
           >
           </section>
@@ -576,6 +591,7 @@ defmodule GobusgoWeb.VehicleLive do
             supplied={@filter_supplied}
           />
           <SharedVehicleToggle.toggle
+            :if={@shared_vehicles_offered}
             shown={@shared_vehicles.shown}
             status={@shared_vehicles.status}
           />
@@ -595,6 +611,7 @@ defmodule GobusgoWeb.VehicleLive do
           <AppInfoPanel.content
             agencies={@agencies}
             offline_archive={@basemap && @basemap.offline_archive}
+            region={@region}
           />
         </:tab>
       </PanelSheet.sheet>
@@ -605,6 +622,7 @@ defmodule GobusgoWeb.VehicleLive do
         tile_archive_url={@tile_archive_url}
         kept_route_ids={@kept_route_ids}
         shared_vehicles={@shared_vehicles}
+        region={@region}
         filter_sentence={
           MapDescription.filter_sentence(%{filter: @filter, tokens: @filter_bar.tokens, trip: @trip})
         }
@@ -700,6 +718,7 @@ defmodule GobusgoWeb.VehicleLive do
   attr :kept_route_ids, :any, required: true
   attr :shared_vehicles, :map, required: true
   attr :filter_sentence, :string, required: true
+  attr :region, Gobusgo.Region, required: true
 
   defp map_elements(assigns) do
     ~H"""
@@ -794,6 +813,7 @@ defmodule GobusgoWeb.VehicleLive do
       id="follow-location"
       phx-hook="FollowLocation"
       data-bounds={JSON.encode!(@basemap.archive_bounds)}
+      data-magnetic-declination-degrees={JSON.encode!(@region.magnetic_declination_degrees)}
       hidden
     >
     </div>

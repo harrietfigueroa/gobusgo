@@ -33,11 +33,14 @@ defmodule GobusgoWeb.Mcp.Tools.ArrivalsBoard do
 
   @impl GobusgoWeb.Mcp.Tool
   def definition do
+    {:ok, region} = Gobusgo.Config.region()
+
     %{
       "name" => "arrivals_board",
       "title" => "Arrivals board",
       "description" =>
         Answer.description(
+          region,
           "Shows the next arrivals at a stop on a board that updates itself while the rider " <>
             "watches, and answers what the arrivals tool answers for the stop. Find the stop " <>
             "identifier with the find tool. Use it when the rider wants to watch a stop; " <>

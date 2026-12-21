@@ -11,7 +11,10 @@ defmodule GobusgoWeb.Mcp.Tools.PlanTripTest do
   alias GobusgoWeb.Mcp.Tools.PlanTrip
 
   @legacy "2025-11-25"
-  @registry Registry.new(%{tools: [PlanTrip], resources: [TripApp]})
+  @served %{
+    registry: Registry.new(%{tools: [PlanTrip], resources: [TripApp]}),
+    region: Gobusgo.Region.definition(:puget_sound)
+  }
 
   defp rpc(method, params) do
     %{"jsonrpc" => "2.0", "id" => 1, "method" => method, "params" => params}
@@ -23,7 +26,7 @@ defmodule GobusgoWeb.Mcp.Tools.PlanTripTest do
       headers: %{protocol_version: @legacy, method: nil, name: nil}
     }
 
-    Server.respond(request, @registry)
+    Server.respond(request, @served)
   end
 
   defp call_tool(arguments) do
@@ -86,6 +89,30 @@ defmodule GobusgoWeb.Mcp.Tools.PlanTripTest do
       linked = tool["_meta"]["ui"]["resourceUri"]
 
       assert linked in Enum.map(resources, & &1["uri"])
+    end
+
+    test "lists the description of the region the application serves" do
+      {:ok, region} = Gobusgo.Config.region()
+      %{body: %{"result" => %{"tools" => [tool]}}} = respond(rpc("tools/list", %{}))
+
+      assert tool["description"] == PlanTrip.description(region)
+    end
+  end
+
+  describe "description/1" do
+    for {region_name, phrase} <- [
+          puget_sound: "Plans a public transit trip in the Puget Sound region between",
+          washington_dc: "Plans a public transit trip in the Washington DC region between"
+        ] do
+      test "names the #{region_name} region" do
+        description = PlanTrip.description(Gobusgo.Region.definition(unquote(region_name)))
+
+        assert description =~ unquote(phrase)
+      end
+    end
+
+    test "names no other region than Washington DC on the Washington DC region" do
+      refute PlanTrip.description(Gobusgo.Region.definition(:washington_dc)) =~ "Puget Sound"
     end
   end
 

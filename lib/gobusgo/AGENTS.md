@@ -4,8 +4,10 @@
 
 ## Files
 
-- `application.ex` is the OTP application entry point. It validates the HTTP listener, public host, ingestion, usage, shared vehicle, vehicle motion, and storage settings, and starts the S3 credentials process where a bucket is configured, the views, the GBFS processes, the demand registry, the usage recorder where usage is recorded, the request gate, the endpoint, the rebuilds of the route views and of the route schedule view where the sources are scheduled, and one scheduler per source and one for the cleanup of stored content.
+- `application.ex` is the OTP application entry point. It validates the HTTP listener, public host, ingestion, usage, shared vehicle, vehicle motion, storage, and region settings, and starts the S3 credentials process where a bucket is configured, the views, the GBFS processes, the demand registry, the usage recorder where usage is recorded, the request gate, the endpoint, and the view rebuilds and one scheduler per spec that `scheduled_sources.ex` plans.
+- `scheduled_sources.ex`, `Gobusgo.ScheduledSources`, decides the scheduler specs from the region, whether the sources are scheduled, and the settings, and is pure; see "Region" below.
 - `config.ex` validates runtime settings as pure functions over the application environment. `config/one_bus_away.ex` is the struct of the OneBusAway settings, whose inspected form leaves the API key out.
+- `region.ex` defines the regions an instance serves, and is pure; see "Region" below.
 - `cadence.ex` decides how often a poller polls, and is pure; see "Cadences and schedulers" below.
 - `scheduler.ex` runs one source at its cadence, and `scheduler/state.ex` holds its cadence and backoff rules and is pure.
 - `demand.ex` is the registry of what the node's processes want kept fresh, and `demand/state.ex` holds its rules and bounds and is pure.
@@ -44,7 +46,15 @@ A tick during a run starts nothing and counts the elapsed intervals as skipped, 
 
 A source whose policy pauses starts paused and starts no run while paused; once a read decides an interval again, the next tick starts a run when that interval has elapsed since the last run started, and at once after a start. The scheduler logs `Scheduler interval changed`, `Scheduler paused`, and `Scheduler resumed` at `info`, and nothing for a read that decides the interval it has.
 
-The schedulers start only when the OneBusAway settings are present, and never under test. The OneBusAway sources and their cadences are in `one_bus_away/AGENTS.md` ("Scheduled sources"), and the shared vehicle source in `gbfs/AGENTS.md`.
+The schedulers start wherever the sources are scheduled, which is never under test, and which of them start is the region's, as "Region" below holds. The OneBusAway sources and their cadences are in `one_bus_away/AGENTS.md` ("Scheduled sources"), and the shared vehicle source in `gbfs/AGENTS.md`.
+
+## Region
+
+One image serves either of two regions, chosen per instance by `GOBUSGO_REGION` (GOB-502). `Gobusgo.Region` defines each as data: `:puget_sound`, the Puget Sound region, and `:washington_dc`, the Washington DC region, each with the name a page shows, the point a search ranks by before it knows where the rider is (downtown Seattle, and downtown Washington DC), the magnetic declination east of true north by the World Magnetic Model of 2025 (14.86° and -10.70°, with their dates in the module), and the source families it runs: Puget Sound runs OneBusAway, the Lime Seattle GBFS system, and the county address build, and Washington DC runs none.
+
+`Gobusgo.Config.region/0` reads the variable's text: `puget_sound` or `washington_dc`, and Puget Sound where it is unset or blank. The start refuses any other text with `{:invalid_setting, :region_name, accepted: ["puget_sound", "washington_dc"]}`.
+
+The region decides which sources start. `Gobusgo.ScheduledSources.plan/1` returns the scheduler specs from the region, whether the sources are scheduled, the OneBusAway settings, the shared vehicle settings, and the storage, with the OneBusAway rebuilds, and the application starts a scheduler per spec and each rebuild. Wherever the sources are scheduled, the source families decide three groups: `:one_bus_away` the five OneBusAway sources, which also need the OneBusAway settings, `:lime_seattle` the three GBFS sources (vehicle types, shared vehicles, and their retention), and `:county_addresses` the address build. `:one_bus_away` also decides the rebuilds of the route views and of the route schedule view from the stored responses, which run whether or not the OneBusAway settings are present, so a Washington DC instance fills no OneBusAway view from what a Puget Sound run left in its store. The route and stop tile archive, the routing snapshots, and, with local files, the cleanup of stored content run in every region. So Puget Sound runs all twelve sources, and Washington DC runs the tile archive, the routing snapshots, and the cleanup, each over the region's own store ("Storage"), so no tile archive or snapshot a Puget Sound instance stored reaches a Washington DC page. A region that runs OneBusAway and lacks its settings starts none of its sources and logs `OneBusAway sources not scheduled` at `warning` with the missing setting; a region that runs no OneBusAway logs nothing of it. The vehicle page offers the shared vehicle layer only in a region that runs `:lime_seattle` (`lib/gobusgo_web/live/AGENTS.md`). The pages' texts follow the region (`lib/gobusgo_web/AGENTS.md`), and the browser reads the region's search center and magnetic declination from the attributes the vehicle page and the trip planner app's document write (`lib/gobusgo_web/live/AGENTS.md`, "Location" and "Trip tab").
 
 ## Demand registry
 
@@ -60,7 +70,9 @@ A record names no visitor: it has no field for an address, a user agent, or an i
 
 ## Storage
 
-The writer, the reader, and the deleter are backend-neutral contracts with a local file backend each, under one base directory from `GOBUSGO_DATA_DIR`, and an S3 backend each where `GOBUSGO_S3_BUCKET` names a bucket (`s3/AGENTS.md`). `config/config.exs` and `config/runtime.exs` select the backends; nothing else names one.
+The writer, the reader, and the deleter are backend-neutral contracts with a local file backend each, under one base directory, and an S3 backend each where `GOBUSGO_S3_BUCKET` names a bucket, under one key prefix (`s3/AGENTS.md`). `config/config.exs` and `config/runtime.exs` select the backends; nothing else names one.
+
+Each region keeps its own store, so an instance finds nothing an instance of the other region stored in the same data directory or bucket (GOB-502). `config/runtime.exs` decides both locations from `GOBUSGO_REGION`, read through `Gobusgo.Config.fetch_region/1`: the base directory is the region's directory of the data directory, `GOBUSGO_DATA_DIR` (`data/` by default), and the key prefix is `GOBUSGO_S3_PREFIX` followed by the region's segment, `puget_sound` or `washington_dc` for both. A key prefix that is not empty and does not end in `/` is left as it is, and the start refuses it. Every directory the endpoint serves stored files from, the basemap directory included, is below the base directory, so each region serves its own. The application reads nothing of the data directory outside the region's directory and no key outside the region's prefix, so content stored at the data directory or the key prefix itself is neither read nor deleted. The backends, the contracts, and the files' addresses name no region: a published file's address is its destination, so a page fetches the same path in either region.
 
 The writer compresses the content of a `.gz` destination before the backend stores it, and the reader decompresses it. The reader also discovers destinations. The deleter removes a destination's content with whatever hierarchy below the request's `within` prefix that leaves empty.
 

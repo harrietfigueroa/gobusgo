@@ -7,8 +7,9 @@ defmodule GobusgoWeb.Endpoint do
 
   A JSON response with an error status leaves as `application/problem+json`,
   unless the controller called `keep_json_content_type/1`.
-  A request for `/health` or `/ready` is not logged. Built assets are served
-  from `priv/static`. The socket offers per-message compression.
+  A request for `/health`, `/ready`, or `/manifest.webmanifest` is not
+  logged. Built assets are served from `priv/static`. The socket offers
+  per-message compression.
 
   The vendored archives of `priv/vendor` are served under `/vendor`, and a
   cache may keep a file for an hour. A built asset or a vendored file that
@@ -61,10 +62,10 @@ defmodule GobusgoWeb.Endpoint do
   streams they are stored as. Each file's name holds a hash of its
   content, so a cache may keep it as immutable, for a minute.
 
-  The web app manifest, its icons under `/icons`, and the service worker
-  are served at the root. A cache has to revalidate the service worker on
-  every use, so a browser that checks for a new release never gets an old
-  worker from a cache.
+  The web app manifest's icons under `/icons` and the service worker are
+  served at the root; the router answers the manifest. A cache has to
+  revalidate the service worker on every use, so a browser that checks for a
+  new release never gets an old worker from a cache.
   """
 
   use Phoenix.Endpoint, otp_app: :gobusgo
@@ -76,7 +77,8 @@ defmodule GobusgoWeb.Endpoint do
   @json_body_key :gobusgo_json_body
   @health_path "/health"
   @readiness_path "/ready"
-  @static_paths ["assets", "favicon.ico", "icons", "manifest.webmanifest", "robots.txt"]
+  @web_app_manifest_path "/manifest.webmanifest"
+  @static_paths ["assets", "favicon.ico", "icons", "robots.txt"]
   @service_worker_paths ["sw.js"]
   @vendor_path "/vendor"
   @vendor_cache_seconds 3_600
@@ -293,6 +295,7 @@ defmodule GobusgoWeb.Endpoint do
   @spec log_level(Plug.Conn.t()) :: Logger.level() | false
   def log_level(%Plug.Conn{request_path: @health_path}), do: false
   def log_level(%Plug.Conn{request_path: @readiness_path}), do: false
+  def log_level(%Plug.Conn{request_path: @web_app_manifest_path}), do: false
   def log_level(%Plug.Conn{}), do: :info
 
   defp problem_content_type(conn, _options) do

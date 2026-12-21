@@ -18,11 +18,14 @@ defmodule GobusgoWeb.Mcp.Tools.Find do
 
   @impl GobusgoWeb.Mcp.Tool
   def definition do
+    {:ok, region} = Gobusgo.Config.region()
+
     %{
       "name" => "find",
       "title" => "Find agencies, routes, and stops",
       "description" =>
         Answer.description(
+          region,
           "Finds the transit agencies, routes, and stops whose name holds a text, " <>
             "to get the identifiers the other tools take. Routes are found by their " <>
             "short name alone where they have one; a stop is also found by its code."

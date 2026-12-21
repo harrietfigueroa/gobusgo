@@ -4,7 +4,8 @@
 // the OpenStreetMap credit, the stop search by name and by code, the recent
 // trips a text matches, the labels of the address and intersection results,
 // the announcement of the count, the keyboard's moves, and the bounded
-// cache of decoded shards. Run it with `node test/scripts/where_to_check.mjs`;
+// cache of decoded shards, and the search center a page reads from the
+// element the server writes it on. Run it with `node test/scripts/where_to_check.mjs`;
 // it exits non-zero on the first case that differs.
 
 import {deepStrictEqual, throws} from "node:assert/strict"
@@ -17,7 +18,6 @@ import {
   OptionMove,
   DistanceKind,
   PositionKind,
-  SEARCH_CENTER_DEFAULT,
   ShardCacheKind,
   SuggestionKind,
   buildStopIndex,
@@ -29,6 +29,7 @@ import {
   placeDetailAt,
   recentMatches,
   searchPoints,
+  searchCenterOf,
   searchStops,
   streetLabelText,
   suggestionList,
@@ -364,7 +365,7 @@ for (const {name, given, expected} of PLACE_DETAIL_AT_CASES) {
 }
 
 // A search ranks near the other end once it is resolved, else near the rider, else near the fallback; the rider alone is where a distance is measured from.
-const FALLBACK = SEARCH_CENTER_DEFAULT
+const FALLBACK = Object.freeze({lat: 38.9072, lon: -77.0369})
 const NO_ANCHOR = {kind: PositionKind.unknown}
 const BALLARD_ANCHOR = {kind: PositionKind.known, ...BALLARD}
 const SEARCH_POINTS_CASES = [
@@ -400,6 +401,31 @@ function knownAt(position) {
   deepStrictEqual(endPosition({end: stopEnd({stopId: "9_9", name: "Elsewhere"}), rider: null, stopIndex}), NO_ANCHOR)
   deepStrictEqual(endPosition({end: pikeStop, rider: null, stopIndex: null}), NO_ANCHOR)
   deepStrictEqual(endPosition({end: {kind: EndKind.none}, rider: RIDER, stopIndex}), NO_ANCHOR)
+}
+
+// The search center is the JSON of `{lat, lon}` the server writes from the region the instance serves, read as that point; an attribute that is missing or holds no point on the globe is refused.
+const SEARCH_CENTER_CASES = [
+  {name: "Puget Sound's", text: '{"lat":47.6062,"lon":-122.3321}', expected: {lat: 47.6062, lon: -122.3321}},
+  {name: "Washington DC's", text: '{"lat":38.9072,"lon":-77.0369}', expected: {lat: 38.9072, lon: -77.0369}},
+]
+
+for (const {name, text, expected} of SEARCH_CENTER_CASES) {
+  deepStrictEqual(searchCenterOf(text), expected, `search center: ${name}`)
+}
+
+const REFUSED_SEARCH_CENTER_CASES = [
+  {name: "a missing attribute", text: undefined},
+  {name: "an empty attribute", text: ""},
+  {name: "null", text: "null"},
+  {name: "a number", text: "47.6062"},
+  {name: "no longitude", text: '{"lat":47.6062}'},
+  {name: "a longitude written as text", text: '{"lat":47.6062,"lon":"-122.3321"}'},
+  {name: "a latitude off the globe", text: '{"lat":91,"lon":0}'},
+  {name: "a longitude off the globe", text: '{"lat":0,"lon":181}'},
+]
+
+for (const {name, text} of REFUSED_SEARCH_CENTER_CASES) {
+  throws(() => searchCenterOf(text), AssertionError, `search center refused: ${name}`)
 }
 
 // A point end keeps its kind, and one off the globe is refused.

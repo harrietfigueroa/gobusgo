@@ -2,7 +2,8 @@ defmodule GobusgoWeb.Mcp.TransitToolsEndpointTest do
   # Sends requests through the endpoint with Phoenix.ConnTest, the way an MCP
   # client does, to the registry the application is configured with, over
   # the application's global views, which the test fills with
-  # Gobusgo.Test.TransitSeeds, hence the non-async case.
+  # Gobusgo.Test.TransitSeeds, and under each region setting, hence the
+  # non-async case.
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
@@ -54,12 +55,24 @@ defmodule GobusgoWeb.Mcp.TransitToolsEndpointTest do
     rpc("tools/call", %{"name" => name, "arguments" => arguments})
   end
 
-  test "lists the six transit tools, each with an output schema" do
-    assert %{"result" => %{"tools" => tools}} = rpc("tools/list", %{})
+  for region_name <- Gobusgo.Region.names() do
+    test "lists the six transit tools under #{region_name}, each with an output schema" do
+      Gobusgo.Test.AppEnv.put(:region, name: Atom.to_string(unquote(region_name)))
+      assert %{"result" => %{"tools" => tools}} = rpc("tools/list", %{})
 
-    transit_tools = for tool <- tools, tool["name"] in @transit_tool_names, do: tool
-    assert Enum.map(transit_tools, & &1["name"]) == @transit_tool_names
-    assert Enum.all?(transit_tools, &is_map(&1["outputSchema"]))
+      transit_tools = for tool <- tools, tool["name"] in @transit_tool_names, do: tool
+      assert Enum.map(transit_tools, & &1["name"]) == @transit_tool_names
+      assert Enum.all?(transit_tools, &is_map(&1["outputSchema"]))
+    end
+
+    test "lists the trip planning tool under #{region_name} with that region's description" do
+      Gobusgo.Test.AppEnv.put(:region, name: Atom.to_string(unquote(region_name)))
+      region = Gobusgo.Region.definition(unquote(region_name))
+      assert %{"result" => %{"tools" => tools}} = rpc("tools/list", %{})
+
+      [plan_trip] = for tool <- tools, tool["name"] == "plan_trip", do: tool
+      assert plan_trip["description"] == GobusgoWeb.Mcp.Tools.PlanTrip.description(region)
+    end
   end
 
   test "lists the two transit resources and the arrivals board" do

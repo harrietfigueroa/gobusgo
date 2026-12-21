@@ -3,8 +3,9 @@
 // searches of places, addresses, intersections, and stops, its groups in a
 // fixed order and each bounded, the stop search by name and by code, the
 // labels the results read as, the count a screen reader is told, the moves
-// of the keyboard, and the bounded cache of decoded shards. Nothing here
-// reads the document, the network, storage, or a clock.
+// of the keyboard, the bounded cache of decoded shards, and the search
+// center read from the text the page's element carries. Nothing here reads
+// the document, the network, storage, or a clock.
 //
 // Each source's results stay its own: the list puts them side by side and
 // never joins, removes, renames, or moves one result by another, the
@@ -12,7 +13,7 @@
 // beside the agencies' stops as a Collective Database under the ODbL.
 
 import {assertCondition, unreachable} from "#core/assert.js"
-import {distanceMeters} from "#core/math/geodesy.js"
+import {assertPosition, distanceMeters} from "#core/math/geodesy.js"
 import {normalizedWords} from "./place_search.js"
 import {EndKind, LOCATION_END, TripEnd, pointEnd, stopEnd} from "#core/trip_plan.js"
 
@@ -54,9 +55,6 @@ export const GROUP_COUNT_MAX = Object.freeze({
 
 /** The most recent trips the browser keeps. */
 export const RECENT_TRIP_COUNT_MAX = 8
-
-/** The center a search ranks by before it knows where the rider is: downtown Seattle. */
-export const SEARCH_CENTER_DEFAULT = Object.freeze({lat: 47.6062, lon: -122.3321})
 
 /** The most decoded shards of one kind the session keeps. */
 export const SHARD_CACHE_COUNT_MAX = 16
@@ -199,6 +197,22 @@ export function searchPoints({anchor, rider, fallback}) {
   }
 
   return {near: rider, rider}
+}
+
+/**
+ * The center a search ranks by before it knows where the rider is, the
+ * region the page serves, read from the text of an element's
+ * `data-search-center`: the JSON of `{lat, lon}` in degrees. A text that
+ * holds no such point throws.
+ */
+export function searchCenterOf(text) {
+  assertCondition(typeof text === "string", `where to: a search center attribute of ${String(text)}`)
+  assertCondition(text !== "", "where to: an empty search center attribute")
+  const center = JSON.parse(text)
+  assertCondition(typeof center === "object", `where to: a search center of ${text}`)
+  assertCondition(center !== null, "where to: a search center of null")
+  assertPosition([center.lon, center.lat], "where to: the search center")
+  return Object.freeze({lat: center.lat, lon: center.lon})
 }
 
 /**

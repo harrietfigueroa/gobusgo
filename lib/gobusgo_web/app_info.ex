@@ -20,6 +20,12 @@ defmodule GobusgoWeb.AppInfo do
   Everything here is pure, so the cadences a text states are the ones it is
   given and a test reads every text.
 
+  A text that names the region, or names a source the region may not run,
+  takes the region it is for: it names the region by its display name,
+  credits OneBusAway and Sound Transit only where the region's source
+  families hold `:one_bus_away`, and lists the shared scooters and bikes
+  among what needs a connection only where they hold `:lime_seattle`.
+
   The panel shows each setting and each fact as a message, a headline and
   a short caption, and holds the full sentences of a topic behind a
   disclosure.
@@ -32,6 +38,7 @@ defmodule GobusgoWeb.AppInfo do
 
   alias Gobusgo.Assert
   alias Gobusgo.Places.License
+  alias Gobusgo.Region
 
   @type cadences :: %{
           vehicle_interval_ms: pos_integer(),
@@ -79,10 +86,7 @@ defmodule GobusgoWeb.AppInfo do
   """
   @type component :: %{name: String.t(), license: String.t(), lock_names: [String.t()]}
 
-  @about %{
-    headline: "A live transit map of Puget Sound",
-    caption: "Where each vehicle is, the routes it runs on, and the stops it serves"
-  }
+  @about_caption "Where each vehicle is, the routes it runs on, and the stops it serves"
 
   @summaries %{
     theme: %{
@@ -113,17 +117,15 @@ defmodule GobusgoWeb.AppInfo do
     favorite_stop: %{
       headline: "Favorites stay in your browser",
       caption: "The server learns a stop only to fetch its arrivals"
-    },
-    credits: %{
-      headline: "Data from the region's transit agencies",
-      caption: "Served by OneBusAway · map data © OpenStreetMap contributors"
     }
   }
 
-  @disclaimer "Gobusgo is an independent project. It is not endorsed by, affiliated with, " <>
-                "or run by any of the transit agencies whose data it shows, Sound Transit, " <>
-                "or the OneBusAway project. Check with your agency before you rely on a " <>
-                "position or a time."
+  @credits_headline "Data from the region's transit agencies"
+
+  @disclaimer_lead "Gobusgo is an independent project. It is not endorsed by, affiliated " <>
+                     "with, or run by any of the transit agencies whose data it shows"
+
+  @disclaimer_trail "Check with your agency before you rely on a position or a time."
 
   # Section 4 has the terms given to everyone who receives the data, and
   # section 7 allows naming the agencies as providing it "as is".
@@ -410,9 +412,11 @@ defmodule GobusgoWeb.AppInfo do
     %{name: "Phoenix and Phoenix LiveView", license: "MIT", lock_names: []}
   ]
 
-  @doc "What the application is, as a headline and a caption."
-  @spec about() :: message()
-  def about, do: @about
+  @doc "What the application is for `region`, as a headline and a caption."
+  @spec about(Region.t()) :: message()
+  def about(%Region{display_name: display_name}) do
+    %{headline: "A live transit map of #{display_name}", caption: @about_caption}
+  end
 
   @doc """
   The headline and the caption the panel shows of `topic`, a setting or a
@@ -426,9 +430,23 @@ defmodule GobusgoWeb.AppInfo do
           | :donation
           | :location
           | :favorite_stop
-          | :credits
         ) :: message()
   def summary(topic), do: Map.fetch!(@summaries, topic)
+
+  @doc """
+  The headline and the caption of the credits of `region`: the caption
+  credits OneBusAway where the region runs it, and the map data everywhere.
+  """
+  @spec credits_summary(Region.t()) :: message()
+  def credits_summary(%Region{source_families: source_families}) do
+    caption =
+      case :one_bus_away in source_families do
+        true -> "Served by OneBusAway · map data © OpenStreetMap contributors"
+        false -> "Map data © OpenStreetMap contributors"
+      end
+
+    %{headline: @credits_headline, caption: caption}
+  end
 
   @doc """
   The facts of how the application uses OneBusAway data, each a headline
@@ -532,9 +550,21 @@ defmodule GobusgoWeb.AppInfo do
     }
   end
 
-  @doc "The statement that the application is independent of the agencies and the source."
-  @spec disclaimer() :: String.t()
-  def disclaimer, do: @disclaimer
+  @doc """
+  The statement that the application is independent of the agencies, and,
+  where `region` runs OneBusAway, of Sound Transit and the OneBusAway
+  project.
+  """
+  @spec disclaimer(Region.t()) :: String.t()
+  def disclaimer(%Region{source_families: source_families}) do
+    case :one_bus_away in source_families do
+      true ->
+        @disclaimer_lead <> ", Sound Transit, or the OneBusAway project. " <> @disclaimer_trail
+
+      false ->
+        @disclaimer_lead <> ". " <> @disclaimer_trail
+    end
+  end
 
   @doc """
   The paragraphs on how the application uses OneBusAway data, for a vehicle
@@ -719,14 +749,21 @@ defmodule GobusgoWeb.AppInfo do
   @doc """
   What a map page does while it is offline: `works`, the sentences of what
   still works, and `needs_connection`, one sentence per part of the page
-  that needs a connection, each the text that part says in place.
+  that needs a connection, each the text that part says in place. The
+  shared scooters and bikes are a part only where `region` runs Lime
+  Seattle, the one source of them.
   """
-  @spec offline() :: %{works: [String.t()], needs_connection: [String.t()]}
-  def offline do
+  @spec offline(Region.t()) :: %{works: [String.t()], needs_connection: [String.t()]}
+  def offline(%Region{source_families: source_families}) do
+    parts =
+      case :lime_seattle in source_families do
+        true -> @needs_connection_order
+        false -> List.delete(@needs_connection_order, :shared_vehicles)
+      end
+
     %{
       works: @offline_works,
-      needs_connection:
-        for(part <- @needs_connection_order, do: needs_connection(part).headline <> ".")
+      needs_connection: for(part <- parts, do: needs_connection(part).headline <> ".")
     }
   end
 

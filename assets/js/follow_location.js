@@ -29,6 +29,7 @@ import {
   compassSourceOf,
   coneHeading,
   coneTurnMs,
+  declinationDegreesOf,
   gpsReading,
   isRedrawn,
   listensOrientation,
@@ -118,6 +119,7 @@ export const FollowLocation = {
     this.restoreOffered = false
     this.launchTimer = null
     this.bounds = JSON.parse(this.el.dataset.bounds)
+    this.declinationDegrees = declinationDegreesOf(this.el.dataset.magneticDeclinationDegrees)
     this.isShown = isDirectionShown()
     this.compass = NO_READING
     this.drawnCone = NO_READING
@@ -539,7 +541,7 @@ export const FollowLocation = {
   // Orientation events arrive many times a second; each keeps its reading
   // and asks for a draw, which runs at most once per animation frame.
   oriented(event) {
-    this.compass = compassReading({source: this.compassSource, event, screenAngle: screenAngle(), timeMs: Date.now()})
+    this.compass = compassReading({source: this.compassSource, event, screenAngle: screenAngle(), declinationDegrees: this.declinationDegrees, timeMs: Date.now()})
     this.scheduleDraw()
   },
 

@@ -246,4 +246,40 @@ defmodule GobusgoWeb.VehicleLiveSharedVehiclesTest do
       assert has_element?(view, "#shared-vehicles-shown[checked]")
     end
   end
+
+  for {region_name, offered} <- [puget_sound: true, washington_dc: false] do
+    test "whether the #{region_name} region offers the layer" do
+      region = Gobusgo.Region.definition(unquote(region_name))
+
+      assert SharedVehicles.offered?(region) == unquote(offered)
+    end
+  end
+
+  describe "a region with no shared vehicle source" do
+    setup do
+      configured = Application.fetch_env(:gobusgo, :region)
+      Application.put_env(:gobusgo, :region, name: "washington_dc")
+
+      on_exit(fn ->
+        case configured do
+          {:ok, env} -> Application.put_env(:gobusgo, :region, env)
+          :error -> Application.delete_env(:gobusgo, :region)
+        end
+      end)
+    end
+
+    test "offers no shared vehicle toggle" do
+      {:ok, view, _html} = live(build_conn(), @path)
+
+      refute has_element?(view, "#shared-vehicles")
+    end
+
+    test "holds nothing when the page is asked to turn the layer on" do
+      {:ok, view, _html} = live(build_conn(), @path)
+
+      show(view)
+
+      assert holder_count() == 0
+    end
+  end
 end

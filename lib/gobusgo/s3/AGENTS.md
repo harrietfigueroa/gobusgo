@@ -20,7 +20,7 @@ Gobusgo stores every destination of the writer, the reader, and the deleter as o
 | --- | --- |
 | `GOBUSGO_S3_BUCKET` | The bucket. Unset or blank, the local file backends are used and the other variables are not read. |
 | `GOBUSGO_S3_REGION` | The bucket's region, which requests are signed for. Required with a bucket. |
-| `GOBUSGO_S3_PREFIX` | The key prefix: empty, or destination segments that end in `/`, such as `production/`. |
+| `GOBUSGO_S3_PREFIX` | The key prefix: empty, or destination segments that end in `/`, such as `production/`. An instance stores under the prefix followed by its region's segment, `puget_sound/` or `washington_dc/` (`lib/gobusgo/AGENTS.md`, "Storage"). |
 | `GOBUSGO_S3_ENDPOINT` | The address the bucket is reached at, an `https` address with no path. Unset, it is `https://<bucket>.s3.<region>.amazonaws.com`. |
 | `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` | Set by ECS: the path of the task's credentials at `http://169.254.170.2`. |
 | `AWS_CONTAINER_CREDENTIALS_FULL_URI`, `AWS_CONTAINER_AUTHORIZATION_TOKEN` | The whole credentials address and the `Authorization` header it asks for, read when the relative one is unset. |
@@ -70,3 +70,4 @@ Callers use `Gobusgo.Writer`, `Gobusgo.Reader`, and `Gobusgo.Deleter` and name n
 - The production network reaches the bucket's default regional address through its S3 gateway endpoint, so `GOBUSGO_S3_ENDPOINT` is unset there (observed on 2026-10-12, GOB-204).
 - The time two S3 requests add to each recorded fetch, which is not measured.
 - Retention in the bucket is its lifecycle rules, declared in the infrastructure repository with the days of `Gobusgo.RetentionPolicy`; the application schedules no cleanup with a bucket configured, and the deleter's S3 backend has no scheduled caller.
+- Each region's keys are under `<GOBUSGO_S3_PREFIX><region>/`, `puget_sound/` or `washington_dc/` (GOB-502). The bucket's lifecycle rules, a role's key scope, and the CloudFront origin that serves `/tiles/*`, `/routing/*`, `/places/*`, `/intersections/*`, and `/addresses/*` have to name the region's prefix; the paths a page fetches are the same in both regions (GOB-504).

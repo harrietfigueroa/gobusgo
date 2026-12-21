@@ -44,11 +44,14 @@ defmodule GobusgoWeb.Mcp.Resources.ArrivalsBoard do
 
   @impl GobusgoWeb.Mcp.Resource
   def read do
+    {:ok, region} = Gobusgo.Config.region()
+
     {:ok,
      ArrivalsBoardDocument.render(%{
        origin: origin(),
        script_path: Endpoint.static_path(@script_path),
-       stylesheet_path: Endpoint.static_path(@stylesheet_path)
+       stylesheet_path: Endpoint.static_path(@stylesheet_path),
+       region: region
      })}
   end
 

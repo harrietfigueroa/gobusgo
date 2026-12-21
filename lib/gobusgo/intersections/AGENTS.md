@@ -76,7 +76,7 @@ Nothing deletes `intersections/`: `Gobusgo.RetentionPolicy` has no rule for it, 
 
 ## Serving
 
-`GET /api/intersections/manifest` answers the manifest through `Gobusgo.Reader`, whatever backend stores it; its response is described by `components.schemas.IntersectionsManifest` in `priv/openapi.json`. `GobusgoWeb.Endpoint` serves `<GOBUSGO_DATA_DIR>/intersections` under `/intersections` with a `Plug.Static` for the files whose name starts with `intersections-`, answered as the gzip streams they are stored as, `application/gzip` with no content encoding, `public, max-age=31536000, immutable`. With a bucket configured the files are in S3, and production serves `/intersections/*` from the bucket through CloudFront and `/api/intersections/manifest` from the application (gobusgo-infra change #56).
+`GET /api/intersections/manifest` answers the manifest through `Gobusgo.Reader`, whatever backend stores it; its response is described by `components.schemas.IntersectionsManifest` in `priv/openapi.json`. `GobusgoWeb.Endpoint` serves `<base directory>/intersections` under `/intersections` with a `Plug.Static` for the files whose name starts with `intersections-`, answered as the gzip streams they are stored as, `application/gzip` with no content encoding, `public, max-age=31536000, immutable`. With a bucket configured the files are in S3, and production serves `/intersections/*` from the bucket through CloudFront and `/api/intersections/manifest` from the application (gobusgo-infra change #56).
 
 ## The task
 

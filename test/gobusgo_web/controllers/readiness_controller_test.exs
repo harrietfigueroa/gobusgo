@@ -197,5 +197,23 @@ defmodule GobusgoWeb.ReadinessControllerTest do
     test "is not logged" do
       assert GobusgoWeb.Endpoint.log_level(%Plug.Conn{request_path: "/ready"}) == false
     end
+
+    for {region_name, status} <- [puget_sound: 503, washington_dc: 200] do
+      test "answers #{status} under #{region_name} while no view holds a fetch" do
+        AppEnv.put(:region, name: Atom.to_string(unquote(region_name)))
+
+        conn = get(build_conn(), "/ready")
+
+        assert conn.status == unquote(status)
+      end
+    end
+
+    test "answers ready under washington_dc with the tile fields beside the status" do
+      AppEnv.put(:region, name: "washington_dc")
+
+      conn = get(build_conn(), "/ready")
+
+      assert json_response(conn, 200) == %{"status" => "ready", "tiles" => "none"}
+    end
   end
 end
