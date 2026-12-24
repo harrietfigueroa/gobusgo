@@ -1,14 +1,14 @@
-defmodule Gobusgo.OneBusAway.AgencyViewTest do
+defmodule Gobusgo.Transit.AgencyViewTest do
   # Starts a view of its own per test and feeds it the record values
-  # AgencyBatch.Records builds, the bytes the processor publishes, then reads
+  # AgencyRecords builds, the bytes a processor publishes, then reads
   # the view back the way a request does. Announcements travel over the
   # application's publish-subscribe server, on a topic of the test's own view.
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 
-  alias Gobusgo.OneBusAway.AgencyBatch.Records
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.Transit.AgencyRecords
+  alias Gobusgo.Transit.AgencyView
 
   @moduletag capture_log: true
 
@@ -31,12 +31,12 @@ defmodule Gobusgo.OneBusAway.AgencyViewTest do
   end
 
   defp records(ids, overrides \\ %{}) do
-    Records.build(
+    AgencyRecords.build(
       Map.merge(
         %{
-          destination: "raw/oba/agencies-with-coverage/dt=2026-10-02/file.json",
+          feed_id: "metro",
+          source: "/gobusgo/processor/test/agencies",
           fetched_at: ~U[2026-10-02 03:15:00Z],
-          data_sha256: String.duplicate("ab", 32),
           request_id: @request_id,
           agencies: Enum.map(ids, &agency/1)
         },
@@ -49,13 +49,22 @@ defmodule Gobusgo.OneBusAway.AgencyViewTest do
     Enum.map(agencies ++ [manifest], & &1.value)
   end
 
+  # The records of a feed whose fetch is older than the one records/1 makes.
+  defp other_feed_records(ids) do
+    records(ids, %{
+      feed_id: "harbor",
+      fetched_at: ~U[2026-10-02 03:14:00Z],
+      request_id: "0199c4a2-7e1b-7a3f-9d20-000000000009"
+    })
+  end
+
   describe "current/1" do
     test "is nil before a fetch is complete", %{view: view} do
       assert AgencyView.current(view) == nil
     end
 
     test "is nil for a view that is not running" do
-      assert AgencyView.current(Gobusgo.OneBusAway.AgencyViewTest.NotStarted) == nil
+      assert AgencyView.current(Gobusgo.Transit.AgencyViewTest.NotStarted) == nil
     end
 
     test "is the fetch whose agencies and manifest were applied", %{view: view} do
@@ -67,6 +76,52 @@ defmodule Gobusgo.OneBusAway.AgencyViewTest do
                agency_ids: ["1", "40"],
                agencies: %{"1" => %{"name" => "Agency 1"}, "40" => %{"name" => "Agency 40"}}
              } = AgencyView.current(view)
+    end
+
+    test "merges the fetches of two feeds", %{view: view} do
+      :ok = AgencyView.apply_records(view, values(records(["1", "40"])))
+      :ok = AgencyView.apply_records(view, values(other_feed_records(["9"])))
+
+      assert %{request_id: @request_id, agency_ids: ["1", "40", "9"]} = AgencyView.current(view)
+    end
+  end
+
+  describe "current_fetch/2" do
+    test "is the fetch of the feed it names alone", %{view: view} do
+      :ok =
+        AgencyView.apply_records(
+          view,
+          values(records(["1", "40"])) ++ values(other_feed_records(["9"]))
+        )
+
+      assert AgencyView.current_fetch(view, "metro").agency_ids == ["1", "40"]
+      assert AgencyView.current_fetch(view, "harbor").agency_ids == ["9"]
+    end
+
+    test "is nil for a feed that has no fetch", %{view: view} do
+      :ok = AgencyView.apply_records(view, values(records(["1"])))
+
+      assert AgencyView.current_fetch(view, "harbor") == nil
+    end
+
+    test "is nil for a view that is not running" do
+      assert AgencyView.current_fetch(Gobusgo.Transit.AgencyViewTest.NotStarted, "metro") == nil
+    end
+  end
+
+  describe "request_ids/1" do
+    test "names each feed's request in feed identifier order", %{view: view} do
+      :ok = AgencyView.apply_records(view, values(records(["1"])))
+      :ok = AgencyView.apply_records(view, values(other_feed_records(["9"])))
+
+      assert AgencyView.request_ids(view) == [
+               {"harbor", "0199c4a2-7e1b-7a3f-9d20-000000000009"},
+               {"metro", @request_id}
+             ]
+    end
+
+    test "is empty for a view that is not running" do
+      assert AgencyView.request_ids(Gobusgo.Transit.AgencyViewTest.NotStarted) == []
     end
   end
 
@@ -109,6 +164,7 @@ defmodule Gobusgo.OneBusAway.AgencyViewTest do
       assert log =~ "Agency view switched"
       assert log =~ "request_id=#{@request_id}"
       assert log =~ "agency_count=2"
+      assert log =~ "feed_id=metro"
     end
 
     test "logs skipped values once at warning with their count", %{view: view} do
@@ -128,6 +184,19 @@ defmodule Gobusgo.OneBusAway.AgencyViewTest do
       assert AgencyView.subscribe(%{view: view, pubsub: Gobusgo.PubSub}) == :ok
 
       :ok = AgencyView.apply_records(view, values(records(["1", "40"])))
+
+      assert_received {:agency_view_switched, ^view}
+      refute_received {:agency_view_switched, ^view}
+    end
+
+    test "delivers one announcement when two feeds switch in one call", %{view: view} do
+      :ok = AgencyView.subscribe(%{view: view, pubsub: Gobusgo.PubSub})
+
+      :ok =
+        AgencyView.apply_records(
+          view,
+          values(records(["1"])) ++ values(other_feed_records(["9"]))
+        )
 
       assert_received {:agency_view_switched, ^view}
       refute_received {:agency_view_switched, ^view}

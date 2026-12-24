@@ -10,16 +10,16 @@ defmodule Gobusgo.Test.TransitSeeds do
   view drops a fetch by the real clock.
   """
 
-  alias Gobusgo.OneBusAway.AgencyBatch
-  alias Gobusgo.OneBusAway.AgencyView
   alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.AgencyRecords
+  alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.FetchView
 
   @arrival_view Gobusgo.OneBusAway.ArrivalView
   @route_view Gobusgo.OneBusAway.RouteView
@@ -59,11 +59,21 @@ defmodule Gobusgo.Test.TransitSeeds do
   @doc "A fetch of agencies, each `{id, name}`, now."
   @spec agencies([{String.t(), String.t()}]) :: :ok
   def agencies(agencies) do
+    agency_fetch(%{feed_id: "feed", fetched_at: now(), agencies: agencies})
+  end
+
+  @doc "A fetch, made at `fetched_at`, of the agencies of `feed_id`, each `{id, name}`."
+  @spec agency_fetch(%{
+          feed_id: String.t(),
+          fetched_at: DateTime.t(),
+          agencies: [{String.t(), String.t()}]
+        }) :: :ok
+  def agency_fetch(%{feed_id: feed_id, fetched_at: fetched_at, agencies: agencies}) do
     %{agencies: records, manifest: manifest} =
-      AgencyBatch.Records.build(%{
-        destination: "raw/oba/agencies-with-coverage/dt=2026-10-02/file.json",
-        fetched_at: now(),
-        data_sha256: @sha,
+      AgencyRecords.build(%{
+        feed_id: feed_id,
+        source: "/gobusgo/processor/test/agencies",
+        fetched_at: fetched_at,
         request_id: request_id(),
         agencies:
           for {id, name} <- agencies do

@@ -3,7 +3,8 @@ defmodule Gobusgo.OneBusAway.Readiness do
   Whether the views hold what a start fills them with, so that the node can
   serve pages in place of one that has run for a day.
 
-  The node is ready once the agency view has a current fetch and every route
+  The node is ready once the agency view has a current fetch of OneBusAway's
+  own feed, the one `Gobusgo.OneBusAway.AgencyBatch` publishes, and every route
   item of its agencies, as `Gobusgo.OneBusAway.RouteItems` reads them, has a
   fetch attempt. An attempt whose response did not reach its view counts: the
   route source fetches that item again when its slot comes, and no sooner.
@@ -14,19 +15,20 @@ defmodule Gobusgo.OneBusAway.Readiness do
 
   ## Options
 
-    * `:agency_fetch`: a zero-arity function returning the agency view's
-      current fetch, or `nil` when it has none. Defaults to the current fetch
-      of `Gobusgo.OneBusAway.AgencyView`.
+    * `:agency_fetch`: a zero-arity function returning the current fetch of
+      the agencies, or `nil` when there is none. Defaults to the feed's
+      current fetch in `Gobusgo.Transit.AgencyView`.
     * `:route_view` and `:route_path_view`: the fetch views read. Default to
       `Gobusgo.OneBusAway.RouteView` and `Gobusgo.OneBusAway.RoutePathView`.
   """
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.RouteItems
+  alias Gobusgo.Transit.AgencyView
 
   @typedoc """
-  Why the node is still filling: the agency view has no fetch, or
+  Why the node is still filling: the agency view has no fetch of the feed, or
   `{:route_items_unattempted, count}`, the count of route items that have no
   fetch attempt, which is one or more.
   """
@@ -66,5 +68,5 @@ defmodule Gobusgo.OneBusAway.Readiness do
     end
   end
 
-  defp current_agency_fetch, do: AgencyView.current(AgencyView)
+  defp current_agency_fetch, do: AgencyView.current_fetch(AgencyView, AgencyBatch.feed_id())
 end

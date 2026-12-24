@@ -116,8 +116,6 @@ config :gobusgo, Gobusgo.Publisher.InProcess,
          },
          []
        ]},
-    "oba.agencies-with-coverage.state" =>
-      {Gobusgo.OneBusAway.AgencyView, :apply_records, [Gobusgo.OneBusAway.AgencyView]},
     "oba.vehicles-for-agency.state" =>
       {Gobusgo.OneBusAway.VehicleView, :apply_records, [Gobusgo.OneBusAway.VehicleView]},
     "oba.routes.state" =>
@@ -132,7 +130,9 @@ config :gobusgo, Gobusgo.Publisher.InProcess,
        [Gobusgo.OneBusAway.RouteScheduleView]},
     "oba.situations.state" =>
       {Gobusgo.Transit.FetchView, :apply_records_to_each,
-       [[Gobusgo.OneBusAway.VehicleSituationView, Gobusgo.OneBusAway.ArrivalSituationView]]}
+       [[Gobusgo.OneBusAway.VehicleSituationView, Gobusgo.OneBusAway.ArrivalSituationView]]},
+    "transit.agencies.state" =>
+      {Gobusgo.Transit.AgencyView, :apply_records, [Gobusgo.Transit.AgencyView]}
   }
 
 config :gobusgo, Gobusgo.Reader, backend: Gobusgo.Reader.LocalFile

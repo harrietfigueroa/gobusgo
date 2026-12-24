@@ -14,8 +14,8 @@ defmodule GobusgoWeb.VehicleLiveFilterTest do
   import Phoenix.LiveViewTest
 
   alias Gobusgo.Filter
-  alias Gobusgo.OneBusAway.AgencyBatch
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.Transit.AgencyRecords
+  alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch
@@ -112,10 +112,10 @@ defmodule GobusgoWeb.VehicleLiveFilterTest do
   # fetches of a test.
   defp apply_agencies(agencies, sequence \\ 0) do
     %{agencies: records, manifest: manifest} =
-      AgencyBatch.Records.build(%{
-        destination: "raw/oba/agencies-with-coverage/dt=2026-10-02/file.json",
+      AgencyRecords.build(%{
+        feed_id: "feed",
+        source: "/gobusgo/processor/test/agencies",
         fetched_at: DateTime.add(@fetched_at, sequence, :second),
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(sequence),
         agencies:
           for {id, name} <- agencies do

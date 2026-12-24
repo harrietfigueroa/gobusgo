@@ -20,8 +20,8 @@ defmodule Gobusgo.Test.CorePages.Network do
   compares the two cores at one instant, which that hour moves for both.
   """
 
-  alias Gobusgo.OneBusAway.AgencyBatch
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.Transit.AgencyRecords
+  alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
@@ -99,7 +99,7 @@ defmodule Gobusgo.Test.CorePages.Network do
   def seed(base_dir, %DateTime{} = now) when is_binary(base_dir) do
     today = now |> DateTime.add(-@service_day_offset_s, :second) |> DateTime.to_date()
     service_dates = Enum.map(0..2, &Date.add(today, &1))
-    :ok = seed_agency(today)
+    :ok = seed_agency()
     :ok = seed_routes(today)
     :ok = seed_stops(today)
     :ok = seed_schedules(service_dates)
@@ -157,12 +157,12 @@ defmodule Gobusgo.Test.CorePages.Network do
   defp directory(:intersections), do: "intersections"
   defp directory(:shared_vehicle_tiles), do: "shared-vehicles"
 
-  defp seed_agency(service_date) do
+  defp seed_agency do
     %{agencies: records, manifest: manifest} =
-      AgencyBatch.Records.build(%{
-        destination: "raw/oba/agencies-with-coverage/dt=#{service_date}/file.json",
+      AgencyRecords.build(%{
+        feed_id: "feed",
+        source: "/gobusgo/processor/test/agencies",
         fetched_at: DateTime.utc_now(),
-        data_sha256: @sha,
         request_id: Gobusgo.RequestId.generate(),
         agencies: [
           %{

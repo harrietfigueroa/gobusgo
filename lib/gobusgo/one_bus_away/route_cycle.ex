@@ -14,7 +14,7 @@ defmodule Gobusgo.OneBusAway.RouteCycle do
   recorded through `Gobusgo.OneBusAway.RouteRecorder`, or the stops and paths
   of one route, recorded through `Gobusgo.OneBusAway.RoutePathRecorder`.
 
-  The agencies are those of the agency view's current fetch, and
+  The agencies are those of OneBusAway's own feed in the agency view, and
   `Gobusgo.OneBusAway.RouteItems` reads their items with the attempt time
   each has in its view. `Gobusgo.OneBusAway.RouteSchedule` says which are
   due: an item with no attempt, and an item whose slot has come since its
@@ -55,8 +55,9 @@ defmodule Gobusgo.OneBusAway.RouteCycle do
     * `:task_supervisor` (required): the `Task.Supervisor` the items run
       under.
     * `:agency_ids`: a zero-arity function returning the agencies. Defaults
-      to the agencies of the current fetch of
-      `Gobusgo.OneBusAway.AgencyView`.
+      to the agencies of the current fetch of the feed
+      `Gobusgo.OneBusAway.AgencyBatch` publishes, in
+      `Gobusgo.Transit.AgencyView`.
     * `:route_view` and `:route_path_view`: the fetch views read. Default to
       `Gobusgo.OneBusAway.RouteView` and `Gobusgo.OneBusAway.RoutePathView`.
     * `:clock`: returns the current UTC time. Defaults to
@@ -74,13 +75,14 @@ defmodule Gobusgo.OneBusAway.RouteCycle do
   require Logger
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.Client
-  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RoutePathRecorder
   alias Gobusgo.OneBusAway.RouteItems
   alias Gobusgo.OneBusAway.RouteRecorder
   alias Gobusgo.OneBusAway.RouteSchedule
+  alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.FetchView
 
   @type counts :: %{
           due_count: non_neg_integer(),
@@ -133,7 +135,7 @@ defmodule Gobusgo.OneBusAway.RouteCycle do
   end
 
   defp current_agency_ids do
-    case AgencyView.current(AgencyView) do
+    case AgencyView.current_fetch(AgencyView, AgencyBatch.feed_id()) do
       nil -> []
       %{agency_ids: agency_ids} -> agency_ids
     end

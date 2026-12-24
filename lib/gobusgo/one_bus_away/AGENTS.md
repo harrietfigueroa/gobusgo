@@ -372,19 +372,19 @@ The vehicle source's cadence follows the count of vehicle viewers, the holders o
 - A node that fills beside the one that serves has no viewer, so its vehicle source runs every 60 seconds until a vehicle page connects to it. That is the whole of what a deploy asks of the vehicle source, and no setting turns the source off for a fill (decided in GOB-186).
 - `Sources.assert_tombstone_grace/1` asserts, when the spec is built, that `VehicleView.State.tombstone_grace_ms/0` spans at least four of the longest interval: at 60 seconds a vehicle is fetched four times inside the five minutes after which its absence earns a tombstone. A longer idle interval has to keep that relation or move the grace period with it.
 
-`Gobusgo.OneBusAway.VehicleCycle.run/2` is one run of the vehicle source. It takes the agencies of the agency view's current fetch, at most 64, and calls `Gobusgo.OneBusAway.VehicleRecorder.record/2` for each in identifier order, one after another, each in a task under the ingestion task supervisor.
+`Gobusgo.OneBusAway.VehicleCycle.run/2` is one run of the vehicle source. It takes the agencies of OneBusAway's own feed in the agency view ("Agency processor"), at most 64, and calls `Gobusgo.OneBusAway.VehicleRecorder.record/2` for each in identifier order, one after another, each in a task under the ingestion task supervisor.
 
 - An agency gets at most 4 seconds, and its fetch is not retried: the next cycle is its retry. An agency whose fetch fails, raises, or runs past its deadline is one failed agency, and the cycle goes on to the next.
 - The cycle starts no agency once its budget of 9 seconds is spent; the agencies left are skipped and the next cycle fetches them. The budget ends before the run's deadline, so the scheduler does not kill a cycle that keeps to it.
 - `VehicleRecorder.record/2` fetches with `Vehicles.fetch_response/2`, stores with `RawVehicleResponse.build/1`, and publishes one "response stored" event with the `source` `/gobusgo/recorder/oba/vehicles-for-agency`. It returns `{:ok, recorded}` with `event_published`, `{:error, {:fetch, reason}}`, or `{:error, {:write, reason}}`, raises on a response that breaks the schema, and logs nothing.
-- The cycle returns `{:ok, counts}` with `agency_count`, `recorded_count`, `failed_count`, `skipped_count`, and `unannounced_count`, or `{:error, :nothing_recorded}` when there are agencies and none is recorded, which makes the scheduler back off. Before the agency view has a fetch there is no agency, which is `{:ok, counts}` with zeros.
+- The cycle returns `{:ok, counts}` with `agency_count`, `recorded_count`, `failed_count`, `skipped_count`, and `unannounced_count`, or `{:error, :nothing_recorded}` when there are agencies and none is recorded, which makes the scheduler back off. Before the agency view has a fetch of the feed there is no agency, which is `{:ok, counts}` with zeros.
 - It logs one line per run with those counts and `failures`, the failed agencies counted by cause: `info` `OneBusAway vehicle cycle finished`, `warning` `OneBusAway vehicle cycle finished degraded` when an agency failed, was skipped, or was stored without its event, and `error` `OneBusAway vehicle cycle failed` when none is recorded.
 
 Measured against the live server on 2026-10-08, from a container on a developer machine: a record of each of the twelve agencies, one after another, took 3.9 seconds, and the largest agency, with 1,537 vehicles, between 0.35 and 1.6 seconds, of which processing its response took 69 to 188 ms. Under the budget of 4 seconds and the 2 seconds an agency had until then, cycles of that run ended with two agencies past their deadline and the rest skipped, and with requests the gate gave no permit while a route cycle ran beside them, which is why the budget is 9 seconds, an agency gets 4, and the interval with a viewer is 10 seconds (decided in GOB-183). A cycle that does not fit logs the `warning` with its `skipped_count`.
 
 `Gobusgo.OneBusAway.RouteCycle.run/2` is one run of the route source. The cadence, each item once every 24 hours at one request a second, is decided in GOB-92, and the way it runs in GOB-94.
 
-- An item is the routes of one agency or the stops and paths of one route. The agencies are those of the agency view's current fetch, at most 64, and the routes are those the route view holds for them, at most 5,000.
+- An item is the routes of one agency or the stops and paths of one route. The agencies are those of OneBusAway's own feed in the agency view, at most 64, and the routes are those the route view holds for them, at most 5,000.
 - `Gobusgo.OneBusAway.RouteItems.read/1` reads the items of a set of agencies from the two views, the agencies and then the routes their current fetches list, each in identifier order with its attempt time, `nil` for an item with no attempt. It holds the bounds of 64 agencies and 5,000 routes, reads the views' tables, and calls no process. The cycle keeps the items that are due.
 - `Gobusgo.OneBusAway.RouteSchedule` is pure and says what is due. An identifier's slot is a minute of the UTC day, `:erlang.phash2(id, 1440)`, which is the same on every machine and release. An item is due when its view holds no attempt time for it, or when that time is before the latest time its slot came. The attempt time is what `FetchView.attempt_times/1` returns: the fetch time of the item's current fetch, or the time of a later recorded fetch that has not reached the view.
 - The run every minute is what the scheduler's rules ask for: a scheduler starts a run when it starts and then once per interval, and backs off after a failed run for 1, 3, 7, then 15 intervals past the time the next run was due. A restart with fresh views fetches nothing, and the run after a failed one starts within sixteen minutes of it.
@@ -394,7 +394,7 @@ Measured against the live server on 2026-10-08, from a container on a developer 
 - The cycle returns `{:ok, counts}` with `due_count`, `recorded_count`, `failed_count`, `skipped_count`, `deferred_count`, and `unannounced_count`, or `{:error, :nothing_recorded}` when an item failed and none is recorded, which makes the scheduler back off.
 - It logs one line per run with those counts and `failures`: `debug` `OneBusAway route cycle found nothing due`, `info` `OneBusAway route cycle finished`, `warning` `OneBusAway route cycle finished degraded`, and `error` `OneBusAway route cycle failed`.
 
-`Gobusgo.OneBusAway.Readiness.read/1` says whether the views hold what a start fills them with. It returns `:ready` once the agency view has a current fetch and every item `RouteItems.read/1` returns for its agencies has an attempt time, and `{:filling, gap}` before that, where the gap is `:agency_fetch_absent` or `{:route_items_unattempted, count}`.
+`Gobusgo.OneBusAway.Readiness.read/1` says whether the views hold what a start fills them with. It returns `:ready` once the agency view has a current fetch of OneBusAway's own feed and every item `RouteItems.read/1` returns for its agencies has an attempt time, and `{:filling, gap}` before that, where the gap is `:agency_fetch_absent` or `{:route_items_unattempted, count}`.
 
 - An attempt counts whether or not its response reached the view, so an item whose response does not process leaves the node ready after its one attempt, as it leaves the cycle waiting for the item's slot.
 - An item that is due because its slot has come has an attempt, so the daily refresh leaves the node ready. With about 400 items, one comes due every three and a half minutes, which is why readiness does not read what is due.
@@ -411,24 +411,20 @@ Every record goes through `Gobusgo.Publisher.publish/2`, which names no backend,
 | --- | --- | --- | --- | --- |
 | Response stored | `oba.agencies-with-coverage.response-stored` | `oba/agencies-with-coverage` | `gobusgo.response.stored.v1` | `RawAgencyResponse.StoredEvent.record/1` |
 | Response stored | `oba.vehicles-for-agency.response-stored` | `oba/vehicles-for-agency/<agency id>` | `gobusgo.response.stored.v1` | `RawVehicleResponse.StoredEvent.record/1` |
-| Agency | `oba.agencies-with-coverage.state` | `agency/<agency id>` | `gobusgo.agency.processed.v1` | `AgencyBatch.Records.build/1` |
-| Manifest | `oba.agencies-with-coverage.state` | `manifest` | `gobusgo.agency.fetch.completed.v1` | `AgencyBatch.Records.build/1` |
 
 Event attributes and `data`:
 
 | Record | `id` | `source` | `time` | `subject` | `data` |
 | --- | --- | --- | --- | --- | --- |
 | Response stored | A UUID version 7 | The producer's | The producer's | The stored destination | `dataset`, `destination`, `fetchedAt`, `dataSha256`, `requestId`, and for vehicles `agencyId` |
-| Agency | `<requestId>/agency/<agency id>` | `/gobusgo/processor/oba/agencies-with-coverage` | The fetch time | The agency identifier | `agency` (`id`, `name`, `url`, `timezone`, `coverage` with `lat`, `lon`, `latSpan`, `lonSpan`), `fetchedAt`, `requestId` |
-| Manifest | `<requestId>/manifest` | `/gobusgo/processor/oba/agencies-with-coverage` | The fetch time | The stored destination | `agencyIds` (sorted), `dataSha256`, `destination`, `fetchedAt`, `requestId` |
 
 `Gobusgo.OneBusAway.StoredEvent` holds the "response stored" event the datasets share, and each dataset's module supplies its topic, dataset name, key, and own `data` fields. The agency events share one key, so they keep their order; a vehicle event's key names its agency, so one agency's events keep their order and the agencies spread over the partitions.
 
-The agency and manifest records are a pure function of the stored response, so a repeated run publishes the same bytes. The `agency/` prefix keeps an agency identifier from ever equaling the manifest key. The manifest completes a fetch and is the source of membership: an agency absent from `agencyIds` is gone.
+The agency processor publishes the agency records of `lib/gobusgo/transit/AGENTS.md` ("Agency records"), whose form names no source.
 
 ## Agency processor
 
-`Gobusgo.OneBusAway.AgencyBatch.process/2` takes the destination of one stored response, the destination a "response stored" event names. It reads through `Gobusgo.Reader`, validates with `RawAgencyResponse.parse/1`, and publishes through `Gobusgo.Publisher`: the agency records in one call, then the manifest record once that call returns `:ok`. It runs in the calling process, lists nothing, keeps nothing between calls, and names no backend. Every valid response is published, changed or not.
+`Gobusgo.OneBusAway.AgencyBatch.process/2` takes the destination of one stored response, the destination a "response stored" event names. It reads through `Gobusgo.Reader`, validates with `RawAgencyResponse.parse/1`, and publishes the records `Gobusgo.Transit.AgencyRecords.build/1` returns through `Gobusgo.Publisher`: the agency records in one call, then the manifest record once that call returns `:ok`. The agencies OneBusAway covers are one feed, `oba`, which `AgencyBatch.feed_id/0` returns, and the records' `source` is `/gobusgo/processor/oba/agencies-with-coverage`. The cycles and the readiness check read the agency view by that feed, so OneBusAway is asked about no agency that only another feed names. It runs in the calling process, lists nothing, keeps nothing between calls, and names no backend. Every valid response is published, changed or not.
 
 A success is `{:ok, %{destination: ..., request_id: ..., fetched_at: ..., agency_count: ...}}`. A failure is `{:error, %{class: ..., error_code: ..., stage: ..., reason: ...}}`, and no manifest is published for it:
 
@@ -450,20 +446,7 @@ The processor logs `info` `Agency batch published` with `destination`, `request_
 - The processor runs once per event. A stored response that fails to process is left failed and logged once at `error` `Response consumer failed` with `dataset`, `destination`, `stage`, `error_code`, and `class`. Nothing retries it: the next fetch of the same data replaces it (decided in GOB-183).
 - A processor that raises fails the call it runs in, the recorder's and so the cycle's run, and the scheduler backs off.
 
-## Agency view
-
-`Gobusgo.OneBusAway.AgencyView` holds the agencies of the latest complete fetch in memory, and the REST API and the agency test page read it. A view is a process registered under a name and a table of the same name, started with the publish-subscribe server it announces on; the application starts one named `Gobusgo.OneBusAway.AgencyView` on `Gobusgo.PubSub`. `Gobusgo.OneBusAway.AgencyView.State` holds the rules and is pure.
-
-- `apply_records/2` takes record values, the bytes `AgencyBatch.Records.build/1` produces, and applies them in order. `AgencyBatch.Records.decode/1` validates each one; a value it rejects is skipped and counted.
-- A fetch is complete when its manifest and every agency the manifest names have been applied, in either order. The view switches to a complete fetch in one step, so a reader sees a whole fetch or the one before it.
-- A record is ignored when its fetch is the current one or is older than the current one. A fetch with the same fetch time and another request identifier replaces the current one.
-- At most 8 incomplete fetches are held, the oldest forgotten first, each with at most 1,000 agencies. A switch forgets every held fetch older than the new current one.
-- `Gobusgo.Publisher.InProcess` calls `apply_records/2` with the values published to `oba.agencies-with-coverage.state`.
-- When the current fetch changes, the view announces it once, after the table holds the new fetch, as `{:agency_view_switched, view}` to every process that called `subscribe/1`. A fetch that is held or ignored announces nothing.
-- `current/1` reads the table without calling the process and returns `nil` before a fetch is complete and while the view is not running.
-- The view starts empty and holds nothing across a restart.
-
-Per `apply_records/2` call the view logs `info` `Agency view switched` with `request_id`, `fetched_at`, and `agency_count`; `warning` `Agency view skipped invalid records` with `invalid_count`; and `warning` `Agency view switch not announced` with `reason` when the announcement could not be sent.
+## Observed schedule deviation and next stop
 
 Schedule deviation and next stop, observed on 2026-10-06 in the newest stored response of each of the 12 agencies (2,448 vehicles, 1,189 with a trip status; three agencies had no vehicle), with the types checked in 1,440 stored responses of 2026-10-04 to 2026-10-06 (119,746 trip statuses). The documentation gives `scheduleDeviation` as "the deviation from the schedule in seconds, where positive number indicates the trip is running late and negative indicates the trips is running early", listed "if real-time arrival info is available", and `nextStop` and `nextStopTimeOffset` as the counterparts of `closestStop` and `closestStopTimeOffset` that always name the next stop, the offset being seconds from the vehicle's position to the stop among the trip's stop times, positive for a stop that is coming up (trip status element, checked 2026-10-06).
 
@@ -667,7 +650,7 @@ Measured on 2026-11-08 with the 272 live schedules of 2026-11-07, a Saturday, ap
 
 ## Route schedule cycle
 
-`Gobusgo.OneBusAway.RouteScheduleCycle.run/2` records the route schedules that are due through `RouteScheduleRecorder`, at most `:request_count_max` of them, one request every `:request_interval_ms`, each in a task of its own with a deadline of 15 seconds, the largest response of 2026-11-07 being 3.5 MB. The routes are those `RouteItems.route_ids/1` reads from the route view for the agencies of the agency view, so the cycle finds nothing due until the route view holds a route. `Gobusgo.OneBusAway.ScheduleDates`, which is pure, says which dates of a route are due: the day before the UTC date and the UTC date at once, the day after once the route's slot of the UTC day has come, and none the schedule view knows. A response recorded and announced, and a date without service, are noted as attempts; a response whose event was not published, and a failed fetch, stay due.
+`Gobusgo.OneBusAway.RouteScheduleCycle.run/2` records the route schedules that are due through `RouteScheduleRecorder`, at most `:request_count_max` of them, one request every `:request_interval_ms`, each in a task of its own with a deadline of 15 seconds, the largest response of 2026-11-07 being 3.5 MB. The routes are those `RouteItems.route_ids/1` reads from the route view for the agencies of OneBusAway's own feed in the agency view, so the cycle finds nothing due until the route view holds a route. `Gobusgo.OneBusAway.ScheduleDates`, which is pure, says which dates of a route are due: the day before the UTC date and the UTC date at once, the day after once the route's slot of the UTC day has come, and none the schedule view knows. A response recorded and announced, and a date without service, are noted as attempts; a response whose event was not published, and a failed fetch, stay due.
 
 - The cycle returns `{:ok, counts}` with `due_count`, `recorded_count`, `no_service_count`, `failed_count`, `skipped_count`, `deferred_count`, `unannounced_count`, `route_count`, and `next_date_ready_count`, the routes whose next date is held or without service once the cycle ends, or `{:error, :nothing_recorded}` when an item failed and none is recorded or without service, which makes the scheduler back off; the request gate pauses every caller after a 429.
 - Each run logs one line: `debug` `OneBusAway route schedule cycle found nothing due`, `info` `OneBusAway route schedule cycle finished`, `warning` `OneBusAway route schedule cycle finished degraded`, or `error` `OneBusAway route schedule cycle failed`, with the counts and the failures by cause.

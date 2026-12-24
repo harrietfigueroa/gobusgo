@@ -28,7 +28,7 @@ defmodule GobusgoWeb.VehicleLive do
   The Filter tab offers the filter as one text bar, from
   `GobusgoWeb.FilterBar`: a token per agency and per route the filter
   names, and under it the suggestions that the text typed into the bar
-  narrows to, the agencies of `Gobusgo.OneBusAway.AgencyView` and the
+  narrows to, the agencies of `Gobusgo.Transit.AgencyView` and the
   routes of the route view, each labeled with its kind, a bounded count of
   them with the count of the rest. The page keeps the text and the
   suggestions it shows, and neither goes into the address or the stored
@@ -171,11 +171,11 @@ defmodule GobusgoWeb.VehicleLive do
   alias Gobusgo.Basemap
   alias Gobusgo.Demand
   alias Gobusgo.Gbfs.VehicleTiles
-  alias Gobusgo.OneBusAway.AgencyView
   alias Gobusgo.OneBusAway.DemandKey
-  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.Usage
   alias GobusgoWeb.AppInfoPanel
   alias GobusgoWeb.BasemapSources

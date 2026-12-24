@@ -20,11 +20,11 @@ defmodule GobusgoWeb.TransitQuery do
   """
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleView
   alias Gobusgo.Routing.Snapshots
+  alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.FetchView
   alias GobusgoWeb.FilterBar
   alias GobusgoWeb.RouteLines
   alias GobusgoWeb.ServiceAlerts
@@ -173,16 +173,10 @@ defmodule GobusgoWeb.TransitQuery do
   @doc "The identity of the fetches `find/1` draws on."
   @spec find_version() :: term()
   def find_version do
-    agency_request_id =
-      case AgencyView.current(AgencyView) do
-        nil -> nil
-        %{request_id: request_id} -> request_id
-      end
-
     route_request_ids =
       for %{id: id, request_id: request_id} <- route_fetches(), do: {id, request_id}
 
-    {agency_request_id, route_request_ids, StopView.request_ids(StopView)}
+    {AgencyView.request_ids(AgencyView), route_request_ids, StopView.request_ids(StopView)}
   end
 
   @doc """

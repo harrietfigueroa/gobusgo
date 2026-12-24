@@ -1,7 +1,7 @@
 defmodule GobusgoWeb.AgencyLive do
   @moduledoc """
   The page at `/agencies`: a test page that lists the agencies of the current
-  fetch of `Gobusgo.OneBusAway.AgencyView` and names the fetch they come
+  fetch of `Gobusgo.Transit.AgencyView` and names the fetch they come
   from.
 
   The page draws on one read of the view, so its agencies all come from one
@@ -16,7 +16,7 @@ defmodule GobusgoWeb.AgencyLive do
 
   use Phoenix.LiveView
 
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.Transit.AgencyView
   alias GobusgoWeb.ConnectionSignal
   alias GobusgoWeb.DonationButton
 

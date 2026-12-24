@@ -16,7 +16,6 @@
 
 alias Gobusgo.OneBusAway.{
   AgencyBatch,
-  AgencyView,
   RouteBatch,
   RoutePathBatch,
   RouteRebuild,
@@ -25,7 +24,7 @@ alias Gobusgo.OneBusAway.{
   StopView
 }
 
-alias Gobusgo.Transit.FetchView
+alias Gobusgo.Transit.{AgencyView, FetchView}
 
 [data_text, output_text, time_text] = System.argv()
 data_dir = Path.expand(data_text)
@@ -66,7 +65,7 @@ Logger.configure(level: :info)
 {:ok, _snapshots} = Gobusgo.Routing.Snapshots.start_link(name: BenchmarkSnapshots)
 
 subscribers = %{
-  "oba.agencies-with-coverage.state" => {AgencyView, :apply_records, [BenchmarkAgencyView]},
+  "transit.agencies.state" => {AgencyView, :apply_records, [BenchmarkAgencyView]},
   "oba.routes.state" =>
     {FetchView, :apply_records_to_each, [[BenchmarkRouteView, BenchmarkRoutePathView]]},
   "oba.stops.state" => {StopView, :apply_records, [BenchmarkStopView]},

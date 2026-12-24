@@ -12,8 +12,8 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Gobusgo.OneBusAway.AgencyBatch
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.Transit.AgencyRecords
+  alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.VehicleBatch
@@ -68,10 +68,10 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
 
   defp apply_agencies(agencies) do
     %{agencies: records, manifest: manifest} =
-      AgencyBatch.Records.build(%{
-        destination: "raw/oba/agencies-with-coverage/dt=2026-10-02/file.json",
+      AgencyRecords.build(%{
+        feed_id: "feed",
+        source: "/gobusgo/processor/test/agencies",
         fetched_at: @fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(1),
         agencies:
           for {id, name} <- agencies do

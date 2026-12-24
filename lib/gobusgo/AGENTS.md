@@ -24,7 +24,7 @@
 - `schema.ex` checks decoded data against a schema and returns the first mismatch as a value; `assert.ex` raises on it.
 - `request_id.ex` builds the UUID version 7 request identifiers.
 - `polyline.ex` encodes and decodes the encoded polyline format and is pure.
-- `transit/` holds what the datasets share whatever their source, today the fetch view that keeps each dataset's latest fetches in memory; read `transit/AGENTS.md`.
+- `transit/` holds what the datasets share whatever their source, the fetch view that keeps each dataset's latest fetches in memory, and the agency records and their view; read `transit/AGENTS.md`.
 - `command.ex` runs an external command to its end or to a deadline, kills the command's process at the deadline, and returns the last 4,096 bytes of its output.
 - `math/geodesy.ex`, `Gobusgo.Math.Geodesy`, holds the server's geodesy: the Earth's mean radius, which a test reads from `assets/js/core/math/geodesy.js`, the meters of a degree, π times the radius over 180, which every server caller uses (GOB-324), great-circle distance, and degrees and radians (GOB-322).
 - `lib/gobusgo/pace.ex` is the pace table's process, and `lib/gobusgo/pace/` holds its pure rules (`lib/gobusgo/pace/learning.ex`, `lib/gobusgo/pace/observation.ex`, `lib/gobusgo/pace/table.ex`, `lib/gobusgo/pace/aggregate.ex`), its read of a trip's path from the views (`lib/gobusgo/pace/path_source.ex`), and the seeding of a day from stored fetches (`lib/gobusgo/pace/seed.ex`); see "Pace table" below.

@@ -6,7 +6,7 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   # contents the double receives and from the manifest.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch

@@ -4,7 +4,6 @@ defmodule Gobusgo.ApplicationTest do
   # every topic a dataset publishes to reaches a subscriber in the application.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.RawAgencyResponse
   alias Gobusgo.OneBusAway.RawArrivalResponse
@@ -15,6 +14,7 @@ defmodule Gobusgo.ApplicationTest do
   alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.RouteScheduleBatch
   alias Gobusgo.OneBusAway.VehicleBatch
+  alias Gobusgo.Transit.AgencyRecords
 
   defp subscribers do
     :gobusgo
@@ -29,7 +29,7 @@ defmodule Gobusgo.ApplicationTest do
         RouteDatasets,
         RawArrivalResponse.StoredEvent,
         RawRouteScheduleResponse.StoredEvent,
-        AgencyBatch.Records,
+        AgencyRecords,
         VehicleBatch.Records,
         RouteBatch.Records,
         RoutePathBatch.Records,
@@ -40,6 +40,11 @@ defmodule Gobusgo.ApplicationTest do
     test "the topic of #{inspect(module)} has a subscriber" do
       assert Map.has_key?(subscribers(), unquote(module).topic())
     end
+  end
+
+  test "the agency state topic hands its records to the agency view" do
+    assert subscribers()["transit.agencies.state"] ==
+             {Gobusgo.Transit.AgencyView, :apply_records, [Gobusgo.Transit.AgencyView]}
   end
 
   test "the route state topic hands its records to both route views" do
@@ -74,7 +79,7 @@ defmodule Gobusgo.ApplicationTest do
     # which_children/1 lists the children last started first.
     assert Enum.reverse(for {id, pid, _type, _modules} <- children, is_pid(pid), do: id) == [
              Phoenix.PubSub.Supervisor,
-             Gobusgo.OneBusAway.AgencyView,
+             Gobusgo.Transit.AgencyView,
              Gobusgo.OneBusAway.VehicleView,
              Gobusgo.OneBusAway.RouteView,
              Gobusgo.OneBusAway.RoutePathView,

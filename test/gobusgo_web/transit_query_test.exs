@@ -124,6 +124,21 @@ defmodule GobusgoWeb.TransitQueryTest do
   end
 
   describe "find_version/0" do
+    test "changes when a feed's fetch older than another feed's switches" do
+      now = DateTime.utc_now()
+      :ok = TransitSeeds.agency_fetch(%{feed_id: "a", fetched_at: now, agencies: [{"1", "One"}]})
+      before = TransitQuery.find_version()
+
+      :ok =
+        TransitSeeds.agency_fetch(%{
+          feed_id: "b",
+          fetched_at: DateTime.add(now, -1, :minute),
+          agencies: [{"2", "Two"}]
+        })
+
+      assert TransitQuery.find_version() != before
+    end
+
     test "changes when a newer fetch of the agencies arrives" do
       seed_names()
       before = TransitQuery.find_version()

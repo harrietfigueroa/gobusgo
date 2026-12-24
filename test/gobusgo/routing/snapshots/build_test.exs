@@ -7,8 +7,8 @@ defmodule Gobusgo.Routing.Snapshots.BuildTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Compression
-  alias Gobusgo.OneBusAway.AgencyBatch.Records, as: AgencyRecords
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.Transit.AgencyRecords
+  alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RouteScheduleBatch.Records
@@ -96,9 +96,9 @@ defmodule Gobusgo.Routing.Snapshots.BuildTest do
   defp hold_agency(context) do
     %{agencies: agencies, manifest: manifest} =
       AgencyRecords.build(%{
-        destination: "raw/oba/agencies-with-coverage/dt=2026-11-07/file.json",
+        feed_id: "feed",
+        source: "/gobusgo/processor/test/agencies",
         fetched_at: ~U[2026-11-07 03:15:00Z],
-        data_sha256: String.duplicate("ab", 32),
         request_id: "0199c4a2-7e1b-7a3f-9d20-000000000001",
         agencies: [
           %{

@@ -6,7 +6,7 @@ defmodule Gobusgo.Routing.Snapshots.BuildWalkTest do
   # and that the straight line reads no walk graph at all.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RouteScheduleBatch.Records
