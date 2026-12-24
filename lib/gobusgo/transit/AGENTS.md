@@ -1,6 +1,6 @@
 # Transit
 
-`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, and the agency records with the view that holds them. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source.
+`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, and the agency, route, and route path records with the views that hold them. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source.
 
 ## Files
 
@@ -9,6 +9,8 @@
 - `agency_view/state.ex`, `Gobusgo.Transit.AgencyView.State`, holds the rules that decide which fetch of each feed is current and how the feeds are merged, and is pure.
 - `fetch_view.ex`, `Gobusgo.Transit.FetchView`, owns a view's process and its two tables, the fetches and the attempts, and announces the switches.
 - `fetch_view/state.ex`, `Gobusgo.Transit.FetchView.State`, holds the rules that decide which fetch is current and which attempts are kept, and is pure.
+- `route_path_records.ex`, `Gobusgo.Transit.RoutePathRecords`, owns the route path records' topic, keys, and type, builds and decodes them, and lists a route path's lines in one order; it is pure.
+- `route_records.ex`, `Gobusgo.Transit.RouteRecords`, owns the route records' topic, keys, and type, and builds and decodes them; it is pure.
 
 ## Fetch view
 
@@ -53,3 +55,41 @@ A feed is one source's set of agencies, published whole by each fetch. `Gobusgo.
 - **Start.** The view starts empty and holds nothing across a restart.
 
 Per `apply_records/2` call the view logs `info` `Agency view switched` once per feed that switched, with `feed_id`, `request_id`, `fetched_at`, and `agency_count`; `warning` `Agency view skipped invalid records` with `invalid_count`; and `warning` `Agency view switch not announced` with `reason` when the announcement could not be sent.
+
+## Route records
+
+`Gobusgo.Transit.RouteRecords.build/1` takes one fetch of one agency's routes, with the CloudEvent `source` the processor gives, and returns one record that holds them all.
+
+| | Routes |
+| --- | --- |
+| Topic | `transit.routes.state` |
+| Key | `routes/<agency id>` |
+| `type` | `gobusgo.agency.routes.processed.v2` |
+| `subject` | The agency identifier |
+| `data` | `agencyId`, `routes` (each `id`, `agencyId`, `shortName`, `longName`, `color`), `fetchedAt`, `requestId` |
+
+- The event's `id` is `<requestId>/<key>` and its `time` the fetch time, so the record is a pure function of the fetch and a repeated run publishes the same bytes.
+- The routes are in identifier order. A route identifier is opaque: the agency that lists a route is read from the route view, never from the identifier.
+- `shortName`, `longName`, and `color` are `null` where the source has none.
+- A fetch is whole in its one record, so there is no manifest. An agency's newest record replaces its earlier one in the view, so a route the agency drops leaves with it.
+
+The application starts one fetch view over these records, registered as `Gobusgo.Transit.RouteView`, for at most 64 agencies, and the in-process publisher hands it the topic's records.
+
+## Route path records
+
+`Gobusgo.Transit.RoutePathRecords.build/1` takes one fetch of one route's lines and directions, with the CloudEvent `source` the processor gives, and returns one record.
+
+| | Route path |
+| --- | --- |
+| Topic | `transit.route-paths.state` |
+| Key | `route-paths/<route id>` |
+| `type` | `gobusgo.route.path.processed.v2` |
+| `subject` | The route identifier |
+| `data` | `routeId`, `polylines` (each `points`), `directions` (each `id`, `name`, `stopIds`, `polylines`), `fetchedAt`, `requestId` |
+
+- The event's `id` and `time` follow the route record's rule, and so does the replacement of an earlier fetch.
+- A polyline's `points` is a Google-encoded string, and the route's own `polylines` stand beside those of its directions.
+- A direction is one way the route runs: the stops it serves in order and the lines it follows. Its `id` and `name` are `null` where the source has none. A processor whose source groups stops in another way translates its groups into directions or leaves them out.
+- `encoded_polylines/1` returns a decoded route path's lines, the route's own and then each direction's in the record's order. A trip's path is matched against the lines in this order, so every reader that matches takes them from this function.
+
+The application starts one fetch view over these records, registered as `Gobusgo.Transit.RoutePathView`, for at most 5,000 routes, and the in-process publisher hands it the topic's records. The path of a route no agency lists any more stays in the view; nothing removes it.

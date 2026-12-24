@@ -1,4 +1,7 @@
 defmodule Gobusgo.OneBusAway.RoutePathBatch do
+  @source "/gobusgo/processor/oba/stops-for-route"
+  @direction_grouping_type "direction"
+
   @moduledoc """
   Processes one stored response of a route's stops and paths: the response
   at a destination, read through `Gobusgo.Reader` and published through
@@ -6,8 +9,12 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
   route's paths, then one that holds its stops. This module orchestrates and
   logs; the stored form of the input lives in
   `Gobusgo.OneBusAway.RawRoutePathResponse` and the published forms in
-  `Gobusgo.OneBusAway.RoutePathBatch.Records` and
-  `Gobusgo.OneBusAway.RoutePathBatch.StopRecords`.
+  `Gobusgo.Transit.RoutePathRecords`, whose record names `#{@source}` as
+  its `source`, and `Gobusgo.OneBusAway.RoutePathBatch.StopRecords`.
+
+  The directions of the route path are the groups of every stop grouping
+  of type `#{@direction_grouping_type}`, in the response's order. A
+  grouping of another type gives no direction.
 
   `process/2` runs in the calling process and starts none. It names no
   backend; application configuration selects them. It keeps nothing between
@@ -28,8 +35,9 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
   contract says of a failed call.
 
   A call that publishes logs once at `debug`: a refresh publishes the
-  records of every route. A failure returns to the caller and is not logged
-  here.
+  records of every route. Where it left out groupings of another type, it
+  also logs their count once at `warning`. A failure returns to the caller
+  and is not logged here.
 
   ## Options
 
@@ -41,11 +49,11 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
 
   alias Gobusgo.OneBusAway.BatchFailure
   alias Gobusgo.OneBusAway.RawRoutePathResponse
-  alias Gobusgo.OneBusAway.RoutePathBatch.Records
   alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.Publisher
   alias Gobusgo.Reader
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.RoutePathRecords
 
   @type result :: %{
           destination: String.t(),
@@ -64,8 +72,10 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
     result =
       with {:ok, content} <- read(destination, Keyword.fetch!(options, :read_options)),
            {:ok, parsed} <- parse(destination, content),
-           records = [Records.build(parsed), StopRecords.build(parsed)],
+           records = [route_path_record(parsed), StopRecords.build(parsed)],
            :ok <- publish(records, Keyword.fetch!(options, :publish_options)) do
+        :ok = log_left_out(parsed)
+
         {:ok,
          %{
            destination: destination,
@@ -102,6 +112,39 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
       {:ok, parsed} -> {:ok, parsed}
       {:error, reason} -> {:error, BatchFailure.parse(reason)}
     end
+  end
+
+  defp route_path_record(%{route_id: route_id, route_path: route_path} = parsed) do
+    RoutePathRecords.build(%{
+      route_id: route_id,
+      source: @source,
+      request_id: parsed.request_id,
+      fetched_at: parsed.fetched_at,
+      polylines: route_path.polylines,
+      directions: directions(route_path.stop_groupings)
+    })
+  end
+
+  defp directions(stop_groupings) do
+    for %{type: @direction_grouping_type, stop_groups: stop_groups} <- stop_groupings,
+        stop_group <- stop_groups do
+      Map.take(stop_group, [:id, :name, :stop_ids, :polylines])
+    end
+  end
+
+  defp log_left_out(%{route_path: %{stop_groupings: stop_groupings}} = parsed) do
+    left_out_count = Enum.count(stop_groupings, &(&1.type != @direction_grouping_type))
+
+    if left_out_count >= 1 do
+      Logger.warning("Route path batch left out stop groupings",
+        destination: parsed.destination,
+        request_id: parsed.request_id,
+        route_id: parsed.route_id,
+        left_out_count: left_out_count
+      )
+    end
+
+    :ok
   end
 
   defp publish(records, publish_options) do

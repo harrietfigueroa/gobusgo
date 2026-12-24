@@ -5,9 +5,9 @@ defmodule Gobusgo.OneBusAway.RouteItemsTest do
 
   alias Gobusgo.Assert.AssertionError
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RouteItems
-  alias Gobusgo.OneBusAway.RoutePathBatch
+  alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Test.RouteViewSeeds
 
   @fetched_at ~U[2026-10-05 12:00:00Z]
@@ -18,8 +18,8 @@ defmodule Gobusgo.OneBusAway.RouteItemsTest do
     route_path_view = Module.concat(__MODULE__, "RoutePathView#{context.line}")
 
     for {view, records} <- [
-          {route_view, RouteBatch.Records},
-          {route_path_view, RoutePathBatch.Records}
+          {route_view, RouteRecords},
+          {route_path_view, RoutePathRecords}
         ] do
       start_supervised!(
         {FetchView, name: view, pubsub: Gobusgo.PubSub, records: records, id_count_max: 100}

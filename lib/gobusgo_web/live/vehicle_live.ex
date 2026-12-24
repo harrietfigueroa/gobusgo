@@ -203,7 +203,7 @@ defmodule GobusgoWeb.VehicleLive do
 
   @pubsub Gobusgo.PubSub
   @path "/vehicles"
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
   @arrival_view Gobusgo.OneBusAway.ArrivalView
   @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
   @arrival_situation_view Gobusgo.OneBusAway.ArrivalSituationView

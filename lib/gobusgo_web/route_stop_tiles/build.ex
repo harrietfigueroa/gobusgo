@@ -64,8 +64,8 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
   alias GobusgoWeb.RouteStopTiles.Features
   alias GobusgoWeb.StopMarkers
 
-  @route_view Gobusgo.OneBusAway.RouteView
-  @route_path_view Gobusgo.OneBusAway.RoutePathView
+  @route_view Gobusgo.Transit.RouteView
+  @route_path_view Gobusgo.Transit.RoutePathView
 
   @typedoc """
   What an archive is built from: the drawn lines, and each drawn stop's

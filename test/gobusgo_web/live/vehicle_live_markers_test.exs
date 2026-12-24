@@ -21,7 +21,7 @@ defmodule GobusgoWeb.VehicleLiveMarkersTest do
 
   @endpoint GobusgoWeb.Endpoint
   @event "vehicle-markers:agency"
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
   @push_wait_ms 50
   @fetched_at ~U[2026-10-02 03:15:00Z]
   @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}

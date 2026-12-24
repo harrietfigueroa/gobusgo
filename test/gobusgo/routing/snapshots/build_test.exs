@@ -10,7 +10,7 @@ defmodule Gobusgo.Routing.Snapshots.BuildTest do
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RouteScheduleBatch.Records
   alias Gobusgo.OneBusAway.RouteSchedules
   alias Gobusgo.OneBusAway.RouteScheduleView
@@ -50,7 +50,7 @@ defmodule Gobusgo.Routing.Snapshots.BuildTest do
 
     start_supervised!(
       {FetchView,
-       name: route_view, pubsub: Gobusgo.PubSub, records: RouteBatch.Records, id_count_max: 8}
+       name: route_view, pubsub: Gobusgo.PubSub, records: RouteRecords, id_count_max: 8}
     )
 
     start_supervised!({AgencyView, name: agency_view, pubsub: Gobusgo.PubSub})
@@ -69,11 +69,10 @@ defmodule Gobusgo.Routing.Snapshots.BuildTest do
   # request identifier of its own, so a later fetch replaces an earlier one.
   defp hold_route(context, %{color: color, fetched_at: fetched_at}) do
     record =
-      RouteBatch.Records.build(%{
+      RouteRecords.build(%{
         agency_id: "19",
-        destination: "raw/oba/routes-for-agency/test.json.gz",
+        source: "/gobusgo/processor/test/routes",
         fetched_at: fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: Gobusgo.RequestId.generate(),
         routes: [
           %{
@@ -81,11 +80,7 @@ defmodule Gobusgo.Routing.Snapshots.BuildTest do
             agency_id: "19",
             short_name: "41",
             long_name: nil,
-            description: nil,
-            type: 3,
-            color: color,
-            text_color: nil,
-            url: nil
+            color: color
           }
         ]
       })

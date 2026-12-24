@@ -12,8 +12,8 @@ defmodule Gobusgo.OneBusAway.RouteRebuildTest do
   alias Gobusgo.OneBusAway.RawRoutePathResponse
   alias Gobusgo.OneBusAway.RawRouteResponse
   alias Gobusgo.OneBusAway.Readiness
-  alias Gobusgo.OneBusAway.RouteBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch
+  alias Gobusgo.Transit.RouteRecords
+  alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.OneBusAway.RouteRebuild
   alias Gobusgo.OneBusAway.RouteSchedule
   alias Gobusgo.OneBusAway.StopView
@@ -61,8 +61,8 @@ defmodule Gobusgo.OneBusAway.RouteRebuildTest do
     }
 
     for {view, records} <- [
-          {views.route_view, RouteBatch.Records},
-          {views.route_path_view, RoutePathBatch.Records}
+          {views.route_view, RouteRecords},
+          {views.route_path_view, RoutePathRecords}
         ] do
       start_supervised!(
         {FetchView, name: view, pubsub: Gobusgo.PubSub, records: records, id_count_max: 100}
@@ -75,8 +75,8 @@ defmodule Gobusgo.OneBusAway.RouteRebuildTest do
     )
 
     subscribers = %{
-      "oba.routes.state" =>
-        {FetchView, :apply_records_to_each, [[views.route_view, views.route_path_view]]},
+      "transit.routes.state" => {FetchView, :apply_records, [views.route_view]},
+      "transit.route-paths.state" => {FetchView, :apply_records, [views.route_path_view]},
       "oba.stops.state" => {StopView, :apply_records, [views.stop_view]}
     }
 

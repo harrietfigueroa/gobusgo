@@ -23,7 +23,7 @@ defmodule Gobusgo.Test.CorePages.Network do
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.OneBusAway.RouteScheduleBatch
   alias Gobusgo.OneBusAway.RouteSchedules
@@ -100,7 +100,7 @@ defmodule Gobusgo.Test.CorePages.Network do
     today = now |> DateTime.add(-@service_day_offset_s, :second) |> DateTime.to_date()
     service_dates = Enum.map(0..2, &Date.add(today, &1))
     :ok = seed_agency()
-    :ok = seed_routes(today)
+    :ok = seed_routes()
     :ok = seed_stops(today)
     :ok = seed_schedules(service_dates)
 
@@ -178,14 +178,12 @@ defmodule Gobusgo.Test.CorePages.Network do
     AgencyView.apply_records(AgencyView, Enum.map(records ++ [manifest], & &1.value))
   end
 
-  defp seed_routes(service_date) do
+  defp seed_routes do
     record =
-      RouteBatch.Records.build(%{
+      RouteRecords.build(%{
         agency_id: @agency_id,
-        destination:
-          "raw/oba/routes-for-agency/dt=#{service_date}/agency=#{@agency_id}/file.json.gz",
+        source: "/gobusgo/processor/test/routes",
         fetched_at: DateTime.utc_now(),
-        data_sha256: @sha,
         request_id: Gobusgo.RequestId.generate(),
         routes:
           for route <- @routes do
@@ -194,16 +192,12 @@ defmodule Gobusgo.Test.CorePages.Network do
               agency_id: @agency_id,
               short_name: route.short_name,
               long_name: route.long_name,
-              description: nil,
-              type: 3,
-              color: route.color,
-              text_color: nil,
-              url: nil
+              color: route.color
             }
           end
       })
 
-    FetchView.apply_records(Gobusgo.OneBusAway.RouteView, [record.value])
+    FetchView.apply_records(Gobusgo.Transit.RouteView, [record.value])
   end
 
   defp seed_stops(service_date) do

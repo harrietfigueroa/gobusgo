@@ -13,8 +13,6 @@ defmodule Gobusgo.Application do
   alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.DemandKey
   alias Gobusgo.OneBusAway.RequestGate
-  alias Gobusgo.OneBusAway.RouteBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.RouteScheduleView
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleBatch
@@ -24,6 +22,8 @@ defmodule Gobusgo.Application do
   alias Gobusgo.Scheduler
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.Usage
 
   @ingestion_task_count_max 12
@@ -35,8 +35,8 @@ defmodule Gobusgo.Application do
 
   # The two route views are fetch views under these names: the routes of
   # each agency, and the paths of each route.
-  @route_view Gobusgo.OneBusAway.RouteView
-  @route_path_view Gobusgo.OneBusAway.RoutePathView
+  @route_view Gobusgo.Transit.RouteView
+  @route_path_view Gobusgo.Transit.RoutePathView
   @route_view_agency_count_max 64
   @route_path_view_route_count_max 5_000
 
@@ -110,12 +110,12 @@ defmodule Gobusgo.Application do
             {FetchView,
              name: @route_view,
              pubsub: Gobusgo.PubSub,
-             records: RouteBatch.Records,
+             records: RouteRecords,
              id_count_max: @route_view_agency_count_max},
             {FetchView,
              name: @route_path_view,
              pubsub: Gobusgo.PubSub,
-             records: RoutePathBatch.Records,
+             records: RoutePathRecords,
              id_count_max: @route_path_view_route_count_max},
             {StopView,
              name: StopView,

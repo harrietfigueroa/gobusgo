@@ -17,8 +17,8 @@ defmodule GobusgoWeb.VehicleLiveFilterTest do
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.VehicleBatch.Records
   alias Gobusgo.OneBusAway.VehicleView
 
@@ -29,8 +29,8 @@ defmodule GobusgoWeb.VehicleLiveFilterTest do
   @event "vehicle-markers:agency"
   @store_event "vehicle-filter:store"
   @form "#vehicle-filter"
-  @route_view Gobusgo.OneBusAway.RouteView
-  @route_path_view Gobusgo.OneBusAway.RoutePathView
+  @route_view Gobusgo.Transit.RouteView
+  @route_path_view Gobusgo.Transit.RoutePathView
   @fetched_at ~U[2026-10-02 03:15:00Z]
   @archive_bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
   @agency_bounds %{"south" => 47.4, "west" => -122.5, "north" => 47.8, "east" => -122.2}
@@ -210,8 +210,8 @@ defmodule GobusgoWeb.VehicleLiveFilterTest do
     route_ids = for {id, _short_name, _long_name} <- named_routes, do: id
 
     fetch = %{
+      source: "/gobusgo/processor/test/routes",
       fetched_at: DateTime.add(@fetched_at, sequence, :second),
-      data_sha256: String.duplicate("ab", 32),
       request_id: request_id(sequence)
     }
 
@@ -222,36 +222,20 @@ defmodule GobusgoWeb.VehicleLiveFilterTest do
           agency_id: agency_id,
           short_name: short_name,
           long_name: long_name,
-          description: nil,
-          type: 3,
-          color: nil,
-          text_color: nil,
-          url: nil
+          color: nil
         }
       end
 
     record =
-      RouteBatch.Records.build(
-        Map.merge(fetch, %{
-          agency_id: agency_id,
-          destination: "raw/oba/routes-for-agency/dt=2026-10-05/agency=#{agency_id}/file.json.gz",
-          routes: routes
-        })
-      )
+      RouteRecords.build(Map.merge(fetch, %{agency_id: agency_id, routes: routes}))
 
     paths =
       for route_id <- route_ids do
-        RoutePathBatch.Records.build(
+        RoutePathRecords.build(
           Map.merge(fetch, %{
             route_id: route_id,
-            destination: "raw/oba/stops-for-route/dt=2026-10-05/route=#{route_id}/file.json.gz",
-            route_path: %{
-              route_id: route_id,
-              stop_ids: [],
-              polylines: [%{points: "mbpaHphuiVJVbhAn|F", point_count: 3, levels: nil}],
-              stop_groupings: [],
-              stops: []
-            }
+            polylines: [%{points: "mbpaHphuiVJVbhAn|F"}],
+            directions: []
           })
         ).value
       end

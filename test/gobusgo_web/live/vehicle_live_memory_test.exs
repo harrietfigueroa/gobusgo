@@ -30,8 +30,8 @@ defmodule GobusgoWeb.VehicleLiveMemoryTest do
   @moduletag timeout: 120_000
 
   @endpoint GobusgoWeb.Endpoint
-  @route_view Gobusgo.OneBusAway.RouteView
-  @route_path_view Gobusgo.OneBusAway.RoutePathView
+  @route_view Gobusgo.Transit.RouteView
+  @route_path_view Gobusgo.Transit.RoutePathView
 
   # One minute of the vehicle source's five-second cycles.
   @cycle_count 12

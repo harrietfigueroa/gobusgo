@@ -29,6 +29,7 @@ defmodule Gobusgo.Routing.Snapshots.TripPaths do
   alias Gobusgo.Packed
   alias Gobusgo.Routing.TripPathIndex
   alias Gobusgo.Routing.TripPathShard
+  alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Writer
 
   @typedoc "The files of a date: its index's manifest entry, or `nil` where no route has a path."
@@ -167,7 +168,7 @@ defmodule Gobusgo.Routing.Snapshots.TripPaths do
 
         built =
           TripPathShard.build(%{
-            polylines: polylines(route_path),
+            polylines: RoutePathRecords.encoded_polylines(route_path),
             stop_positions: stop_positions(trips, Keyword.fetch!(options, :stop_view)),
             trips: trips
           })
@@ -180,16 +181,6 @@ defmodule Gobusgo.Routing.Snapshots.TripPaths do
     for trip <- schedule.trips do
       %{id: trip.id, stop_times: CompactSchedule.stop_times(schedule, trip)}
     end
-  end
-
-  defp polylines(route_path) do
-    group_polylines =
-      for grouping <- route_path.stop_groupings,
-          group <- grouping["stopGroups"],
-          polyline <- group["polylines"],
-          do: polyline["points"]
-
-    Enum.map(route_path.polylines, & &1["points"]) ++ group_polylines
   end
 
   defp stop_positions(trips, stop_view) do

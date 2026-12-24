@@ -13,7 +13,7 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
   import Phoenix.LiveViewTest
 
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleBatch.Records
@@ -29,7 +29,7 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
   @ended_event "trip:filter-ended"
   @planner "#trip-planner"
   @tiles "#route-stop-tiles"
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
   @fetched_at ~U[2026-11-08 17:00:00Z]
   @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
   @manifest %{
@@ -76,20 +76,15 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
           agency_id: "1",
           short_name: short_name,
           long_name: "Long " <> short_name,
-          description: nil,
-          type: 3,
-          color: color,
-          text_color: nil,
-          url: nil
+          color: color
         }
       end
 
     record =
-      RouteBatch.Records.build(%{
+      RouteRecords.build(%{
         agency_id: "1",
-        destination: "raw/oba/routes-for-agency/dt=2026-11-08/agency=1/file.json.gz",
+        source: "/gobusgo/processor/test/routes",
         fetched_at: @fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(0),
         routes: routes
       })

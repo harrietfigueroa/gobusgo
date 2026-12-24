@@ -132,7 +132,7 @@ defmodule Gobusgo.Pace do
         write_options: [],
         views: %{
           schedule_view: Gobusgo.OneBusAway.RouteScheduleView,
-          route_path_view: Gobusgo.OneBusAway.RoutePathView,
+          route_path_view: Gobusgo.Transit.RoutePathView,
           stop_view: Gobusgo.OneBusAway.StopView
         },
         path_source: &PathSource.fetch/2,

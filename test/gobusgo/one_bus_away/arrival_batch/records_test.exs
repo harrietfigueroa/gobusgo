@@ -7,7 +7,7 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
 
   alias Gobusgo.Assert.AssertionError
   alias Gobusgo.OneBusAway.ArrivalBatch.Records
-  alias Gobusgo.OneBusAway.RoutePathBatch
+  alias Gobusgo.Transit.RoutePathRecords
 
   @request_id "0199c4a2-7e1b-7a3f-9d20-5b6c1e8f4a10"
   @destination "raw/oba/arrivals-and-departures-for-stop/dt=2026-10-07/stop=1_1471/file.json.gz"
@@ -237,10 +237,10 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
 
     test "names the record of another dataset as another type" do
       record = Records.build(parsed([predicted_arrival()]))
-      value = rewritten(record, &Map.put(&1, "type", "gobusgo.route.path.processed.v1"))
+      value = rewritten(record, &Map.put(&1, "type", "gobusgo.route.path.processed.v2"))
 
       assert Records.decode(value) == {:error, :unsupported_type}
-      assert {:error, _reason} = RoutePathBatch.Records.decode(record.value)
+      assert {:error, _reason} = RoutePathRecords.decode(record.value)
     end
 
     test "rejects a value that is not JSON" do

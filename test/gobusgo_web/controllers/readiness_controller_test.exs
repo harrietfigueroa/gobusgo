@@ -13,8 +13,8 @@ defmodule GobusgoWeb.ReadinessControllerTest do
 
   alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.RawAgencyResponse
-  alias Gobusgo.OneBusAway.RoutePathView
-  alias Gobusgo.OneBusAway.RouteView
+  alias Gobusgo.Transit.RoutePathView
+  alias Gobusgo.Transit.RouteView
   alias Gobusgo.Test.AppEnv
   alias Gobusgo.Test.RouteViewSeeds
   alias Gobusgo.Transit.AgencyView

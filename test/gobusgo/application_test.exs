@@ -9,12 +9,13 @@ defmodule Gobusgo.ApplicationTest do
   alias Gobusgo.OneBusAway.RawArrivalResponse
   alias Gobusgo.OneBusAway.RawRouteScheduleResponse
   alias Gobusgo.OneBusAway.RawVehicleResponse
-  alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RouteDatasets
   alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.RouteScheduleBatch
   alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.Transit.AgencyRecords
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteRecords
 
   defp subscribers do
     :gobusgo
@@ -31,8 +32,8 @@ defmodule Gobusgo.ApplicationTest do
         RawRouteScheduleResponse.StoredEvent,
         AgencyRecords,
         VehicleBatch.Records,
-        RouteBatch.Records,
-        RoutePathBatch.Records,
+        RouteRecords,
+        RoutePathRecords,
         RoutePathBatch.StopRecords,
         ArrivalBatch.Records,
         RouteScheduleBatch.Records
@@ -47,10 +48,14 @@ defmodule Gobusgo.ApplicationTest do
              {Gobusgo.Transit.AgencyView, :apply_records, [Gobusgo.Transit.AgencyView]}
   end
 
-  test "the route state topic hands its records to both route views" do
-    assert subscribers()["oba.routes.state"] ==
-             {Gobusgo.Transit.FetchView, :apply_records_to_each,
-              [[Gobusgo.OneBusAway.RouteView, Gobusgo.OneBusAway.RoutePathView]]}
+  test "the route state topic hands its records to the route view" do
+    assert subscribers()["transit.routes.state"] ==
+             {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Transit.RouteView]}
+  end
+
+  test "the route path state topic hands its records to the route path view" do
+    assert subscribers()["transit.route-paths.state"] ==
+             {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Transit.RoutePathView]}
   end
 
   test "the stop state topic hands its records to the stop view" do
@@ -81,8 +86,8 @@ defmodule Gobusgo.ApplicationTest do
              Phoenix.PubSub.Supervisor,
              Gobusgo.Transit.AgencyView,
              Gobusgo.OneBusAway.VehicleView,
-             Gobusgo.OneBusAway.RouteView,
-             Gobusgo.OneBusAway.RoutePathView,
+             Gobusgo.Transit.RouteView,
+             Gobusgo.Transit.RoutePathView,
              Gobusgo.OneBusAway.StopView,
              Gobusgo.OneBusAway.RouteScheduleView,
              Gobusgo.OneBusAway.ArrivalView,

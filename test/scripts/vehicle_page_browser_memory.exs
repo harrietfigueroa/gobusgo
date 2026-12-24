@@ -49,8 +49,8 @@ defmodule Gobusgo.Test.VehiclePageBrowserMemory do
 
     route_count =
       VehiclePageMemory.apply_routes(%{
-        route_view: Gobusgo.OneBusAway.RouteView,
-        route_path_view: Gobusgo.OneBusAway.RoutePathView
+        route_view: Gobusgo.Transit.RouteView,
+        route_path_view: Gobusgo.Transit.RoutePathView
       })
 
     stop_count = VehiclePageMemory.apply_stops(Gobusgo.OneBusAway.StopView)

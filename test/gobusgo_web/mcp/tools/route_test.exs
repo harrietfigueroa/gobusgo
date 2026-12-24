@@ -11,7 +11,7 @@ defmodule GobusgoWeb.Mcp.Tools.RouteTest do
   alias Gobusgo.Test.TransitSeeds
   alias GobusgoWeb.Mcp.Tools.Route
 
-  @route_path_view Gobusgo.OneBusAway.RoutePathView
+  @route_path_view Gobusgo.Transit.RoutePathView
 
   setup do
     TransitSeeds.restart_views()

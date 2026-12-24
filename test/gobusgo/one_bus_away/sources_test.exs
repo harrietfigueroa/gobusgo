@@ -391,7 +391,7 @@ defmodule Gobusgo.OneBusAway.SourcesTest do
         {FetchView,
          name: route_view,
          pubsub: Gobusgo.PubSub,
-         records: Gobusgo.OneBusAway.RouteBatch.Records,
+         records: Gobusgo.Transit.RouteRecords,
          id_count_max: 1}
       )
 

@@ -144,7 +144,7 @@ defmodule GobusgoWeb.Mcp.Tools.Route do
           "items" => %{
             "type" => "object",
             "properties" => %{
-              "id" => %{"type" => "string"},
+              "id" => nullable_string,
               "name" => nullable_string,
               "stopCount" => %{"type" => "integer"},
               "stops" => %{

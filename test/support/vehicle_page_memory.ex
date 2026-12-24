@@ -66,7 +66,8 @@ defmodule Gobusgo.Test.VehiclePageMemory do
   """
 
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleBatch.Records
@@ -147,11 +148,7 @@ defmodule Gobusgo.Test.VehiclePageMemory do
   @spec apply_routes(%{route_view: atom(), route_path_view: atom()}) :: non_neg_integer()
   def apply_routes(%{route_view: route_view, route_path_view: route_path_view})
       when is_atom(route_view) and is_atom(route_path_view) do
-    fetch = %{
-      destination: "raw/oba/routes/synthetic.json.gz",
-      fetched_at: @first_fetched_at,
-      data_sha256: String.duplicate("ab", 32)
-    }
+    fetch = %{source: "/gobusgo/processor/test/routes", fetched_at: @first_fetched_at}
 
     route_counts =
       for %{agency_id: agency_id, route_count: route_count} <- @route_profile do
@@ -162,7 +159,7 @@ defmodule Gobusgo.Test.VehiclePageMemory do
           fetch
           |> Map.merge(%{agency_id: agency_id, request_id: request_id(context)})
           |> Map.put(:routes, Enum.map(route_ids, &route(&1, agency_id)))
-          |> RouteBatch.Records.build()
+          |> RouteRecords.build()
 
         :ok = FetchView.apply_records(route_view, [routes.value])
 
@@ -170,8 +167,8 @@ defmodule Gobusgo.Test.VehiclePageMemory do
           path =
             fetch
             |> Map.merge(%{route_id: route_id, request_id: request_id(context)})
-            |> Map.put(:route_path, route_path(route_id, index))
-            |> RoutePathBatch.Records.build()
+            |> Map.merge(%{polylines: polylines(index), directions: []})
+            |> RoutePathRecords.build()
 
           :ok = FetchView.apply_records(route_path_view, [path.value])
         end
@@ -246,36 +243,24 @@ defmodule Gobusgo.Test.VehiclePageMemory do
       agency_id: agency_id,
       short_name: "100",
       long_name: "Downtown Seattle - University District",
-      description: "Downtown Seattle - University District",
-      type: 3,
-      color: "FDB71A",
-      text_color: "000000",
-      url: "https://agency.example.test/routes/100"
+      color: "FDB71A"
     }
   end
 
   # Polylines that start a grid step apart and run north-east, so each
   # route draws lines of its own on the map.
-  defp route_path(route_id, route_index) do
-    polylines =
-      for polyline_index <- 0..(@route_polyline_count - 1) do
-        lat = @grid_south_degrees + rem(route_index, @grid_column_count) * @grid_step_degrees
-        lon = @grid_west_degrees + polyline_index * @grid_step_degrees
+  defp polylines(route_index) do
+    for polyline_index <- 0..(@route_polyline_count - 1) do
+      lat = @grid_south_degrees + rem(route_index, @grid_column_count) * @grid_step_degrees
+      lon = @grid_west_degrees + polyline_index * @grid_step_degrees
 
-        first =
-          encode_value(round(lat * @polyline_precision)) <>
-            encode_value(round(lon * @polyline_precision))
+      first =
+        encode_value(round(lat * @polyline_precision)) <>
+          encode_value(round(lon * @polyline_precision))
 
-        step = encode_value(@point_lat_step) <> encode_value(@point_lon_step)
-
-        %{
-          points: first <> String.duplicate(step, @polyline_point_count - 1),
-          point_count: @polyline_point_count,
-          levels: nil
-        }
-      end
-
-    %{route_id: route_id, stop_ids: [], polylines: polylines, stop_groupings: [], stops: []}
+      step = encode_value(@point_lat_step) <> encode_value(@point_lon_step)
+      %{points: first <> String.duplicate(step, @polyline_point_count - 1)}
+    end
   end
 
   # One value of the encoded polyline format: the sign in the lowest bit,

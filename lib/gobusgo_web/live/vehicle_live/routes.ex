@@ -14,7 +14,7 @@ defmodule GobusgoWeb.VehicleLive.Routes do
   alias GobusgoWeb.StopMarkers
   alias GobusgoWeb.VehicleLive.Filter
 
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
 
   @doc """
   The routes `filter` keeps, in identifier order: each route of the route

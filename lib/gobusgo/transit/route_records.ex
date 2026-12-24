@@ -1,42 +1,57 @@
-defmodule Gobusgo.OneBusAway.RouteBatch.Records do
+defmodule Gobusgo.Transit.RouteRecords do
   alias Gobusgo.CloudEvent
 
-  @topic "oba.routes.state"
-  @source "/gobusgo/processor/oba/routes-for-agency"
-  @key_prefix "routes-for-agency/"
-  @type_name CloudEvent.type(%{name: "agency.routes.processed", version: 1})
+  @topic "transit.routes.state"
+  @key_prefix "routes/"
+  @type_name CloudEvent.type(%{name: "agency.routes.processed", version: 2})
 
   @moduledoc """
   The published form of one fetch of an agency's routes: one record that
   holds every route of the agency. Everything here is pure, so the record is
-  a function of the stored response alone and a repeated build yields the
-  same bytes.
+  a function of the fetch alone and a repeated build yields the same bytes.
 
-  The record goes to the topic `#{@topic}`, which the route datasets share,
-  and holds one `Gobusgo.CloudEvent` whose `source` is `#{@source}` and whose
-  `time` is the fetch time.
+  A route identifier is opaque and unique within an instance, across
+  agencies.
+
+  The record goes to the topic `#{@topic}` and holds one
+  `Gobusgo.CloudEvent` whose `source` is the one `build/1` is given and
+  whose `time` is the fetch time.
 
     * Key: `#{@key_prefix}<agency id>`, so an agency's newest record replaces
       its earlier ones and a route the agency drops leaves with them.
     * `type`: `#{@type_name}`.
     * `id`: `<requestId>/#{@key_prefix}<agency id>`.
     * `subject`: the agency identifier.
-    * `data.agencyId`: the agency.
+    * `data.agencyId`: the agency whose fetch lists the routes.
     * `data.routes`: the routes in identifier order, each with `id`,
-      `agencyId`, `shortName`, `longName`, `description`, `type`, `color`,
-      `textColor`, and `url`. Every field but `id`, `agencyId`, and `type` is
-      `null` when the source did not supply it.
-    * `data.dataSha256`: the data hash of the stored response.
-    * `data.destination`: the destination of the stored response.
+      `agencyId`, the agency whose route it is, `shortName`, `longName`, and
+      `color`, six hexadecimal digits. The last three are `null` when the
+      source did not supply them.
     * `data.fetchedAt`: the fetch time in UTC extended ISO 8601.
     * `data.requestId`: the request identifier of the fetch.
   """
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.RawRouteResponse
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
   alias Gobusgo.Schema
+
+  @type route :: %{
+          id: String.t(),
+          agency_id: String.t(),
+          short_name: String.t() | nil,
+          long_name: String.t() | nil,
+          color: String.t() | nil
+        }
+
+  @typedoc "One fetch of an agency's routes, and the CloudEvent `source` its record names."
+  @type fetch :: %{
+          agency_id: String.t(),
+          source: String.t(),
+          request_id: RequestId.t(),
+          fetched_at: DateTime.t(),
+          routes: [route()]
+        }
 
   @typedoc """
   What one record holds. `id` is the agency identifier, and a route is the
@@ -46,8 +61,6 @@ defmodule Gobusgo.OneBusAway.RouteBatch.Records do
           id: String.t(),
           request_id: RequestId.t(),
           fetched_at: DateTime.t(),
-          data_sha256: String.t(),
-          destination: String.t(),
           route_ids: [String.t()],
           routes: %{String.t() => %{String.t() => term()}}
         }
@@ -59,17 +72,7 @@ defmodule Gobusgo.OneBusAway.RouteBatch.Records do
   """
   @type decode_error :: :invalid_json | :schema_mismatch | :unsupported_type
 
-  @route_fields [
-    "id",
-    "agencyId",
-    "shortName",
-    "longName",
-    "description",
-    "type",
-    "color",
-    "textColor",
-    "url"
-  ]
+  @route_fields ["id", "agencyId", "shortName", "longName", "color"]
 
   @data_schema {:map,
                 %{
@@ -82,14 +85,8 @@ defmodule Gobusgo.OneBusAway.RouteBatch.Records do
                         "agencyId" => :string,
                         "shortName" => {:nullable, :string},
                         "longName" => {:nullable, :string},
-                        "description" => {:nullable, :string},
-                        "type" => :integer,
-                        "color" => {:nullable, :string},
-                        "textColor" => {:nullable, :string},
-                        "url" => {:nullable, :string}
+                        "color" => {:nullable, :string}
                       }}},
-                  "dataSha256" => :string,
-                  "destination" => :string,
                   "fetchedAt" => :string,
                   "requestId" => :string
                 }}
@@ -99,14 +96,13 @@ defmodule Gobusgo.OneBusAway.RouteBatch.Records do
   def topic, do: @topic
 
   @doc """
-  Returns the record that publishes `parsed`, a stored response as
-  `Gobusgo.OneBusAway.RawRouteResponse.parse/1` returns it. Raises
+  Returns the record that publishes `fetch`. Raises
   `Gobusgo.Assert.AssertionError` when the request identifier is not a UUID
   version 7, the agency identifier is empty, or a route identifier repeats.
   """
-  @spec build(RawRouteResponse.parsed()) :: Publisher.topic_record()
-  def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = parsed) do
-    %{agency_id: agency_id, routes: routes} = parsed
+  @spec build(fetch()) :: Publisher.topic_record()
+  def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = fetch) do
+    %{agency_id: agency_id, source: source, routes: routes} = fetch
     Assert.condition(RequestId.valid?(request_id), "request identifier must be a UUID version 7")
     Assert.condition(is_binary(agency_id), "agency identifier must be a string")
     Assert.condition(agency_id != "", "agency identifier must be non-empty")
@@ -118,7 +114,7 @@ defmodule Gobusgo.OneBusAway.RouteBatch.Records do
 
     CloudEvent.record(@topic, %{
       id: request_id <> "/" <> key,
-      source: @source,
+      source: source,
       type: @type_name,
       time: fetched_at,
       subject: agency_id,
@@ -126,8 +122,6 @@ defmodule Gobusgo.OneBusAway.RouteBatch.Records do
       data: %{
         "agencyId" => agency_id,
         "routes" => Enum.map(routes, &route_data/1),
-        "dataSha256" => parsed.data_sha256,
-        "destination" => parsed.destination,
         "fetchedAt" => DateTime.to_iso8601(fetched_at, :extended),
         "requestId" => request_id
       }
@@ -140,11 +134,7 @@ defmodule Gobusgo.OneBusAway.RouteBatch.Records do
       "agencyId" => route.agency_id,
       "shortName" => route.short_name,
       "longName" => route.long_name,
-      "description" => route.description,
-      "type" => route.type,
-      "color" => route.color,
-      "textColor" => route.text_color,
-      "url" => route.url
+      "color" => route.color
     }
   end
 
@@ -175,8 +165,6 @@ defmodule Gobusgo.OneBusAway.RouteBatch.Records do
          id: agency_id,
          request_id: request_id,
          fetched_at: fetched_at,
-         data_sha256: data["dataSha256"],
-         destination: data["destination"],
          route_ids: route_ids,
          routes: Map.new(routes, &{&1["id"], Map.take(&1, @route_fields)})
        }}

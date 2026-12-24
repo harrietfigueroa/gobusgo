@@ -15,7 +15,7 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.VehicleBatch
 
   @moduletag :tmp_dir
@@ -23,7 +23,7 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
 
   @endpoint GobusgoWeb.Endpoint
   @sheet "#panel-sheet"
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
   @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
   @fetched_at ~U[2026-10-02 03:15:00Z]
   @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
@@ -91,12 +91,11 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
   # Publishes the routes of agency 1, each `{id, short name}`.
   defp apply_routes(routes) do
     record =
-      RouteBatch.Records.build(%{
+      RouteRecords.build(%{
         agency_id: "1",
+        source: "/gobusgo/processor/test/routes",
         request_id: request_id(2),
         fetched_at: @fetched_at,
-        data_sha256: String.duplicate("ab", 32),
-        destination: "raw/oba/routes-for-agency/dt=2026-10-02/agency=1/file.json.gz",
         routes:
           for {id, short_name} <- routes do
             %{
@@ -104,11 +103,7 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
               agency_id: "1",
               short_name: short_name,
               long_name: nil,
-              description: nil,
-              type: 3,
-              color: nil,
-              text_color: nil,
-              url: nil
+              color: nil
             }
           end
       })

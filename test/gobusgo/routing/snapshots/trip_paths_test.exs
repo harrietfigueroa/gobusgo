@@ -8,7 +8,8 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
 
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.RouteScheduleBatch
   alias Gobusgo.OneBusAway.RouteScheduleView
@@ -63,16 +64,13 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
       {FetchView,
        name: names.route_path_view,
        pubsub: Gobusgo.PubSub,
-       records: RoutePathBatch.Records,
+       records: RoutePathRecords,
        id_count_max: 8}
     )
 
     start_supervised!(
       {FetchView,
-       name: names.route_view,
-       pubsub: Gobusgo.PubSub,
-       records: RouteBatch.Records,
-       id_count_max: 8}
+       name: names.route_view, pubsub: Gobusgo.PubSub, records: RouteRecords, id_count_max: 8}
     )
 
     start_supervised!({AgencyView, name: names.agency_view, pubsub: Gobusgo.PubSub})
@@ -92,7 +90,18 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   end
 
   defp hold_route_path(context, request_id \\ Gobusgo.RequestId.generate()) do
-    record = RoutePathBatch.Records.build(parsed_route_path(request_id))
+    route_path = TripPathShardFixture.route_path()
+
+    record =
+      RoutePathRecords.build(%{
+        route_id: @route_id,
+        source: "/gobusgo/processor/test/route-paths",
+        request_id: request_id,
+        fetched_at: ~U[2026-11-09 04:20:32Z],
+        polylines: route_path.polylines,
+        directions: Enum.flat_map(route_path.stop_groupings, & &1.stop_groups)
+      })
+
     :ok = FetchView.apply_records(context.route_path_view, [record.value])
   end
 

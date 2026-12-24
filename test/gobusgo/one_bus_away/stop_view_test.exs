@@ -8,9 +8,9 @@ defmodule Gobusgo.OneBusAway.StopViewTest do
   import ExUnit.CaptureLog
 
   alias Gobusgo.Assert.AssertionError
-  alias Gobusgo.OneBusAway.RoutePathBatch.Records
   alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.OneBusAway.StopView
+  alias Gobusgo.Transit.RoutePathRecords
 
   @moduletag capture_log: true
 
@@ -200,7 +200,15 @@ defmodule Gobusgo.OneBusAway.StopViewTest do
     end
 
     test "passes over a record of another type without a log line", %{view: view} do
-      path = Records.build(parsed(%{})).value
+      path =
+        RoutePathRecords.build(%{
+          route_id: "40_1",
+          source: "/gobusgo/processor/test/route-paths",
+          request_id: @first_request_id,
+          fetched_at: @earlier,
+          polylines: [],
+          directions: []
+        }).value
 
       log = capture_log(fn -> :ok = StopView.apply_records(view, [path, value()]) end)
 

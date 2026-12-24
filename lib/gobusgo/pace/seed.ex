@@ -120,7 +120,7 @@ defmodule Gobusgo.Pace.Seed do
         clock: &DateTime.utc_now/0,
         views: %{
           schedule_view: Gobusgo.OneBusAway.RouteScheduleView,
-          route_path_view: Gobusgo.OneBusAway.RoutePathView,
+          route_path_view: Gobusgo.Transit.RoutePathView,
           stop_view: Gobusgo.OneBusAway.StopView
         },
         path_source: &PathSource.fetch/2,

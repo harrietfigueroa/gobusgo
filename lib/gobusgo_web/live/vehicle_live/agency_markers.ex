@@ -18,7 +18,7 @@ defmodule GobusgoWeb.VehicleLive.AgencyMarkers do
   alias GobusgoWeb.VehicleLive.Filter
   alias GobusgoWeb.VehicleMarkers
 
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
 
   @typedoc "The request the markers shown of each agency came from, by agency identifier."
   @type request_ids :: %{String.t() => String.t()}

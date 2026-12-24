@@ -11,8 +11,6 @@ defmodule Gobusgo.Test.TransitSeeds do
   """
 
   alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.RouteBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleBatch
@@ -20,10 +18,12 @@ defmodule Gobusgo.Test.TransitSeeds do
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteRecords
 
   @arrival_view Gobusgo.OneBusAway.ArrivalView
-  @route_view Gobusgo.OneBusAway.RouteView
-  @route_path_view Gobusgo.OneBusAway.RoutePathView
+  @route_view Gobusgo.Transit.RouteView
+  @route_path_view Gobusgo.Transit.RoutePathView
   @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
   @arrival_situation_view Gobusgo.OneBusAway.ArrivalSituationView
   @views [
@@ -90,28 +90,38 @@ defmodule Gobusgo.Test.TransitSeeds do
     AgencyView.apply_records(AgencyView, Enum.map(records ++ [manifest], & &1.value))
   end
 
-  @doc "A fetch of the routes `routes` of `agency_id`, each `{id, short name, long name}`, now."
+  @doc """
+  A fetch of the routes `routes` of `agency_id`, each
+  `{id, short name, long name}` with no color, now.
+  """
   @spec routes(String.t(), [{String.t(), String.t() | nil, String.t() | nil}]) :: :ok
   def routes(agency_id, routes) do
+    colorless = for {id, short_name, long_name} <- routes, do: {id, short_name, long_name, nil}
+    colored_routes(agency_id, colorless)
+  end
+
+  @doc """
+  A fetch of the routes `routes` of `agency_id`, each
+  `{id, short name, long name, color}`, now.
+  """
+  @spec colored_routes(String.t(), [
+          {String.t(), String.t() | nil, String.t() | nil, String.t() | nil}
+        ]) :: :ok
+  def colored_routes(agency_id, routes) do
     record =
-      RouteBatch.Records.build(%{
+      RouteRecords.build(%{
         agency_id: agency_id,
-        destination: "raw/oba/routes-for-agency/dt=2026-10-05/agency=#{agency_id}/file.json.gz",
+        source: "/gobusgo/processor/test/routes",
         fetched_at: now(),
-        data_sha256: @sha,
         request_id: request_id(),
         routes:
-          for {id, short_name, long_name} <- routes do
+          for {id, short_name, long_name, color} <- routes do
             %{
               id: id,
               agency_id: agency_id,
               short_name: short_name,
               long_name: long_name,
-              description: nil,
-              type: 3,
-              color: nil,
-              text_color: nil,
-              url: nil
+              color: color
             }
           end
       })
@@ -120,39 +130,25 @@ defmodule Gobusgo.Test.TransitSeeds do
   end
 
   @doc """
-  A fetch of the paths of the route `route_id`: one direction group for each
+  A fetch of the paths of the route `route_id`: one direction for each
   `{name, stop identifiers}`, in order, now. The stops themselves are the
   stop view's, which `stops/2` fills.
   """
   @spec route_path(String.t(), [{String.t() | nil, [String.t()]}]) :: :ok
   def route_path(route_id, directions) do
-    stop_groups =
+    directions =
       for {{name, stop_ids}, index} <- Enum.with_index(directions) do
-        %{
-          id: Integer.to_string(index),
-          name: name,
-          names: [],
-          name_type: "destination",
-          stop_ids: stop_ids,
-          polylines: []
-        }
+        %{id: Integer.to_string(index), name: name, stop_ids: stop_ids, polylines: []}
       end
 
     record =
-      RoutePathBatch.Records.build(%{
+      RoutePathRecords.build(%{
         route_id: route_id,
-        destination: "raw/oba/stops-for-route/dt=2026-11-07/route=#{route_id}/file.json.gz",
+        source: "/gobusgo/processor/test/route-paths",
         fetched_at: now(),
-        data_sha256: @sha,
         request_id: request_id(),
-        route_path: %{
-          route_id: route_id,
-          stop_ids: Enum.flat_map(directions, fn {_name, stop_ids} -> stop_ids end),
-          polylines: [],
-          stop_groupings: [%{type: "direction", ordered: true, stop_groups: stop_groups}],
-          stops: [],
-          parent_stops: []
-        }
+        polylines: [],
+        directions: directions
       })
 
     FetchView.apply_records(@route_path_view, [record.value])
@@ -246,6 +242,18 @@ defmodule Gobusgo.Test.TransitSeeds do
   """
   @spec arrivals(String.t(), [{String.t(), pos_integer()}]) :: :ok
   def arrivals(stop_id, arrivals) do
+    route_arrivals(
+      stop_id,
+      for({trip_id, minutes} <- arrivals, do: {"1_100210", trip_id, minutes})
+    )
+  end
+
+  @doc """
+  A fetch of the arrivals at `stop_id`, each arrival a trip of a route
+  scheduled `{route identifier, trip identifier, minutes from now}`, now.
+  """
+  @spec route_arrivals(String.t(), [{String.t(), String.t(), pos_integer()}]) :: :ok
+  def route_arrivals(stop_id, arrivals) do
     now_ms = DateTime.to_unix(now(), :millisecond)
 
     record =
@@ -257,14 +265,14 @@ defmodule Gobusgo.Test.TransitSeeds do
         data_sha256: @sha,
         request_id: request_id(),
         arrivals:
-          for {trip_id, minutes} <- arrivals do
+          for {route_id, trip_id, minutes} <- arrivals do
             time_ms = now_ms + minutes * 60_000 + 30_000
 
             %{
               trip_id: trip_id,
               service_date_ms: 1_791_270_000_000,
               stop_sequence: 5,
-              route_id: "1_100210",
+              route_id: route_id,
               route_short_name: "36",
               route_long_name: nil,
               trip_headsign: "Othello Station",

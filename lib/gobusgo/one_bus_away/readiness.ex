@@ -19,7 +19,7 @@ defmodule Gobusgo.OneBusAway.Readiness do
       the agencies, or `nil` when there is none. Defaults to the feed's
       current fetch in `Gobusgo.Transit.AgencyView`.
     * `:route_view` and `:route_path_view`: the fetch views read. Default to
-      `Gobusgo.OneBusAway.RouteView` and `Gobusgo.OneBusAway.RoutePathView`.
+      `Gobusgo.Transit.RouteView` and `Gobusgo.Transit.RoutePathView`.
   """
 
   alias Gobusgo.Assert
@@ -40,8 +40,8 @@ defmodule Gobusgo.OneBusAway.Readiness do
     options =
       Keyword.validate!(options,
         agency_fetch: &current_agency_fetch/0,
-        route_view: Gobusgo.OneBusAway.RouteView,
-        route_path_view: Gobusgo.OneBusAway.RoutePathView
+        route_view: Gobusgo.Transit.RouteView,
+        route_path_view: Gobusgo.Transit.RoutePathView
       )
 
     case Keyword.fetch!(options, :agency_fetch).() do

@@ -12,6 +12,7 @@ defmodule Gobusgo.Pace.PathSource do
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.TripPath
   alias Gobusgo.Pace.Learning
+  alias Gobusgo.Transit.RoutePathRecords
 
   @type views :: %{schedule_view: atom(), route_path_view: atom(), stop_view: atom()}
 
@@ -48,7 +49,7 @@ defmodule Gobusgo.Pace.PathSource do
         stop_times = CompactSchedule.stop_times(schedule, trip)
 
         build(%{
-          polylines: polylines(route_path),
+          polylines: RoutePathRecords.encoded_polylines(route_path),
           stop_positions: stop_positions(stop_times, views.stop_view),
           trip: %{id: trip_id, stop_times: stop_times}
         })
@@ -87,16 +88,6 @@ defmodule Gobusgo.Pace.PathSource do
   end
 
   def build(%{trip: %{stop_times: []}}), do: :unavailable
-
-  defp polylines(route_path) do
-    group_polylines =
-      for grouping <- route_path.stop_groupings,
-          group <- grouping["stopGroups"],
-          polyline <- group["polylines"],
-          do: polyline["points"]
-
-    Enum.map(route_path.polylines, & &1["points"]) ++ group_polylines
-  end
 
   defp stop_positions(stop_times, stop_view) do
     for stop_time <- stop_times,

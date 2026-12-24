@@ -26,15 +26,15 @@ defmodule GobusgoWeb.TransitQuery do
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
   alias GobusgoWeb.FilterBar
-  alias GobusgoWeb.RouteLines
   alias GobusgoWeb.ServiceAlerts
   alias GobusgoWeb.StopArrivals
+  alias GobusgoWeb.StopMarkers
   alias GobusgoWeb.VehicleLive.AgencyMarkers
   alias GobusgoWeb.VehicleLive.Filter
 
   @arrival_view Gobusgo.OneBusAway.ArrivalView
-  @route_view Gobusgo.OneBusAway.RouteView
-  @route_path_view Gobusgo.OneBusAway.RoutePathView
+  @route_view Gobusgo.Transit.RouteView
+  @route_path_view Gobusgo.Transit.RoutePathView
   @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
   @arrival_situation_view Gobusgo.OneBusAway.ArrivalSituationView
 
@@ -68,7 +68,7 @@ defmodule GobusgoWeb.TransitQuery do
   @type stop_answer :: %{shown: StopArrivals.t(), fetch: fetch_header() | nil}
 
   @typedoc "One direction of a route: its destination name and its stops, in the order the route serves them."
-  @type direction :: %{id: String.t(), name: String.t() | nil, stops: [stop_entry()]}
+  @type direction :: %{id: String.t() | nil, name: String.t() | nil, stops: [stop_entry()]}
 
   @typedoc "A route as the route view lists it, its directions, and the route path fetch they come from."
   @type route_answer :: %{
@@ -173,10 +173,7 @@ defmodule GobusgoWeb.TransitQuery do
   @doc "The identity of the fetches `find/1` draws on."
   @spec find_version() :: term()
   def find_version do
-    route_request_ids =
-      for %{id: id, request_id: request_id} <- route_fetches(), do: {id, request_id}
-
-    {AgencyView.request_ids(AgencyView), route_request_ids, StopView.request_ids(StopView)}
+    {AgencyView.request_ids(AgencyView), route_request_ids(), StopView.request_ids(StopView)}
   end
 
   @doc """
@@ -260,7 +257,7 @@ defmodule GobusgoWeb.TransitQuery do
           StopArrivals.arrivals(%{
             fetch: fetch,
             vehicles: vehicles,
-            route_colors: route_colors(fetch),
+            route_colors: StopMarkers.route_colors(route_fetches()),
             now: clock.()
           })
 
@@ -278,7 +275,7 @@ defmodule GobusgoWeb.TransitQuery do
   @doc "The identity of the fetches `stop_answer/1` draws on."
   @spec arrivals_version(String.t()) :: term()
   def arrivals_version(stop_id) when is_binary(stop_id) do
-    {FetchView.request_id(@arrival_view, stop_id), vehicle_version()}
+    {FetchView.request_id(@arrival_view, stop_id), vehicle_version(), route_request_ids()}
   end
 
   @doc """
@@ -352,10 +349,7 @@ defmodule GobusgoWeb.TransitQuery do
   @doc "The identity of the fetches `route/1` draws on."
   @spec route_version(String.t()) :: term()
   def route_version(route_id) when is_binary(route_id) do
-    route_request_ids =
-      for %{id: id, request_id: request_id} <- route_fetches(), do: {id, request_id}
-
-    {route_request_ids, FetchView.request_id(@route_path_view, route_id),
+    {route_request_ids(), FetchView.request_id(@route_path_view, route_id),
      StopView.request_ids(StopView)}
   end
 
@@ -369,32 +363,13 @@ defmodule GobusgoWeb.TransitQuery do
     clock
   end
 
-  # The CSS color of each route the route view holds for the agencies of
-  # the routes `fetch` names. OneBusAway names a route by its agency's
-  # identifier, an underscore, and the agency's own identifier for it.
-  # https://developer.onebusaway.org/api/where/elements/agency-and-id — checked 2026-11-09
-  defp route_colors(%{arrivals: arrivals}) do
-    agency_ids =
-      for %{"routeId" => route_id} <- arrivals, is_binary(route_id), uniq: true do
-        route_id |> String.split("_", parts: 2) |> hd()
-      end
-
-    for agency_id <- agency_ids,
-        %{routes: routes} <- [FetchView.current_fetch(@route_view, agency_id)],
-        {route_id, route} <- routes,
-        into: %{} do
-      {route_id, RouteLines.css_color(route["color"])}
-    end
-  end
-
   defp route_answer(%{path_fetch: nil}), do: :unavailable
 
   defp route_answer(%{route: route, path_fetch: path_fetch}) do
-    %{request_id: request_id, fetched_at: fetched_at, stop_groupings: stop_groupings} = path_fetch
+    %{request_id: request_id, fetched_at: fetched_at, directions: path_directions} = path_fetch
 
     directions =
-      for %{"type" => "direction", "stopGroups" => stop_groups} <- stop_groupings,
-          %{"id" => id, "name" => name, "stopIds" => stop_ids} <- stop_groups do
+      for %{"id" => id, "name" => name, "stopIds" => stop_ids} <- path_directions do
         stops =
           for stop_id <- stop_ids, %{stop: stop} <- [StopView.stop(StopView, stop_id)] do
             stop_entry(stop)
@@ -409,6 +384,11 @@ defmodule GobusgoWeb.TransitQuery do
        directions: directions,
        fetch: %{request_id: request_id, fetched_at: fetched_at}
      }}
+  end
+
+  # The request of each agency's current fetch in the route view.
+  defp route_request_ids do
+    for %{id: id, request_id: request_id} <- route_fetches(), do: {id, request_id}
   end
 
   defp request_ids(view) do

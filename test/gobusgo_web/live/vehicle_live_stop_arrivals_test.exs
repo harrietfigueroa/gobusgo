@@ -34,7 +34,7 @@ defmodule GobusgoWeb.VehicleLiveStopArrivalsTest do
   @registration_check_interval_ms 20
   @registration_check_count_max 250
   @arrival_view Gobusgo.OneBusAway.ArrivalView
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
   @stop_id "1_1471"
   @trip_id "1_800582101"
   @vehicle_id "1_4342"

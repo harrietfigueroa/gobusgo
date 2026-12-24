@@ -8,9 +8,9 @@ defmodule Gobusgo.OneBusAway.AgencyFeedTest do
 
   alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.Readiness
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RouteCycle
-  alias Gobusgo.OneBusAway.RoutePathBatch
+  alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.OneBusAway.RouteScheduleCycle
   alias Gobusgo.OneBusAway.RouteScheduleView
   alias Gobusgo.OneBusAway.VehicleCycle
@@ -39,8 +39,8 @@ defmodule Gobusgo.OneBusAway.AgencyFeedTest do
     start_supervised!({Task.Supervisor, name: @tasks})
 
     for {view, records} <- [
-          {@route_view, RouteBatch.Records},
-          {@route_path_view, RoutePathBatch.Records}
+          {@route_view, RouteRecords},
+          {@route_path_view, RoutePathRecords}
         ] do
       start_supervised!(
         {FetchView, name: view, pubsub: Gobusgo.PubSub, records: records, id_count_max: 8}

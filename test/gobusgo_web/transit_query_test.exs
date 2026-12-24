@@ -220,6 +220,26 @@ defmodule GobusgoWeb.TransitQueryTest do
       assert %{shown: shown} = TransitQuery.stop_answer("1_1")
       assert TransitQuery.stop_arrivals("1_1") == shown
     end
+
+    test "colors each arrival's route, whichever agency lists it" do
+      :ok = TransitSeeds.colored_routes("1", [{"1_100210", "36", nil, "FDB71A"}])
+      :ok = TransitSeeds.colored_routes("40", [{"RED", "Red", nil, "BF0D3E"}])
+
+      :ok =
+        TransitSeeds.route_arrivals("1_1", [
+          {"RED", "red-trip", 5},
+          {"1_100210", "bus-trip", 10},
+          {"unlisted", "other-trip", 15}
+        ])
+
+      assert %{arrivals: arrivals} = TransitQuery.stop_arrivals("1_1")
+
+      assert Enum.map(arrivals, &{&1.trip_id, &1.color}) == [
+               {"red-trip", "#BF0D3E"},
+               {"bus-trip", "#FDB71A"},
+               {"other-trip", nil}
+             ]
+    end
   end
 
   describe "arrivals_version/1" do
@@ -229,6 +249,16 @@ defmodule GobusgoWeb.TransitQueryTest do
       assert TransitQuery.arrivals_version("1_1") == before
 
       :ok = TransitSeeds.arrivals("1_1", [{"soon", 5}])
+
+      assert TransitQuery.arrivals_version("1_1") != before
+    end
+
+    test "changes when a newer fetch of the routes, which gives the colors, arrives" do
+      :ok = TransitSeeds.arrivals("1_1", [{"soon", 5}])
+      :ok = TransitSeeds.routes("1", [{"1_100210", "36", nil}])
+      before = TransitQuery.arrivals_version("1_1")
+
+      :ok = TransitSeeds.colored_routes("1", [{"1_100210", "36", nil, "FDB71A"}])
 
       assert TransitQuery.arrivals_version("1_1") != before
     end

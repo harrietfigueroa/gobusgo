@@ -15,7 +15,7 @@ defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
 
   alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.VehicleBatch
   alias GobusgoWeb.ServiceAlerts
 
@@ -25,7 +25,7 @@ defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
   @endpoint GobusgoWeb.Endpoint
   @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
   @arrival_situation_view Gobusgo.OneBusAway.ArrivalSituationView
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
   @day_ms 24 * 60 * 60 * 1_000
   @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
   @manifest %{
@@ -108,21 +108,16 @@ defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
           agency_id: "40",
           short_name: short_name,
           long_name: nil,
-          description: nil,
-          type: 0,
-          color: nil,
-          text_color: nil,
-          url: nil
+          color: nil
         }
       end
 
     record =
-      RouteBatch.Records.build(%{
+      RouteRecords.build(%{
         agency_id: "40",
+        source: "/gobusgo/processor/test/routes",
         request_id: request_id(3),
         fetched_at: now,
-        data_sha256: String.duplicate("ab", 32),
-        destination: "raw/oba/routes-for-agency/dt=2026-10-15/agency=40/file.json.gz",
         routes: routes
       })
 

@@ -59,7 +59,7 @@ defmodule Gobusgo.OneBusAway.RouteCycle do
       `Gobusgo.OneBusAway.AgencyBatch` publishes, in
       `Gobusgo.Transit.AgencyView`.
     * `:route_view` and `:route_path_view`: the fetch views read. Default to
-      `Gobusgo.OneBusAway.RouteView` and `Gobusgo.OneBusAway.RoutePathView`.
+      `Gobusgo.Transit.RouteView` and `Gobusgo.Transit.RoutePathView`.
     * `:clock`: returns the current UTC time. Defaults to
       `DateTime.utc_now/0`.
     * `:request_count_max`: defaults to #{@request_count_max_default}.
@@ -100,8 +100,8 @@ defmodule Gobusgo.OneBusAway.RouteCycle do
       Keyword.validate!(options, [
         :task_supervisor,
         agency_ids: &current_agency_ids/0,
-        route_view: Gobusgo.OneBusAway.RouteView,
-        route_path_view: Gobusgo.OneBusAway.RoutePathView,
+        route_view: Gobusgo.Transit.RouteView,
+        route_path_view: Gobusgo.Transit.RoutePathView,
         clock: &DateTime.utc_now/0,
         request_count_max: @request_count_max_default,
         request_interval_ms: @request_interval_ms_default,

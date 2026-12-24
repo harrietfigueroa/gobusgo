@@ -8,7 +8,7 @@ defmodule Gobusgo.Routing.Snapshots.BuildWalkTest do
 
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RouteScheduleBatch.Records
   alias Gobusgo.OneBusAway.RouteSchedules
   alias Gobusgo.OneBusAway.RouteScheduleView
@@ -68,10 +68,7 @@ defmodule Gobusgo.Routing.Snapshots.BuildWalkTest do
 
     start_supervised!(
       {FetchView,
-       name: names.route_view,
-       pubsub: Gobusgo.PubSub,
-       records: RouteBatch.Records,
-       id_count_max: 8}
+       name: names.route_view, pubsub: Gobusgo.PubSub, records: RouteRecords, id_count_max: 8}
     )
 
     start_supervised!({AgencyView, name: names.agency_view, pubsub: Gobusgo.PubSub})

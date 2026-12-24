@@ -7,9 +7,9 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
-  alias Gobusgo.OneBusAway.RoutePathBatch.Records
   alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.OneBusAway.RoutePaths
+  alias Gobusgo.Transit.RoutePathRecords
 
   @fixture_path Path.expand("../../../fixtures/one_bus_away/stops_for_route.json", __DIR__)
   @request_id "0199c4a2-7e1b-7a3f-9d20-000000000001"
@@ -43,6 +43,20 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
       },
       overrides
     )
+  end
+
+  # The route path record of the same fetch, with no line.
+  defp route_path_value do
+    %{route_id: route_id, request_id: request_id, fetched_at: fetched_at} = parsed()
+
+    RoutePathRecords.build(%{
+      route_id: route_id,
+      source: "/gobusgo/processor/oba/stops-for-route",
+      request_id: request_id,
+      fetched_at: fetched_at,
+      polylines: [],
+      directions: []
+    }).value
   end
 
   defp alter(value, path, change) do
@@ -121,7 +135,7 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
 
     test "has another event identifier than the route path record of the same fetch" do
       stops_id = JSON.decode!(StopRecords.build(parsed()).value)["id"]
-      path_id = JSON.decode!(Records.build(parsed()).value)["id"]
+      path_id = JSON.decode!(route_path_value())["id"]
 
       assert stops_id != path_id
     end
@@ -192,8 +206,10 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
     end
 
     test "names the record of the route's paths as another type" do
-      assert StopRecords.decode(Records.build(parsed()).value) == {:error, :unsupported_type}
-      assert Records.decode(StopRecords.build(parsed()).value) == {:error, :unsupported_type}
+      assert StopRecords.decode(route_path_value()) == {:error, :unsupported_type}
+
+      assert RoutePathRecords.decode(StopRecords.build(parsed()).value) ==
+               {:error, :unsupported_type}
     end
 
     test "rejects a value that is not JSON" do

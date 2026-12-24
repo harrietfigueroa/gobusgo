@@ -60,7 +60,7 @@ defmodule Gobusgo.Routing.Snapshots.Build do
     * `:server` (required): the `Gobusgo.Routing.Snapshots` process.
     * `:schedule_view`, `:stop_view`, `:route_view`, and `:agency_view`:
       the views read. Default to `Gobusgo.OneBusAway.RouteScheduleView`,
-      `Gobusgo.OneBusAway.StopView`, `Gobusgo.OneBusAway.RouteView`, and
+      `Gobusgo.OneBusAway.StopView`, `Gobusgo.Transit.RouteView`, and
       `Gobusgo.Transit.AgencyView`.
     * `:clock`: returns the current UTC time. Defaults to
       `DateTime.utc_now/0`.
@@ -68,7 +68,7 @@ defmodule Gobusgo.Routing.Snapshots.Build do
     * `:date_heap_words_max`: the heap cap of a date's build, in words.
       Defaults to #{@date_heap_words_max}.
     * `:route_path_view`: the view of the route paths the trip paths are
-      built over. Defaults to `Gobusgo.OneBusAway.RoutePathView`.
+      built over. Defaults to `Gobusgo.Transit.RoutePathView`.
     * `:trip_path_heap_words_max`: the heap cap of a date's trip path
       build, in words. Defaults to #{@trip_path_heap_words_max}.
   """
@@ -110,12 +110,12 @@ defmodule Gobusgo.Routing.Snapshots.Build do
         :server,
         schedule_view: RouteScheduleView,
         stop_view: StopView,
-        route_view: Gobusgo.OneBusAway.RouteView,
+        route_view: Gobusgo.Transit.RouteView,
         agency_view: AgencyView,
         clock: &DateTime.utc_now/0,
         write_options: [],
         date_heap_words_max: @date_heap_words_max,
-        route_path_view: Gobusgo.OneBusAway.RoutePathView,
+        route_path_view: Gobusgo.Transit.RoutePathView,
         trip_path_heap_words_max: @trip_path_heap_words_max,
         walk_basis: nil,
         walk_read_options: [],
