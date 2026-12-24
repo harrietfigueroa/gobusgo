@@ -19,6 +19,7 @@ defmodule GobusgoWeb.TransitQuery do
   #{@stop_count_max} of them with the count of the rest.
   """
 
+  alias Gobusgo.Assert
   alias Gobusgo.OneBusAway.AgencyView
   alias Gobusgo.OneBusAway.FetchView
   alias Gobusgo.OneBusAway.StopView
@@ -242,9 +243,13 @@ defmodule GobusgoWeb.TransitQuery do
   @doc """
   What a page shows for the stop `stop_id` now, from the stop's fetch in the
   arrivals view and the vehicles the vehicle view holds, with that fetch.
+  `options[:clock]`, a zero-arity function, gives the time it is and
+  defaults to `DateTime.utc_now/0`.
   """
-  @spec stop_answer(String.t()) :: stop_answer()
-  def stop_answer(stop_id) when is_binary(stop_id) do
+  @spec stop_answer(String.t(), Keyword.t()) :: stop_answer()
+  def stop_answer(stop_id, options \\ []) when is_binary(stop_id) and is_list(options) do
+    clock = clock(options)
+
     case FetchView.current_fetch(@arrival_view, stop_id) do
       nil ->
         %{shown: StopArrivals.waiting(stop_id), fetch: nil}
@@ -262,7 +267,7 @@ defmodule GobusgoWeb.TransitQuery do
             fetch: fetch,
             vehicles: vehicles,
             route_colors: route_colors(fetch),
-            now: DateTime.utc_now()
+            now: clock.()
           })
 
         %{shown: shown, fetch: %{request_id: request_id, fetched_at: fetched_at}}
@@ -287,11 +292,14 @@ defmodule GobusgoWeb.TransitQuery do
   stop of `stop_ids`, as `GobusgoWeb.ServiceAlerts.matching/1` reads them
   from the fetches of the two situation views, with the oldest of those
   fetches, which every alert is at least as fresh as. `:unavailable` while
-  neither situation view holds a fetch.
+  neither situation view holds a fetch. `options[:clock]`, a zero-arity
+  function, gives the time it is and defaults to `DateTime.utc_now/0`.
   """
-  @spec alerts(%{route_ids: [String.t()], stop_ids: [String.t()]}) ::
+  @spec alerts(%{route_ids: [String.t()], stop_ids: [String.t()]}, Keyword.t()) ::
           {:ok, %{fetch: fetch_header(), alerts: [map()]}} | :unavailable
-  def alerts(%{route_ids: route_ids, stop_ids: stop_ids}) do
+  def alerts(%{route_ids: route_ids, stop_ids: stop_ids}, options \\ []) when is_list(options) do
+    clock = clock(options)
+
     situation_fetches =
       FetchView.current(@vehicle_situation_view) ++ FetchView.current(@arrival_situation_view)
 
@@ -308,7 +316,7 @@ defmodule GobusgoWeb.TransitQuery do
             situation_fetches: situation_fetches,
             route_ids: route_ids,
             stop_ids: stop_ids,
-            now: DateTime.utc_now()
+            now: clock.()
           })
 
         {:ok, %{fetch: %{request_id: request_id, fetched_at: fetched_at}, alerts: alerts}}
@@ -360,6 +368,12 @@ defmodule GobusgoWeb.TransitQuery do
   @doc "The body of `GET /api/routing/manifest`: the canonical JSON of the manifest."
   @spec routing_manifest() :: binary()
   def routing_manifest, do: Gobusgo.CanonicalJson.encode(Snapshots.manifest(Snapshots))
+
+  defp clock(options) do
+    clock = options |> Keyword.validate!(clock: &DateTime.utc_now/0) |> Keyword.fetch!(:clock)
+    Assert.condition(is_function(clock, 0), "clock must be a zero-arity function")
+    clock
+  end
 
   # The CSS color of each route the route view holds for the agencies of
   # the routes `fetch` names. OneBusAway names a route by its agency's
