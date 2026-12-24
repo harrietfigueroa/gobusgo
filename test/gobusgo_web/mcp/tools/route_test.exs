@@ -6,7 +6,7 @@ defmodule GobusgoWeb.Mcp.Tools.RouteTest do
 
   @moduletag capture_log: true
 
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.Schema
   alias Gobusgo.Test.TransitSeeds
   alias GobusgoWeb.Mcp.Tools.Route

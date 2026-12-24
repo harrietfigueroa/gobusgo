@@ -4,7 +4,7 @@ defmodule Gobusgo.OneBusAway.StopView.State do
   one's values come from. Everything here is pure.
 
   A fetch is the stops of one route, whole in one record, and
-  `Gobusgo.OneBusAway.FetchView.State` decides which fetch is a route's
+  `Gobusgo.Transit.FetchView.State` decides which fetch is a route's
   current one. A fetch that becomes its route's current one is applied:
 
     * Every stop it holds, parent stops included, is listed by the route.
@@ -26,7 +26,7 @@ defmodule Gobusgo.OneBusAway.StopView.State do
   """
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.RequestId
 

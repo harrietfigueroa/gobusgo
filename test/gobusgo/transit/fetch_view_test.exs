@@ -1,4 +1,4 @@
-defmodule Gobusgo.OneBusAway.FetchViewTest do
+defmodule Gobusgo.Transit.FetchViewTest do
   # Starts a view per test over a records module defined here, whose values
   # are JSON written by hand, and observes the view through its readers and
   # its announcements. The decoding of real records is covered with the
@@ -8,7 +8,7 @@ defmodule Gobusgo.OneBusAway.FetchViewTest do
   import ExUnit.CaptureLog
 
   alias Gobusgo.Assert.AssertionError
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
 
   defmodule Lines do
     def decode(value) do

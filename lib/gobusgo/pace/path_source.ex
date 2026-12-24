@@ -7,7 +7,7 @@ defmodule Gobusgo.Pace.PathSource do
   """
 
   alias Gobusgo.OneBusAway.CompactSchedule
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteScheduleView
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.TripPath

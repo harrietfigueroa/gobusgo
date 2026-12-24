@@ -12,7 +12,7 @@ defmodule Gobusgo.Application do
   alias Gobusgo.Gbfs.VehicleTypeRecords
   alias Gobusgo.OneBusAway.AgencyView
   alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.DemandKey
   alias Gobusgo.OneBusAway.RequestGate
   alias Gobusgo.OneBusAway.RouteBatch

@@ -4,7 +4,7 @@ defmodule Gobusgo.OneBusAway.ReadinessTest do
   # views hold and compares the one answer.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.Readiness
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch

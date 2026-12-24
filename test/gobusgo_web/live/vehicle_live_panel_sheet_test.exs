@@ -14,7 +14,7 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
 
   alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.VehicleBatch
 

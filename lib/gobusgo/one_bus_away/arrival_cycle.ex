@@ -86,7 +86,7 @@ defmodule Gobusgo.OneBusAway.ArrivalCycle do
   alias Gobusgo.OneBusAway.ArrivalRecorder
   alias Gobusgo.OneBusAway.ArrivalSchedule
   alias Gobusgo.OneBusAway.Client
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.DemandKey
 
   @type counts :: %{

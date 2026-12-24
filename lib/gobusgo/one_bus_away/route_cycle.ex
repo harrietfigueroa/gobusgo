@@ -76,7 +76,7 @@ defmodule Gobusgo.OneBusAway.RouteCycle do
   alias Gobusgo.Assert
   alias Gobusgo.OneBusAway.AgencyView
   alias Gobusgo.OneBusAway.Client
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RoutePathRecorder
   alias Gobusgo.OneBusAway.RouteItems
   alias Gobusgo.OneBusAway.RouteRecorder

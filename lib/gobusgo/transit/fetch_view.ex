@@ -1,8 +1,8 @@
-defmodule Gobusgo.OneBusAway.FetchView do
+defmodule Gobusgo.Transit.FetchView do
   @moduledoc """
   The latest fetch of each identifier of one dataset, held in memory for
   readers. This module owns the process and the table; the rules that decide
-  which fetch is current live in `Gobusgo.OneBusAway.FetchView.State`.
+  which fetch is current live in `Gobusgo.Transit.FetchView.State`.
 
   A view serves a dataset whose every fetch is whole in one record. Its
   `:records` module has `decode/1`, which returns `{:ok, fetch}` for a
@@ -50,7 +50,7 @@ defmodule Gobusgo.OneBusAway.FetchView do
   require Logger
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.FetchView.State
+  alias Gobusgo.Transit.FetchView.State
   alias Gobusgo.Publisher
 
   @call_timeout_ms 5_000

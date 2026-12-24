@@ -11,7 +11,7 @@ defmodule GobusgoWeb.VehicleLiveRouteStopTilesTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.Test.AppEnv
   alias GobusgoWeb.RouteStopTiles

@@ -10,7 +10,7 @@ defmodule Gobusgo.OneBusAway.RouteCycleTest do
 
   import ExUnit.CaptureLog
 
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RouteCycle
   alias Gobusgo.OneBusAway.RoutePathBatch

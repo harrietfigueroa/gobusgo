@@ -13,7 +13,7 @@ defmodule Gobusgo.Test.TransitSeeds do
   alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.AgencyView
   alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords

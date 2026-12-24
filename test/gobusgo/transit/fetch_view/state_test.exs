@@ -1,10 +1,10 @@
-defmodule Gobusgo.OneBusAway.FetchView.StateTest do
+defmodule Gobusgo.Transit.FetchView.StateTest do
   # Verifies the rules of a fetch view as pure functions: each case puts
   # fetches into a state and reads the outcome and the current headers.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
-  alias Gobusgo.OneBusAway.FetchView.State
+  alias Gobusgo.Transit.FetchView.State
 
   @first_request_id "0199c4a2-7e1b-7a3f-9d20-000000000001"
   @second_request_id "0199c4a2-7e1b-7a3f-9d20-000000000002"

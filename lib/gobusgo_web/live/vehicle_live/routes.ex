@@ -7,7 +7,7 @@ defmodule GobusgoWeb.VehicleLive.Routes do
   It reads the route view and the stop view and changes nothing.
   """
 
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleFilter
   alias GobusgoWeb.MapExtent

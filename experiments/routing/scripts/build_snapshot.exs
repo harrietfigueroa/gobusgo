@@ -17,7 +17,6 @@
 alias Gobusgo.OneBusAway.{
   AgencyBatch,
   AgencyView,
-  FetchView,
   RouteBatch,
   RoutePathBatch,
   RouteRebuild,
@@ -25,6 +24,8 @@ alias Gobusgo.OneBusAway.{
   RouteScheduleView,
   StopView
 }
+
+alias Gobusgo.Transit.FetchView
 
 [data_text, output_text, time_text] = System.argv()
 data_dir = Path.expand(data_text)

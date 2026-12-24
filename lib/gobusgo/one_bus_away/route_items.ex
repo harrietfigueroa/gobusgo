@@ -9,7 +9,7 @@ defmodule Gobusgo.OneBusAway.RouteItems do
 
   The routes are those the route view holds for the agencies given, so an
   agency whose routes have no fetch contributes its own item and no route.
-  The attempt time of an item is what `Gobusgo.OneBusAway.FetchView.attempt_times/1`
+  The attempt time of an item is what `Gobusgo.Transit.FetchView.attempt_times/1`
   returns for it in its view, and `nil` for an item its view has no attempt
   of.
 
@@ -19,7 +19,7 @@ defmodule Gobusgo.OneBusAway.RouteItems do
   """
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
 
   @typedoc "One fetch the route source can make: an agency's routes, or a route's stops and paths."
   @type item :: {:routes, String.t()} | {:route_path, String.t()}

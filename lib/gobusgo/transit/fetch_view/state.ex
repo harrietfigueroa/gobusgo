@@ -1,4 +1,4 @@
-defmodule Gobusgo.OneBusAway.FetchView.State do
+defmodule Gobusgo.Transit.FetchView.State do
   @moduledoc """
   The rules of a fetch view: which fetch is current for each identifier.
   Everything here is pure.

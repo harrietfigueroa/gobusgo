@@ -8,7 +8,7 @@ defmodule Gobusgo.OneBusAway.RouteRebuildTest do
 
   import ExUnit.CaptureLog
 
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RawRoutePathResponse
   alias Gobusgo.OneBusAway.RawRouteResponse
   alias Gobusgo.OneBusAway.Readiness

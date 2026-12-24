@@ -4,7 +4,7 @@ defmodule Gobusgo.OneBusAway.RouteItemsTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RouteItems
   alias Gobusgo.OneBusAway.RoutePathBatch

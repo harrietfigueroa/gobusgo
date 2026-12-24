@@ -12,7 +12,7 @@ defmodule Gobusgo.OneBusAway.SourcesTest do
   alias Gobusgo.Demand
   alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.DemandKey
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.Sources
   alias Gobusgo.OneBusAway.VehicleView
   alias Gobusgo.Scheduler

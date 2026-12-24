@@ -65,7 +65,7 @@ defmodule Gobusgo.Test.VehiclePageMemory do
   at another position in each.
   """
 
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.StopView

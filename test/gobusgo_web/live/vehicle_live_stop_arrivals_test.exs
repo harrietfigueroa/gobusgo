@@ -17,7 +17,7 @@ defmodule GobusgoWeb.VehicleLiveStopArrivalsTest do
   alias Gobusgo.Demand
   alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.DemandKey
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleBatch

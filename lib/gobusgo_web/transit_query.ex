@@ -21,7 +21,7 @@ defmodule GobusgoWeb.TransitQuery do
 
   alias Gobusgo.Assert
   alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleView
   alias Gobusgo.Routing.Snapshots

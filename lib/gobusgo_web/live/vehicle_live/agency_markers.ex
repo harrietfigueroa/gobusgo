@@ -10,7 +10,7 @@ defmodule GobusgoWeb.VehicleLive.AgencyMarkers do
   """
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleFilter
   alias Gobusgo.OneBusAway.VehicleView

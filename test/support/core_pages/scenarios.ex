@@ -15,7 +15,7 @@ defmodule Gobusgo.Test.CorePages.Scenarios do
   import PhoenixTest.Playwright, only: [click: 2, click: 3, reload_page: 2, type: 3]
 
   alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.Test.CorePages
   alias Gobusgo.Test.CorePages.Builds
   alias Gobusgo.Test.CorePages.Network

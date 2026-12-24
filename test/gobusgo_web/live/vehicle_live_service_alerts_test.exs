@@ -14,7 +14,7 @@ defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
   import Phoenix.LiveViewTest
 
   alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.VehicleBatch
   alias GobusgoWeb.ServiceAlerts

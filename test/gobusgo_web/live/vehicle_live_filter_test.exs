@@ -16,7 +16,7 @@ defmodule GobusgoWeb.VehicleLiveFilterTest do
   alias Gobusgo.Filter
   alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.VehicleBatch.Records

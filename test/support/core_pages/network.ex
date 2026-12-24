@@ -22,7 +22,7 @@ defmodule Gobusgo.Test.CorePages.Network do
 
   alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.OneBusAway.RouteScheduleBatch

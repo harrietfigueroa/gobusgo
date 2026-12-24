@@ -7,7 +7,7 @@ defmodule Gobusgo.OneBusAway.RouteRecordersInProcessTest do
   # for the test. What a recorded response leads to is read from its view.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.ResponseConsumer
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RouteDatasets

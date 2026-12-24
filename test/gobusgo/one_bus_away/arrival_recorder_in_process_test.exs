@@ -10,7 +10,7 @@ defmodule Gobusgo.OneBusAway.ArrivalRecorderInProcessTest do
 
   alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.ArrivalRecorder
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RawArrivalResponse
   alias Gobusgo.OneBusAway.ResponseConsumer
   alias Gobusgo.Publisher.InProcess

@@ -7,7 +7,7 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.RouteScheduleBatch

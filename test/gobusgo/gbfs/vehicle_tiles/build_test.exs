@@ -12,7 +12,7 @@ defmodule Gobusgo.Gbfs.VehicleTiles.BuildTest do
   alias Gobusgo.Gbfs.VehicleTiles.Build
   alias Gobusgo.Gbfs.VehicleTileSet
   alias Gobusgo.Gbfs.VehicleTypeRecords
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.RequestId
 
   @moduletag :tmp_dir

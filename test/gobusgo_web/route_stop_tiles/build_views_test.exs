@@ -6,7 +6,7 @@ defmodule GobusgoWeb.RouteStopTiles.BuildViewsTest do
   # runs. The views are global state, hence the non-async case.
   use ExUnit.Case, async: false
 
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch
   alias GobusgoWeb.RouteStopTiles

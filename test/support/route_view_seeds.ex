@@ -5,7 +5,7 @@ defmodule Gobusgo.Test.RouteViewSeeds do
   routes and which routes have a path, and nothing else of a fetch.
   """
 
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch
 

@@ -77,7 +77,7 @@ defmodule Gobusgo.Routing.Snapshots.Build do
 
   alias Gobusgo.Assert
   alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteScheduleView
   alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.Routing.Names

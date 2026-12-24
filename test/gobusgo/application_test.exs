@@ -44,7 +44,7 @@ defmodule Gobusgo.ApplicationTest do
 
   test "the route state topic hands its records to both route views" do
     assert subscribers()["oba.routes.state"] ==
-             {Gobusgo.OneBusAway.FetchView, :apply_records_to_each,
+             {Gobusgo.Transit.FetchView, :apply_records_to_each,
               [[Gobusgo.OneBusAway.RouteView, Gobusgo.OneBusAway.RoutePathView]]}
   end
 
@@ -55,7 +55,7 @@ defmodule Gobusgo.ApplicationTest do
 
   test "the arrivals state topic hands its records to the arrivals view" do
     assert subscribers()["oba.arrivals.state"] ==
-             {Gobusgo.OneBusAway.FetchView, :apply_records, [Gobusgo.OneBusAway.ArrivalView]}
+             {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.OneBusAway.ArrivalView]}
   end
 
   test "the schedule state topic hands its records to the route schedule view" do

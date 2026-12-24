@@ -13,7 +13,7 @@ defmodule Gobusgo.OneBusAway.ArrivalCycleTest do
   alias Gobusgo.Demand
   alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.ArrivalCycle
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.DemandKey
 
   @moduletag capture_log: true
