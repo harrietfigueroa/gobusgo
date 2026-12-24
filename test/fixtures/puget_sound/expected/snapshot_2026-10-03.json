@@ -1,0 +1,323 @@
+{
+  "connectionChunks": [
+    {
+      "contentSha256": "9071272ec5909a2e020228c46a9a507ece94b3541fcd3f9527a883f6a0a032a3",
+      "records": [
+        {
+          "alighting": true,
+          "arrival_s": 600,
+          "arrival_stop": 7,
+          "boarding": true,
+          "departure_s": 160,
+          "departure_stop": 6,
+          "sequence": 2,
+          "trip": 6
+        },
+        {
+          "alighting": true,
+          "arrival_s": 1200,
+          "arrival_stop": 3,
+          "boarding": true,
+          "departure_s": 360,
+          "departure_stop": 0,
+          "sequence": 1,
+          "trip": 5
+        }
+      ]
+    },
+    {
+      "contentSha256": "5eae1c107237712f0359242e36624946103b2a3bf0f5969b559da61d2441dca3",
+      "records": [
+        {
+          "alighting": false,
+          "arrival_s": 21780,
+          "arrival_stop": 5,
+          "boarding": true,
+          "departure_s": 21600,
+          "departure_stop": 4,
+          "sequence": 0,
+          "trip": 4
+        },
+        {
+          "alighting": true,
+          "arrival_s": 22020,
+          "arrival_stop": 6,
+          "boarding": false,
+          "departure_s": 21840,
+          "departure_stop": 5,
+          "sequence": 1,
+          "trip": 4
+        },
+        {
+          "alighting": true,
+          "arrival_s": 22200,
+          "arrival_stop": 7,
+          "boarding": true,
+          "departure_s": 22020,
+          "departure_stop": 6,
+          "sequence": 2,
+          "trip": 4
+        }
+      ]
+    },
+    {
+      "contentSha256": "3cac4a0fa4195233c154d59bdce0d8673d436438387e9a5f88288acadf3af66c",
+      "records": [
+        {
+          "alighting": true,
+          "arrival_s": 25800,
+          "arrival_stop": 2,
+          "boarding": true,
+          "departure_s": 25200,
+          "departure_stop": 0,
+          "sequence": 0,
+          "trip": 0
+        }
+      ]
+    },
+    {
+      "contentSha256": "bd16582a5f3ba48ff88114f8cf724399b82d5a62328212aa3889066518ad2f2c",
+      "records": [
+        {
+          "alighting": true,
+          "arrival_s": 31200,
+          "arrival_stop": 2,
+          "boarding": true,
+          "departure_s": 30600,
+          "departure_stop": 0,
+          "sequence": 0,
+          "trip": 3
+        }
+      ]
+    },
+    {
+      "contentSha256": "c4a85dd06bae74962d6260ed510c971414b48c1f1dfe9d829a119b069f12e125",
+      "records": [
+        {
+          "alighting": true,
+          "arrival_s": 36900,
+          "arrival_stop": 1,
+          "boarding": true,
+          "departure_s": 36000,
+          "departure_stop": 8,
+          "sequence": 0,
+          "trip": 2
+        }
+      ]
+    },
+    {
+      "contentSha256": "faef075a12490d472fa9a0a8939870b172f9381cfaee9758a3dc52cc976de903",
+      "records": [
+        {
+          "alighting": true,
+          "arrival_s": 86700,
+          "arrival_stop": 0,
+          "boarding": true,
+          "departure_s": 85800,
+          "departure_stop": 2,
+          "sequence": 0,
+          "trip": 1
+        }
+      ]
+    },
+    {
+      "contentSha256": "184d01a6724dcbcb178d173442b31ba53e0c26c01effc9465b0dd49d16344a13",
+      "records": [
+        {
+          "alighting": true,
+          "arrival_s": 87600,
+          "arrival_stop": 3,
+          "boarding": true,
+          "departure_s": 86760,
+          "departure_stop": 0,
+          "sequence": 1,
+          "trip": 1
+        }
+      ]
+    }
+  ],
+  "names": {
+    "content": {
+      "agencyNames": {
+        "1": "Metro Example",
+        "40": "Regional Example"
+      },
+      "routes": {
+        "1_100002": {
+          "agencyId": "1",
+          "color": null,
+          "longName": "First Hill Streetcar",
+          "shortName": null
+        },
+        "1_100210": {
+          "agencyId": "1",
+          "color": "FDB71A",
+          "longName": null,
+          "shortName": "36"
+        },
+        "1_100336": {
+          "agencyId": "1",
+          "color": "4298cc",
+          "longName": "Water Taxi",
+          "shortName": "973"
+        },
+        "40_100511": {
+          "agencyId": "40",
+          "color": "2B376E",
+          "longName": null,
+          "shortName": "542"
+        }
+      },
+      "stopCodes": [
+        "1471",
+        null,
+        "29247",
+        null,
+        "2001",
+        "2002",
+        null,
+        "2004",
+        "990"
+      ],
+      "stopNames": [
+        "Beacon Ave S & S Example St",
+        "Example Dock",
+        "Pine St & 3rd Ave",
+        null,
+        "Example Way & 1st Ave",
+        "Example Way & 5th Ave",
+        "Example Way & 9th Ave",
+        "Example Transit Center",
+        "Example Station"
+      ],
+      "tripHeadsigns": [
+        "Downtown via Pine",
+        null,
+        "Example Dock",
+        "Pine St",
+        "Redmond",
+        null,
+        "Redmond Night"
+      ],
+      "version": 1
+    },
+    "contentSha256": "67b25caf389a9ff185dc29b58bd1de287367b4b439e5ced1c2c7481644f96495"
+  },
+  "positions": {
+    "contentSha256": "76c7f2c648a76470e87972862d9ebffc881f00a986a4a96bfa5aa58c9b1f83c5",
+    "records": [
+      {
+        "lat_microdegrees": 47601223,
+        "lon_microdegrees": -122338928
+      },
+      {
+        "lat_microdegrees": 47589374,
+        "lon_microdegrees": -122379440
+      },
+      {
+        "lat_microdegrees": 47611000,
+        "lon_microdegrees": -122337500
+      },
+      "unknown",
+      {
+        "lat_microdegrees": 47610000,
+        "lon_microdegrees": -122340000
+      },
+      {
+        "lat_microdegrees": 47614000,
+        "lon_microdegrees": -122334000
+      },
+      {
+        "lat_microdegrees": 47618000,
+        "lon_microdegrees": -122328000
+      },
+      {
+        "lat_microdegrees": 47620000,
+        "lon_microdegrees": -122327500
+      },
+      {
+        "lat_microdegrees": 47598270,
+        "lon_microdegrees": -122328080
+      }
+    ]
+  },
+  "stops": {
+    "contentSha256": "00570e6d8c81a212318b5a3302e777e7b16da26b79f5a175ca0059fbb5093da9",
+    "records": [
+      "1_1471",
+      "1_1889",
+      "1_29247",
+      "1_9999",
+      "40_2001",
+      "40_2002",
+      "40_2003",
+      "40_2004",
+      "40_990"
+    ]
+  },
+  "transfers": {
+    "contentSha256": "491c17f8f3ff3f64b659b3d96fb34460cb6d3aa10abbc2446dd14671bc5c6b3a",
+    "records": [
+      {
+        "duration_s": 182,
+        "from_stop": 2,
+        "to_stop": 4
+      },
+      {
+        "duration_s": 182,
+        "from_stop": 4,
+        "to_stop": 2
+      },
+      {
+        "duration_s": 188,
+        "from_stop": 6,
+        "to_stop": 7
+      },
+      {
+        "duration_s": 188,
+        "from_stop": 7,
+        "to_stop": 6
+      }
+    ]
+  },
+  "trips": {
+    "contentSha256": "7e8901b616c2db918a2373384c5c9f5ae6c50ef0a418e4f14a1bc0284aa98a7c",
+    "records": [
+      {
+        "id": "1_trip_36_a",
+        "route_id": "1_100210",
+        "service_day_offset": 0
+      },
+      {
+        "id": "1_trip_36_owl",
+        "route_id": "1_100210",
+        "service_day_offset": 0
+      },
+      {
+        "id": "1_trip_973",
+        "route_id": "1_100336",
+        "service_day_offset": 0
+      },
+      {
+        "id": "1_trip_shared",
+        "route_id": "1_100002",
+        "service_day_offset": 0
+      },
+      {
+        "id": "40_trip_542_a",
+        "route_id": "40_100511",
+        "service_day_offset": 0
+      },
+      {
+        "id": "1_trip_36_owl",
+        "route_id": "1_100210",
+        "service_day_offset": 1
+      },
+      {
+        "id": "40_trip_542_night",
+        "route_id": "40_100511",
+        "service_day_offset": 1
+      }
+    ]
+  }
+}

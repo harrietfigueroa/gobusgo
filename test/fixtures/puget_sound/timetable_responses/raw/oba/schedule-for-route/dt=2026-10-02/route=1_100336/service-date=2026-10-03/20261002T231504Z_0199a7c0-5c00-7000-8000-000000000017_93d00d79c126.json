@@ -1,0 +1,93 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790982904000,
+    "data": {
+      "entry": {
+        "routeId": "1_100336",
+        "scheduleDate": 1791010800000,
+        "serviceIds": [
+          "1_2026-10-03"
+        ],
+        "stopTripGroupings": [
+          {
+            "directionId": "0",
+            "stopIds": [
+              "40_990",
+              "1_1889"
+            ],
+            "tripHeadsigns": [
+              "Example Dock"
+            ],
+            "tripIds": [
+              "1_trip_973"
+            ],
+            "tripsWithStopTimes": [
+              {
+                "stopTimes": [
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 36000,
+                    "departureEnabled": true,
+                    "departureTime": 36000,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "40_990",
+                    "tripId": "1_trip_973"
+                  },
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 36900,
+                    "departureEnabled": true,
+                    "departureTime": 36900,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_1889",
+                    "tripId": "1_trip_973"
+                  }
+                ],
+                "tripId": "1_trip_973"
+              }
+            ]
+          }
+        ]
+      },
+      "references": {
+        "agencies": [],
+        "routes": [],
+        "situations": [],
+        "stopTimes": [],
+        "stops": [],
+        "trips": [
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "1_trip_973",
+            "peakOffpeak": 0,
+            "routeId": "1_100336",
+            "routeShortName": "",
+            "serviceId": "1_2026-10-03",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Example Dock",
+            "tripShortName": ""
+          }
+        ]
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "dataSha256": "93d00d79c126cb3feafc5b2ff63523eb21e10310dd6b525a949f2971361b133f",
+    "envelopeCurrentTime": 1790982904000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-02T23:15:04Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000017",
+    "routeId": "1_100336",
+    "serviceDate": "2026-10-03"
+  }
+}

@@ -13,6 +13,9 @@ defmodule GobusgoWeb.PugetSoundTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
+  import Gobusgo.Test.PugetSound,
+    only: [assert_same: 2, read_expected: 1, write_expected: 2, write_expected_json: 2]
+
   alias Gobusgo.Test.AppEnv
   alias Gobusgo.Test.PugetSound
   alias GobusgoWeb.TransitQuery
@@ -21,7 +24,6 @@ defmodule GobusgoWeb.PugetSoundTest do
   @moduletag capture_log: true
 
   @endpoint GobusgoWeb.Endpoint
-  @expected_directory Path.join(PugetSound.directory(), "expected")
   @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
   @manifest %{
     "snapshot" => "20261004",
@@ -38,7 +40,7 @@ defmodule GobusgoWeb.PugetSoundTest do
   end
 
   test "GET /api/agencies answers the same bytes" do
-    assert agencies_body() == read("agencies_body.json")
+    assert agencies_body() == read_expected("agencies_body.json")
   end
 
   test "the vehicle page pushes the same markers of each agency" do
@@ -59,12 +61,11 @@ defmodule GobusgoWeb.PugetSoundTest do
 
   @tag :write_expected
   test "writes the expected files" do
-    File.mkdir_p!(@expected_directory)
-    write("agencies_body.json", agencies_body())
-    write("vehicle_markers.json", format(vehicle_markers()))
-    write("alerts_tab.json", format(alerts_tab()))
-    write("arrivals.json", format(arrivals()))
-    write("alerts.json", format(alerts()))
+    write_expected("agencies_body.json", agencies_body())
+    write_expected_json("vehicle_markers.json", vehicle_markers())
+    write_expected_json("alerts_tab.json", alerts_tab())
+    write_expected_json("arrivals.json", arrivals())
+    write_expected_json("alerts.json", alerts())
   end
 
   defp agencies_body, do: response(get(build_conn(), "/api/agencies"), 200)
@@ -140,25 +141,4 @@ defmodule GobusgoWeb.PugetSoundTest do
     ids = for affect <- affects, id = Map.fetch!(affect, field), id != nil, do: id
     ids |> Enum.uniq() |> Enum.sort()
   end
-
-  # Compares the decoded JSON strictly, so a whole number and a float differ
-  # and a failure shows the difference by field.
-  defp assert_same(value, name) do
-    assert value |> JSON.encode!() |> JSON.decode!() === JSON.decode!(read(name))
-  end
-
-  defp read(name), do: File.read!(Path.join(@expected_directory, name))
-  defp write(name, content), do: File.write!(Path.join(@expected_directory, name), content)
-
-  # Indented JSON, whose diff reads line by line.
-  defp format(value) do
-    value
-    |> JSON.encode!()
-    |> JSON.decode!()
-    |> :json.format(&format_value/3)
-    |> IO.iodata_to_binary()
-  end
-
-  defp format_value(nil, _encode, _state), do: "null"
-  defp format_value(value, encode, state), do: :json.format_value(value, encode, state)
 end

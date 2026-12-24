@@ -1,0 +1,146 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790925302000,
+    "data": {
+      "entry": {
+        "routeId": "1_100002",
+        "scheduleDate": 1790924400000,
+        "serviceIds": [
+          "1_2026-10-02"
+        ],
+        "stopTripGroupings": [
+          {
+            "directionId": "0",
+            "stopIds": [
+              "1_29247",
+              "1_1889"
+            ],
+            "tripHeadsigns": [
+              "Example Dock"
+            ],
+            "tripIds": [
+              "1_trip_fh_a"
+            ],
+            "tripsWithStopTimes": [
+              {
+                "stopTimes": [
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 32400,
+                    "departureEnabled": true,
+                    "departureTime": 32400,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_29247",
+                    "tripId": "1_trip_fh_a"
+                  },
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 33300,
+                    "departureEnabled": true,
+                    "departureTime": 33300,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_1889",
+                    "tripId": "1_trip_fh_a"
+                  }
+                ],
+                "tripId": "1_trip_fh_a"
+              }
+            ]
+          },
+          {
+            "directionId": "1",
+            "stopIds": [
+              "1_1471",
+              "1_29247"
+            ],
+            "tripHeadsigns": [
+              "Pine St"
+            ],
+            "tripIds": [
+              "1_trip_shared"
+            ],
+            "tripsWithStopTimes": [
+              {
+                "stopTimes": [
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 30600,
+                    "departureEnabled": true,
+                    "departureTime": 30600,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_1471",
+                    "tripId": "1_trip_shared"
+                  },
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 31200,
+                    "departureEnabled": true,
+                    "departureTime": 31200,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_29247",
+                    "tripId": "1_trip_shared"
+                  }
+                ],
+                "tripId": "1_trip_shared"
+              }
+            ]
+          }
+        ]
+      },
+      "references": {
+        "agencies": [],
+        "routes": [],
+        "situations": [],
+        "stopTimes": [],
+        "stops": [],
+        "trips": [
+          {
+            "blockId": "",
+            "directionId": "1",
+            "id": "1_trip_shared",
+            "peakOffpeak": 0,
+            "routeId": "1_100210",
+            "routeShortName": "",
+            "serviceId": "1_2026-10-02",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Pine St",
+            "tripShortName": ""
+          },
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "1_trip_fh_a",
+            "peakOffpeak": 0,
+            "routeId": "1_100002",
+            "routeShortName": "",
+            "serviceId": "1_2026-10-02",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Example Dock",
+            "tripShortName": ""
+          }
+        ]
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "dataSha256": "602144af52d9b480541a281ff79c4d0178cce6aaf16fe806d5b3c13fa463ba15",
+    "envelopeCurrentTime": 1790925302000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-02T07:15:02Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000012",
+    "routeId": "1_100002",
+    "serviceDate": "2026-10-02"
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790985906000,
+    "data": {
+      "entry": {
+        "polylines": [
+          {
+            "length": 3,
+            "levels": "",
+            "points": "oyqaH~ouiV?od@_X?"
+          },
+          {
+            "length": 2,
+            "levels": "",
+            "points": "oksaH~dsiVoKcB"
+          }
+        ],
+        "routeId": "40_100511",
+        "stopGroupings": [
+          {
+            "ordered": true,
+            "stopGroups": [
+              {
+                "id": "1",
+                "name": {
+                  "name": "Redmond",
+                  "names": [
+                    "Redmond"
+                  ],
+                  "type": "destination"
+                },
+                "polylines": [
+                  {
+                    "length": 3,
+                    "levels": "",
+                    "points": "oyqaH~ouiV_X??od@"
+                  },
+                  {
+                    "length": 3,
+                    "levels": "",
+                    "points": "orraHnjtiV?od@_X?"
+                  }
+                ],
+                "stopIds": [
+                  "40_2001",
+                  "40_2002",
+                  "40_2003",
+                  "40_2004"
+                ],
+                "subGroups": []
+              },
+              {
+                "id": "0",
+                "name": {
+                  "name": "University District",
+                  "names": [
+                    "University District"
+                  ],
+                  "type": "destination"
+                },
+                "polylines": [
+                  {
+                    "length": 3,
+                    "levels": "",
+                    "points": "orraHnjtiV_X??od@"
+                  },
+                  {
+                    "length": 3,
+                    "levels": "",
+                    "points": "oksaH~dsiV~W??nd@"
+                  }
+                ],
+                "stopIds": [
+                  "40_2003",
+                  "40_2002",
+                  "40_2001"
+                ],
+                "subGroups": []
+              }
+            ],
+            "type": "direction"
+          }
+        ],
+        "stopIds": [
+          "40_2001",
+          "40_2002",
+          "40_2003",
+          "40_2004"
+        ]
+      },
+      "references": {
+        "agencies": [],
+        "routes": [],
+        "situations": [],
+        "stopTimes": [],
+        "stops": [
+          {
+            "code": "2001",
+            "direction": "E",
+            "id": "40_2001",
+            "lat": 47.61,
+            "locationType": 0,
+            "lon": -122.34,
+            "name": "Example Way & 1st Ave",
+            "parent": "",
+            "routeIds": [
+              "40_100511",
+              "1_100336"
+            ],
+            "staticRouteIds": [],
+            "wheelchairBoarding": "UNKNOWN"
+          },
+          {
+            "code": "2002",
+            "direction": "NE",
+            "id": "40_2002",
+            "lat": 47.614,
+            "locationType": 0,
+            "lon": -122.334,
+            "name": "Example Way & 5th Ave",
+            "parent": "",
+            "routeIds": [
+              "40_100511",
+              "1_100210"
+            ],
+            "staticRouteIds": [],
+            "wheelchairBoarding": "UNKNOWN"
+          },
+          {
+            "code": "",
+            "direction": "",
+            "id": "40_2003",
+            "lat": 47.618,
+            "locationType": 0,
+            "lon": -122.328,
+            "name": "Example Way & 9th Ave",
+            "parent": "",
+            "routeIds": [
+              "40_100511"
+            ],
+            "staticRouteIds": [],
+            "wheelchairBoarding": "UNKNOWN"
+          },
+          {
+            "code": "2004",
+            "direction": "N",
+            "id": "40_2004",
+            "lat": 47.62,
+            "locationType": 0,
+            "lon": -122.3275,
+            "name": "Example Transit Center",
+            "parent": "",
+            "routeIds": [
+              "40_100511"
+            ],
+            "staticRouteIds": [],
+            "wheelchairBoarding": "UNKNOWN"
+          }
+        ],
+        "trips": []
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "dataSha256": "f43d5fa8d09eceda314152a2b83f0a038bc34e9b2b6bd6a22ba7d38c45662152",
+    "envelopeCurrentTime": 1790985906000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-03T00:05:06Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000010",
+    "routeId": "40_100511"
+  }
+}
