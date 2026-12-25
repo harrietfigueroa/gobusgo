@@ -71,12 +71,13 @@
 //   change that can be undone, at most 500, as three numbers, its cell and
 //   the digit and notes the cell held before; the milliseconds played; and
 //   whether it is solved, which a row reads and the rules work out anew. A
-//   level is stored over the value read at that moment: the other levels of
-//   its date are kept, those of an earlier date are dropped, and a level of
-//   an earlier date than the stored one is not stored. No key, text that is
-//   not JSON, a value of another shape, and one of another date read as no
-//   progress, and a record the rules refuse as a level not started. Losing it
-//   starts the day's puzzles over.
+//   start or a reopen of the game on another date than the stored one,
+//   earlier or later, stores its date with no level. A level is stored over
+//   the value read at that moment: the other levels of its date are kept, and
+//   a level of another date than the stored one is not stored. No key, text
+//   that is not JSON, a value of another shape, and one of another date read
+//   as no progress, and a record the rules refuse as a level not started.
+//   Losing it starts the day's puzzles over.
 // - `gobusgo:stored-settings-version`: the schema version of the keys
 //   above, as decimal text, now "2". A key added whose absence reads as its
 //   default, as the recent trips and the last four are, leaves the stored
@@ -105,7 +106,7 @@
 
 import contract from "./stored_settings.json" with {type: "json"}
 import {assertCondition} from "#core/assert.js"
-import {NO_PROGRESS, ProgressChangeKind, progressAfter} from "./sudoku_progress.js"
+import {NO_PROGRESS, ProgressChangeKind, progressAfter, progressOpened} from "./sudoku_progress.js"
 import {Theme, ThemeSetting, parseSetting} from "./theme.js"
 
 /** The schema version of the stored keys. */
@@ -254,6 +255,21 @@ export function openStoredSettings({storage, warn}) {
     return guarded({description: "Sudoku progress not readable", fallback: NO_PROGRESS, operation: readSudokuProgressFrom})
   }
 
+  // Stores the progress of `change` where it changed it, and returns the
+  // value the page goes on with, which is `stored` where it did not.
+  function storeSudokuChange({stored, change}) {
+    if (change.kind === ProgressChangeKind.unchanged) {
+      return stored
+    }
+
+    guarded({
+      description: "Sudoku progress not stored",
+      fallback: undefined,
+      operation: (reached) => { writeSudokuProgressTo({reached, progress: change.progress}) }
+    })
+    return change.progress
+  }
+
   // Stores the favorites of `change` when it changed them, and returns it.
   function storeChange(change) {
     if (change.kind === FavoriteChangeKind.changed) {
@@ -371,21 +387,24 @@ export function openStoredSettings({storage, warn}) {
     readSudokuProgress,
 
     /**
+     * What this browser keeps of the Sudoku of `date`, for a start or a reopen
+     * on it. What is kept of any other date, earlier or later, is dropped.
+     */
+    openSudokuDay(date) {
+      const stored = readSudokuProgress()
+      const change = progressOpened({stored, date})
+      return storeSudokuChange({stored, change})
+    },
+
+    /**
      * Stores the record of one level, `{date, level, record}`, beside the
      * other levels of its date as storage holds them now. It is not stored
-     * where storage holds a later date.
+     * where storage holds another date.
      */
     writeSudokuLevel(value) {
       const stored = readSudokuProgress()
       const change = progressAfter({stored, value})
-
-      if (change.kind === ProgressChangeKind.changed) {
-        guarded({
-          description: "Sudoku progress not stored",
-          fallback: undefined,
-          operation: (reached) => { writeSudokuProgressTo({reached, progress: change.progress}) }
-        })
-      }
+      storeSudokuChange({stored, change})
     },
 
     /** The stored favorites, each once, at most `countMax` of them. */

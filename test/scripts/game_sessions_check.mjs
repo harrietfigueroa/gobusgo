@@ -57,12 +57,17 @@ function sampleGame({name, failing = []}) {
 
 function sessionsOf(...games) {
   const failures = []
+  const statuses = []
 
   function reportFailure({name, call, message, stack}) {
     failures.push({name, call, isStackGiven: typeof stack === "string" && stack.includes(message)})
   }
 
-  return {sessions: createGameSessions({games, reportFailure}), failures}
+  function writeStatus({name, text}) {
+    statuses.push({name, text})
+  }
+
+  return {sessions: createGameSessions({games, reportFailure, writeStatus}), failures, statuses}
 }
 
 function failureOf({name, call}) {
@@ -132,6 +137,31 @@ for (const call of ["pause", "resume", "status", "destroy"]) {
   }
 }
 
+// A game says when its status has changed, in play and after its session's
+// end, as one that stores on another thread does.
+{
+  let text = "none solved"
+  let refresh = noCall
+  const game = {
+    name: "first",
+    status() { return text },
+    start({refreshStatus}) {
+      refresh = refreshStatus
+      return {pause: noCall, resume: noCall, destroy: noCall}
+    }
+  }
+  const {sessions, statuses, failures} = sessionsOf(game)
+  sessions.start({name: "first", container: new FakeContainer()})
+  deepStrictEqual(statuses, [], "a start writes no status")
+  text = "one solved"
+  refresh()
+  sessions.destroyAll()
+  text = "two solved"
+  refresh()
+  deepStrictEqual(statuses, [{name: "first", text: "one solved"}, {name: "first", text: "two solved"}], "each change is written as the game's status reads then")
+  deepStrictEqual(failures, [], "a status that changed is no failure")
+}
+
 function noCall() {
   // A session's call that does nothing.
 }
@@ -175,7 +205,7 @@ const thrownCases = [
 for (const {name, thrown, message} of thrownCases) {
   const reports = []
   const game = {name: "first", status() { throw thrown }, start: noCall}
-  const sessions = createGameSessions({games: [game], reportFailure(report) { reports.push(report) }})
+  const sessions = createGameSessions({games: [game], reportFailure(report) { reports.push(report) }, writeStatus: noCall})
   strictEqual(sessions.statusOf("first"), "", `a status that throws ${name} reads as an empty text`)
   deepStrictEqual(reports, [{name: "first", call: "status", message, stack: ""}], `${name} is reported`)
 }

@@ -32,9 +32,9 @@ const COUNT_MAX = 6
 const COUNT_PAST_MAX = COUNT_MAX + 1
 const VERSION_TEXT = String(SCHEMA_VERSION)
 // Under storage that throws: one warning for the migration, one per read
-// and per write, and the adds, the remove, and the Sudoku level each read
+// and per write, and the adds, the remove, and the two Sudoku writes each read
 // before they write.
-const THROWING_WARNING_COUNT = 24
+const THROWING_WARNING_COUNT = 26
 
 // Every key the module reads, the retired keys its migrations read among
 // them, each held as null until it is written, since Storage's getItem
@@ -660,13 +660,22 @@ for (const {name, text, stored, warningCount} of sudokuReadCases) {
   second.writeSudokuLevel(sudokuHard)
   first.writeSudokuLevel(sudokuEasy)
   deepStrictEqual(second.readSudokuProgress(), {date: SUDOKU_DATE, levels: {hard: sudokuRecord, easy: sudokuRecord}}, "sudoku: each tab's level is kept")
+  const writeCountBefore = storage.writeCounts.get(StorageKey.sudoku)
+  const reopened = second.openSudokuDay(SUDOKU_DATE)
+  deepStrictEqual(reopened, {date: SUDOKU_DATE, levels: {hard: sudokuRecord, easy: sudokuRecord}}, "sudoku: a day opened again is handed over as stored")
+  deepStrictEqual(storage.writeCounts.get(StorageKey.sudoku), writeCountBefore, "sudoku: a day opened again writes nothing")
+  const opened = second.openSudokuDay(SUDOKU_DATE_NEXT)
+  deepStrictEqual(opened, {date: SUDOKU_DATE_NEXT, levels: {}}, "sudoku: a new date has no level")
+  deepStrictEqual(first.readSudokuProgress(), opened, "sudoku: a new date drops the old levels")
   second.writeSudokuLevel({...sudokuEasy, date: SUDOKU_DATE_NEXT})
   const nextDay = {date: SUDOKU_DATE_NEXT, levels: {easy: sudokuRecord}}
-  deepStrictEqual(first.readSudokuProgress(), nextDay, "sudoku: a new date drops the old levels")
   const writeCount = storage.writeCounts.get(StorageKey.sudoku)
   first.writeSudokuLevel(sudokuHard)
-  deepStrictEqual(first.readSudokuProgress(), nextDay, "sudoku: an earlier date changes nothing")
-  deepStrictEqual(storage.writeCounts.get(StorageKey.sudoku), writeCount, "sudoku: an earlier date writes nothing")
+  deepStrictEqual(first.readSudokuProgress(), nextDay, "sudoku: a session of another date changes nothing")
+  deepStrictEqual(storage.writeCounts.get(StorageKey.sudoku), writeCount, "sudoku: a session of another date writes nothing")
+  first.openSudokuDay(SUDOKU_DATE)
+  first.writeSudokuLevel(sudokuHard)
+  deepStrictEqual(second.readSudokuProgress(), {date: SUDOKU_DATE, levels: {hard: sudokuRecord}}, "sudoku: a start on an earlier date saves again")
 }
 
 // A full storage.
@@ -697,12 +706,14 @@ for (const throwingCase of throwingCases) {
   const added = settings.addFavorite({favorite: favoriteA, countMax: COUNT_MAX})
   const sudokuRead = settings.readSudokuProgress()
   settings.writeSudokuLevel(sudokuEasy)
+  const sudokuOpened = settings.openSudokuDay(SUDOKU_DATE)
   const removed = settings.removeFavorite({stopId: favoriteA.stopId, countMax: COUNT_MAX})
   const recents = settings.listRecentTrips(COUNT_MAX)
   const recentAdded = settings.addRecentTrip({trip: tripA, countMax: COUNT_MAX})
 
   deepStrictEqual(recents, [], `${throwingCase.name}: recent trips`)
   deepStrictEqual(sudokuRead, NO_PROGRESS, `${throwingCase.name}: sudoku`)
+  deepStrictEqual(sudokuOpened, {date: SUDOKU_DATE, levels: {}}, `${throwingCase.name}: sudoku opened`)
   deepStrictEqual(recentAdded, [tripA], `${throwingCase.name}: recent trip added`)
   deepStrictEqual(theme, ThemeSetting.system, `${throwingCase.name}: theme`)
   deepStrictEqual(read, {kind: FilterKind.none}, `${throwingCase.name}: filter`)

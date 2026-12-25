@@ -23,7 +23,7 @@
 - `agency_options.ex` and `route_options.ex` give the options of a filter by agency and by route, and `filter_bar.ex` the tokens and suggestions of the filter bar from them; all three are pure.
 - `app_info.ex` holds the texts of the vehicle page's info panel, the data terms, and the license of each thing a page ships, and is pure; a text that names the region, credits OneBusAway, or lists the shared scooters and bikes offline takes the region it is for.
 - `web_app_manifest.ex` writes the web app manifest of a region, and is pure.
-- `games.ex`, `GobusgoWeb.Games`, reads the games the vehicle page offers from the `:games` list of its own setting, `config :gobusgo, GobusgoWeb.Games`, and refuses a list no page can show. No game is registered (GOB-517; `live/AGENTS.md`, "Games tab").
+- `games.ex`, `GobusgoWeb.Games`, reads the games the vehicle page offers from the `:games` list of its own setting, `config :gobusgo, GobusgoWeb.Games`, and refuses a list no page can show. `config/config.exs` registers Sudoku (GOB-517, GOB-518; `live/AGENTS.md`, "Games tab").
 - `route_stop_tiles.ex` and `route_stop_tiles/` are the route and stop tile archive.
 
 ## Routes

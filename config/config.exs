@@ -241,6 +241,18 @@ if config_env() == :dev do
     ]
 end
 
+# The games of the vehicle page's Games tab, in the order it lists them. The
+# browser finds each by its name in `assets/js/games.js`.
+config :gobusgo, GobusgoWeb.Games,
+  games: [
+    %{
+      name: "sudoku",
+      title: "Sudoku",
+      icon_path:
+        "M5 3H19A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3Z M9 3V21 M15 3V21 M3 9H21 M3 15H21"
+    }
+  ]
+
 # With no public host name the socket accepts a page of every origin. A
 # production build requires the name, and the endpoint is started with the
 # one origin it gives.

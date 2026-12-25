@@ -1,6 +1,7 @@
-// Checks what the browser keeps of a day's Sudoku: the value after a level's
-// record is stored over whatever storage holds, for two tabs, for a date
-// change in each direction, and for a value that is damaged; each level's
+// Checks what the browser keeps of a day's Sudoku: the value after a start
+// or a reopen on a date and after a level's record is stored, each over
+// whatever storage holds, for two tabs, for a date change in each direction,
+// and for a value that is damaged; each level's
 // progress as a row shows it; and the rider's date. Records are stand-ins, as
 // these rules read nothing of a record but whether it is solved. Run it with
 // `node test/scripts/sudoku_progress_check.mjs`; it exits non-zero on the
@@ -9,7 +10,7 @@
 import {deepStrictEqual, strictEqual, throws} from "node:assert/strict"
 import {AssertionError} from "../../assets/js/core/assert.js"
 import {SudokuLevel} from "../../assets/js/games_messages.js"
-import {LevelProgress, NO_PROGRESS, ProgressChangeKind, dateOf, progressAfter, progressOn} from "../../assets/js/sudoku_progress.js"
+import {LevelProgress, NO_PROGRESS, ProgressChangeKind, dateOf, progressAfter, progressOn, progressOpened} from "../../assets/js/sudoku_progress.js"
 
 const YESTERDAY = "2026-12-31"
 const TODAY = "2027-01-01"
@@ -32,7 +33,9 @@ const changeCases = [
   {name: "nothing stored", stored: NO_PROGRESS, value: easyToday, change: easyAlone},
   {name: "the level's earlier record", stored: {date: TODAY, levels: {easy: started}}, value: easyToday, change: easyAlone},
   {name: "a level another tab stored", stored: {date: TODAY, levels: {hard: solved}}, value: easyToday, change: changedTo({date: TODAY, levels: {hard: solved, easy: goneOn}})},
-  {name: "the levels of the day before", stored: {date: YESTERDAY, levels: {easy: solved, hard: solved}}, value: easyToday, change: easyAlone},
+  {name: "the levels of the day before", stored: {date: YESTERDAY, levels: {easy: solved, hard: solved}}, value: easyToday, change: unchanged},
+  {name: "the day before with no level", stored: {date: YESTERDAY, levels: {}}, value: easyToday, change: unchanged},
+  {name: "a day opened with no level", stored: {date: TODAY, levels: {}}, value: easyToday, change: easyAlone},
   {name: "the levels of a later day", stored: {date: TODAY, levels: {hard: started}}, value: {...easyToday, date: YESTERDAY}, change: unchanged},
   {name: "a later day with no level", stored: {date: TOMORROW, levels: {}}, value: easyToday, change: unchanged},
   {name: "a record that is damaged, which the worker judges", stored: {date: TODAY, levels: {hard: "x"}}, value: easyToday, change: changedTo({date: TODAY, levels: {hard: "x", easy: goneOn}})},
@@ -55,26 +58,86 @@ for (const {name, stored, value, change} of changeCases) {
   deepStrictEqual(stored, before, `what was read is left as it is: ${name}`)
 }
 
-// Two tabs, each storing its own level in turn, over one stored value.
-{
-  const values = [
-    {date: TODAY, level: easy, record: started},
-    {date: TODAY, level: hard, record: started},
-    {date: TODAY, level: easy, record: solved},
-    {date: YESTERDAY, level: medium, record: goneOn},
-    {date: TODAY, level: hard, record: goneOn}
-  ]
+const dayToday = changedTo({date: TODAY, levels: {}})
+
+const openCases = [
+  {name: "nothing stored", stored: NO_PROGRESS, change: dayToday},
+  {name: "the same date", stored: {date: TODAY, levels: {easy: started}}, change: unchanged},
+  {name: "the day before", stored: {date: YESTERDAY, levels: {easy: solved}}, change: dayToday},
+  {name: "a later day, as a clock that ran ahead leaves", stored: {date: TOMORROW, levels: {easy: solved}}, change: dayToday},
+  {name: "null", stored: null, change: dayToday},
+  {name: "a date that is none", stored: {date: "tomorrow", levels: {}}, change: dayToday},
+  {name: "levels that are a list", stored: {date: TODAY, levels: [started]}, change: dayToday}
+]
+
+for (const {name, stored, change} of openCases) {
+  const before = structuredClone(stored)
+  deepStrictEqual(progressOpened({stored, date: TODAY}), change, `opened over: ${name}`)
+  deepStrictEqual(stored, before, `what was read is left as it is: ${name}`)
+}
+
+function openedOnNoDate() {
+  progressOpened({stored: NO_PROGRESS, date: "today"})
+}
+
+throws(openedOnNoDate, AssertionError, "refused to open: a date that is none")
+
+// Storage as the tabs of one browser leave it: an `open` is a start or a
+// reopen on that date, and a `value` a write of a session already open.
+function changeOf({stored, open, value}) {
+  if (open === undefined) {
+    return progressAfter({stored, value})
+  }
+
+  return progressOpened({stored, date: open})
+}
+
+function storedAfter(steps) {
   let stored = NO_PROGRESS
 
-  for (const value of values) {
-    const change = progressAfter({stored, value})
+  for (const {open, value} of steps) {
+    const change = changeOf({stored, open, value})
 
     if (change.kind === ProgressChangeKind.changed) {
       stored = change.progress
     }
   }
 
-  deepStrictEqual(stored, {date: TODAY, levels: {easy: solved, hard: goneOn}}, "each tab's level is kept, and a tab left on the day before stores nothing")
+  return stored
+}
+
+const tabCases = [
+  {
+    name: "two tabs on one date, and one left on the day before",
+    steps: [
+      {open: YESTERDAY},
+      {value: {date: YESTERDAY, level: medium, record: started}},
+      {open: TODAY},
+      {value: {date: YESTERDAY, level: medium, record: goneOn}},
+      {value: {date: TODAY, level: easy, record: started}},
+      {open: TODAY},
+      {value: {date: TODAY, level: hard, record: started}},
+      {value: {date: TODAY, level: easy, record: solved}},
+      {value: {date: YESTERDAY, level: medium, record: goneOn}},
+      {value: {date: TODAY, level: hard, record: goneOn}}
+    ],
+    stored: {date: TODAY, levels: {easy: solved, hard: goneOn}}
+  },
+  {
+    name: "a clock that ran ahead and was corrected",
+    steps: [
+      {open: TOMORROW},
+      {value: {date: TOMORROW, level: easy, record: solved}},
+      {open: TODAY},
+      {value: {date: TOMORROW, level: easy, record: solved}},
+      {value: {date: TODAY, level: easy, record: started}}
+    ],
+    stored: {date: TODAY, levels: {easy: started}}
+  }
+]
+
+for (const {name, steps, stored} of tabCases) {
+  deepStrictEqual(storedAfter(steps), stored, name)
 }
 
 const refusedValues = [
