@@ -17,25 +17,24 @@ defmodule GobusgoWeb.Mcp.Tools.AlertsTest do
     on_exit(&TransitSeeds.restart_views/0)
 
     :ok =
-      TransitSeeds.vehicle_situations("1", [
-        situation(%{id: "1_detour", affects: [affect("1_100", nil)]}),
-        situation(%{
+      TransitSeeds.agency_alerts("1", [
+        alert(%{id: "1_detour", affects: [affect("1_100", nil)]}),
+        alert(%{
           id: "1_stop",
           summary: "Stop closed",
           affects: [affect("1_100", "1_55")]
         }),
-        situation(%{id: "1_agency", affects: [%{agency_id: "1", route_id: nil, stop_id: nil}]})
+        alert(%{id: "1_agency", affects: [%{agency_id: "1", route_id: nil, stop_id: nil}]})
       ])
   end
 
-  defp situation(overrides) do
+  defp alert(overrides) do
     Map.merge(
       %{
         id: "1_detour",
         summary: "Detour",
         description: "Use the stop on 4th Ave.",
         url: "https://example.test/detour",
-        reason: "CONSTRUCTION",
         creation_time_ms: System.os_time(:millisecond) - @day_ms,
         active_windows: [],
         affects: []
@@ -66,10 +65,10 @@ defmodule GobusgoWeb.Mcp.Tools.AlertsTest do
       assert alert_ids(answer) == ["1_stop"]
     end
 
-    test "answers the alerts of a stop from the arrival situations" do
+    test "answers the alerts of a stop from the stop's fetch" do
       :ok =
-        TransitSeeds.arrival_situations("1_77", [
-          situation(%{id: "1_arrival", affects: [affect("1_9", "1_77")]})
+        TransitSeeds.stop_alerts("1_77", [
+          alert(%{id: "1_arrival", affects: [affect("1_9", "1_77")]})
         ])
 
       {_result, answer} = alerts(%{"stop" => ["1_77"]})
@@ -96,8 +95,8 @@ defmodule GobusgoWeb.Mcp.Tools.AlertsTest do
       window = %{from_ms: starts_ms, to_ms: starts_ms + @day_ms}
 
       :ok =
-        TransitSeeds.vehicle_situations("1", [
-          situation(%{
+        TransitSeeds.agency_alerts("1", [
+          alert(%{
             id: "1_later",
             affects: [affect("1_100", "1_55"), affect("1_100", "1_56")],
             active_windows: [window]
@@ -129,9 +128,9 @@ defmodule GobusgoWeb.Mcp.Tools.AlertsTest do
 
     test "holds at most the bound of alerts and counts the rest" do
       many =
-        for number <- 1..120, do: situation(%{id: "1_#{number}", affects: [affect("1_100", nil)]})
+        for number <- 1..120, do: alert(%{id: "1_#{number}", affects: [affect("1_100", nil)]})
 
-      :ok = TransitSeeds.vehicle_situations("1", many)
+      :ok = TransitSeeds.agency_alerts("1", many)
 
       {_result, %{"data" => %{"alerts" => kept}, "meta" => meta}} =
         alerts(%{"route" => ["1_100"]})
@@ -151,8 +150,8 @@ defmodule GobusgoWeb.Mcp.Tools.AlertsTest do
       {_before, before} = alerts(%{"route" => ["1_100"]})
 
       :ok =
-        TransitSeeds.vehicle_situations("1", [
-          situation(%{id: "1_new", affects: [affect("1_100", nil)]})
+        TransitSeeds.agency_alerts("1", [
+          alert(%{id: "1_new", affects: [affect("1_100", nil)]})
         ])
 
       {_after, answer} = alerts(%{"route" => ["1_100"]})
@@ -161,7 +160,7 @@ defmodule GobusgoWeb.Mcp.Tools.AlertsTest do
       assert alert_ids(answer) == ["1_new"]
     end
 
-    test "answers an error to be acted on while the situation views hold no fetch" do
+    test "answers an error to be acted on while the alert views hold no fetch" do
       TransitSeeds.restart_views()
 
       assert {:error, text} = Alerts.call(%{"route" => ["1_100"]})

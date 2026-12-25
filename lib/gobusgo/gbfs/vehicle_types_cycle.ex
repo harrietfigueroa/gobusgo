@@ -77,7 +77,7 @@ defmodule Gobusgo.Gbfs.VehicleTypesCycle do
   alias Gobusgo.Gbfs.Files
   alias Gobusgo.Gbfs.Systems
   alias Gobusgo.Gbfs.VehicleTypeRecords
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteSchedule
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId

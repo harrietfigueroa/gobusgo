@@ -6,7 +6,7 @@ defmodule GobusgoWeb.Mcp.Resources.Agencies do
 
   @behaviour GobusgoWeb.Mcp.Resource
 
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.Transit.AgencyView
   alias GobusgoWeb.AgencyJSON
   alias GobusgoWeb.Mcp.Answer
 

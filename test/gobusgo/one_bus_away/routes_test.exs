@@ -286,6 +286,7 @@ defmodule Gobusgo.OneBusAway.RoutesTest do
 
     for {name, field, value} <- [
           {"an empty route identifier", "id", ""},
+          {"a route identifier with a comma", "id", "40_1,2"},
           {"another agency", "agencyId", "1"},
           {"a color that is not six hexadecimal digits", "color", "#9AB6D3"},
           {"a text color that is not six hexadecimal digits", "textColor", "black"}

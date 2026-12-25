@@ -3,7 +3,7 @@ defmodule GobusgoWeb.AgencyController do
 
   @moduledoc """
   Serves the agencies of the current fetch from
-  `Gobusgo.OneBusAway.AgencyView`. Every response draws on one read of the
+  `Gobusgo.Transit.AgencyView`. Every response draws on one read of the
   view, so its agencies and its `meta` come from the same fetch.
 
   The statuses, headers, and bodies of both actions are described in
@@ -13,7 +13,7 @@ defmodule GobusgoWeb.AgencyController do
 
   use Phoenix.Controller, formats: [:json]
 
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.Transit.AgencyView
   alias GobusgoWeb.AgencyJSON
   alias GobusgoWeb.Problem
 

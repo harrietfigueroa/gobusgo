@@ -6,8 +6,9 @@ defmodule Gobusgo.OneBusAway.VehiclesTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
   alias Gobusgo.OneBusAway.Vehicles
+  alias Gobusgo.OneBusAway.VehicleTranslation
+  alias Gobusgo.Transit.VehicleRecords
 
   @fixture_directory Path.expand("../../fixtures/one_bus_away", __DIR__)
   @stub_name Vehicles
@@ -142,16 +143,19 @@ defmodule Gobusgo.OneBusAway.VehiclesTest do
 
       assert {:ok, %{vehicles: vehicles}} = fetch_response()
 
-      fetch = %{
+      parsed = %{
         agency_id: "40",
         destination: "raw/oba/vehicles-for-agency/example.json",
         fetched_at: @fetched_at,
         data_sha256: String.duplicate("0", 64),
         request_id: Gobusgo.RequestId.generate(),
-        vehicles: vehicles
+        vehicles: vehicles,
+        situations: [],
+        situation_rejected_count: 0
       }
 
-      assert %{vehicles: records} = Records.build(fetch)
+      fetch = VehicleTranslation.record_fetch(parsed)
+      assert %{vehicles: records} = VehicleRecords.build(fetch)
       assert length(records) == length(vehicles)
     end
 
@@ -394,6 +398,23 @@ defmodule Gobusgo.OneBusAway.VehiclesTest do
 
         assert Vehicles.parse(Map.put(data, "list", list)) == {:error, {:invalid_vehicle, 0}}
       end
+    end
+
+    test "has no route when its trip names an empty one" do
+      assert {:ok, [%{route_id: nil} | _rest]} = Vehicles.parse(data_with_trip_routes(""))
+    end
+
+    test "returns invalid_vehicle for a trip whose route holds a comma" do
+      assert Vehicles.parse(data_with_trip_routes("40_1,2")) == {:error, {:invalid_vehicle, 0}}
+    end
+
+    # The fixture's data with `route_id` as the route of every trip.
+    defp data_with_trip_routes(route_id) do
+      put_in(
+        data("vehicles_for_agency"),
+        ["references", "trips", Access.all(), "routeId"],
+        route_id
+      )
     end
 
     test "has no next stop when the trip status names an empty one" do

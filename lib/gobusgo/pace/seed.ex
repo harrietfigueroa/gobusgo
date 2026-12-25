@@ -59,6 +59,7 @@ defmodule Gobusgo.Pace.Seed do
   alias Gobusgo.OneBusAway.RawVehicleResponse
   alias Gobusgo.OneBusAway.RouteRebuild
   alias Gobusgo.OneBusAway.RouteScheduleRebuild
+  alias Gobusgo.OneBusAway.VehicleTranslation
   alias Gobusgo.Pace.Aggregate
   alias Gobusgo.Pace.Learning
   alias Gobusgo.Pace.Observation
@@ -119,9 +120,9 @@ defmodule Gobusgo.Pace.Seed do
         file_id: &RequestId.generate/0,
         clock: &DateTime.utc_now/0,
         views: %{
-          schedule_view: Gobusgo.OneBusAway.RouteScheduleView,
-          route_path_view: Gobusgo.OneBusAway.RoutePathView,
-          stop_view: Gobusgo.OneBusAway.StopView
+          schedule_view: Gobusgo.Transit.RouteScheduleView,
+          route_path_view: Gobusgo.Transit.RoutePathView,
+          stop_view: Gobusgo.Transit.StopView
         },
         path_source: &PathSource.fetch/2,
         prepare_views: nil,
@@ -233,7 +234,7 @@ defmodule Gobusgo.Pace.Seed do
     with {:ok, content} <- Reader.read(destination, options.read_options),
          {:ok, fetch} <- RawVehicleResponse.parse(%{destination: destination, content: content}) do
       learned = learned |> forget_other_agencies(fetch.agency_id) |> keep_path_error()
-      reports = Learning.reports(fetch)
+      reports = fetch |> VehicleTranslation.pace_fetch() |> Learning.reports()
       step = Observation.learn(%{state: learned.step, reports: reports, options: options})
 
       %{learned | step: step, fetch_count: learned.fetch_count + 1}

@@ -11,8 +11,8 @@ defmodule Gobusgo.Routing.Timetable do
   A connection is one hop of a trip, from one of its stops to the next:
   it departs at the first stop's departure and arrives at the next stop's
   arrival. Its times are seconds from the start of the snapshot's service
-  day, the `schedule_date_ms` OneBusAway gives each schedule, so a trip
-  past midnight runs past #{24 * 3_600}.
+  day, the `service_day_start_ms` of each schedule, so a trip past midnight
+  runs past #{24 * 3_600}.
 
   The trips of the previous service date that run past the start of this
   one fold in (decided in GOB-237). Their times move back by the length of
@@ -33,9 +33,8 @@ defmodule Gobusgo.Routing.Timetable do
   with a connection, by service day offset and then identifier.
   Connections are ordered by departure, then arrival, trip, sequence,
   departure stop, arrival stop, and flags, the order a connection scan
-  reads them in. The calendar is the source's: OneBusAway answers each date
-  with the services that run on it, calendar exceptions applied, so every
-  trip a schedule holds runs on its date.
+  reads them in. No calendar is read: every trip a schedule holds runs on
+  its date, which `Gobusgo.Transit.RouteScheduleRecords` states.
 
   The schedules are read one at a time, so they can be handed over as a
   stream that decodes each when it is reached, and no list of them, or of
@@ -49,8 +48,8 @@ defmodule Gobusgo.Routing.Timetable do
   """
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.CompactSchedule
   alias Gobusgo.Routing.SnapshotFormat
+  alias Gobusgo.Transit.CompactSchedule
 
   @type schedule :: CompactSchedule.t()
 
@@ -146,7 +145,7 @@ defmodule Gobusgo.Routing.Timetable do
 
     day =
       Enum.reduce(schedules, initial, fn schedule, day ->
-        %{schedule_date_ms: schedule_start_ms, route_id: route_id} = schedule
+        %{service_day_start_ms: schedule_start_ms, route_id: route_id} = schedule
 
         Assert.condition(
           not MapSet.member?(day.route_ids, route_id),

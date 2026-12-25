@@ -4,7 +4,6 @@ defmodule GobusgoWeb.VehicleMarkers do
   @ms_per_minute 60_000
   @seconds_per_minute 60
   @minutes_per_hour 60
-  @degrees_per_turn 360
   @faded_opacity 0.45
   # Below this zoom a vehicle is a dot in its route's color, and from it a
   # bus glyph with a route badge and a heading chevron (GOB-331).
@@ -12,20 +11,14 @@ defmodule GobusgoWeb.VehicleMarkers do
   @scheduled_color "#9ca3af"
   @unbacked_statuses [:stale, :unknown]
 
-  # The source gives an orientation as an angle in degrees where 0 is east
-  # and 90 is north, so north is this many degrees.
-  # https://developer.onebusaway.org/api/where/elements/trip-status — checked 2026-10-04
-  @north_orientation_degrees 90
-
   @moduledoc """
   The markers a map page draws for the vehicles of one agency's fetch, and
   the statuses that say how far to trust each marker. Everything here is
   pure, so the markers are a function of the fetch alone.
 
-  A marker stands at the source's estimated position, `position`, and never
-  at the last reported location. The source extrapolates that position or
-  takes it from the schedule when it has no fresh report, so each marker
-  carries a status:
+  A marker stands where the source places the vehicle, `position`, which it
+  can extrapolate or take from the schedule when it has no fresh report, so
+  each marker carries a status:
 
     * `:reported` — the vehicle reported a location at most
       #{div(@report_age_ms_max, @ms_per_minute)} minutes before the fetch.
@@ -46,14 +39,10 @@ defmodule GobusgoWeb.VehicleMarkers do
   markers stay the same however long the fetch is shown. A vehicle with no
   position has no marker and is counted.
 
-  A marker's heading is the way the source says the vehicle is heading at
-  that position, from `orientation`, in whole degrees clockwise from north:
-  `0` is north and `90` is east. An orientation of `0` is east like any
-  other angle. A vehicle with no orientation supplied has no heading, and
-  neither has a `:scheduled` one, whose orientation the source takes from
-  the schedule's shape rather than from the vehicle. The last reported
-  orientation is never read, because it goes with the last reported
-  location and no marker stands there.
+  A marker's heading is the way the vehicle is heading at that position, its
+  `headingDegrees`, in whole degrees clockwise from north. A vehicle with no
+  heading supplied has none, and neither has a `:scheduled` one, whose
+  heading comes from the schedule's shape rather than from the vehicle.
 
   A marker's report is the last location the vehicle reported and its time,
   which a page predicts the vehicle's position from between fetches. It is
@@ -80,7 +69,7 @@ defmodule GobusgoWeb.VehicleMarkers do
   """
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.VehicleView.State
+  alias Gobusgo.Transit.VehicleView.State
   alias GobusgoWeb.RouteLines
 
   @type status :: :reported | :stale | :scheduled | :unknown
@@ -104,8 +93,7 @@ defmodule GobusgoWeb.VehicleMarkers do
 
   @typedoc """
   One vehicle on the map. `color` is the CSS color it is drawn in. `heading`
-  is in degrees clockwise from north, at
-  least 0 and below #{@degrees_per_turn}, or `nil` for a vehicle with no
+  is in degrees clockwise from north, or `nil` for a vehicle with no
   heading. `location_age` and `real_time` are the texts a page shows for
   the age of the last report and for whether the source has real-time data
   for the vehicle's trip, and `schedule` and `next_stop` the texts it shows
@@ -279,7 +267,7 @@ defmodule GobusgoWeb.VehicleMarkers do
       lat: lat,
       lon: lon,
       color: color(%{status: status, route_colors: route_colors, route_id: vehicle["routeId"]}),
-      heading: marker_heading(vehicle["orientation"], status),
+      heading: heading(vehicle["headingDegrees"], status),
       route_id: vehicle["routeId"],
       route: route_name(vehicle),
       headsign: vehicle["tripHeadsign"],
@@ -290,7 +278,7 @@ defmodule GobusgoWeb.VehicleMarkers do
       real_time: yes_no(vehicle["predicted"]),
       report: last_report(vehicle["lastKnownLocation"], vehicle["lastLocationUpdateTimeMs"]),
       trip_id: vehicle["activeTripId"],
-      service_date_ms: vehicle["serviceDateMs"]
+      service_date_ms: vehicle["serviceDayStartMs"]
     }
   end
 
@@ -314,8 +302,8 @@ defmodule GobusgoWeb.VehicleMarkers do
     end
   end
 
-  defp marker_heading(_orientation, :scheduled), do: nil
-  defp marker_heading(orientation, _status), do: heading(orientation)
+  defp heading(_heading_degrees, :scheduled), do: nil
+  defp heading(heading_degrees, _status), do: heading_degrees
 
   # A stale or unknown report backs no next stop, as it backs no lateness.
   defp marker_next_stop(%{status: status}) when status in @unbacked_statuses, do: nil
@@ -332,24 +320,6 @@ defmodule GobusgoWeb.VehicleMarkers do
   defp report(report_time_ms, fetched_at_ms) when is_integer(report_time_ms) do
     Assert.condition(report_time_ms > 0, "report time must be positive, got: #{report_time_ms}")
     {:age_ms, max(fetched_at_ms - report_time_ms, 0)}
-  end
-
-  defp heading(nil), do: nil
-
-  defp heading(orientation) when is_number(orientation) do
-    clockwise = @north_orientation_degrees - orientation
-    turn_count = Float.floor(clockwise / @degrees_per_turn)
-
-    # An angle that rounds up to a full turn is north.
-    heading = rem(round(clockwise - turn_count * @degrees_per_turn), @degrees_per_turn)
-    Assert.condition(heading >= 0, "heading must be at least 0, got: #{heading}")
-
-    Assert.condition(
-      heading < @degrees_per_turn,
-      "heading must be below #{@degrees_per_turn}, got: #{heading}"
-    )
-
-    heading
   end
 
   defp status(%{predicted: false}), do: :scheduled

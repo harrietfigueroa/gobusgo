@@ -10,18 +10,18 @@ defmodule GobusgoWeb.VehicleLiveMarkersTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
-  alias Gobusgo.OneBusAway.StopView
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Test.RouteViewSeeds
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
 
   @endpoint GobusgoWeb.Endpoint
   @event "vehicle-markers:agency"
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
   @push_wait_ms 50
   @fetched_at ~U[2026-10-02 03:15:00Z]
   @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
@@ -62,27 +62,17 @@ defmodule GobusgoWeb.VehicleLiveMarkersTest do
       lon: -122.3,
       code: nil,
       direction: nil,
-      location_type: 0,
-      parent: nil,
-      wheelchair_boarding: "UNKNOWN",
       route_ids: ["1_100"]
     }
 
     record =
       StopRecords.build(%{
         route_id: "1_100",
-        destination: "raw/oba/stops-for-route/dt=2026-10-02/route=1_100/file.json.gz",
+        source: "/gobusgo/processor/test/route-stops",
         fetched_at: @fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(0),
-        route_path: %{
-          route_id: "1_100",
-          stop_ids: [id],
-          polylines: [],
-          stop_groupings: [],
-          stops: [stop],
-          parent_stops: []
-        }
+        stops: [stop],
+        parent_stops: []
       })
 
     :ok = StopView.apply_records(StopView, [record.value])
@@ -102,16 +92,14 @@ defmodule GobusgoWeb.VehicleLiveMarkersTest do
         route_long_name: nil,
         trip_headsign: nil,
         position: %{lat: 47.66, lon: -122.34},
-        orientation: nil,
+        heading_degrees: nil,
         last_known_location: nil,
-        last_known_orientation: nil,
-        last_update_time_ms: nil,
         last_location_update_time_ms: DateTime.to_unix(@fetched_at, :millisecond),
         predicted: true,
         schedule_deviation_seconds: nil,
         next_stop_id: nil,
         next_stop_time_offset_seconds: nil,
-        service_date_ms: nil
+        service_day_start_ms: nil
       },
       fields
     )
@@ -121,11 +109,10 @@ defmodule GobusgoWeb.VehicleLiveMarkersTest do
   # test, as the request identifier and as seconds after the first fetch.
   defp apply_fetch(vehicles, %{agency_id: agency_id, sequence: sequence}) do
     %{vehicles: records, manifest: manifest} =
-      Records.build(%{
+      VehicleRecords.build(%{
         agency_id: agency_id,
-        destination: "raw/oba/vehicles-for-agency/dt=2026-10-02/agency=#{agency_id}/file.json",
+        source: "/gobusgo/processor/test/vehicles",
         fetched_at: DateTime.add(@fetched_at, sequence, :second),
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(sequence),
         vehicles: vehicles
       })
@@ -238,7 +225,7 @@ defmodule GobusgoWeb.VehicleLiveMarkersTest do
     end
 
     test "is answered with a marker's heading, clockwise from north" do
-      apply_fetch([vehicle("1_east", %{orientation: 0.0}), vehicle("1_none")], %{
+      apply_fetch([vehicle("1_east", %{heading_degrees: 90}), vehicle("1_none")], %{
         agency_id: "1",
         sequence: 0
       })
@@ -273,7 +260,7 @@ defmodule GobusgoWeb.VehicleLiveMarkersTest do
       reported =
         vehicle("1_a", %{
           active_trip_id: "1_15436438",
-          service_date_ms: 1_790_924_400_000,
+          service_day_start_ms: 1_790_924_400_000,
           last_known_location: %{lat: 47.65, lon: -122.33},
           last_location_update_time_ms: report_time_ms
         })

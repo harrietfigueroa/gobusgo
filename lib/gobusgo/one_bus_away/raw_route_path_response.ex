@@ -28,6 +28,7 @@ defmodule Gobusgo.OneBusAway.RawRoutePathResponse do
   alias Gobusgo.OneBusAway.RawResponse
   alias Gobusgo.OneBusAway.RoutePaths
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.Identifier
 
   @type t :: RawResponse.t()
 
@@ -44,8 +45,8 @@ defmodule Gobusgo.OneBusAway.RawRoutePathResponse do
   @typedoc """
     * `:invalid_json` — the content is not JSON.
     * `:schema_mismatch` — the content is not the wrapper `build/1` produces,
-      its `meta` names no route, or its data is not that route's stops and
-      paths.
+      its `meta` names no route a filter can name, or its data is not that
+      route's stops and paths.
     * `:hash_mismatch` — the data does not hash to `meta.dataSha256`.
     * `:destination_mismatch` — `meta` names a destination other than the one
       the content was read from.
@@ -108,12 +109,11 @@ defmodule Gobusgo.OneBusAway.RawRoutePathResponse do
   end
 
   defp segments(meta) do
-    case meta do
-      %{"routeId" => route_id} when is_binary(route_id) and route_id != "" ->
-        {:ok, [route_segment(route_id)]}
-
-      _other ->
-        :error
+    with %{"routeId" => route_id} <- meta,
+         true <- Identifier.filterable?(route_id) do
+      {:ok, [route_segment(route_id)]}
+    else
+      _other -> :error
     end
   end
 

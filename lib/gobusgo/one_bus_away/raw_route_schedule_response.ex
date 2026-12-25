@@ -33,6 +33,7 @@ defmodule Gobusgo.OneBusAway.RawRouteScheduleResponse do
   alias Gobusgo.OneBusAway.RawResponse
   alias Gobusgo.OneBusAway.RouteSchedules
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.Identifier
 
   @type t :: RawResponse.t()
 
@@ -50,8 +51,8 @@ defmodule Gobusgo.OneBusAway.RawRouteScheduleResponse do
   @typedoc """
     * `:invalid_json` — the content is not JSON.
     * `:schema_mismatch` — the content is not the wrapper `build/1` produces,
-      its `meta` names no route or service date, or its data is not that
-      route's schedule.
+      its `meta` names no route a filter can name or no service date, or its
+      data is not that route's schedule.
     * `:hash_mismatch` — the data does not hash to `meta.dataSha256`.
     * `:destination_mismatch` — `meta` names a destination other than the one
       the content was read from.
@@ -139,8 +140,8 @@ defmodule Gobusgo.OneBusAway.RawRouteScheduleResponse do
   end
 
   defp segments(meta) do
-    with %{"routeId" => route_id, "serviceDate" => text} when is_binary(route_id) <- meta,
-         true <- route_id != "",
+    with %{"routeId" => route_id, "serviceDate" => text} <- meta,
+         true <- Identifier.filterable?(route_id),
          true <- is_binary(text),
          {:ok, service_date} <- Date.from_iso8601(text) do
       {:ok, segments_of(route_id, service_date)}

@@ -9,8 +9,8 @@ defmodule Gobusgo.OneBusAway.AgencyRecorderInProcessTest do
 
   alias Gobusgo.OneBusAway.ResponseConsumer
   alias Gobusgo.OneBusAway.AgencyRecorder
-  alias Gobusgo.OneBusAway.AgencyView
   alias Gobusgo.Publisher.InProcess
+  alias Gobusgo.Transit.AgencyView
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
@@ -44,7 +44,7 @@ defmodule Gobusgo.OneBusAway.AgencyRecorderInProcessTest do
     start_supervised!({AgencyView, name: view, pubsub: Gobusgo.PubSub})
 
     state_subscribers = %{
-      "oba.agencies-with-coverage.state" => {AgencyView, :apply_records, [view]}
+      "transit.agencies.state" => {AgencyView, :apply_records, [view]}
     }
 
     process_options = [

@@ -4,17 +4,19 @@ defmodule Gobusgo.ApplicationTest do
   # every topic a dataset publishes to reaches a subscriber in the application.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.AgencyBatch
-  alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.RawAgencyResponse
   alias Gobusgo.OneBusAway.RawArrivalResponse
   alias Gobusgo.OneBusAway.RawRouteScheduleResponse
   alias Gobusgo.OneBusAway.RawVehicleResponse
-  alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RouteDatasets
-  alias Gobusgo.OneBusAway.RoutePathBatch
-  alias Gobusgo.OneBusAway.RouteScheduleBatch
-  alias Gobusgo.OneBusAway.VehicleBatch
+  alias Gobusgo.Transit.AgencyRecords
+  alias Gobusgo.Transit.AlertRecords
+  alias Gobusgo.Transit.ArrivalRecords
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteRecords
+  alias Gobusgo.Transit.RouteScheduleRecords
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.VehicleRecords
 
   defp subscribers do
     :gobusgo
@@ -29,39 +31,60 @@ defmodule Gobusgo.ApplicationTest do
         RouteDatasets,
         RawArrivalResponse.StoredEvent,
         RawRouteScheduleResponse.StoredEvent,
-        AgencyBatch.Records,
-        VehicleBatch.Records,
-        RouteBatch.Records,
-        RoutePathBatch.Records,
-        RoutePathBatch.StopRecords,
-        ArrivalBatch.Records,
-        RouteScheduleBatch.Records
+        AgencyRecords,
+        VehicleRecords,
+        RouteRecords,
+        RoutePathRecords,
+        StopRecords,
+        ArrivalRecords,
+        RouteScheduleRecords,
+        AlertRecords
       ] do
     test "the topic of #{inspect(module)} has a subscriber" do
       assert Map.has_key?(subscribers(), unquote(module).topic())
     end
   end
 
-  test "the route state topic hands its records to both route views" do
-    assert subscribers()["oba.routes.state"] ==
-             {Gobusgo.OneBusAway.FetchView, :apply_records_to_each,
-              [[Gobusgo.OneBusAway.RouteView, Gobusgo.OneBusAway.RoutePathView]]}
+  test "the agency state topic hands its records to the agency view" do
+    assert subscribers()["transit.agencies.state"] ==
+             {Gobusgo.Transit.AgencyView, :apply_records, [Gobusgo.Transit.AgencyView]}
+  end
+
+  test "the route state topic hands its records to the route view" do
+    assert subscribers()["transit.routes.state"] ==
+             {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Transit.RouteView]}
+  end
+
+  test "the route path state topic hands its records to the route path view" do
+    assert subscribers()["transit.route-paths.state"] ==
+             {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Transit.RoutePathView]}
   end
 
   test "the stop state topic hands its records to the stop view" do
-    assert subscribers()["oba.stops.state"] ==
-             {Gobusgo.OneBusAway.StopView, :apply_records, [Gobusgo.OneBusAway.StopView]}
+    assert subscribers()["transit.stops.state"] ==
+             {Gobusgo.Transit.StopView, :apply_records, [Gobusgo.Transit.StopView]}
+  end
+
+  test "the vehicle state topic hands its records to the vehicle view" do
+    assert subscribers()["transit.vehicles.state"] ==
+             {Gobusgo.Transit.VehicleView, :apply_records, [Gobusgo.Transit.VehicleView]}
   end
 
   test "the arrivals state topic hands its records to the arrivals view" do
-    assert subscribers()["oba.arrivals.state"] ==
-             {Gobusgo.OneBusAway.FetchView, :apply_records, [Gobusgo.OneBusAway.ArrivalView]}
+    assert subscribers()["transit.arrivals.state"] ==
+             {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Transit.ArrivalView]}
   end
 
   test "the schedule state topic hands its records to the route schedule view" do
-    assert subscribers()["oba.schedules.state"] ==
-             {Gobusgo.OneBusAway.RouteScheduleView, :apply_records,
-              [Gobusgo.OneBusAway.RouteScheduleView]}
+    assert subscribers()["transit.schedules.state"] ==
+             {Gobusgo.Transit.RouteScheduleView, :apply_records,
+              [Gobusgo.Transit.RouteScheduleView]}
+  end
+
+  test "the alert state topic hands its records to both alert views" do
+    assert subscribers()["transit.alerts.state"] ==
+             {Gobusgo.Transit.FetchView, :apply_records_to_each,
+              [[Gobusgo.Transit.AgencyAlertView, Gobusgo.Transit.StopAlertView]]}
   end
 
   test "the supervision tree is running" do
@@ -74,15 +97,15 @@ defmodule Gobusgo.ApplicationTest do
     # which_children/1 lists the children last started first.
     assert Enum.reverse(for {id, pid, _type, _modules} <- children, is_pid(pid), do: id) == [
              Phoenix.PubSub.Supervisor,
-             Gobusgo.OneBusAway.AgencyView,
-             Gobusgo.OneBusAway.VehicleView,
-             Gobusgo.OneBusAway.RouteView,
-             Gobusgo.OneBusAway.RoutePathView,
-             Gobusgo.OneBusAway.StopView,
-             Gobusgo.OneBusAway.RouteScheduleView,
-             Gobusgo.OneBusAway.ArrivalView,
-             Gobusgo.OneBusAway.VehicleSituationView,
-             Gobusgo.OneBusAway.ArrivalSituationView,
+             Gobusgo.Transit.AgencyView,
+             Gobusgo.Transit.VehicleView,
+             Gobusgo.Transit.RouteView,
+             Gobusgo.Transit.RoutePathView,
+             Gobusgo.Transit.StopView,
+             Gobusgo.Transit.RouteScheduleView,
+             Gobusgo.Transit.ArrivalView,
+             Gobusgo.Transit.AgencyAlertView,
+             Gobusgo.Transit.StopAlertView,
              Gobusgo.Gbfs.VehicleStatusView,
              Gobusgo.Gbfs.VehicleTypeView,
              Gobusgo.Gbfs.VehicleTiles,

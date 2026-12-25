@@ -6,9 +6,9 @@ defmodule Gobusgo.Routing.NamesTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Compression
-  alias Gobusgo.OneBusAway.CompactSchedule
   alias Gobusgo.Routing.Names
   alias Gobusgo.Test.RoutingNamesFixture
+  alias Gobusgo.Transit.CompactSchedule
 
   defp built, do: Names.build(RoutingNamesFixture.input())
 
@@ -32,18 +32,13 @@ defmodule Gobusgo.Routing.NamesTest do
       {:ok, compact} =
         CompactSchedule.pack(%{
           route_id: route_id,
-          schedule_date_ms: 0,
-          service_ids: ["s"],
+          service_day_start_ms: 0,
           stop_ids: ["1_A", "1_B"],
           trips: [
             %{
               id: "t1",
               route_id: "1_B",
-              direction_id: "0",
               headsign: headsign,
-              block_id: nil,
-              service_id: "s",
-              shape_id: nil,
               stop_indexes: [0, 1],
               arrival_s: [100, 200],
               departure_s: [100, 200],

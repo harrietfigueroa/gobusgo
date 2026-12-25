@@ -11,6 +11,8 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatchTest do
   alias Gobusgo.OneBusAway.RawRouteScheduleResponse
   alias Gobusgo.OneBusAway.RouteScheduleBatch
   alias Gobusgo.OneBusAway.RouteSchedules
+  alias Gobusgo.Transit.CompactSchedule
+  alias Gobusgo.Transit.RouteScheduleRecords
 
   @moduletag capture_log: true
 
@@ -75,6 +77,15 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatchTest do
   end
 
   describe "process/2 success" do
+    # What the record published for the stored response holds.
+    defp published do
+      %{destination: destination, content: content} = stored()
+      {:ok, _result} = process(destination, content)
+      assert_received {:published, [%{value: value}]}
+      {:ok, decoded} = RouteScheduleRecords.decode(value)
+      decoded
+    end
+
     test "publishes one schedule record" do
       %{destination: destination, content: content} = stored()
 
@@ -83,10 +94,47 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatchTest do
       assert_received {:published,
                        [
                          %{
-                           topic: "oba.schedules.state",
-                           key: "schedule-for-route/19_41/2026-11-07"
+                           topic: "transit.schedules.state",
+                           key: "schedules/19_41/2026-11-07"
                          }
                        ]}
+    end
+
+    test "starts the service day at the response's schedule date" do
+      assert %{schedule: %{service_day_start_ms: 1_794_038_400_000}} = published()
+    end
+
+    test "publishes each trip with the fields a schedule record holds" do
+      assert Enum.map(published().schedule.trips, &Map.take(&1, [:id, :route_id, :headsign])) ==
+               [
+                 %{
+                   id: "19_t12C-b19B-sl7-v43",
+                   route_id: "19_41",
+                   headsign: "To Evergreen State College"
+                 },
+                 %{
+                   id: "19_t21-b19B-sl7-v43",
+                   route_id: "19_41",
+                   headsign: "To Oly Transit Ctr via 4th Ave"
+                 }
+               ]
+    end
+
+    test "publishes the stop times the response holds" do
+      {:ok, parsed} = RawRouteScheduleResponse.parse(stored())
+      schedule = published().schedule
+
+      assert Enum.map(schedule.trips, &CompactSchedule.stop_times(schedule, &1)) ==
+               Enum.map(parsed.schedule.trips, & &1.stop_times)
+    end
+
+    test "names the processor as the source of the record" do
+      %{destination: destination, content: content} = stored()
+
+      {:ok, _result} = process(destination, content)
+
+      assert_received {:published, [%{value: value}]}
+      assert %{"source" => "/gobusgo/processor/oba/schedule-for-route"} = JSON.decode!(value)
     end
 
     test "returns the fetch and what it holds" do

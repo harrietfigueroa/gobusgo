@@ -1,0 +1,101 @@
+{
+  "fetch": {
+    "fetched_at": "2026-10-03T00:05:30Z",
+    "request_id": "0199a7c0-5c00-7000-8000-000000000009"
+  },
+  "shown": {
+    "age_minutes": 1,
+    "arrivals": [
+      {
+        "color": "#FDB71A",
+        "headsign": "Othello Station",
+        "minutes": 6,
+        "predicted": true,
+        "route": "36",
+        "scheduled_ms": 1790986200000,
+        "time_ms": 1790986400000,
+        "trip_id": "1_trip_36_a",
+        "vehicle_id": "1_4001"
+      },
+      {
+        "color": "#FDB71A",
+        "headsign": "Othello Station",
+        "minutes": 7,
+        "predicted": false,
+        "route": "36",
+        "scheduled_ms": 1790986440000,
+        "time_ms": 1790986440000,
+        "trip_id": "1_trip_scheduled",
+        "vehicle_id": null
+      },
+      {
+        "color": "#FDB71A",
+        "headsign": "Othello Station",
+        "minutes": 10,
+        "predicted": false,
+        "route": "36",
+        "scheduled_ms": 1790986620000,
+        "time_ms": 1790986620000,
+        "trip_id": "1_trip_far_prediction",
+        "vehicle_id": null
+      },
+      {
+        "color": "#FDB71A",
+        "headsign": "Othello Station",
+        "minutes": 14,
+        "predicted": true,
+        "route": "36",
+        "scheduled_ms": 1790986800000,
+        "time_ms": 1790986860000,
+        "trip_id": "1_trip_two_vehicles",
+        "vehicle_id": "1_4004"
+      },
+      {
+        "color": "#6b7280",
+        "headsign": null,
+        "minutes": 20,
+        "predicted": false,
+        "route": "First Hill Streetcar",
+        "scheduled_ms": 1790987220000,
+        "time_ms": 1790987220000,
+        "trip_id": "1_trip_streetcar",
+        "vehicle_id": null
+      },
+      {
+        "color": null,
+        "headsign": "Othello Station",
+        "minutes": 24,
+        "predicted": false,
+        "route": "999",
+        "scheduled_ms": 1790987460000,
+        "time_ms": 1790987460000,
+        "trip_id": "1_trip_unlisted_route",
+        "vehicle_id": null
+      },
+      {
+        "color": "#2B376E",
+        "headsign": "Redmond",
+        "minutes": 29,
+        "predicted": true,
+        "route": "542",
+        "scheduled_ms": 1790987100000,
+        "time_ms": 1790987760000,
+        "trip_id": "40_trip_542",
+        "vehicle_id": "40_7002"
+      },
+      {
+        "color": "#FDB71A",
+        "headsign": "Othello Station",
+        "minutes": 148,
+        "predicted": true,
+        "route": "36",
+        "scheduled_ms": 1790987700000,
+        "time_ms": 1790994900000,
+        "trip_id": "1_trip_edge_prediction",
+        "vehicle_id": "1_4005"
+      }
+    ],
+    "status": "arrivals",
+    "stop_id": "1_1471"
+  }
+}

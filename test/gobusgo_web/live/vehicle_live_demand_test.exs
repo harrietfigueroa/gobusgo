@@ -10,7 +10,7 @@ defmodule GobusgoWeb.VehicleLiveDemandTest do
   import Phoenix.LiveViewTest
 
   alias Gobusgo.Demand
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.DemandKey
   alias Gobusgo.Test.AppEnv
 
   @moduletag :tmp_dir

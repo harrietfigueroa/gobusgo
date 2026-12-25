@@ -145,7 +145,7 @@ defmodule Gobusgo.OneBusAway.RawRoutePathResponseTest do
                {:error, :schema_mismatch}
     end
 
-    for route_id <- ["", 40] do
+    for route_id <- ["", 40, "1_1,2"] do
       test "rejects the route #{inspect(route_id)} in meta" do
         stored = build()
         content = alter(stored.content, ["meta", "routeId"], unquote(route_id))

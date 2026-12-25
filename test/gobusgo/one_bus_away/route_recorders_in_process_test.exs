@@ -1,20 +1,21 @@
 defmodule Gobusgo.OneBusAway.RouteRecordersInProcessTest do
   # Runs both route recorders through the in-process publisher wired the way
   # the application wires it: each "response stored" event goes to the one
-  # consumer of the shared topic, and the consumer's records go to both
-  # route views and, for a route's stops, to the stop view. Req.Test stubs serve the JSON fixtures, the local file backends
-  # store and read under a temporary directory, and the views are started
-  # for the test. What a recorded response leads to is read from its view.
+  # consumer of the shared topic, and the consumer's records go to the route
+  # view, the route path view, and, for a route's stops, the stop view.
+  # Req.Test stubs serve the JSON fixtures, the local file backends store and
+  # read under a temporary directory, and the views are started for the test.
+  # What a recorded response leads to is read from its view.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.ResponseConsumer
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RouteDatasets
-  alias Gobusgo.OneBusAway.RoutePathBatch
+  alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.OneBusAway.RoutePathRecorder
   alias Gobusgo.OneBusAway.RouteRecorder
-  alias Gobusgo.OneBusAway.StopView
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.Publisher.InProcess
 
   @moduletag :tmp_dir
@@ -52,8 +53,8 @@ defmodule Gobusgo.OneBusAway.RouteRecordersInProcessTest do
     route_path_view = Module.concat(__MODULE__, "RoutePathView#{context.line}")
 
     for {view, records} <- [
-          {route_view, RouteBatch.Records},
-          {route_path_view, RoutePathBatch.Records}
+          {route_view, RouteRecords},
+          {route_path_view, RoutePathRecords}
         ] do
       start_supervised!(
         {FetchView, name: view, pubsub: Gobusgo.PubSub, records: records, id_count_max: 8}
@@ -67,8 +68,9 @@ defmodule Gobusgo.OneBusAway.RouteRecordersInProcessTest do
     )
 
     state_subscribers = %{
-      "oba.routes.state" => {FetchView, :apply_records_to_each, [[route_view, route_path_view]]},
-      "oba.stops.state" => {StopView, :apply_records, [stop_view]}
+      "transit.routes.state" => {FetchView, :apply_records, [route_view]},
+      "transit.route-paths.state" => {FetchView, :apply_records, [route_path_view]},
+      "transit.stops.state" => {StopView, :apply_records, [stop_view]}
     }
 
     process_options = [

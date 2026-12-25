@@ -6,17 +6,17 @@ defmodule GobusgoWeb.RouteStopTiles.BuildViewsTest do
   # runs. The views are global state, hence the non-async case.
   use ExUnit.Case, async: false
 
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteRecords
   alias GobusgoWeb.RouteStopTiles
   alias GobusgoWeb.RouteStopTiles.Build
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
 
-  @route_view Gobusgo.OneBusAway.RouteView
-  @route_path_view Gobusgo.OneBusAway.RoutePathView
+  @route_view Gobusgo.Transit.RouteView
+  @route_path_view Gobusgo.Transit.RoutePathView
   @fetched_at ~U[2026-10-14 01:00:00Z]
   @built_at ~U[2026-10-14 15:30:00.000000Z]
   @points "_p~iF~ps|U_ulLnnqC"
@@ -62,8 +62,8 @@ defmodule GobusgoWeb.RouteStopTiles.BuildViewsTest do
 
   defp fetch(sequence) do
     %{
+      source: "/gobusgo/processor/test/routes",
       fetched_at: DateTime.add(@fetched_at, sequence, :hour),
-      data_sha256: String.duplicate("ab", 32),
       request_id: "0199c4a2-7e1b-7a3f-9d20-" <> String.pad_leading("#{sequence}", 12, "0")
     }
   end
@@ -74,38 +74,22 @@ defmodule GobusgoWeb.RouteStopTiles.BuildViewsTest do
       agency_id: "1",
       short_name: "10",
       long_name: nil,
-      description: nil,
-      type: 3,
-      color: nil,
-      text_color: nil,
-      url: nil
+      color: nil
     }
 
     record =
-      RouteBatch.Records.build(
-        Map.merge(fetch(sequence), %{
-          agency_id: "1",
-          destination: "raw/oba/routes-for-agency/dt=2026-10-14/agency=1/file.json.gz",
-          routes: [route]
-        })
-      )
+      RouteRecords.build(Map.merge(fetch(sequence), %{agency_id: "1", routes: [route]}))
 
     :ok = FetchView.apply_records(@route_view, [record.value])
   end
 
   defp apply_path(points, %{sequence: sequence}) do
     record =
-      RoutePathBatch.Records.build(
+      RoutePathRecords.build(
         Map.merge(fetch(sequence), %{
           route_id: "1_100",
-          destination: "raw/oba/stops-for-route/dt=2026-10-14/route=1_100/file.json.gz",
-          route_path: %{
-            route_id: "1_100",
-            stop_ids: [],
-            polylines: [%{points: points, point_count: 2, levels: nil}],
-            stop_groupings: [],
-            stops: []
-          }
+          polylines: [%{points: points}],
+          directions: []
         })
       )
 

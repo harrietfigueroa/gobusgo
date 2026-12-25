@@ -8,7 +8,7 @@ defmodule Gobusgo.Scheduler.StateTest do
   alias Gobusgo.Assert.AssertionError
   alias Gobusgo.Cadence
   alias Gobusgo.Demand
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.DemandKey
   alias Gobusgo.OneBusAway.Sources
   alias Gobusgo.Scheduler
   alias Gobusgo.Scheduler.State

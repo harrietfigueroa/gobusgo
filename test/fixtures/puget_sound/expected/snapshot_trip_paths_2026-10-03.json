@@ -1,0 +1,107 @@
+{
+  "1_100002": {
+    "contentSha256": "e119ee30bc2e9afc24e822caf1589f1842eccac3ab199e6d642a198c8a8fb6cc",
+    "trips": [
+      {
+        "id": "1_trip_shared",
+        "points": [
+          [4760122,-12233893],
+          [4761100,-12233750]
+        ],
+        "stops": [
+          {
+            "arrival_s": 30600,
+            "departure_s": 30600,
+            "distance_m": 0
+          },
+          {
+            "arrival_s": 31200,
+            "departure_s": 31200,
+            "distance_m": 1093
+          }
+        ]
+      }
+    ]
+  },
+  "1_100210": {
+    "contentSha256": "9a8ed1d141def35f97f1ed612b75112ee5eead9b09e086db9ca9fdc32430e7b4",
+    "trips": [
+      {
+        "id": "1_trip_36_a",
+        "points": [
+          [4760122,-12233893],
+          [4761100,-12233750]
+        ],
+        "stops": [
+          {
+            "arrival_s": 25200,
+            "departure_s": 25200,
+            "distance_m": 0
+          },
+          {
+            "arrival_s": 25800,
+            "departure_s": 25800,
+            "distance_m": 1093
+          }
+        ]
+      },
+      {
+        "id": "1_trip_shared",
+        "points": [
+          [4760122,-12233893],
+          [4761100,-12233750]
+        ],
+        "stops": [
+          {
+            "arrival_s": 30600,
+            "departure_s": 30600,
+            "distance_m": 0
+          },
+          {
+            "arrival_s": 31200,
+            "departure_s": 31200,
+            "distance_m": 1093
+          }
+        ]
+      }
+    ]
+  },
+  "40_100511": {
+    "contentSha256": "9162988d9e4dc495a1ebb7dfd33c0ac15f71cb18cd947fae6b9bc9d438ba7b39",
+    "trips": [
+      {
+        "id": "40_trip_542_a",
+        "points": [
+          [4761000,-12234000],
+          [4761000,-12233400],
+          [4761400,-12233400],
+          [4761400,-12232800],
+          [4761800,-12232800],
+          [4762000,-12232750]
+        ],
+        "stops": [
+          {
+            "arrival_s": 21600,
+            "departure_s": 21600,
+            "distance_m": 0
+          },
+          {
+            "arrival_s": 21780,
+            "departure_s": 21840,
+            "distance_m": 895
+          },
+          {
+            "arrival_s": 22020,
+            "departure_s": 22020,
+            "distance_m": 1789
+          },
+          {
+            "arrival_s": 22200,
+            "departure_s": 22200,
+            "distance_m": 2015
+          }
+        ]
+      }
+    ]
+  }
+}

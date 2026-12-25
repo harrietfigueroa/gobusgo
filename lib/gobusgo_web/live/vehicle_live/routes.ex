@@ -7,14 +7,14 @@ defmodule GobusgoWeb.VehicleLive.Routes do
   It reads the route view and the stop view and changes nothing.
   """
 
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.StopView
-  alias Gobusgo.OneBusAway.VehicleFilter
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.VehicleFilter
+  alias Gobusgo.Transit.StopView
   alias GobusgoWeb.MapExtent
   alias GobusgoWeb.StopMarkers
   alias GobusgoWeb.VehicleLive.Filter
 
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
 
   @doc """
   The routes `filter` keeps, in identifier order: each route of the route

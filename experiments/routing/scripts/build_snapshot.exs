@@ -16,12 +16,15 @@
 
 alias Gobusgo.OneBusAway.{
   AgencyBatch,
+  RouteRebuild,
+  RouteScheduleRebuild
+}
+
+alias Gobusgo.Transit.{
   AgencyView,
   FetchView,
-  RouteBatch,
-  RoutePathBatch,
-  RouteRebuild,
-  RouteScheduleRebuild,
+  RoutePathRecords,
+  RouteRecords,
   RouteScheduleView,
   StopView
 }
@@ -38,7 +41,7 @@ Logger.configure(level: :info)
   FetchView.start_link(
     name: BenchmarkRouteView,
     pubsub: BenchmarkPubSub,
-    records: RouteBatch.Records,
+    records: RouteRecords,
     id_count_max: 64
   )
 
@@ -46,7 +49,7 @@ Logger.configure(level: :info)
   FetchView.start_link(
     name: BenchmarkRoutePathView,
     pubsub: BenchmarkPubSub,
-    records: RoutePathBatch.Records,
+    records: RoutePathRecords,
     id_count_max: 5_000
   )
 
@@ -65,11 +68,11 @@ Logger.configure(level: :info)
 {:ok, _snapshots} = Gobusgo.Routing.Snapshots.start_link(name: BenchmarkSnapshots)
 
 subscribers = %{
-  "oba.agencies-with-coverage.state" => {AgencyView, :apply_records, [BenchmarkAgencyView]},
-  "oba.routes.state" =>
-    {FetchView, :apply_records_to_each, [[BenchmarkRouteView, BenchmarkRoutePathView]]},
-  "oba.stops.state" => {StopView, :apply_records, [BenchmarkStopView]},
-  "oba.schedules.state" => {RouteScheduleView, :apply_records, [BenchmarkScheduleView]}
+  "transit.agencies.state" => {AgencyView, :apply_records, [BenchmarkAgencyView]},
+  "transit.routes.state" => {FetchView, :apply_records, [BenchmarkRouteView]},
+  "transit.route-paths.state" => {FetchView, :apply_records, [BenchmarkRoutePathView]},
+  "transit.stops.state" => {StopView, :apply_records, [BenchmarkStopView]},
+  "transit.schedules.state" => {RouteScheduleView, :apply_records, [BenchmarkScheduleView]}
 }
 
 rebuild_options = [

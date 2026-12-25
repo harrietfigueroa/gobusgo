@@ -1,0 +1,115 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790982903000,
+    "data": {
+      "entry": {
+        "routeId": "40_100511",
+        "scheduleDate": 1791010800000,
+        "serviceIds": [
+          "40_2026-10-03"
+        ],
+        "stopTripGroupings": [
+          {
+            "directionId": "1",
+            "stopIds": [
+              "40_2001",
+              "40_2002",
+              "40_2003",
+              "40_2004"
+            ],
+            "tripHeadsigns": [
+              "Redmond"
+            ],
+            "tripIds": [
+              "40_trip_542_a"
+            ],
+            "tripsWithStopTimes": [
+              {
+                "stopTimes": [
+                  {
+                    "arrivalEnabled": false,
+                    "arrivalTime": 21600,
+                    "departureEnabled": true,
+                    "departureTime": 21600,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "40_2001",
+                    "tripId": "40_trip_542_a"
+                  },
+                  {
+                    "arrivalEnabled": false,
+                    "arrivalTime": 21780,
+                    "departureEnabled": false,
+                    "departureTime": 21840,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "40_2002",
+                    "tripId": "40_trip_542_a"
+                  },
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 22020,
+                    "departureEnabled": true,
+                    "departureTime": 22020,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "40_2003",
+                    "tripId": "40_trip_542_a"
+                  },
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 22200,
+                    "departureEnabled": false,
+                    "departureTime": 22200,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "40_2004",
+                    "tripId": "40_trip_542_a"
+                  }
+                ],
+                "tripId": "40_trip_542_a"
+              }
+            ]
+          }
+        ]
+      },
+      "references": {
+        "agencies": [],
+        "routes": [],
+        "situations": [],
+        "stopTimes": [],
+        "stops": [],
+        "trips": [
+          {
+            "blockId": "",
+            "directionId": "1",
+            "id": "40_trip_542_a",
+            "peakOffpeak": 0,
+            "routeId": "40_100511",
+            "routeShortName": "",
+            "serviceId": "40_2026-10-03",
+            "shapeId": "40_shape_1",
+            "timeZone": "",
+            "tripHeadsign": "Redmond",
+            "tripShortName": ""
+          }
+        ]
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "dataSha256": "4bb1591a9d7f1d67846687df62ab266690d16433fa349efd1748863766e5838e",
+    "envelopeCurrentTime": 1790982903000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-02T23:15:03Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000016",
+    "routeId": "40_100511",
+    "serviceDate": "2026-10-03"
+  }
+}

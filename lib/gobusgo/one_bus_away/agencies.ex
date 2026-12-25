@@ -50,6 +50,7 @@ defmodule Gobusgo.OneBusAway.Agencies do
   alias Gobusgo.OneBusAway.Client
   alias Gobusgo.OneBusAway.Envelope
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   # https://developer.onebusaway.org/api/where/methods/agencies-with-coverage — checked 2026-10-01
   @path "/api/where/agencies-with-coverage.json"
@@ -77,6 +78,8 @@ defmodule Gobusgo.OneBusAway.Agencies do
           {:schema_mismatch, Schema.mismatch()}
           | {:agency_count_exceeded, pos_integer()}
           | {:unreferenced_agency, String.t()}
+          | {:invalid_agency, non_neg_integer()}
+          | {:duplicate_agency, String.t()}
 
   @data_schema {:map,
                 %{
@@ -147,7 +150,9 @@ defmodule Gobusgo.OneBusAway.Agencies do
   @doc """
   Returns the agencies in `data`, the `data` member of a decoded envelope,
   with every coverage entry resolved against the references, or the first
-  way `data` breaks the documented contract. Pure.
+  way `data` breaks the documented contract, `{:invalid_agency, index}` for
+  a list entry whose identifier a filter cannot name
+  (`Gobusgo.Transit.Identifier.filterable?/1`) among them. Pure.
   """
   @spec parse(term()) :: {:ok, [agency()]} | {:error, parse_error()}
   def parse(data) do
@@ -169,10 +174,22 @@ defmodule Gobusgo.OneBusAway.Agencies do
   end
 
   defp resolve_entries(entries, references_by_id) do
-    case Enum.find(entries, &(not is_map_key(references_by_id, &1["agencyId"]))) do
-      nil -> {:ok, Enum.map(entries, &resolve(&1, references_by_id))}
-      %{"agencyId" => id} -> {:error, {:unreferenced_agency, id}}
+    ids = Enum.map(entries, & &1["agencyId"])
+    invalid_index = Enum.find_index(ids, &(not Identifier.filterable?(&1)))
+    unreferenced = Enum.find(ids, &(not is_map_key(references_by_id, &1)))
+
+    cond do
+      invalid_index != nil -> {:error, {:invalid_agency, invalid_index}}
+      duplicate = first_duplicate(ids) -> {:error, {:duplicate_agency, duplicate}}
+      unreferenced != nil -> {:error, {:unreferenced_agency, unreferenced}}
+      true -> {:ok, Enum.map(entries, &resolve(&1, references_by_id))}
     end
+  end
+
+  defp first_duplicate(ids) do
+    ids
+    |> Enum.frequencies()
+    |> Enum.find_value(fn {id, count} -> if count > 1, do: id end)
   end
 
   defp resolve(%{"agencyId" => id} = entry, references_by_id) do
@@ -209,6 +226,13 @@ defmodule Gobusgo.OneBusAway.Agencies do
       {:error, {:unreferenced_agency, id}} ->
         raise Assert.AssertionError,
           message: "list entry #{inspect(id)} has no agency reference"
+
+      {:error, {:invalid_agency, index}} ->
+        raise Assert.AssertionError,
+          message: "list entry at index #{index} has an identifier a filter cannot name"
+
+      {:error, {:duplicate_agency, id}} ->
+        raise Assert.AssertionError, message: "agency identifier #{inspect(id)} repeats"
     end
   end
 end

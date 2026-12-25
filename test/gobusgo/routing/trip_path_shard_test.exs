@@ -3,17 +3,17 @@ defmodule Gobusgo.Routing.TripPathShardTest do
   # 2026-11-09, whose two trips serve one stop sequence, and from trips
   # derived from them by changing one input each case names. What a shard
   # holds is read back with `decode/1` and compared with
-  # `Gobusgo.OneBusAway.TripPath.build_route/1` over the same input; the
+  # `Gobusgo.Transit.TripPath.build_route/1` over the same input; the
   # decoder's refusals are checked on bytes damaged one rule at a time.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Compression
-  alias Gobusgo.OneBusAway.TripPath
   alias Gobusgo.Packed
   alias Gobusgo.Packed.Varint
   alias Gobusgo.Polyline
   alias Gobusgo.Routing.TripPathShard
   alias Gobusgo.Test.TripPathShardFixture
+  alias Gobusgo.Transit.TripPath
 
   @fixture_directory TripPathShardFixture.directory()
 

@@ -6,7 +6,7 @@ defmodule GobusgoWeb.Mcp.StopHoldsTest do
   use ExUnit.Case, async: false
 
   alias Gobusgo.Demand
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.DemandKey
   alias Gobusgo.OneBusAway.Sources
   alias GobusgoWeb.Mcp.StopHolds
 

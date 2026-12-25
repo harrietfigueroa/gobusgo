@@ -345,7 +345,7 @@ const pathCases = [
   {markdown: "`assets/css/<name>.css`", kinds: [FailureKind.missingPath]},
   {markdown: "`priv/static/sw.js` and `assets/vendor/maplibre-gl/`", kinds: []},
   {markdown: "`/vehicles`, `/routing/<path>`, and `https://example.org/lib/x.ex`", kinds: []},
-  {markdown: "`node lib/missing.mjs`, `Gobusgo.Config.revision/0`, and `oba.routes.state`", kinds: []},
+  {markdown: "`node lib/missing.mjs`, `Gobusgo.Config.revision/0`, and `transit.routes.state`", kinds: []},
   {markdown: "```sh\nnode `lib/missing.ex`\n```", kinds: []},
   {markdown: "line one\n`lib/missing.ex`", kinds: [FailureKind.missingPath]}
 ]

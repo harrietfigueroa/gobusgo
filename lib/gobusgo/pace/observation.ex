@@ -109,11 +109,11 @@ defmodule Gobusgo.Pace.Observation do
   end
 
   defp read_path(
-         %{trip_key: {trip_id, service_date_ms} = trip_key, route_id: route_id},
+         %{trip_key: {trip_id, service_day_start_ms} = trip_key, route_id: route_id},
          batch,
          options
        ) do
-    trip = %{route_id: route_id, trip_id: trip_id, service_date_ms: service_date_ms}
+    trip = %{route_id: route_id, trip_id: trip_id, service_day_start_ms: service_day_start_ms}
 
     case options.path_source.(trip, options.views) do
       {:ok, path} ->

@@ -115,13 +115,12 @@ defmodule GobusgoWeb.Mcp.TransitToolsEndpointTest do
 
   test "calls alerts for a route with an alert" do
     :ok =
-      Gobusgo.Test.TransitSeeds.vehicle_situations("1", [
+      Gobusgo.Test.TransitSeeds.agency_alerts("1", [
         %{
           id: "1_detour",
           summary: "Detour",
           description: nil,
           url: nil,
-          reason: nil,
           creation_time_ms: nil,
           active_windows: [],
           affects: [%{agency_id: "1", route_id: "1_100", stop_id: nil}]

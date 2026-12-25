@@ -12,8 +12,9 @@ defmodule Gobusgo.OneBusAway.RouteScheduleCycle do
   `Gobusgo.OneBusAway.RouteScheduleRecorder`. An item is the schedule of one
   route on one service date.
 
-  The routes are those the route view lists for the agencies of the agency
-  view's current fetch, read with `Gobusgo.OneBusAway.RouteItems.route_ids/1`.
+  The routes are those the route view lists for the agencies of OneBusAway's
+  own feed in the agency view, read with
+  `Gobusgo.OneBusAway.RouteItems.route_ids/1`.
   `Gobusgo.OneBusAway.ScheduleDates` says which dates of each are due, from
   the dates the schedule view knows. Routes come in identifier order, each
   route's dates the earliest first. A cycle notes each response it records
@@ -53,11 +54,12 @@ defmodule Gobusgo.OneBusAway.RouteScheduleCycle do
     * `:task_supervisor` (required): the `Task.Supervisor` the items run
       under.
     * `:agency_ids`: a zero-arity function returning the agencies. Defaults
-      to the agencies of the current fetch of
-      `Gobusgo.OneBusAway.AgencyView`.
+      to the agencies of the current fetch of the feed
+      `Gobusgo.OneBusAway.AgencyBatch` publishes, in
+      `Gobusgo.Transit.AgencyView`.
     * `:route_view` and `:schedule_view`: the views read. Default to
-      `Gobusgo.OneBusAway.RouteView` and
-      `Gobusgo.OneBusAway.RouteScheduleView`.
+      `Gobusgo.Transit.RouteView` and
+      `Gobusgo.Transit.RouteScheduleView`.
     * `:clock`: returns the current UTC time. Defaults to
       `DateTime.utc_now/0`.
     * `:request_count_max`: defaults to #{@request_count_max_default}.
@@ -73,12 +75,13 @@ defmodule Gobusgo.OneBusAway.RouteScheduleCycle do
   require Logger
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.Client
   alias Gobusgo.OneBusAway.RouteItems
   alias Gobusgo.OneBusAway.RouteScheduleRecorder
-  alias Gobusgo.OneBusAway.RouteScheduleView
   alias Gobusgo.OneBusAway.ScheduleDates
+  alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.RouteScheduleView
 
   @type counts :: %{
           due_count: non_neg_integer(),
@@ -99,7 +102,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleCycle do
       Keyword.validate!(options, [
         :task_supervisor,
         agency_ids: &current_agency_ids/0,
-        route_view: Gobusgo.OneBusAway.RouteView,
+        route_view: Gobusgo.Transit.RouteView,
         schedule_view: RouteScheduleView,
         clock: &DateTime.utc_now/0,
         request_count_max: @request_count_max_default,
@@ -146,7 +149,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleCycle do
   end
 
   defp current_agency_ids do
-    case AgencyView.current(AgencyView) do
+    case AgencyView.current_fetch(AgencyView, AgencyBatch.feed_id()) do
       nil -> []
       %{agency_ids: agency_ids} -> agency_ids
     end

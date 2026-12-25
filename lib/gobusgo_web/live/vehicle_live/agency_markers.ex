@@ -10,15 +10,15 @@ defmodule GobusgoWeb.VehicleLive.AgencyMarkers do
   """
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.StopView
-  alias Gobusgo.OneBusAway.VehicleFilter
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.VehicleFilter
+  alias Gobusgo.Transit.VehicleView
+  alias Gobusgo.Transit.StopView
   alias GobusgoWeb.RouteLines
   alias GobusgoWeb.VehicleLive.Filter
   alias GobusgoWeb.VehicleMarkers
 
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
 
   @typedoc "The request the markers shown of each agency came from, by agency identifier."
   @type request_ids :: %{String.t() => String.t()}

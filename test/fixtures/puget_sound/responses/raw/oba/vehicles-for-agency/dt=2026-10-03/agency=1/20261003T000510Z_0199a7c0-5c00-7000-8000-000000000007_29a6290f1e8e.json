@@ -1,0 +1,705 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790985910000,
+    "data": {
+      "limitExceeded": false,
+      "list": [
+        {
+          "lastLocationUpdateTime": 1790985890000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "1_trip_36_a",
+          "tripStatus": {
+            "activeTripId": "1_trip_36_a",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "1_29247",
+            "nextStopTimeOffset": 140,
+            "orientation": 0,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.6097,
+              "lon": -122.3331
+            },
+            "predicted": true,
+            "scheduleDeviation": 200,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "1_4001"
+        },
+        {
+          "lastLocationUpdateTime": 1790985910000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "1_trip_36_b",
+          "tripStatus": {
+            "activeTripId": "1_trip_36_b",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "1_404",
+            "nextStopTimeOffset": 140,
+            "orientation": 90,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.6097,
+              "lon": -122.3331
+            },
+            "predicted": true,
+            "scheduleDeviation": 45,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "1_4002"
+        },
+        {
+          "lastLocationUpdateTime": 1790985905000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "1_trip_36_c",
+          "tripStatus": {
+            "activeTripId": "1_trip_36_c",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "1_29247",
+            "nextStopTimeOffset": -5,
+            "orientation": 90.2,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.6097,
+              "lon": -122.3331
+            },
+            "predicted": true,
+            "scheduleDeviation": -130,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "1_4003"
+        },
+        {
+          "lastLocationUpdateTime": 1790985905000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "1_trip_streetcar",
+          "tripStatus": {
+            "activeTripId": "1_trip_streetcar",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "",
+            "nextStopTimeOffset": 30,
+            "orientation": 90.75,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.6097,
+              "lon": -122.3331
+            },
+            "predicted": true,
+            "scheduleDeviation": 0,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "1_4004"
+        },
+        {
+          "lastLocationUpdateTime": 1790985300000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "1_trip_36_d",
+          "tripStatus": {
+            "activeTripId": "1_trip_36_d",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "1_29247",
+            "nextStopTimeOffset": 140,
+            "orientation": 270,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.6097,
+              "lon": -122.3331
+            },
+            "predicted": true,
+            "scheduleDeviation": 300,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "1_4005"
+        },
+        {
+          "lastLocationUpdateTime": 1790985900000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "1_trip_36_e",
+          "tripStatus": {
+            "activeTripId": "1_trip_36_e",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "1_29247",
+            "nextStopTimeOffset": 140,
+            "orientation": 45,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.6097,
+              "lon": -122.3331
+            },
+            "predicted": false,
+            "scheduleDeviation": 0,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "1_4006"
+        },
+        {
+          "lastLocationUpdateTime": 0,
+          "lastUpdateTime": 1790985905000,
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "1_trip_36_f",
+          "tripStatus": {
+            "activeTripId": "1_trip_36_f",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "1_29247",
+            "nextStopTimeOffset": 140,
+            "orientation": 45,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.6097,
+              "lon": -122.3331
+            },
+            "predicted": true,
+            "scheduleDeviation": 0,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "1_4007"
+        },
+        {
+          "lastLocationUpdateTime": 1790985900000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "vehicleId": "1_4008"
+        },
+        {
+          "lastLocationUpdateTime": 1790985940000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "1_trip_unreferenced",
+          "tripStatus": {
+            "activeTripId": "1_trip_unreferenced",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "1_29247",
+            "nextStopTimeOffset": 140,
+            "orientation": 359.6,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.6097,
+              "lon": -122.3331
+            },
+            "predicted": true,
+            "scheduleDeviation": 0,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "1_4009"
+        },
+        {
+          "lastLocationUpdateTime": 1790985790000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "1_trip_taxi",
+          "tripStatus": {
+            "activeTripId": "1_trip_taxi",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "1_29247",
+            "nextStopTimeOffset": 140,
+            "orientation": 180.5,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.6097,
+              "lon": -122.3331
+            },
+            "predicted": true,
+            "scheduleDeviation": -59,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "1_4010"
+        },
+        {
+          "lastLocationUpdateTime": 1790985789000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "1_trip_36_c",
+          "tripStatus": {
+            "activeTripId": "1_trip_36_c",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "1_29247",
+            "nextStopTimeOffset": 140,
+            "orientation": 123.456,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.6097,
+              "lon": -122.3331
+            },
+            "predicted": true,
+            "scheduleDeviation": 0,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "1_4011"
+        }
+      ],
+      "outOfRange": false,
+      "references": {
+        "agencies": [],
+        "routes": [
+          {
+            "agencyId": "1",
+            "color": "FDB71A",
+            "description": "Othello Station - Beacon Hill",
+            "id": "1_100210",
+            "longName": "",
+            "nullSafeShortName": "36",
+            "shortName": "36",
+            "textColor": "000000",
+            "type": 3,
+            "url": "https://agency-1.example.test/36"
+          },
+          {
+            "agencyId": "1",
+            "color": "",
+            "description": "",
+            "id": "1_100002",
+            "longName": "First Hill Streetcar",
+            "nullSafeShortName": "",
+            "shortName": "",
+            "textColor": "",
+            "type": 0,
+            "url": ""
+          },
+          {
+            "agencyId": "1",
+            "color": "4298cc",
+            "description": "",
+            "id": "1_100336",
+            "longName": "Water Taxi",
+            "nullSafeShortName": "973",
+            "shortName": "973",
+            "textColor": "FFFFFF",
+            "type": 4,
+            "url": ""
+          }
+        ],
+        "situations": [
+          {
+            "activeWindows": [],
+            "allAffects": [
+              {
+                "agencyId": "1",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "1_100210",
+                "stopId": "",
+                "tripId": ""
+              },
+              {
+                "agencyId": "",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "1_100002",
+                "stopId": "",
+                "tripId": ""
+              }
+            ],
+            "consequenceMessage": "",
+            "consequences": [],
+            "creationTime": 1790910000000,
+            "description": {
+              "lang": "en",
+              "value": "Earlier text."
+            },
+            "id": "1_detour",
+            "publicationWindows": [],
+            "reason": "UNKNOWN_CAUSE",
+            "severity": "noImpact",
+            "summary": {
+              "lang": "en",
+              "value": "Route 36 detour, as the vehicles' fetch holds it"
+            }
+          },
+          {
+            "activeWindows": [],
+            "allAffects": [
+              {
+                "agencyId": "",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "1_100210",
+                "stopId": "",
+                "tripId": ""
+              }
+            ],
+            "consequenceMessage": "",
+            "consequences": [],
+            "creationTime": 1790900000000,
+            "description": {
+              "lang": "en",
+              "value": "Details of 1_no_url."
+            },
+            "id": "1_no_url",
+            "publicationWindows": [],
+            "reason": "UNKNOWN_CAUSE",
+            "severity": "noImpact",
+            "summary": {
+              "lang": "en",
+              "value": "No window and no link"
+            }
+          },
+          {
+            "activeWindows": [
+              {
+                "from": 1790813100000,
+                "to": 1790982300000
+              }
+            ],
+            "allAffects": [
+              {
+                "agencyId": "",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "1_100210",
+                "stopId": "",
+                "tripId": ""
+              }
+            ],
+            "consequenceMessage": "",
+            "consequences": [],
+            "creationTime": 1790900000000,
+            "description": {
+              "lang": "en",
+              "value": "Details of 1_ended."
+            },
+            "id": "1_ended",
+            "publicationWindows": [],
+            "reason": "UNKNOWN_CAUSE",
+            "severity": "noImpact",
+            "summary": {
+              "lang": "en",
+              "value": "Ended an hour before"
+            }
+          },
+          {
+            "activeWindows": [
+              {
+                "from": 1791158700000,
+                "to": 1791245100000
+              },
+              {
+                "from": 1791331500000,
+                "to": 1791417900000
+              }
+            ],
+            "allAffects": [
+              {
+                "agencyId": "",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "1_100210",
+                "stopId": "",
+                "tripId": ""
+              }
+            ],
+            "consequenceMessage": "",
+            "consequences": [],
+            "creationTime": 1790900000000,
+            "description": {
+              "lang": "en",
+              "value": "Details of 1_upcoming."
+            },
+            "id": "1_upcoming",
+            "publicationWindows": [],
+            "reason": "UNKNOWN_CAUSE",
+            "severity": "noImpact",
+            "summary": {
+              "lang": "en",
+              "value": "Two windows, the next in two days"
+            },
+            "url": {
+              "lang": "en",
+              "value": "https://agency-1.example.test/upcoming"
+            }
+          },
+          {
+            "activeWindows": [
+              {
+                "from": 1792713900000,
+                "to": 1792800300000
+              }
+            ],
+            "allAffects": [
+              {
+                "agencyId": "",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "1_100210",
+                "stopId": "",
+                "tripId": ""
+              }
+            ],
+            "consequenceMessage": "",
+            "consequences": [],
+            "creationTime": 1790900000000,
+            "description": {
+              "lang": "en",
+              "value": "Details of 1_far_off."
+            },
+            "id": "1_far_off",
+            "publicationWindows": [],
+            "reason": "UNKNOWN_CAUSE",
+            "severity": "noImpact",
+            "summary": {
+              "lang": "en",
+              "value": "Starts in twenty days"
+            }
+          },
+          {
+            "activeWindows": [],
+            "allAffects": [
+              {
+                "agencyId": "1",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "",
+                "stopId": "",
+                "tripId": ""
+              }
+            ],
+            "consequenceMessage": "",
+            "consequences": [],
+            "creationTime": 1790920000000,
+            "description": {
+              "lang": "en",
+              "value": "Details of 1_agency."
+            },
+            "id": "1_agency",
+            "publicationWindows": [],
+            "reason": "UNKNOWN_CAUSE",
+            "severity": "noImpact",
+            "summary": {
+              "lang": "en",
+              "value": "Names an agency and no route"
+            }
+          }
+        ],
+        "stopTimes": [],
+        "stops": [],
+        "trips": [
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "1_trip_36_a",
+            "peakOffpeak": 0,
+            "routeId": "1_100210",
+            "routeShortName": "",
+            "serviceId": "1_wk",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Othello Station",
+            "tripShortName": ""
+          },
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "1_trip_36_b",
+            "peakOffpeak": 0,
+            "routeId": "1_100210",
+            "routeShortName": "",
+            "serviceId": "1_wk",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "",
+            "tripShortName": ""
+          },
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "1_trip_36_c",
+            "peakOffpeak": 0,
+            "routeId": "1_100210",
+            "routeShortName": "",
+            "serviceId": "1_wk",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "36 Downtown",
+            "tripShortName": ""
+          },
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "1_trip_36_d",
+            "peakOffpeak": 0,
+            "routeId": "1_100210",
+            "routeShortName": "",
+            "serviceId": "1_wk",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Downtown",
+            "tripShortName": ""
+          },
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "1_trip_36_e",
+            "peakOffpeak": 0,
+            "routeId": "1_100210",
+            "routeShortName": "",
+            "serviceId": "1_wk",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Downtown",
+            "tripShortName": ""
+          },
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "1_trip_36_f",
+            "peakOffpeak": 0,
+            "routeId": "1_100210",
+            "routeShortName": "",
+            "serviceId": "1_wk",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Downtown",
+            "tripShortName": ""
+          },
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "1_trip_streetcar",
+            "peakOffpeak": 0,
+            "routeId": "1_100002",
+            "routeShortName": "",
+            "serviceId": "1_wk",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Example Dock",
+            "tripShortName": ""
+          },
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "1_trip_taxi",
+            "peakOffpeak": 0,
+            "routeId": "1_100336",
+            "routeShortName": "",
+            "serviceId": "1_wk",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Example Dock",
+            "tripShortName": ""
+          }
+        ]
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "agencyId": "1",
+    "dataSha256": "29a6290f1e8ea284900a931e0638a40591e7691e04917dd8cb6bf50599e781a2",
+    "envelopeCurrentTime": 1790985910000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-03T00:05:10Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000007"
+  }
+}
