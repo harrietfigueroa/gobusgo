@@ -23,7 +23,7 @@ const refusedValues = [
   {name: "undefined", value: undefined}
 ]
 
-describe.each(bothImplementationsWith("checks"))("checks ($name)", ({AssertionError, checks}) => {
+describe.for(bothImplementationsWith("checks"))("checks ($name)", ({AssertionError, checks}) => {
   test.each(cases.finite)("finite: $name", ({value}) => {
     expect(() => checks.assertFinite(value, "a finite number")).not.toThrow()
   })

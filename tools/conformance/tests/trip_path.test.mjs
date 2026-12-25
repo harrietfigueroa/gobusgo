@@ -44,7 +44,7 @@ beforeAll(async () => {
   expected = fixture.expected
 })
 
-describe.each(bothImplementationsWith("geodesy", "tripPath"))("trip path ($name)", ({AssertionError, geodesy, tripPath}) => {
+describe.for(bothImplementationsWith("geodesy", "tripPath"))("trip path ($name)", ({AssertionError, geodesy, tripPath}) => {
   const {decodeTripPath, tripPathKey, tripPathOf} = tripPath
 
   test("the point count", () => {

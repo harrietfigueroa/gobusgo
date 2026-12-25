@@ -72,7 +72,7 @@ function expectedMeters({geodesy, kind}) {
   }
 }
 
-describe.each(bothImplementationsWith("geodesy"))("geodesy ($name)", ({AssertionError, geodesy}) => {
+describe.for(bothImplementationsWith("geodesy"))("geodesy ($name)", ({AssertionError, geodesy}) => {
   test.each(cases.distances)("distance: $name", ({source, target, kind}) => {
     const meters = expectedMeters({geodesy, kind})
     const distance = geodesy.distanceMeters(place(source), place(target))

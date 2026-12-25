@@ -61,7 +61,7 @@ beforeAll(async () => {
   }
 })
 
-describe.each(bothImplementationsWith("routingSnapshot"))("routing snapshot ($name)", ({routingSnapshot}) => {
+describe.for(bothImplementationsWith("routingSnapshot"))("routing snapshot ($name)", ({routingSnapshot}) => {
   const {DecodeKind, RefusalReason} = routingSnapshot
 
   function records(result) {

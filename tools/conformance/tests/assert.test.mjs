@@ -8,7 +8,7 @@ import {bothImplementationsWith} from "../implementations.mjs"
 
 const cases = await fixtureJson("math/assert.json")
 
-describe.each(bothImplementationsWith("assert"))("assert ($name)", ({AssertionError, assert}) => {
+describe.for(bothImplementationsWith("assert"))("assert ($name)", ({AssertionError, assert}) => {
   test.each(cases.heldConditions)("held: $name", ({message}) => {
     expect(() => assert.assertCondition(true, message)).not.toThrow()
   })

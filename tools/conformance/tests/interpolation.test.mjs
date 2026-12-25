@@ -9,7 +9,7 @@ import {bothImplementationsWith} from "../implementations.mjs"
 
 const cases = await fixtureJson("math/interpolation.json")
 
-describe.each(bothImplementationsWith("interpolation"))("interpolation ($name)", ({AssertionError, interpolation}) => {
+describe.for(bothImplementationsWith("interpolation"))("interpolation ($name)", ({AssertionError, interpolation}) => {
   test.each(cases.lerps)("lerp: $name", ({from, to, fraction, value}) => {
     expect(interpolation.lerp({from, to, fraction})).toBe(value)
   })
