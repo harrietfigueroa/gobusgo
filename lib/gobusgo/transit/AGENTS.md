@@ -1,6 +1,8 @@
 # Transit
 
-`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, the agency, vehicle, arrival, alert, route, route path, stop, and schedule records with the views that hold them, the vehicle filter, the keys under which arrivals and vehicles are in demand, the packed form a schedule is held in, and the paths of trips. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source.
+`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, the agency, vehicle, arrival, alert, route, route path, stop, and schedule records with the views that hold them, the vehicle filter, the keys under which arrivals and vehicles are in demand, the packed form a schedule is held in, and the paths of trips. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source. `test/gobusgo/transit/source_neutral_test.exs` fails when a module here names one, in code or in prose, and when a module outside the OneBusAway integration refers to that integration without an entry on the test's list.
+
+To write a processor of another source, read "Records" for what every record shares, the section of each dataset for its keys and fields, and "What no code checks" for the rules the processor alone keeps.
 
 ## Files
 
@@ -27,12 +29,87 @@
 - `vehicle_view.ex`, `Gobusgo.Transit.VehicleView`, owns the vehicle view's process and its table, and announces the switches.
 - `vehicle_view/state.ex`, `Gobusgo.Transit.VehicleView.State`, holds the rules that decide which fetch of each agency is current and when a vehicle has expired, and is pure.
 
+## Records
+
+A processor turns what a source supplied into fetches, a records module turns each fetch into records, and a view holds them for the pages, the endpoints, the tile archive, and the routing snapshots.
+
+| Dataset | One fetch holds | Topic | Records module | View |
+| --- | --- | --- | --- | --- |
+| Agencies | The agencies of a feed | `transit.agencies.state` | `AgencyRecords` | `AgencyView` |
+| Routes | The routes of an agency | `transit.routes.state` | `RouteRecords` | `RouteView`, a fetch view |
+| Route paths | The lines and directions of a route | `transit.route-paths.state` | `RoutePathRecords` | `RoutePathView`, a fetch view |
+| Stops | The stops of a route and their parent stops | `transit.stops.state` | `StopRecords` | `StopView` |
+| Schedules | The trips of a route on a service date | `transit.schedules.state` | `RouteScheduleRecords` | `RouteScheduleView` |
+| Vehicles | The vehicles of an agency | `transit.vehicles.state` | `VehicleRecords` | `VehicleView` |
+| Arrivals | The arrivals at a stop | `transit.arrivals.state` | `ArrivalRecords` | `ArrivalView`, a fetch view |
+| Alerts | The alerts of an agency or of a stop | `transit.alerts.state` | `AlertRecords` | `AgencyAlertView` and `StopAlertView`, fetch views |
+
+- **Building and reading.** `build/1` takes one fetch, a map of the module's `t:fetch/0`, and returns its record, or its records and a manifest. `decode/1` reads one back and returns the first rule it breaks as a value. Both are pure, so a repeated run publishes the same bytes. `build/1` raises on some broken rules and `decode/1` refuses others, and a view skips a record `decode/1` refuses, counts it in a `warning`, and still returns `:ok` to the publisher.
+- **Event.** A record holds one `Gobusgo.CloudEvent`. Its `source` is the one the processor gives in the fetch, a path that names the processor, such as `/gobusgo/processor/<source>/<method>`. Its `id` is `<requestId>/<key>`, its `time` the fetch time, and its `type` ends in the version, which rises when a field of `data` is removed or renamed or changes its type or meaning.
+- **Provenance.** `data` holds `fetchedAt`, the fetch time in UTC extended ISO 8601, and `requestId`, a UUID version 7 (`Gobusgo.RequestId`), the same in every record of a fetch.
+- **Replacement.** A fetch replaces the one before it whole, so what it leaves out is gone. A view ignores a fetch whose request identifier is that of the current one, and a fetch with an earlier fetch time; one with the same fetch time and another request identifier replaces it.
+- **Values.** Keys are strings spelled as `fetchedAt` is. A field that names an instant, such as `serviceDayStartMs`, is in milliseconds since the Unix epoch. An identifier is opaque: no reader takes it apart.
+- **Publishing.** `Gobusgo.Publisher.publish/2` takes at most `record_count_max/0` records a call. The agencies and the vehicles have a record each and a manifest that completes the fetch; the processor publishes the manifest last, once every earlier call returned `:ok`, so a failed publication leaves the current fetch in place. Every other fetch is whole in its one record.
+- **Delivery.** `config/config.exs` names the subscriber of each topic, and `Gobusgo.Publisher.InProcess` hands it the record values in the publishing process and keeps nothing, so a view fills after a restart from what a processor publishes again.
+
+## What no code checks
+
+Neither `build/1` nor `decode/1` checks the rules here. A processor keeps each of them, and its tests cover them. Where a reader further on raises on a broken one, the rule names it.
+
+**Every dataset**
+
+- **An identifier is unique within an instance**, across agencies and feeds, for agencies, routes, stops, trips, and vehicles. A processor whose source scopes identifiers to a feed prefixes them, and writes one the same way in every dataset, since the pages join the datasets by them.
+- **An agency or route identifier holds no comma.** The vehicle page's address separates a field's values with commas (`GobusgoWeb.FilterParams`), and so does the list of a stop's routes in the route and stop tiles. A filter on the route `X,Y` is accepted and written as `route=X%2CY`, which reads back as the routes `X` and `Y` with no violation, so the page keeps the vehicles of those two and none of `X,Y`.
+- **An agency or route identifier is at most 128 bytes**, `Gobusgo.Filter.value_bytes_max/0`. A filter that names a longer one is refused as `:value_too_long`.
+- **A fetch is whole.** A processor whose source splits what one fetch holds, such as an agency's vehicles, over several inputs joins them first, since a second fetch replaces the first.
+- **A joined fetch has the newest input's fetch time and a request identifier of its own**, a new one whenever an input changes, since a view ignores a fetch that repeats the current one's.
+- **A text the source leaves empty is `null`**, where the field allows it.
+
+**Routes and route paths**
+
+- **`color` is six hexadecimal digits**, with no `#`. The page raises on one of another length.
+- **Every line decodes** in the encoded polyline format, and a route path holds at most 2,000 lines, the route's and its directions' together. `Gobusgo.Transit.TripPath` raises otherwise, which fails the trip paths of the whole service date.
+- **The lines keep their order** from fetch to fetch, since a trip is matched against them in it.
+
+**Stops**
+
+- **`routeIds` names every route that serves the stop directly**, once each: the record's own route and every other. The stop view takes a stop's values whole from one route's record, so a record that named its own route alone would hide the stop from a map drawn for another of its routes. A parent stop's `routeIds` is empty.
+- **`direction` is one of the eight values** the field lists. The map turns a stop's sign and sets it at the curb by them.
+
+**Schedules**
+
+- **The calendar is applied.** Every trip in a schedule runs on its service date, with calendar exceptions applied. No reader reads a calendar.
+- **A trip appears once in a schedule.** A processor whose source describes a trip that repeats at a frequency publishes one trip per run, each with an identifier of its own. `Gobusgo.Routing.Timetable` raises on a repeated one.
+- **Times never run backward along a trip.** A stop time departs at or after it arrives, which `TripPath` raises on, and arrives at or after the stop before departs. A processor whose source leaves times out supplies them, in order.
+- **A trip has at most 500 stop times**, which `TripPath` raises past.
+- **One start per service date.** Every schedule of a service date has the same `serviceDayStartMs`, whatever the route or the agency; the timetable raises on two. It is the same instant as the `serviceDayStartMs` of the vehicles and the arrivals of that date, by which a page finds a trip's service date, and its date in UTC is the service date, by which the pace table does. Two dates' starts are 23 or 25 hours apart across a change of daylight saving time.
+- **The dates are the day before the UTC date, the UTC date, and the day after.** The view keeps each route's three latest dates, so a schedule published for a later date pushes the running one out.
+- **A trip's `routeId` names the route that owns it.** The schedule of a route may list a trip another route owns, so one trip can be in two routes' schedules, with the same stop times; the timetable keeps the listing of the owner (`lib/gobusgo/routing/AGENTS.md`, "Format, version 2").
+
+**Vehicles**
+
+- **`lastLocationUpdateTimeMs` tells never from unknown**: `0` only where the source says the vehicle has never reported, `null` where it supplies no time.
+- **`predicted` is the processor's to derive** where the source does not say it.
+- **An absent vehicle is given its tombstone.** The processor publishes `tombstones/1` of the vehicles `VehicleView.expired_vehicle_ids/2` names, before the manifest.
+
+**Arrivals**
+
+- **The horizon is 35 minutes.** A fetch holds the arrivals still to come that are scheduled up to `horizon_ms/0` after the fetch time. One that runs late can come later than that, and a fetch can hold arrivals already past, which a page leaves out.
+- **A prediction can be shown.** The processor decides when a predicted time is too far from the schedule to publish, and gives `null` for it.
+- **`vehicleScheduleDeviationSeconds` is `null` unless the vehicle was on this trip at the fetch**, since a vehicle can be matched to a trip while it still serves an earlier one.
+
+**Alerts**
+
+- **`summary` is never blank**, and **`url` is an `http` or `https` address**, which a page links as it is.
+- **Each entry of `affects` names something**, and an alert that affects routes names them. A page shows an alert by its routes, so one none of whose entries names a route is on no page: a processor that knows the routes at an affected stop names them.
+- **Two fetches that hold one identifier hold the same alert.** A page reads it once, from the newest of them, so alert identifiers are prefixed as the others are.
+
 ## Fetch view
 
 A fetch view serves a dataset whose every fetch is whole in one record, so a fetch is current as soon as its record is applied and no view holds a partial fetch. A view is a process registered under a name and a table of the same name; the name belongs to no module. `Gobusgo.Application` starts the views, and the area file of a dataset holds its view's name, records module, and bounds.
 
 - **Records module.** A view takes its dataset's records module in `:records`. That module's `decode/1` returns the fetch with its `:id`, `:request_id`, and `:fetched_at` beside the dataset's own fields, and `{:error, :unsupported_type}` for the record of another dataset on the same topic, which the view passes over without counting it. Any other error is a skipped value, and is counted. A module that publishes one dataset per scope is given as `{module, scope}`, and its `decode/2` takes the scope as its second argument.
-- **Current fetch.** A fetch replaces its identifier's current one unless it is the same request or older. A fetch with the same fetch time and another request identifier replaces it. The fetch of an identifier beyond the view's bound, `:id_count_max`, is ignored.
+- **Current fetch.** A fetch replaces its identifier's current one as "Records" says ("Replacement"). The fetch of an identifier beyond the view's bound, `:id_count_max`, is ignored.
 - **Reading.** `current/1` returns every fetch in identifier order, `current_fetch/2` one identifier's, `request_id/2` the request identifier of one identifier's fetch, and `fetch_times/1` the fetch time of each identifier, the last two without reading the rest of a fetch. They read the table without calling the process, so a reader sees a whole fetch or the one before it, and return nothing while the view is not running.
 - **Attempts.** `note_attempt/2` tells the view that a fetch of an identifier was recorded, and `attempt_times/1` returns the later of each identifier's fetch time and attempt time, so a schedule that reads it waits as long after a response that does not process as after a fetch the view holds. A fetch put at or after an attempt clears it. At most as many attempts are kept as the view holds identifiers, the earliest leaving first.
 - **Expiry.** A view started with `:fetch_age_ms_max` drops a fetch, and an attempt, once it is older than that: each `apply_records/2` call first removes what has expired by the view's clock, and ignores a record of a fetch that old, so records applied again bring back nothing that has expired. A view that receives no records keeps what it holds, so a reader that needs a fresh fetch judges it by its `fetched_at`. A view started without it keeps every fetch.
@@ -44,26 +121,23 @@ Per `apply_records/2` call the view logs `debug` `Fetch view switched` with `vie
 
 ## Agency records
 
-A feed is one source's set of agencies, published whole by each fetch. `Gobusgo.Transit.AgencyRecords.build/1` takes one fetch of one feed, with the feed identifier and the CloudEvent `source` the processor gives, and returns one record per agency and one manifest. Every record goes to the topic `transit.agencies.state`.
+A feed is one source's set of agencies, published whole by each fetch. `Gobusgo.Transit.AgencyRecords.build/1` takes one fetch of one feed and returns `agencies`, one record per agency, and `manifest`.
 
 | Record | Key | `type` | `subject` | `data` |
 | --- | --- | --- | --- | --- |
 | Agency | `agency/<feed id>/<agency id>` | `gobusgo.agency.processed.v2` | The agency identifier | `agency` (`id`, `name`, `url`, `timezone`, `coverage` with `lat`, `lon`, `latSpan`, `lonSpan`), `feedId`, `fetchedAt`, `requestId` |
 | Manifest | `manifest/<feed id>` | `gobusgo.agency.fetch.completed.v2` | The feed identifier | `agencyIds` (sorted), `feedId`, `fetchedAt`, `requestId` |
 
-- An event's `id` is `<requestId>/<key>` and its `time` the fetch time, so the records are a pure function of the fetch and a repeated run publishes the same bytes.
 - A feed identifier is a non-empty string without `/`, so two feeds never share a key. `build/1` asserts it and `decode/1` refuses a record that breaks it.
-- An agency identifier is opaque and unique within an instance, across feeds; a processor whose source scopes identifiers to a feed prefixes them.
-- An agency identifier holds no comma and is at most 128 bytes ("Vehicle filter").
-- `coverage` is required: a processor derives it where its source has none.
-- The agency records are published before the manifest. The manifest completes a fetch and is the source of its membership: an agency absent from `agencyIds` is gone from the feed.
+- `coverage` is the box the agency covers, its center and its whole height and width in degrees. It is required, as every field of an agency is: a processor derives it where its source has none.
+- The manifest is the source of a fetch's membership: an agency absent from `agencyIds` is gone from the feed.
 
 ## Agency view
 
 `Gobusgo.Transit.AgencyView` holds the agencies of each feed's latest complete fetch in memory, and the REST API and the pages read it. A view is a process registered under a name and a table of the same name, started with the publish-subscribe server it announces on; the application starts one named `Gobusgo.Transit.AgencyView` on `Gobusgo.PubSub`.
 
 - **Applying.** `apply_records/2` takes record values and applies them in order. A value `AgencyRecords.decode/1` rejects is skipped and counted.
-- **Current fetch.** A fetch is complete when its manifest and every agency the manifest names have been applied, in either order. A feed switches to a complete fetch in one step and every other feed keeps its own, so a reader sees a whole fetch or the one before it. A record is ignored when its fetch is its feed's current one or older than it; a fetch with the same fetch time and another request identifier replaces it.
+- **Current fetch.** A fetch is complete when its manifest and every agency the manifest names have been applied, in either order. A feed switches to a complete fetch in one step and every other feed keeps its own, so a reader sees a whole fetch or the one before it. Within a feed a fetch replaces the current one as "Records" says ("Replacement").
 - **Bounds.** At most 32 feeds are kept, a feed counting from its first record, and a record of a feed beyond them is ignored. At most 8 incomplete fetches of a feed are held, the oldest forgotten first, each with at most 1,000 agencies. A switch forgets every held fetch of the feed older than its new current one.
 - **Reading.** `current/1` returns the feeds' current fetches merged into one, the agencies in identifier order, with the request identifier and the fetch time of the newest fetch, and of two with one fetch time those of the greater request identifier. With one feed it is that feed's fetch. `current_fetch/2` returns one feed's own fetch, which a source that asks about its own agencies reads. `request_ids/1` returns each feed's request identifier and is the identity of what `current/1` returns, since a switch of a feed other than the newest leaves the merged request identifier as it is. All three read the table without calling the process, and return nothing before a fetch is complete and while the view is not running.
 - **One agency in two feeds.** This is a processor's error, since the identifiers are unique within an instance. The merged fetch holds the agency once, as the feed whose identifier sorts first names it, whatever the order of the fetches, and each feed's own fetch keeps its own.
@@ -74,16 +148,16 @@ Per `apply_records/2` call the view logs `info` `Agency view switched` once per 
 
 ## Vehicle records
 
-A fetch is one agency's vehicles, published whole. `Gobusgo.Transit.VehicleRecords.build/1` takes one, with the CloudEvent `source` the processor gives, and returns one record per vehicle and one manifest; `decode/1` reads one back and returns a rule it breaks as a value. Both are pure. Every record goes to the topic `transit.vehicles.state`.
+A fetch is one agency's vehicles. `Gobusgo.Transit.VehicleRecords.build/1` takes one and returns `vehicles`, one record per vehicle, and `manifest`.
 
 | Record | Key | `type` | `subject` | `data` |
 | --- | --- | --- | --- | --- |
 | Vehicle | `vehicle/<agency id>/<vehicle id>` | `gobusgo.vehicle.processed.v2` | The vehicle identifier | `vehicle`, `fetchedAt`, `requestId` |
 | Manifest | `manifest/<agency id>` | `gobusgo.vehicle.fetch.completed.v2` | The agency identifier | `agencyId`, `vehicleIds` (sorted), `fetchedAt`, `requestId` |
 
-The event `id` is `<requestId>/<key>` and `time` is the fetch time. A tombstone, built by `tombstones/1`, is the vehicle's key with an empty value and no headers.
+A tombstone, built by `tombstones/1`, is the vehicle's key with an empty value and no headers. The in-process publisher delivers it to nobody.
 
-`data.vehicle` always holds every key below, and `decode/1` refuses a vehicle that lacks one. `id` and `agencyId` are non-empty strings, and every other field is `null` when the source did not supply it, so a missing value is told apart from a supplied one. A vehicle identifier is opaque and unique across agencies.
+`data.vehicle` always holds every key below, and `decode/1` refuses a vehicle that lacks one. `id` and `agencyId` are non-empty strings, and every other field is `null` when the source did not supply it, so a missing value is told apart from a supplied one. A processor also hands the fetch it published to `Gobusgo.Pace.observe/2`, from which the pace table learns (`lib/gobusgo/AGENTS.md`, "Pace table").
 
 | Field | Meaning |
 | --- | --- |
@@ -98,20 +172,18 @@ The event `id` is `<requestId>/<key>` and `time` is the fetch time. A tombstone,
 | `headingDegrees` | The way the vehicle is heading at `position`, in whole degrees clockwise from north, 0 to 359 |
 | `lastKnownLocation` | `lat` and `lon` of the last location the vehicle reported |
 | `lastLocationUpdateTimeMs` | When the vehicle last reported a location, milliseconds since the Unix epoch; `0` is a vehicle the source says has never reported one, and `null` one whose report time the source does not supply |
-| `predicted` | Whether real-time data backs the vehicle's trip, as the source says or as the processor derives it; it can be `true` for a vehicle that has reported no location |
+| `predicted` | Whether real-time data backs the vehicle's trip, and it can be `true` for a vehicle that has reported no location |
 | `scheduleDeviationSeconds` | How far the vehicle is from its trip's schedule, in whole seconds; positive is late, negative early |
 | `nextStopId` | The stop the vehicle reaches next on its trip |
 | `nextStopTimeOffsetSeconds` | The time from the vehicle's position to that stop among the trip's stop times, in whole seconds, as of the fetch |
-| `serviceDayStartMs` | The instant the scheduled times of the vehicle's trip count from, milliseconds since the Unix epoch: the same instant as `serviceDayStartMs` in the schedule record of the trip's service date ("Schedule records") |
-
-The source's report time is kept apart from `fetchedAt`, which is when Gobusgo made the request.
+| `serviceDayStartMs` | The instant the scheduled times of the vehicle's trip count from, milliseconds since the Unix epoch |
 
 ## Vehicle view
 
-`Gobusgo.Transit.VehicleView` holds the vehicles of each agency's latest complete fetch in memory, and the vehicle page at `/vehicles` reads it. It is a process registered under a name and a table of the same name, started with the publish-subscribe server it announces on; the application starts one named `Gobusgo.Transit.VehicleView` on `Gobusgo.PubSub`, and `Gobusgo.Publisher.InProcess` calls its `apply_records/2` with the record values of `transit.vehicles.state`, tombstones left out. `Gobusgo.Transit.VehicleView.State` holds the rules and is pure.
+`Gobusgo.Transit.VehicleView` holds the vehicles of each agency's latest complete fetch in memory, and the vehicle page at `/vehicles` reads it. It is a process registered under a name and a table of the same name, started with the publish-subscribe server it announces on; the application starts one named `Gobusgo.Transit.VehicleView` on `Gobusgo.PubSub`. `Gobusgo.Transit.VehicleView.State` holds the rules and is pure.
 
 - A fetch belongs to one agency. It is complete when its manifest and every vehicle the manifest names have been applied, in either order. The view switches that agency to the fetch in one step and leaves every other agency's current fetch as it is.
-- A record is ignored when its fetch is its agency's current one or is older than it, and when its fetch time or agency differs from the ones its fetch is held under. A fetch with the same fetch time and another request identifier replaces the agency's current one.
+- Within an agency a fetch replaces the current one as "Records" says ("Replacement"). A record whose fetch time or agency differs from the ones its fetch is held under is ignored.
 - At most 64 agencies have a current fetch, at most 32 incomplete fetches are held, the oldest forgotten first, and a fetch holds at most 5,000 vehicles. A switch forgets every held fetch of the same agency older than the new current one.
 - An `apply_records/2` call that switches at least one agency announces once, after the table holds the new fetches, as `{:vehicle_view_switched, view}` to every process that called `subscribe/1`.
 - `current/1` reads the table without calling the process and returns the current fetch of every agency, in agency identifier order, each with its own fetch time. It returns `[]` before a fetch is complete and while the view is not running.
@@ -132,10 +204,7 @@ Per `apply_records/2` call the view logs `info` `Vehicle view switched` with `ag
 - `keeps_route?/1` says whether a filter keeps a vehicle of an agency on a route, which is how a caller decides whether to draw a route an agency lists.
 - `filter_fetch/1` returns one agency's fetch with only the vehicles a filter keeps, in the fetch's vehicle order, so a fetch none of whose vehicles match comes back with its request identifier and fetch time and no vehicle.
 
-An agency or route identifier is opaque here and matches whole. A processor guarantees two things about one, and neither `build/1` nor `decode/1` of the records checks them:
-
-- **It holds no comma.** The vehicle page's address separates a field's values with commas (`GobusgoWeb.FilterParams`), and so does the list of a stop's routes in the route and stop tiles. A filter on the route `X,Y` is accepted and written as `route=X%2CY`, which reads back as the routes `X` and `Y` with no violation, so the page keeps the vehicles of those two and none of `X,Y`.
-- **It is at most 128 bytes**, `Gobusgo.Filter.value_bytes_max/0`. A filter that names a longer one is refused as `:value_too_long`.
+An agency or route identifier matches whole. What it may hold is in "What no code checks".
 
 ## Demand keys
 
@@ -146,22 +215,21 @@ An agency or route identifier is opaque here and matches whole. A processor guar
 
 ## Arrival records
 
-`Gobusgo.Transit.ArrivalRecords.build/1` takes one fetch of the arrivals at one stop, with the CloudEvent `source` the processor gives, and returns one record that holds them all; `decode/1` reads one back and returns a rule it breaks as a value. Both are pure.
+`Gobusgo.Transit.ArrivalRecords.build/1` takes one fetch of the arrivals at one stop and returns one record that holds them all.
 
 | | Arrivals |
 | --- | --- |
-| Topic | `transit.arrivals.state` |
 | Key | `arrivals/<stop id>` |
 | `type` | `gobusgo.stop.arrivals.processed.v2` |
 | `subject` | The stop identifier |
 | `data` | `stopId`, `arrivals`, `fetchedAt`, `requestId` |
 
-The event's `id` and `time` follow the route record's rule, and so does the replacement of an earlier fetch. An arrival is one trip's call at the stop and always holds every key below, times in milliseconds since the Unix epoch. `decode/1` refuses an arrival that lacks one, or that holds `null` where the table does not allow it.
+An arrival is one trip's call at the stop and always holds every key below. `build/1` raises on an arrival that holds `null` where the table does not allow it, and `decode/1` refuses it, so a processor whose source leaves out a scheduled time supplies it.
 
 | Field | Can be `null` | Meaning |
 | --- | --- | --- |
 | `tripId` | No | The trip |
-| `serviceDayStartMs` | No | The instant the trip's scheduled times count from: the same instant as `serviceDayStartMs` in the schedule record of the trip's service date ("Schedule records") |
+| `serviceDayStartMs` | No | The instant the trip's scheduled times count from |
 | `stopSequence` | No | A whole number that tells apart the calls of a trip that serves the stop more than once |
 | `routeId` | No | The route of the trip |
 | `routeShortName`, `routeLongName` | Yes | The names of that route; `null` for a route without one |
@@ -170,59 +238,49 @@ The event's `id` and `time` follow the route record's rule, and so does the repl
 | `scheduledArrivalTimeMs`, `scheduledDepartureTimeMs` | No | The times the schedule gives |
 | `predictedArrivalTimeMs`, `predictedDepartureTimeMs` | Yes | The times expected from real-time data; each `null` when nothing real-time backs it |
 | `vehicleId` | Yes | The vehicle matched to the trip; `null` when none is |
-| `vehicleScheduleDeviationSeconds` | Yes | How far that vehicle was from this trip's schedule at the fetch, in whole seconds, positive when late, on the measure of the vehicle record's `scheduleDeviationSeconds`; `null` unless the vehicle was on this trip at the fetch, since a vehicle can be matched to a trip while it still serves an earlier one |
-
-A processor gives `build/1` a fetch that meets these rules, which `decode/1` does not check:
-
-- **The horizon is 35 minutes.** A fetch holds the arrivals still to come that are scheduled up to `horizon_ms/0` after the fetch time. One that runs late can come later than that, and a fetch can hold arrivals already past, which a page leaves out.
-- **A prediction can be shown.** The processor decides when a predicted time is too far from the schedule to publish, and gives `null` for it.
-- **Both scheduled times are there.** A processor whose source leaves one out supplies it.
+| `vehicleScheduleDeviationSeconds` | Yes | How far that vehicle was from this trip's schedule at the fetch, in whole seconds, positive when late, on the measure of the vehicle record's `scheduleDeviationSeconds` |
 
 Nothing identifies an arrival within a fetch: a trip matched to two vehicles is listed once for each, with the same `tripId`, `serviceDayStartMs`, and `stopSequence`, and a page shows the sooner.
 
 ## Arrivals view
 
-The application starts one fetch view over the arrival records, registered as `Gobusgo.Transit.ArrivalView`, for at most 2,000 stops, and the in-process publisher hands it the topic's records. It announces a switch as `{:fetch_view_switched, Gobusgo.Transit.ArrivalView}`.
+The application starts one fetch view over the arrival records, registered as `Gobusgo.Transit.ArrivalView`, for at most 2,000 stops. It announces a switch as `{:fetch_view_switched, Gobusgo.Transit.ArrivalView}`.
 
 - **Expiry.** The view is started with `:fetch_age_ms_max`, 40 minutes: the records' horizon and five minutes more, after which every arrival of a fetch is at least five minutes past its schedule ("Fetch view").
 - **No tombstone.** A stop nobody opens again keeps its last fetch in the view until the view drops it at its age bound.
 
 ## Alert records
 
-An alert is a service alert: a text about a disruption, with when it applies and what it affects. `Gobusgo.Transit.AlertRecords.build/1` takes one fetch of alerts, with its scope and the CloudEvent `source` the processor gives, and returns one record that holds them all; `decode/2` reads one back under a scope and returns a rule it breaks as a value. Both are pure.
+An alert is a service alert: a text about a disruption, with when it applies and what it affects. `Gobusgo.Transit.AlertRecords.build/1` takes one fetch of alerts, with its scope, and returns one record that holds them all. `decode/2` takes the scope as well and refuses a record of the other one as `:unsupported_type`.
 
 A fetch is scoped to an agency or to a stop, the one its alerts were asked for. The scope says nothing of what an alert affects: an alert of one agency's fetch can affect a route of another agency.
 
 | | Scope `:agency` | Scope `:stop` |
 | --- | --- | --- |
-| Topic | `transit.alerts.state` | `transit.alerts.state` |
 | Key | `agency/<agency id>` | `stop/<stop id>` |
 | `type` | `gobusgo.agency.alerts.processed.v2` | `gobusgo.stop.alerts.processed.v2` |
 | `subject` | The agency identifier | The stop identifier |
 | `data` | `agencyId`, `alerts`, `fetchedAt`, `requestId` | `stopId`, `alerts`, `fetchedAt`, `requestId` |
 
-The event's `id` and `time` follow the route record's rule, and so does the replacement of an earlier fetch. A fetch replaces its scope's alerts whole, so an alert the next fetch no longer holds is gone from the scope, and a fetch without alerts clears it. A fetch holds at most 200 alerts. An alert always holds every key below, times in milliseconds since the Unix epoch.
+A fetch without alerts clears its scope. A fetch holds at most 200 alerts, and an alert identifier appears once in it; `build/1` raises on a fetch that breaks either rule, and `decode/2` refuses it. An alert always holds every key below.
 
 | Field | Can be `null` | Meaning |
 | --- | --- | --- |
-| `id` | No | The alert, unique within its fetch |
-| `summary` | No | What the alert says in a line, never blank |
+| `id` | No | The alert |
+| `summary` | No | What the alert says in a line |
 | `description` | Yes | The rest of its text, line breaks included |
-| `url` | Yes | An `http` or `https` address that tells more |
+| `url` | Yes | An address that tells more |
 | `creationTimeMs` | Yes | When the alert was made; `null` where the source does not say. A page lists a current alert without one after the dated ones |
 | `activeWindows` | No | When the alert applies, each window a `fromMs` and a `toMs`; a `null` `fromMs` is a window that has always been open, and a `null` `toMs` one that stays open |
-| `affects` | No | What the alert applies to, each entry an `agencyId`, a `routeId`, and a `stopId`, at least one of them not `null` |
+| `affects` | No | What the alert applies to, each entry an `agencyId`, a `routeId`, and a `stopId`, each `null` where the entry does not name one |
 
 - **No window means active.** An alert whose `activeWindows` is empty is active for as long as it is published.
-- **An identifier need not be stable.** A later fetch can give the same alert another identifier, so nothing is kept under one across fetches. Two fetches that hold one identifier hold the same alert, and a page reads it once, from the newest of them; a processor whose source scopes identifiers to a feed prefixes them.
+- **An identifier need not be stable.** A later fetch can give the same alert another identifier, so nothing is kept under one across fetches.
 - **A route and no stop** is the route as a whole, at every stop. **A route and a stop** is that route at that stop, and neither the route elsewhere nor the stop's other routes. **A stop and no route** is the stop, for every route that serves it. **An agency alone** is the agency as a whole.
-- **A page shows an alert by its routes.** An alert none of whose entries names a route is on no page, so a processor that knows the routes at an affected stop names them.
-
-`build/1` refuses an alert identifier that repeats, a fetch over the bound, and a field of another type, and `decode/2` returns each as `:schema_mismatch`. Neither checks the other rules, which a processor guarantees.
 
 ## Alert views
 
-The application starts two fetch views over the alert records, and the in-process publisher hands every record of the topic to both, each passing over the other scope's records.
+The application starts two fetch views over the alert records. Every record of the topic goes to both, and each passes over the other scope's.
 
 | View | Records | Bound | Expiry |
 | --- | --- | --- | --- |
@@ -233,60 +291,52 @@ A reader that joins the two takes the agency view's fetches and then the stop vi
 
 ## Route records
 
-`Gobusgo.Transit.RouteRecords.build/1` takes one fetch of one agency's routes, with the CloudEvent `source` the processor gives, and returns one record that holds them all.
+`Gobusgo.Transit.RouteRecords.build/1` takes one fetch of one agency's routes and returns one record that holds them all.
 
 | | Routes |
 | --- | --- |
-| Topic | `transit.routes.state` |
 | Key | `routes/<agency id>` |
 | `type` | `gobusgo.agency.routes.processed.v2` |
 | `subject` | The agency identifier |
 | `data` | `agencyId`, `routes` (each `id`, `agencyId`, `shortName`, `longName`, `color`), `fetchedAt`, `requestId` |
 
-- The event's `id` is `<requestId>/<key>` and its `time` the fetch time, so the record is a pure function of the fetch and a repeated run publishes the same bytes.
-- The routes are in identifier order. A route identifier is opaque: the agency that lists a route is read from the route view, never from the identifier.
-- A route identifier holds no comma and is at most 128 bytes ("Vehicle filter").
-- `shortName`, `longName`, and `color` are `null` where the source has none.
-- A fetch is whole in its one record, so there is no manifest. An agency's newest record replaces its earlier one in the view, so a route the agency drops leaves with it.
+- The routes are in identifier order, each identifier once. The agency that lists a route is read from the route view, never from the identifier.
+- A route's own `agencyId` is the agency whose route it is, by which a page finds the agency's name. `shortName`, `longName`, and `color` are `null` where the source has none.
 
-The application starts one fetch view over these records, registered as `Gobusgo.Transit.RouteView`, for at most 64 agencies, and the in-process publisher hands it the topic's records.
+The application starts one fetch view over these records, registered as `Gobusgo.Transit.RouteView`, for at most 64 agencies.
 
 ## Route path records
 
-`Gobusgo.Transit.RoutePathRecords.build/1` takes one fetch of one route's lines and directions, with the CloudEvent `source` the processor gives, and returns one record.
+`Gobusgo.Transit.RoutePathRecords.build/1` takes one fetch of one route's lines and directions and returns one record.
 
 | | Route path |
 | --- | --- |
-| Topic | `transit.route-paths.state` |
 | Key | `route-paths/<route id>` |
 | `type` | `gobusgo.route.path.processed.v2` |
 | `subject` | The route identifier |
 | `data` | `routeId`, `polylines` (each `points`), `directions` (each `id`, `name`, `stopIds`, `polylines`), `fetchedAt`, `requestId` |
 
-- The event's `id` and `time` follow the route record's rule, and so does the replacement of an earlier fetch.
 - A polyline's `points` is a Google-encoded string, and the route's own `polylines` stand beside those of its directions.
 - A direction is one way the route runs: the stops it serves in order and the lines it follows. Its `id` and `name` are `null` where the source has none. A processor whose source groups stops in another way translates its groups into directions or leaves them out.
 - `encoded_polylines/1` returns a decoded route path's lines, the route's own and then each direction's in the record's order. A trip's path is matched against the lines in this order, so every reader that matches takes them from this function.
 
-The application starts one fetch view over these records, registered as `Gobusgo.Transit.RoutePathView`, for at most 5,000 routes, and the in-process publisher hands it the topic's records. The path of a route no agency lists any more stays in the view; nothing removes it.
+The application starts one fetch view over these records, registered as `Gobusgo.Transit.RoutePathView`, for at most 5,000 routes. The path of a route no agency lists any more stays in the view; nothing removes it.
 
 ## Stop records
 
-`Gobusgo.Transit.StopRecords.build/1` takes one fetch of one route's stops, with the CloudEvent `source` the processor gives, and returns one record that holds the stops the route serves and their parent stops.
+`Gobusgo.Transit.StopRecords.build/1` takes one fetch of one route's stops and returns one record that holds the stops the route serves and their parent stops.
 
 | | Stops |
 | --- | --- |
-| Topic | `transit.stops.state` |
 | Key | `route-stops/<route id>` |
 | `type` | `gobusgo.route.stops.processed.v2` |
 | `subject` | The route identifier |
 | `data` | `routeId`, `stops` and `parentStops` (each stop `id`, `name`, `lat`, `lon`, `code`, `direction`, `routeIds`), `fetchedAt`, `requestId` |
 
-- The event's `id` and `time` follow the route record's rule, and so does the replacement of an earlier fetch.
-- A stop identifier is opaque and unique within an instance. `decode/1` rejects a record in which one is empty or appears twice in `stops` and `parentStops` together.
-- `code` is the code riders know the stop by, and `direction` the compass direction vehicles travel in at the stop: `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, or `NW`. Each is `null` where the source has none. The map turns a stop's sign and sets it at the curb by those eight values; `decode/1` accepts any text, which the stop view of the page shows as it is.
-- `routeIds` names every route that serves the stop directly, once each, in the order to list them: the record's own route and every other. The stop view takes a stop's values whole from one route's record, so a record that named its own route alone would hide the stop from a map drawn for another of its routes.
-- `parentStops` holds the stops no route serves directly that group stops of `stops`, such as the station of a platform, and their `routeIds` is empty, so no map draws them. They are held because a stop search finds them by name.
+- `decode/1` refuses a record in which a stop identifier is empty or appears twice in `stops` and `parentStops` together. `build/1` does not raise on one, so a processor tests for it.
+- `code` is the code riders know the stop by, and `direction` the compass direction vehicles travel in at the stop: `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, or `NW`. Each is `null` where the source has none.
+- `routeIds` holds the routes that serve the stop, in the order to list them.
+- `parentStops` holds the stops no route serves directly that group stops of `stops`, such as the station of a platform. No map draws them. They are held because a stop search finds them by name.
 
 ## Stop view
 
@@ -298,33 +348,24 @@ The application starts one fetch view over these records, registered as `Gobusgo
 - `current/1` returns every stop in identifier order, `stop/2` one stop, `stop_ids/1` the identifiers alone, `stop_count/1` their number, and `request_ids/1` the request of every fetch whose stops it holds, once each and sorted, which changes when a route's fetch switches (GOB-389). All five read the table and return nothing while the view is not running.
 - A call that holds or removes at least one stop announces `{:stop_view_switched, view, change}` once to the processes that called `subscribe/1`. `change` holds `held_ids` and `removed_ids`, each identifier in one of them, so a subscriber reads the stops that changed and no others.
 
-The application starts one view, registered as `Gobusgo.Transit.StopView`, for at most 5,000 routes and 100,000 stops, and the in-process publisher hands it the topic's records. The stops of a route no agency lists any more stay in the view, as its path does.
+The application starts one view, registered as `Gobusgo.Transit.StopView`, for at most 5,000 routes and 100,000 stops. The stops of a route no agency lists any more stay in the view, as its path does.
 
 ## Schedule records
 
-`Gobusgo.Transit.RouteScheduleRecords.build/1` takes one fetch of one route's schedule on one service date, with the CloudEvent `source` the processor gives, and returns one record that holds every trip of the route on that date.
+`Gobusgo.Transit.RouteScheduleRecords.build/1` takes one fetch of one route's schedule on one service date and returns one record that holds every trip of the route on that date.
 
 | | Schedule |
 | --- | --- |
-| Topic | `transit.schedules.state` |
 | Key | `schedules/<route id>/<service date>` |
 | `type` | `gobusgo.route.schedule.processed.v2` |
 | `subject` | The route identifier |
 | `data` | `routeId`, `serviceDate`, `serviceDayStartMs`, `stopIds`, `trips` (each `id`, `routeId`, `headsign`, `stopIndexes`, `arrivalS`, `departureS`, `arrivalEnabled`, `departureEnabled`), `fetchedAt`, `requestId` |
 
-- The event's `id` and `time` follow the route record's rule, and so does the replacement of an earlier fetch of the same route and date.
-- `stopIds` names every stop the trips serve once, and a trip's stop times are five lists of one entry per stop time, in the order the trip serves them, with `stopIndexes` into `stopIds`.
+- `serviceDayStartMs` is the instant the stop times count from, and `arrivalS` and `departureS` are whole seconds from it, past 86,400 for a trip past midnight.
+- `stopIds` names every stop the trips serve once, and a trip's stop times are five lists of one entry per stop time, in the order the trip serves them, with `stopIndexes` into `stopIds`. `build/1` makes the lists from the `stop_times` of each trip of the fetch.
 - A trip's `routeId` and `headsign` are `null` where the source has none.
 
-A processor gives `build/1` a fetch that meets these rules, on which the routing snapshots, the trip paths, and the pages' matching of a vehicle to its trip depend:
-
-- **The calendar is applied.** Every trip in a schedule runs on its service date, with calendar exceptions applied. No reader reads a calendar.
-- **A trip appears once.** A trip identifier appears once in a schedule. A processor whose source describes a trip that repeats at a frequency publishes one trip per run, each with an identifier of its own.
-- **Every stop time is complete.** It has an arrival and a departure, in whole seconds from the start of the service day, past 86,400 for a trip past midnight. A processor whose source leaves times out supplies them.
-- **One start per service date.** `serviceDayStartMs` is the instant the stop times count from, in milliseconds since the Unix epoch. Every schedule of one service date has the same one, which `Gobusgo.Routing.Timetable` asserts, and it is the same instant as the `serviceDayStartMs` of the vehicles and the arrivals of that date, by which a page finds a trip's service date. Two dates' starts are 23 or 25 hours apart across a change of daylight saving time.
-- **A trip names its owner.** A trip's own `routeId` names the route that owns it. The schedule of a route may list a trip another route owns, so one trip can be in two routes' schedules; the timetable keeps the listing of the owner (`lib/gobusgo/routing/AGENTS.md`, "Format, version 2").
-
-`decode/1` refuses a stop time with no arrival or departure, a negative time, and a stop index `stopIds` does not reach, as `:schema_mismatch`. It does not check the other rules.
+`decode/1` refuses a trip with no stop time, a stop time with no arrival or departure, a negative time, and a stop index `stopIds` does not reach, as `:schema_mismatch`.
 
 `decode/1` returns the schedule packed by `Gobusgo.Transit.CompactSchedule`: `stop_ids` as a tuple, and per trip `stop_indexes` as unsigned 16-bit, `arrival_s` and `departure_s` as unsigned 32-bit, and `enabled_flags` as one byte per stop time, bit 0 for leaving and bit 1 for boarding. `CompactSchedule.stop_times/2` unpacks one trip to a map per stop time, and `CompactSchedule.reduce_hops/3` reads a trip's hops one at a time. A route with more stops than a 16-bit index reaches decodes as `:schema_mismatch`.
 
@@ -338,7 +379,7 @@ A processor gives `build/1` a fetch that meets these rules, on which the routing
 - **Announcement.** The view announces nothing; no reader subscribes yet.
 - **Start.** The view starts empty and holds nothing across a restart.
 
-The application starts one view, registered as `Gobusgo.Transit.RouteScheduleView`, for at most 5,000 routes, the bound of the route path view, and the in-process publisher hands it the topic's records.
+The application starts one view, registered as `Gobusgo.Transit.RouteScheduleView`, for at most 5,000 routes, the bound of the route path view.
 
 Measured on 2026-11-08 with the 272 live schedules of 2026-11-07, a Saturday, applied to a view, when each trip also held its direction, block, service, and shape identifiers: 15,876 trips and 495,676 stop times took 11.0 MB of table memory, as `:ets.info(table, :memory)` reports it, and 7.2 MB of binaries outside the table, which that count leaves out, about 37 bytes per stop time together. The published records were 16.5 MB together. A weekday's estimated 700,000 stop times would take about 26 MB. The three service dates the view holds took 55 MB together for that Saturday's schedules, 33.0 MB in the table and 21.6 MB of binaries outside it, so on a weekday it holds about 78 MB.
 

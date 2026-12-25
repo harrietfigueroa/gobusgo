@@ -1,6 +1,6 @@
 # OneBusAway integration (Puget Sound / Sound Transit)
 
-OneBusAway (OBA) is an open-source transit API. Gobusgo reads the Puget Sound deployment, which serves Sound Transit and the other regional agencies, through agency discovery via `agencies-with-coverage` and the active vehicles of each agency via `vehicles-for-agency`. It also holds the two route datasets, the routes of each agency via `routes-for-agency` and the stops and paths of each route via `stops-for-route`, with their recorders, processors, and views; the route source fetches each once a day. The stops come out of the `stops-for-route` responses, into a record and a view of their own. The stop and arrival methods and the other route methods are listed below for future work and are out of scope until implemented.
+OneBusAway (OBA) is an open-source transit API. Gobusgo reads the Puget Sound deployment, which serves Sound Transit and the other regional agencies, through agency discovery via `agencies-with-coverage` and the active vehicles of each agency via `vehicles-for-agency`. It also holds the two route datasets, the routes of each agency via `routes-for-agency` and the stops and paths of each route via `stops-for-route`, with their recorders and processors; the route source fetches each once a day. The stops come out of the `stops-for-route` responses, into a record of their own. The schedule of each route comes from `schedule-for-route`, and the arrivals at the open stops from `arrivals-and-departures-for-stop`. The processors publish the source-neutral records of `lib/gobusgo/transit/AGENTS.md`, which also holds the views. The methods the application does not call are listed below for future work.
 
 ## Documentation sources
 
@@ -197,7 +197,7 @@ Shape of the live response, observed on 2026-10-05 across all 12 agencies (391 r
 
 - Every route carried every field, `type` as an integer and the others as strings, with an empty string where the agency supplies nothing. The route element's documentation requires only `id`, `type`, and `agencyId` (https://developer.onebusaway.org/api/where/elements/route — checked 2026-10-05).
 - Every route's `agencyId` was the agency asked for, and no identifier repeated.
-- The 391 route identifiers held no comma, which the filter contract's identifiers may not (`lib/gobusgo/transit/AGENTS.md`, "Vehicle filter"), and the longest was 12 bytes. Most have the form `<agency>_<number>`, and Sound Transit's include `40_SNDR_EV` and `40_2-SHUTTLE`.
+- The 391 route identifiers held no comma, which the filter contract's identifiers may not (`lib/gobusgo/transit/AGENTS.md`, "What no code checks"), and the longest was 12 bytes. Most have the form `<agency>_<number>`, and Sound Transit's include `40_SNDR_EV` and `40_2-SHUTTLE`.
 - `color` and `textColor` were six hexadecimal digits or empty. 59 routes had an empty `color`: all 38 of Washington State Ferries (`95`), 20 of King County Metro (`1`), and the one of agency `96`. GTFS, which the fields come from, reads an empty color as white and an empty text color as black (https://gtfs.org/documentation/schedule/reference/ — checked 2026-10-05).
 - `shortName` was empty for 39 routes and `longName` for 134, never both. `description` was empty for 243 and `url` for 77; every other `url` was an `http` or `https` address.
 - `type` was `3` (bus) for 334 routes, `4` (ferry) for 48, `0` (light rail) for 5, and `2` (rail) for 4.
@@ -406,22 +406,20 @@ With the 12 agencies and 391 routes of 2026-10-05, a first start records the 12 
 
 ## Published records
 
-Every record goes through `Gobusgo.Publisher.publish/2`, which names no backend, and holds one CloudEvent 1.0 in structured mode built by `Gobusgo.CloudEvent`: compact JSON with sorted keys, a `content-type` header of `application/cloudevents+json`, and the `partitionkey` attribute as the record key. The `type` carries the version as its suffix.
+The integration publishes two kinds of record through `Gobusgo.Publisher.publish/2`, which names no backend: its own "response stored" events, below, and the records its processors build from the stored responses, whose topics, keys, types, and fields are in `lib/gobusgo/transit/AGENTS.md` ("Records"). Each holds one CloudEvent 1.0 in structured mode built by `Gobusgo.CloudEvent`: compact JSON with sorted keys, a `content-type` header of `application/cloudevents+json`, and the `partitionkey` attribute as the record key. The `type` carries the version as its suffix. The in-process publisher hands a record to its topic's subscriber and keeps none.
 
-| Record | Topic | Key | `type` | Built by |
-| --- | --- | --- | --- | --- |
-| Response stored | `oba.agencies-with-coverage.response-stored` | `oba/agencies-with-coverage` | `gobusgo.response.stored.v1` | `RawAgencyResponse.StoredEvent.record/1` |
-| Response stored | `oba.vehicles-for-agency.response-stored` | `oba/vehicles-for-agency/<agency id>` | `gobusgo.response.stored.v1` | `RawVehicleResponse.StoredEvent.record/1` |
+A recorder publishes one "response stored" event, `gobusgo.response.stored.v1`, for each response it stores:
 
-Event attributes and `data`:
+| Topic | Key | Own `data` fields | Built by |
+| --- | --- | --- | --- |
+| `oba.agencies-with-coverage.response-stored` | `oba/agencies-with-coverage` | None | `RawAgencyResponse.StoredEvent.record/1` |
+| `oba.vehicles-for-agency.response-stored` | `oba/vehicles-for-agency/<agency id>` | `agencyId` | `RawVehicleResponse.StoredEvent.record/1` |
+| `oba.routes.response-stored` | `oba/routes-for-agency/<agency id>` | `agencyId` | `RawRouteResponse.StoredEvent.record/1` |
+| `oba.routes.response-stored` | `oba/stops-for-route/<route id>` | `routeId` | `RawRoutePathResponse.StoredEvent.record/1` |
+| `oba.arrivals.response-stored` | `oba/arrivals-and-departures-for-stop/<stop id>` | `stopId` | `RawArrivalResponse.StoredEvent.record/1` |
+| `oba.schedules.response-stored` | `oba/schedule-for-route/<route id>` | `routeId`, `serviceDate` | `RawRouteScheduleResponse.StoredEvent.record/1` |
 
-| Record | `id` | `source` | `time` | `subject` | `data` |
-| --- | --- | --- | --- | --- | --- |
-| Response stored | A UUID version 7 | The producer's | The producer's | The stored destination | `dataset`, `destination`, `fetchedAt`, `dataSha256`, `requestId`, and for vehicles `agencyId` |
-
-`Gobusgo.OneBusAway.StoredEvent` holds the "response stored" event the datasets share, and each dataset's module supplies its topic, dataset name, key, and own `data` fields. The agency events share one key, so they keep their order; a vehicle event's key names its agency, so one agency's events keep their order and the agencies spread over the partitions.
-
-The agency processor publishes the agency records of `lib/gobusgo/transit/AGENTS.md` ("Agency records"), whose form names no source.
+Its `id` is a UUID version 7, its `source` and `time` are the producer's, and its `subject` is the stored destination. Its `data` holds `dataset`, `destination`, `fetchedAt`, `dataSha256`, `requestId`, and the dataset's own fields. `Gobusgo.OneBusAway.StoredEvent` holds what the datasets share, and each dataset's module supplies its topic, dataset name, key, and own fields.
 
 ## Agency processor
 
@@ -468,7 +466,7 @@ The published form of a vehicle fetch and the view that holds it are in `lib/gob
 
 `Gobusgo.OneBusAway.VehicleBatch.process/2` takes the destination of one stored vehicle response, reads it through `Gobusgo.Reader`, validates it with `RawVehicleResponse.parse/1`, and publishes through `Gobusgo.Publisher`, in this order: the vehicle records, in calls of at most `Gobusgo.Publisher.record_count_max/0` records; the tombstones, in the same way; then the manifest, once every earlier call returned `:ok`. A success is `{:ok, %{destination: ..., agency_id: ..., request_id: ..., fetched_at: ..., vehicle_count: ..., tombstone_count: ...}}`, logged at `debug` as `Vehicle batch published`. A failure is the `BatchFailure` of the agency processor, with the stages `:read`, `:parse`, `:publish_vehicles`, `:publish_tombstones`, and `:publish_manifest`, and no manifest is published for it. After the manifest, `process/2` hands the fetch, translated by `VehicleTranslation.pace_fetch/1`, to `Gobusgo.Pace.observe/2`, a cast that returns at once and is ignored by a process that is not running, so the pace table learns from each published fetch and an ingestion run never waits on it or fails for it (`lib/gobusgo/AGENTS.md`, "Pace table"); the `:pace` option names another process.
 
-The processor publishes a tombstone, built by `Gobusgo.Transit.VehicleRecords.tombstones/1`, for each vehicle `Gobusgo.Transit.VehicleView.expired_vehicle_ids/2` names: absent from the fetch being processed, and last seen more than five minutes before it. The in-process publisher delivers it to nobody, and the view drops an absent vehicle with the fetch that lacks it. Nothing is stored for this beside the state topic, whose vehicle records carry the fetch time the view reads as "last seen". A vehicle that returns is published again under its key, which supersedes the tombstone.
+The processor publishes a tombstone, built by `Gobusgo.Transit.VehicleRecords.tombstones/1`, for each vehicle `Gobusgo.Transit.VehicleView.expired_vehicle_ids/2` names: absent from the fetch being processed, and last seen more than five minutes before it. The in-process publisher delivers it to nobody, and the view drops an absent vehicle with the fetch that lacks it. When a vehicle was last seen is held in the view alone, so after a restart no tombstone is published for a vehicle no fetch since has held. A vehicle that returns is published again under its key.
 
 `Gobusgo.OneBusAway.VehicleTranslation` is the pure step from a parsed fetch to what the application takes: `record_fetch/1` returns the fetch `Gobusgo.Transit.VehicleRecords.build/1` publishes, under the `source` `/gobusgo/processor/oba/vehicles-for-agency`, and `pace_fetch/1` the one `Gobusgo.Pace` learns from. The published fields come from the response as follows; every other one is the parsed vehicle's field of the same name.
 
@@ -486,7 +484,7 @@ The trip status element documents `serviceDate` as "time, in ms since the unix e
 
 ## Route processors
 
-The two route datasets share their event topic, because both describe a route (decided in GOB-96). Each has a recorder, a stored form, an event, and a processor of its own, shaped like the vehicle dataset's, and publishes the records of `lib/gobusgo/transit/AGENTS.md` ("Route records" and "Route path records"), whose form names no source.
+The two route datasets share their event topic, because both describe a route (decided in GOB-96). Each has a recorder, a stored form, an event, and a processor of its own, shaped like the vehicle dataset's, and publishes the records of `lib/gobusgo/transit/AGENTS.md` ("Route records" and "Route path records").
 
 | | Routes | Route paths |
 | --- | --- | --- |
