@@ -114,7 +114,8 @@ fn lines() -> impl Iterator<Item = CellSet> {
     ROWS.into_iter().chain(COLUMNS)
 }
 
-fn units() -> impl Iterator<Item = CellSet> {
+/// Every row, column, and box, each of which holds a digit once.
+pub fn units() -> impl Iterator<Item = CellSet> {
     lines().chain(BOXES)
 }
 
@@ -179,6 +180,20 @@ pub struct Grid {
 }
 
 impl Grid {
+    /// The grid of the digits from 1 to 9 that `digits` holds, row by row, any
+    /// other number an empty cell.
+    pub fn of(digits: &[u8; CELL_COUNT]) -> Self {
+        let mut grid = Self::default();
+        for (cell, written) in cells().zip(digits) {
+            for (number, digit) in (1..).zip(DIGITS) {
+                if number == *written {
+                    grid.write(cell, digit);
+                }
+            }
+        }
+        grid
+    }
+
     pub fn write(&mut self, cell: CellSet, digit: DigitSet) {
         self.clear(cell);
         for (cells, own) in self.cells_by_digit.iter_mut().zip(DIGITS) {
@@ -205,10 +220,41 @@ impl Grid {
             .find(|(_, cells)| cells & cell != 0)
             .map(|(digit, _)| digit)
     }
+
+    /// Every cell that holds a digit another cell of its row, column, or box
+    /// holds too.
+    pub fn repeated_cells(&self) -> CellSet {
+        let mut repeated = 0;
+        for cells in self.cells_by_digit {
+            for unit in units() {
+                let holders = cells & unit;
+                if holders.count_ones() > 1 {
+                    repeated |= holders;
+                }
+            }
+        }
+        repeated
+    }
+
+    /// The units `digit` is not written in.
+    pub fn units_without(&self, digit: DigitSet) -> impl Iterator<Item = CellSet> {
+        let holders = self
+            .cells_by_digit
+            .into_iter()
+            .zip(DIGITS)
+            .filter(|(_, own)| *own == digit)
+            .fold(0, |holders, (cells, _)| holders | cells);
+        units().filter(move |unit| unit & holders == 0)
+    }
+
+    pub fn is_full(&self) -> bool {
+        self.written_cells() == ALL_CELLS
+    }
 }
 
 /// A grid's empty cells, with the digits each can still hold, as each digit's
 /// possible cells.
+#[derive(Clone)]
 pub struct CandidateGrid {
     empty_cells: CellSet,
     places_by_digit: [CellSet; SIDE],
@@ -242,7 +288,7 @@ impl CandidateGrid {
     }
 
     /// The cells that can hold any of `digits`.
-    fn places_of(&self, digits: DigitSet) -> CellSet {
+    pub fn places_of(&self, digits: DigitSet) -> CellSet {
         self.places_by_digit
             .into_iter()
             .zip(DIGITS)
@@ -261,7 +307,8 @@ impl CandidateGrid {
         any & !several
     }
 
-    fn fill(&mut self, cells: CellSet, digit: DigitSet) {
+    /// Fills `cells`, no two of which share a unit, with `digit`.
+    pub fn fill(&mut self, cells: CellSet, digit: DigitSet) {
         let seen = seen_from(cells);
         self.empty_cells &= !cells;
         self.rule_out(cells, ALL_DIGITS);

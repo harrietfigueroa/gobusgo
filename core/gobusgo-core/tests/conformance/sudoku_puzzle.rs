@@ -26,7 +26,7 @@ const LEVELS: [Level; 3] = [Level::Easy, Level::Medium, Level::Hard];
 const SWEPT_DAYS: [&str; 3] = ["01", "14", "28"];
 const MONTH_COUNT: usize = 12;
 
-static SWEPT_PUZZLES: LazyLock<Vec<Puzzle>> = LazyLock::new(|| {
+pub static SWEPT_PUZZLES: LazyLock<Vec<Puzzle>> = LazyLock::new(|| {
     let mut puzzles = Vec::new();
     for level in LEVELS {
         for date in swept_dates() {
@@ -76,7 +76,7 @@ fn puzzle_of(date: &str, level: Level) -> Puzzle {
     puzzle.clone()
 }
 
-fn name_of(puzzle: &Puzzle) -> String {
+pub fn name_of(puzzle: &Puzzle) -> String {
     format!("{} {:?}", puzzle.date, puzzle.level)
 }
 
@@ -139,7 +139,7 @@ fn digits_left(grid: &Givens, cell: usize) -> Vec<u8> {
 /// How many ways `grid` can be filled, up to `SOLUTION_COUNT_MAX`, by trying
 /// every digit of the empty cell with the fewest left. The search ends because
 /// each grid put on the list has one more cell filled than the one taken off.
-fn solution_count(grid: &Givens) -> usize {
+pub fn solution_count(grid: &Givens) -> usize {
     let mut untried = vec![*grid];
     let mut solutions = BTreeSet::new();
     while let Some(tried) = untried.pop() {
@@ -247,8 +247,13 @@ fn written_out_puzzles() {
 }
 
 /// The givens a case writes as nine rows of nine digits.
-fn givens_of(case: &Value) -> Givens {
-    let text = texts(case.get("givens")).concat();
+pub fn givens_of(case: &Value) -> Givens {
+    board_of(case.get("givens"))
+}
+
+/// The board `rows` writes as nine rows of nine digits.
+pub fn board_of(rows: &Value) -> Givens {
+    let text = texts(rows).concat();
     let digits: Vec<u8> = text
         .chars()
         .map(|digit| digit.to_string().parse().unwrap())
