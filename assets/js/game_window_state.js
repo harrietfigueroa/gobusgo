@@ -38,6 +38,17 @@ export function isRowShown({name, gameNames}) {
   return gameNames.includes(name)
 }
 
+/** Whether every row, of the games `rowNames`, is hidden, so the page needs a reload to play any. */
+export function isReloadShown({rowNames, gameNames}) {
+  for (const name of rowNames) {
+    if (isRowShown({name, gameNames})) {
+      return false
+    }
+  }
+
+  return true
+}
+
 /**
  * The state after `event`, and the effects it asks for, to be applied in
  * order. `gameNames` names every registered game, and an open names one of

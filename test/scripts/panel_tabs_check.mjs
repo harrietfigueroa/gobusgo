@@ -1,12 +1,13 @@
 // Checks which tab of the panel sheet stands open and which one the Tab key
-// reaches after a patch, and which tab a key moves focus to, against cases
-// written out by hand as the tabs a page holds after each patch. Run it
-// with `node test/scripts/panel_tabs_check.mjs`; it exits non-zero on the
-// first case that differs.
+// reaches after a patch, where focus goes after one, and which tab a key
+// moves focus to, against cases written out by hand as the tabs and the
+// focus a page holds after each patch. Run it with
+// `node test/scripts/panel_tabs_check.mjs`; it exits non-zero on the first
+// case that differs.
 
 import {deepStrictEqual, throws} from "node:assert/strict"
 import {AssertionError} from "../../assets/js/core/assert.js"
-import {movedIndex, settledTabs} from "../../assets/js/panel_tabs.js"
+import {FocusMove, focusMove, movedIndex, settledTabs} from "../../assets/js/panel_tabs.js"
 
 const open = {isSelected: true, isReachable: true}
 const closed = {isSelected: false, isReachable: false}
@@ -43,6 +44,18 @@ for (const {name, tabs, openIndex, reachableIndex} of settledCases) {
 }
 
 throws(settleNoTab, AssertionError, "a sheet with no tab is refused")
+
+const focusCases = [
+  {name: "focus the patch left alone stays", isLost: false, isShown: true, isPanelRemoved: false, move: FocusMove.none},
+  {name: "focus on an element the patch moved goes back to it", isLost: true, isShown: true, isPanelRemoved: false, move: FocusMove.back},
+  {name: "focus in a removed panel goes to a tab", isLost: true, isShown: false, isPanelRemoved: true, move: FocusMove.tab},
+  {name: "focus on an element removed from a panel that stays is left", isLost: true, isShown: false, isPanelRemoved: false, move: FocusMove.none},
+  {name: "focus that went elsewhere as its panel was removed stays there", isLost: false, isShown: false, isPanelRemoved: true, move: FocusMove.none}
+]
+
+for (const {name, isLost, isShown, isPanelRemoved, move} of focusCases) {
+  deepStrictEqual(focusMove({isLost, isShown, isPanelRemoved}), move, name)
+}
 
 const keyCases = [
   {name: "the right arrow moves to the next tab", key: "ArrowRight", index: 1, count: 6, moved: 2},

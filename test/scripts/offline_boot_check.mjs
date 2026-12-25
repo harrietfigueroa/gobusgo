@@ -65,7 +65,8 @@ const mountCases = [
   {name: "the hook that reports the join is LiveView's alone", hookName: "ConnectionState", mounted: false},
   {name: "the basemap", hookName: "Basemap", mounted: true},
   {name: "the offline signal", hookName: "ConnectionSignal", mounted: true},
-  {name: "the panel sheet", hookName: "PanelSheet", mounted: true}
+  {name: "the panel sheet", hookName: "PanelSheet", mounted: true},
+  {name: "the window of the games", hookName: "GameWindow", mounted: true}
 ]
 
 for (const {name, hookName, mounted} of mountCases) {
