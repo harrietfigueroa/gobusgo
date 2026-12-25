@@ -13,7 +13,6 @@ defmodule Gobusgo.Application do
   alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.DemandKey
   alias Gobusgo.OneBusAway.RequestGate
-  alias Gobusgo.OneBusAway.RouteScheduleView
   alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.OneBusAway.VehicleView
   alias Gobusgo.S3.Credentials
@@ -23,6 +22,7 @@ defmodule Gobusgo.Application do
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
+  alias Gobusgo.Transit.RouteScheduleView
   alias Gobusgo.Transit.StopView
   alias Gobusgo.Usage
 

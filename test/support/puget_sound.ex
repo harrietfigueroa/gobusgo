@@ -21,9 +21,9 @@ defmodule Gobusgo.Test.PugetSound do
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.RouteScheduleBatch
-  alias Gobusgo.OneBusAway.RouteScheduleView
   alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.Test.TransitSeeds
+  alias Gobusgo.Transit.RouteScheduleView
 
   @directory Path.expand("../fixtures/puget_sound", __DIR__)
   @responses_directory Path.join(@directory, "responses")

@@ -2,17 +2,17 @@ defmodule Gobusgo.Pace.PathSource do
   @moduledoc """
   The path of a vehicle's trip, prepared for `Gobusgo.Pace.Learning`, from
   what the route path view, the stop view, and the route schedule view hold,
-  as `Gobusgo.OneBusAway.TripPath` builds it. `build/1` is pure; `fetch/2`
+  as `Gobusgo.Transit.TripPath` builds it. `build/1` is pure; `fetch/2`
   reads the views and makes no request of any source.
   """
 
-  alias Gobusgo.OneBusAway.CompactSchedule
-  alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.TripPath
   alias Gobusgo.Pace.Learning
+  alias Gobusgo.Transit.CompactSchedule
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteScheduleView
   alias Gobusgo.Transit.StopView
+  alias Gobusgo.Transit.TripPath
 
   @type views :: %{schedule_view: atom(), route_path_view: atom(), stop_view: atom()}
 

@@ -1,4 +1,4 @@
-defmodule Gobusgo.OneBusAway.CompactSchedule do
+defmodule Gobusgo.Transit.CompactSchedule do
   @moduledoc """
   The form a route's schedule on one service date is held in memory: the
   route's stops once, and each trip's stops as indexes into them, with the
@@ -16,27 +16,58 @@ defmodule Gobusgo.OneBusAway.CompactSchedule do
     * `stop_indexes`: an unsigned 16-bit big-endian index into the
       schedule's `stop_ids`.
     * `arrival_s` and `departure_s`: unsigned 32-bit big-endian seconds from
-      the start of the service day.
+      the instant the schedule's `service_day_start_ms` names.
     * `enabled_flags`: one byte, with bit 0 set where riders may leave and
       bit 1 set where riders may board.
   """
-
-  alias Gobusgo.OneBusAway.RouteSchedules
 
   @index_max 0xFFFF
   @time_s_max 0xFFFFFFFF
   @arrival_enabled_bit 1
   @departure_enabled_bit 2
 
+  @typedoc """
+  One stop of a trip. The times are seconds from the start of the service
+  day, so a stop past midnight is past 86,400. `arrival_enabled` and
+  `departure_enabled` say whether riders may leave and board there.
+  """
+  @type stop_time :: %{
+          stop_id: String.t(),
+          arrival_s: non_neg_integer(),
+          departure_s: non_neg_integer(),
+          arrival_enabled: boolean(),
+          departure_enabled: boolean()
+        }
+
+  @typedoc """
+  One trip before it is listed, with its stop times in the order it serves
+  them. `route_id` is the route that owns the trip, and it and `headsign`
+  are `nil` when the source did not supply one.
+  """
+  @type fetched_trip :: %{
+          id: String.t(),
+          route_id: String.t() | nil,
+          headsign: String.t() | nil,
+          stop_times: [stop_time(), ...]
+        }
+
+  @typedoc """
+  The schedule of one route on one service date before it is listed.
+  `service_day_start_ms` is the instant the stop times count from, in
+  milliseconds since the Unix epoch.
+  """
+  @type fetched :: %{
+          required(:route_id) => String.t(),
+          required(:service_day_start_ms) => integer(),
+          required(:trips) => [fetched_trip()],
+          optional(atom()) => term()
+        }
+
   @typedoc "One trip, its stop times packed into binaries."
   @type trip :: %{
           id: String.t(),
           route_id: String.t() | nil,
-          direction_id: String.t(),
           headsign: String.t() | nil,
-          block_id: String.t() | nil,
-          service_id: String.t(),
-          shape_id: String.t() | nil,
           stop_indexes: binary(),
           arrival_s: binary(),
           departure_s: binary(),
@@ -49,8 +80,7 @@ defmodule Gobusgo.OneBusAway.CompactSchedule do
   """
   @type t :: %{
           route_id: String.t(),
-          schedule_date_ms: integer(),
-          service_ids: [String.t()],
+          service_day_start_ms: integer(),
           stop_ids: tuple(),
           stop_time_count: non_neg_integer(),
           trips: [trip()]
@@ -60,11 +90,7 @@ defmodule Gobusgo.OneBusAway.CompactSchedule do
   @type listed_trip :: %{
           id: String.t(),
           route_id: String.t() | nil,
-          direction_id: String.t(),
           headsign: String.t() | nil,
-          block_id: String.t() | nil,
-          service_id: String.t(),
-          shape_id: String.t() | nil,
           stop_indexes: [non_neg_integer()],
           arrival_s: [non_neg_integer()],
           departure_s: [non_neg_integer()],
@@ -74,8 +100,7 @@ defmodule Gobusgo.OneBusAway.CompactSchedule do
 
   @type listed :: %{
           route_id: String.t(),
-          schedule_date_ms: integer(),
-          service_ids: [String.t()],
+          service_day_start_ms: integer(),
           stop_ids: [String.t()],
           trips: [listed_trip()]
         }
@@ -101,32 +126,32 @@ defmodule Gobusgo.OneBusAway.CompactSchedule do
   the trips first serve them, and each trip's stop times as indexes into
   them.
   """
-  @spec list(RouteSchedules.schedule()) :: listed()
-  def list(%{trips: trips} = schedule) do
+  @spec list(fetched()) :: listed()
+  def list(%{trips: trips} = fetched) do
     stop_ids =
       for trip <- trips, stop_time <- trip.stop_times, uniq: true, do: stop_time.stop_id
 
     index_by_stop_id = stop_ids |> Enum.with_index() |> Map.new()
 
     %{
-      route_id: schedule.route_id,
-      schedule_date_ms: schedule.schedule_date_ms,
-      service_ids: schedule.service_ids,
+      route_id: fetched.route_id,
+      service_day_start_ms: fetched.service_day_start_ms,
       stop_ids: stop_ids,
       trips: Enum.map(trips, &listed_trip(&1, index_by_stop_id))
     }
   end
 
   defp listed_trip(%{stop_times: stop_times} = trip, index_by_stop_id) do
-    trip
-    |> Map.delete(:stop_times)
-    |> Map.merge(%{
+    %{
+      id: trip.id,
+      route_id: trip.route_id,
+      headsign: trip.headsign,
       stop_indexes: Enum.map(stop_times, &Map.fetch!(index_by_stop_id, &1.stop_id)),
       arrival_s: Enum.map(stop_times, & &1.arrival_s),
       departure_s: Enum.map(stop_times, & &1.departure_s),
       arrival_enabled: Enum.map(stop_times, & &1.arrival_enabled),
       departure_enabled: Enum.map(stop_times, & &1.departure_enabled)
-    })
+    }
   end
 
   @doc """
@@ -146,8 +171,7 @@ defmodule Gobusgo.OneBusAway.CompactSchedule do
           {:ok,
            %{
              route_id: listed.route_id,
-             schedule_date_ms: listed.schedule_date_ms,
-             service_ids: listed.service_ids,
+             service_day_start_ms: listed.service_day_start_ms,
              stop_ids: List.to_tuple(stop_ids),
              stop_time_count: Enum.sum_by(trips, &byte_size(&1.enabled_flags)),
              trips: trips
@@ -190,11 +214,7 @@ defmodule Gobusgo.OneBusAway.CompactSchedule do
          %{
            id: id,
            route_id: trip.route_id,
-           direction_id: trip.direction_id,
            headsign: trip.headsign,
-           block_id: trip.block_id,
-           service_id: trip.service_id,
-           shape_id: trip.shape_id,
            stop_indexes: for(index <- trip.stop_indexes, into: <<>>, do: <<index::16>>),
            arrival_s: for(time_s <- trip.arrival_s, into: <<>>, do: <<time_s::32>>),
            departure_s: for(time_s <- trip.departure_s, into: <<>>, do: <<time_s::32>>),
@@ -268,7 +288,7 @@ defmodule Gobusgo.OneBusAway.CompactSchedule do
   Returns the stop times of `trip`, a trip of `schedule`, as maps, in the
   order the trip serves them.
   """
-  @spec stop_times(t(), trip()) :: [RouteSchedules.stop_time()]
+  @spec stop_times(t(), trip()) :: [stop_time()]
   def stop_times(%{stop_ids: stop_ids}, trip) do
     indexes = for <<index::16 <- trip.stop_indexes>>, do: index
     arrivals = for <<time_s::32 <- trip.arrival_s>>, do: time_s

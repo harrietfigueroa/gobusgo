@@ -1,4 +1,4 @@
-defmodule Gobusgo.OneBusAway.TripPathTest do
+defmodule Gobusgo.Transit.TripPathTest do
   # Verifies the trip path as a pure function of a route's polylines, its
   # stops' positions, and a trip's stop times. The stored fixtures are
   # King County Metro's loop route 1_7994 on 2026-11-09, its route path and
@@ -8,11 +8,11 @@ defmodule Gobusgo.OneBusAway.TripPathTest do
   # synthetic line, so each case names the one input it changes.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.CompactSchedule
   alias Gobusgo.OneBusAway.RoutePaths
   alias Gobusgo.OneBusAway.RouteSchedules
-  alias Gobusgo.OneBusAway.TripPath
   alias Gobusgo.Polyline
+  alias Gobusgo.Transit.CompactSchedule
+  alias Gobusgo.Transit.TripPath
 
   @fixture_directory Path.expand("../../fixtures/one_bus_away/trip_path", __DIR__)
   @route_id "1_7994"
@@ -46,7 +46,14 @@ defmodule Gobusgo.OneBusAway.TripPathTest do
 
   defp trips do
     {:ok, schedule} = RouteSchedules.parse(fixture("schedule_for_route_loop")["data"], @route_id)
-    {:ok, compact} = schedule |> CompactSchedule.list() |> CompactSchedule.pack()
+
+    fetched = %{
+      route_id: @route_id,
+      service_day_start_ms: schedule.schedule_date_ms,
+      trips: schedule.trips
+    }
+
+    {:ok, compact} = fetched |> CompactSchedule.list() |> CompactSchedule.pack()
 
     Enum.map(compact.trips, fn trip ->
       %{id: trip.id, stop_times: CompactSchedule.stop_times(compact, trip)}

@@ -1,4 +1,4 @@
-defmodule Gobusgo.OneBusAway.TripPath do
+defmodule Gobusgo.Transit.TripPath do
   @stop_reach_m 45
   @stretch_ratio_max 2.5
   @stretch_slack_m 150
@@ -49,7 +49,7 @@ defmodule Gobusgo.OneBusAway.TripPath do
   @typedoc "A position, latitude then longitude, in degrees."
   @type position :: {number(), number()}
 
-  @typedoc "One stop time of a trip, as `Gobusgo.OneBusAway.CompactSchedule.stop_times/2` returns it."
+  @typedoc "One stop time of a trip, as `Gobusgo.Transit.CompactSchedule.stop_times/2` returns it."
   @type stop_time :: %{
           required(:stop_id) => String.t(),
           required(:arrival_s) => non_neg_integer(),

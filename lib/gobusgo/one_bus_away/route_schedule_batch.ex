@@ -1,11 +1,18 @@
 defmodule Gobusgo.OneBusAway.RouteScheduleBatch do
+  @source "/gobusgo/processor/oba/schedule-for-route"
+
   @moduledoc """
   Processes one stored response of a route's schedule on one service date:
   the response at a destination, read through `Gobusgo.Reader` and published
   through `Gobusgo.Publisher` as one record. This module orchestrates and
   logs; the stored form of the input lives in
   `Gobusgo.OneBusAway.RawRouteScheduleResponse` and the published form in
-  `Gobusgo.OneBusAway.RouteScheduleBatch.Records`.
+  `Gobusgo.Transit.RouteScheduleRecords`. The record names `#{@source}` as
+  its `source`.
+
+  The record's service day starts at the response's `scheduleDate`. The
+  method answers each date with the services that run on it, calendar
+  exceptions applied, so every trip of the response is one of the record's.
 
   `process/2` runs in the calling process and starts none. It names no
   backend; application configuration selects them. It keeps nothing between
@@ -36,10 +43,10 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch do
 
   alias Gobusgo.OneBusAway.BatchFailure
   alias Gobusgo.OneBusAway.RawRouteScheduleResponse
-  alias Gobusgo.OneBusAway.RouteScheduleBatch.Records
   alias Gobusgo.Publisher
   alias Gobusgo.Reader
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.RouteScheduleRecords
 
   @type result :: %{
           destination: String.t(),
@@ -83,7 +90,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch do
 
     result =
       with {:ok, parsed} <- parse(destination, content),
-           record = Records.build(parsed),
+           record = schedule_record(parsed),
            :ok <- publish(record, Keyword.fetch!(options, :publish_options)) do
         trips = parsed.schedule.trips
 
@@ -132,5 +139,17 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch do
       :ok -> :ok
       {:error, reason} -> {:error, BatchFailure.publish(:publish_route_schedule, reason)}
     end
+  end
+
+  defp schedule_record(%{schedule: schedule} = parsed) do
+    RouteScheduleRecords.build(%{
+      route_id: parsed.route_id,
+      service_date: parsed.service_date,
+      source: @source,
+      request_id: parsed.request_id,
+      fetched_at: parsed.fetched_at,
+      service_day_start_ms: schedule.schedule_date_ms,
+      trips: Enum.map(schedule.trips, &Map.take(&1, [:id, :route_id, :headsign, :stop_times]))
+    })
   end
 end

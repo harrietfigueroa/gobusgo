@@ -131,7 +131,7 @@ defmodule Gobusgo.Pace do
         :name,
         write_options: [],
         views: %{
-          schedule_view: Gobusgo.OneBusAway.RouteScheduleView,
+          schedule_view: Gobusgo.Transit.RouteScheduleView,
           route_path_view: Gobusgo.Transit.RoutePathView,
           stop_view: Gobusgo.Transit.StopView
         },

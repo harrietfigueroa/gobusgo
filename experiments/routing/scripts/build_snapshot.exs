@@ -17,11 +17,17 @@
 alias Gobusgo.OneBusAway.{
   AgencyBatch,
   RouteRebuild,
-  RouteScheduleRebuild,
-  RouteScheduleView
+  RouteScheduleRebuild
 }
 
-alias Gobusgo.Transit.{AgencyView, FetchView, RoutePathRecords, RouteRecords, StopView}
+alias Gobusgo.Transit.{
+  AgencyView,
+  FetchView,
+  RoutePathRecords,
+  RouteRecords,
+  RouteScheduleView,
+  StopView
+}
 
 [data_text, output_text, time_text] = System.argv()
 data_dir = Path.expand(data_text)
@@ -66,7 +72,7 @@ subscribers = %{
   "transit.routes.state" => {FetchView, :apply_records, [BenchmarkRouteView]},
   "transit.route-paths.state" => {FetchView, :apply_records, [BenchmarkRoutePathView]},
   "transit.stops.state" => {StopView, :apply_records, [BenchmarkStopView]},
-  "oba.schedules.state" => {RouteScheduleView, :apply_records, [BenchmarkScheduleView]}
+  "transit.schedules.state" => {RouteScheduleView, :apply_records, [BenchmarkScheduleView]}
 }
 
 rebuild_options = [

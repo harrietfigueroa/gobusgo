@@ -1,20 +1,14 @@
-defmodule Gobusgo.OneBusAway.CompactScheduleTest do
+defmodule Gobusgo.Transit.CompactScheduleTest do
   # Verifies the compact form as a pure function of a schedule: a schedule
-  # parsed from the live fixture is listed, packed, and unpacked trip by
-  # trip, and comes back as it went in; lists that break a packing rule are
-  # built from a valid listing with one field overridden.
+  # written out by Gobusgo.Test.ScheduleFetch is listed, packed, and
+  # unpacked trip by trip, and comes back as it went in; lists that break a
+  # packing rule are built from a valid listing with one field overridden.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.CompactSchedule
-  alias Gobusgo.OneBusAway.RouteSchedules
+  alias Gobusgo.Test.ScheduleFetch
+  alias Gobusgo.Transit.CompactSchedule
 
-  @fixture_path Path.expand("../../fixtures/one_bus_away/schedule_for_route.json", __DIR__)
-
-  defp schedule do
-    data = @fixture_path |> File.read!() |> JSON.decode!() |> Map.fetch!("data")
-    {:ok, schedule} = RouteSchedules.parse(data, "19_41")
-    schedule
-  end
+  defp schedule, do: ScheduleFetch.fetch()
 
   defp packed do
     {:ok, compact} = schedule() |> CompactSchedule.list() |> CompactSchedule.pack()
@@ -48,10 +42,14 @@ defmodule Gobusgo.OneBusAway.CompactScheduleTest do
     end
 
     test "keep every trip's own fields" do
-      fields = [:id, :route_id, :direction_id, :headsign, :block_id, :service_id, :shape_id]
+      fields = [:id, :route_id, :headsign]
 
       assert Enum.map(packed().trips, &Map.take(&1, fields)) ==
                Enum.map(schedule().trips, &Map.take(&1, fields))
+    end
+
+    test "keep the start of the service day" do
+      assert packed().service_day_start_ms == schedule().service_day_start_ms
     end
 
     test "count the stop times of every trip" do

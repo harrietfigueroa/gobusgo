@@ -12,7 +12,7 @@ defmodule Gobusgo.OneBusAway.AgencyFeedTest do
   alias Gobusgo.OneBusAway.RouteCycle
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.OneBusAway.RouteScheduleCycle
-  alias Gobusgo.OneBusAway.RouteScheduleView
+  alias Gobusgo.Transit.RouteScheduleView
   alias Gobusgo.OneBusAway.VehicleCycle
   alias Gobusgo.Test.RouteViewSeeds
   alias Gobusgo.Test.TransitSeeds

@@ -24,16 +24,15 @@ defmodule Gobusgo.Test.CorePages.Network do
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RouteRecords
-  alias Gobusgo.OneBusAway.RouteScheduleBatch
   alias Gobusgo.OneBusAway.RouteSchedules
-  alias Gobusgo.OneBusAway.RouteScheduleView
   alias Gobusgo.Routing.Snapshots.Build
+  alias Gobusgo.Transit.RouteScheduleRecords
+  alias Gobusgo.Transit.RouteScheduleView
   alias Gobusgo.Transit.StopRecords
   alias Gobusgo.Transit.StopView
 
   @agency_id "1"
   @agency_name "Metro Transit"
-  @sha String.duplicate("ab", 32)
   @service_day_start_time ~T[08:00:00]
   @service_day_offset_s @service_day_start_time |> Time.to_seconds_after_midnight() |> elem(0)
   # The basemap's snapshot names no date the check reads: any extraction's
@@ -239,14 +238,14 @@ defmodule Gobusgo.Test.CorePages.Network do
       for service_date <- service_dates, route <- @routes do
         {:ok, schedule} = RouteSchedules.parse(schedule_data(route, service_date), route.id)
 
-        RouteScheduleBatch.Records.build(%{
+        RouteScheduleRecords.build(%{
           route_id: route.id,
           service_date: service_date,
+          source: "/gobusgo/processor/test/schedules",
           request_id: Gobusgo.RequestId.generate(),
           fetched_at: DateTime.utc_now(),
-          data_sha256: @sha,
-          destination: "raw/oba/schedule-for-route/dt=#{service_date}/route=#{route.id}",
-          schedule: schedule
+          service_day_start_ms: schedule.schedule_date_ms,
+          trips: schedule.trips
         }).value
       end
 

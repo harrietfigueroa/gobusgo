@@ -41,6 +41,7 @@ defmodule Gobusgo.OneBusAway.RouteSchedules do
   alias Gobusgo.OneBusAway.Client
   alias Gobusgo.OneBusAway.Envelope
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.CompactSchedule
 
   # https://developer.onebusaway.org/api/where/methods/schedule-for-route — checked 2026-11-08
   @path_prefix "/api/where/schedule-for-route/"
@@ -62,16 +63,9 @@ defmodule Gobusgo.OneBusAway.RouteSchedules do
   One stop of a trip. The times are seconds from the start of the service
   day, which is the unit the live server's values fit, so a stop past
   midnight is past #{@seconds_per_day}; the method's documentation states no
-  unit for them. `arrival_enabled` and `departure_enabled` say whether
-  riders may leave and board there.
+  unit for them.
   """
-  @type stop_time :: %{
-          stop_id: String.t(),
-          arrival_s: non_neg_integer(),
-          departure_s: non_neg_integer(),
-          arrival_enabled: boolean(),
-          departure_enabled: boolean()
-        }
+  @type stop_time :: CompactSchedule.stop_time()
 
   @typedoc """
   One trip of the route on the date, with its stop times in the order it

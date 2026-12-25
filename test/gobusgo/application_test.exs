@@ -10,11 +10,11 @@ defmodule Gobusgo.ApplicationTest do
   alias Gobusgo.OneBusAway.RawRouteScheduleResponse
   alias Gobusgo.OneBusAway.RawVehicleResponse
   alias Gobusgo.OneBusAway.RouteDatasets
-  alias Gobusgo.OneBusAway.RouteScheduleBatch
   alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
+  alias Gobusgo.Transit.RouteScheduleRecords
   alias Gobusgo.Transit.StopRecords
 
   defp subscribers do
@@ -36,7 +36,7 @@ defmodule Gobusgo.ApplicationTest do
         RoutePathRecords,
         StopRecords,
         ArrivalBatch.Records,
-        RouteScheduleBatch.Records
+        RouteScheduleRecords
       ] do
     test "the topic of #{inspect(module)} has a subscriber" do
       assert Map.has_key?(subscribers(), unquote(module).topic())
@@ -69,9 +69,9 @@ defmodule Gobusgo.ApplicationTest do
   end
 
   test "the schedule state topic hands its records to the route schedule view" do
-    assert subscribers()["oba.schedules.state"] ==
-             {Gobusgo.OneBusAway.RouteScheduleView, :apply_records,
-              [Gobusgo.OneBusAway.RouteScheduleView]}
+    assert subscribers()["transit.schedules.state"] ==
+             {Gobusgo.Transit.RouteScheduleView, :apply_records,
+              [Gobusgo.Transit.RouteScheduleView]}
   end
 
   test "the supervision tree is running" do
@@ -89,7 +89,7 @@ defmodule Gobusgo.ApplicationTest do
              Gobusgo.Transit.RouteView,
              Gobusgo.Transit.RoutePathView,
              Gobusgo.Transit.StopView,
-             Gobusgo.OneBusAway.RouteScheduleView,
+             Gobusgo.Transit.RouteScheduleView,
              Gobusgo.OneBusAway.ArrivalView,
              Gobusgo.OneBusAway.VehicleSituationView,
              Gobusgo.OneBusAway.ArrivalSituationView,

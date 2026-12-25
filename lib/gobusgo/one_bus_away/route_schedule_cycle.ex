@@ -59,7 +59,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleCycle do
       `Gobusgo.Transit.AgencyView`.
     * `:route_view` and `:schedule_view`: the views read. Default to
       `Gobusgo.Transit.RouteView` and
-      `Gobusgo.OneBusAway.RouteScheduleView`.
+      `Gobusgo.Transit.RouteScheduleView`.
     * `:clock`: returns the current UTC time. Defaults to
       `DateTime.utc_now/0`.
     * `:request_count_max`: defaults to #{@request_count_max_default}.
@@ -79,9 +79,9 @@ defmodule Gobusgo.OneBusAway.RouteScheduleCycle do
   alias Gobusgo.OneBusAway.Client
   alias Gobusgo.OneBusAway.RouteItems
   alias Gobusgo.OneBusAway.RouteScheduleRecorder
-  alias Gobusgo.OneBusAway.RouteScheduleView
   alias Gobusgo.OneBusAway.ScheduleDates
   alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.RouteScheduleView
 
   @type counts :: %{
           due_count: non_neg_integer(),

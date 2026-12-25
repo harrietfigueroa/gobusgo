@@ -120,9 +120,6 @@ config :gobusgo, Gobusgo.Publisher.InProcess,
       {Gobusgo.OneBusAway.VehicleView, :apply_records, [Gobusgo.OneBusAway.VehicleView]},
     "oba.arrivals.state" =>
       {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.OneBusAway.ArrivalView]},
-    "oba.schedules.state" =>
-      {Gobusgo.OneBusAway.RouteScheduleView, :apply_records,
-       [Gobusgo.OneBusAway.RouteScheduleView]},
     "oba.situations.state" =>
       {Gobusgo.Transit.FetchView, :apply_records_to_each,
        [[Gobusgo.OneBusAway.VehicleSituationView, Gobusgo.OneBusAway.ArrivalSituationView]]},
@@ -132,6 +129,8 @@ config :gobusgo, Gobusgo.Publisher.InProcess,
       {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Transit.RouteView]},
     "transit.route-paths.state" =>
       {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Transit.RoutePathView]},
+    "transit.schedules.state" =>
+      {Gobusgo.Transit.RouteScheduleView, :apply_records, [Gobusgo.Transit.RouteScheduleView]},
     "transit.stops.state" =>
       {Gobusgo.Transit.StopView, :apply_records, [Gobusgo.Transit.StopView]}
   }

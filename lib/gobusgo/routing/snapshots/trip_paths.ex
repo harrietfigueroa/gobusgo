@@ -22,13 +22,13 @@ defmodule Gobusgo.Routing.Snapshots.TripPaths do
   require Logger
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.CompactSchedule
-  alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RouteScheduleView
   alias Gobusgo.Packed
   alias Gobusgo.Routing.TripPathIndex
   alias Gobusgo.Routing.TripPathShard
+  alias Gobusgo.Transit.CompactSchedule
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteScheduleView
   alias Gobusgo.Transit.StopView
   alias Gobusgo.Writer
 

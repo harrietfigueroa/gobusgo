@@ -10,8 +10,6 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
-  alias Gobusgo.OneBusAway.RouteScheduleBatch
-  alias Gobusgo.OneBusAway.RouteScheduleView
   alias Gobusgo.Packed
   alias Gobusgo.Routing.Snapshots
   alias Gobusgo.Routing.Snapshots.Build
@@ -19,6 +17,8 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   alias Gobusgo.Routing.TripPathIndex
   alias Gobusgo.Routing.TripPathShard
   alias Gobusgo.Test.TripPathShardFixture
+  alias Gobusgo.Transit.RouteScheduleRecords
+  alias Gobusgo.Transit.RouteScheduleView
   alias Gobusgo.Transit.StopRecords
   alias Gobusgo.Transit.StopView
 
@@ -111,15 +111,17 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   end
 
   defp hold_schedule(context) do
+    schedule = TripPathShardFixture.parsed_schedule()
+
     record =
-      RouteScheduleBatch.Records.build(%{
+      RouteScheduleRecords.build(%{
         route_id: @route_id,
         service_date: @service_date,
+        source: "/gobusgo/processor/test/schedules",
         request_id: Gobusgo.RequestId.generate(),
         fetched_at: ~U[2026-11-09 04:20:32Z],
-        data_sha256: String.duplicate("0", 64),
-        destination: "raw/oba/schedule-for-route/test",
-        schedule: TripPathShardFixture.parsed_schedule()
+        service_day_start_ms: schedule.schedule_date_ms,
+        trips: schedule.trips
       })
 
     :ok = RouteScheduleView.apply_records(context.schedule_view, [record.value])

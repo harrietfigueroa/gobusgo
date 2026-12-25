@@ -5,9 +5,9 @@ defmodule Gobusgo.Routing.TimetableTest do
   # change from daylight saving time.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.CompactSchedule
   alias Gobusgo.Routing.SnapshotFormat
   alias Gobusgo.Routing.Timetable
+  alias Gobusgo.Transit.CompactSchedule
 
   # 2026-11-07 and 2026-11-08 at midnight in Seattle; 2026-11-01, the end of
   # daylight saving time, is 25 hours long.
@@ -25,8 +25,7 @@ defmodule Gobusgo.Routing.TimetableTest do
     {:ok, compact} =
       CompactSchedule.pack(%{
         route_id: listing_route_id,
-        schedule_date_ms: start_ms,
-        service_ids: ["s"],
+        service_day_start_ms: start_ms,
         stop_ids: ["1_A", "1_B", "1_C"],
         trips:
           for {id, times} <- trips do
@@ -35,11 +34,7 @@ defmodule Gobusgo.Routing.TimetableTest do
             %{
               id: id,
               route_id: own_route_id,
-              direction_id: "0",
               headsign: nil,
-              block_id: nil,
-              service_id: "s",
-              shape_id: nil,
               stop_indexes: Enum.take([0, 1, 2], count),
               arrival_s: times,
               departure_s: times,

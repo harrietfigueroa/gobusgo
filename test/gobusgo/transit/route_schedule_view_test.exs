@@ -1,20 +1,17 @@
-defmodule Gobusgo.OneBusAway.RouteScheduleViewTest do
-  # Drives a view started for each test with records RouteScheduleBatch
-  # .Records builds from the live fixture, and reads what it holds through
-  # its readers, the way a reader of the application's view does.
+defmodule Gobusgo.Transit.RouteScheduleViewTest do
+  # Drives a view started for each test with records RouteScheduleRecords
+  # builds from the fetch Gobusgo.Test.ScheduleFetch writes out, and reads
+  # what it holds through its readers, the way a reader of the application's
+  # view does.
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 
-  alias Gobusgo.OneBusAway.RawRouteScheduleResponse
-  alias Gobusgo.OneBusAway.RouteScheduleBatch.Records
-  alias Gobusgo.OneBusAway.RouteSchedules
-  alias Gobusgo.OneBusAway.RouteScheduleView
+  alias Gobusgo.Test.ScheduleFetch
+  alias Gobusgo.Transit.RouteScheduleRecords
+  alias Gobusgo.Transit.RouteScheduleView
 
   @moduletag capture_log: true
-
-  @fixture_path Path.expand("../../fixtures/one_bus_away/schedule_for_route.json", __DIR__)
-  @request_id "0199c4a2-7e1b-7a3f-9d20-5b6c1e8f4a10"
 
   setup context do
     view = Module.concat(__MODULE__, "View#{context.line}")
@@ -23,26 +20,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleViewTest do
   end
 
   defp value(service_date) do
-    envelope = @fixture_path |> File.read!() |> JSON.decode!()
-    {:ok, schedule} = RouteSchedules.parse(envelope["data"], "19_41")
-
-    stored =
-      RawRouteScheduleResponse.build(%{
-        request_id: @request_id,
-        response: %{
-          route_id: "19_41",
-          service_date: service_date,
-          schedule: schedule,
-          envelope: envelope,
-          fetched_at: ~U[2026-11-06 23:15:00Z],
-          host: "oba.example.test",
-          http_status: 200,
-          method: "GET"
-        }
-      })
-
-    {:ok, parsed} = RawRouteScheduleResponse.parse(stored)
-    Records.build(parsed).value
+    RouteScheduleRecords.build(ScheduleFetch.fetch(%{service_date: service_date})).value
   end
 
   test "holds a route's schedule on the service date of its record", %{view: view} do

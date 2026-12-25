@@ -1,4 +1,4 @@
-defmodule Gobusgo.OneBusAway.RouteScheduleView.State do
+defmodule Gobusgo.Transit.RouteScheduleView.State do
   @service_date_count_max 3
 
   @moduledoc """
@@ -8,23 +8,22 @@ defmodule Gobusgo.OneBusAway.RouteScheduleView.State do
 
   A fetch is a route's schedule on one service date, whole in one record.
   Each route keeps the current fetch of its latest #{@service_date_count_max}
-  service dates. The schedule source fetches by the UTC date, which is the
-  local date or the one after it, so the dates before, of, and after the UTC
-  date hold the local service date, the one before it for its trips that
-  run past midnight, and the next one, fetched before it starts (decided in
-  GOB-240). A fetch of a later date than all of them makes the earliest
-  leave, and a fetch of an earlier date than all of them is ignored.
+  service dates. The UTC date is the local date or the one after it, so the
+  dates before, of, and after the UTC date hold the local service date, the
+  one before it for its trips that run past midnight, and the next one,
+  fetched before it starts (decided in GOB-240). A fetch of a later date
+  than all of them makes the earliest leave, and a fetch of an earlier date
+  than all of them is ignored.
 
   For one route and one date, a fetch is ignored when it is the current one
   or is older than it, so records published again change nothing and an old
   fetch never replaces a newer one. A fetch with the same fetch time as the
   current one and another request identifier replaces it.
 
-  An attempt is a date of a route that the schedule source asked for and
-  need not ask for again: its response was recorded, or the route has no
-  service that date. A route keeps the attempts of its latest
-  #{@service_date_count_max} attempted dates, by the same rule as its
-  fetches.
+  An attempt is a date of a route that was asked for and need not be asked
+  for again: its fetch was recorded, or the route has no service that date.
+  A route keeps the attempts of its latest #{@service_date_count_max}
+  attempted dates, by the same rule as its fetches.
 
   At most `route_count_max` routes have a fetch, and at most as many have an
   attempt; the fetch or the attempt of a route beyond that is ignored.

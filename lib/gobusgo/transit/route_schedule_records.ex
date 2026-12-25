@@ -1,19 +1,21 @@
-defmodule Gobusgo.OneBusAway.RouteScheduleBatch.Records do
+defmodule Gobusgo.Transit.RouteScheduleRecords do
   alias Gobusgo.CloudEvent
 
-  @topic "oba.schedules.state"
-  @source "/gobusgo/processor/oba/schedule-for-route"
-  @key_prefix "schedule-for-route/"
-  @type_name CloudEvent.type(%{name: "route.schedule.processed", version: 1})
+  @topic "transit.schedules.state"
+  @key_prefix "schedules/"
+  @type_name CloudEvent.type(%{name: "route.schedule.processed", version: 2})
 
   @moduledoc """
   The published form of one fetch of a route's schedule on one service date:
   one record that holds every trip of the route on that date. Everything
-  here is pure, so the record is a function of the stored response alone and
-  a repeated build yields the same bytes.
+  here is pure, so the record is a function of the fetch alone and a
+  repeated build yields the same bytes.
 
-  The record goes to the topic `#{@topic}` and holds one `Gobusgo.CloudEvent`
-  whose `source` is `#{@source}` and whose `time` is the fetch time.
+  A route, stop, or trip identifier is opaque and unique within an instance.
+
+  The record goes to the topic `#{@topic}` and holds one
+  `Gobusgo.CloudEvent` whose `source` is the one `build/1` is given and
+  whose `time` is the fetch time.
 
     * Key: `#{@key_prefix}<route id>/<service date>`, so the newest record of
       a route and a date replaces its earlier ones.
@@ -21,34 +23,66 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch.Records do
     * `id`: `<requestId>/#{@key_prefix}<route id>/<service date>`.
     * `subject`: the route identifier.
     * `data.routeId`: the route.
-    * `data.serviceDate`: the service date the request asked for, as
-      `YYYY-MM-DD`.
-    * `data.scheduleDate`: the start of the service date the source
-      answered for, in milliseconds since the Unix epoch.
-    * `data.serviceIds`: the services running that date.
+    * `data.serviceDate`: the service date, as `YYYY-MM-DD`.
+    * `data.serviceDayStartMs`: the instant the stop times count from, in
+      milliseconds since the Unix epoch.
     * `data.stopIds`: every stop the trips serve, once, in the order the
       trips first serve them.
-    * `data.trips`: each with `id`, `routeId`, `directionId`, `headsign`,
-      `blockId`, `serviceId`, and `shapeId`, `routeId` and the last three
-      but `serviceId` `null` where the source sends none, and its stop times as five lists of one
-      entry per stop time: `stopIndexes` into `data.stopIds`, `arrivalS` and
-      `departureS` in seconds from the start of the service day, and
-      `arrivalEnabled` and `departureEnabled`.
-    * `data.dataSha256`: the data hash of the stored response.
-    * `data.destination`: the destination of the stored response.
+    * `data.trips`: each with `id`, `routeId`, and `headsign`, the last two
+      `null` where the source has none, and its stop times as five lists of
+      one entry per stop time, in the order the trip serves them:
+      `stopIndexes` into `data.stopIds`, `arrivalS` and `departureS` in
+      whole seconds from `data.serviceDayStartMs`, and `arrivalEnabled` and
+      `departureEnabled`, whether riders may leave and board there.
     * `data.fetchedAt`: the fetch time in UTC extended ISO 8601.
     * `data.requestId`: the request identifier of the fetch.
 
-  `decode/1` returns the schedule as `Gobusgo.OneBusAway.CompactSchedule`
+  ## What a fetch guarantees
+
+  A processor gives `build/1` a fetch that meets these rules:
+
+    * Every trip runs on the service date: calendar exceptions are already
+      applied, so a trip removed that date is absent and one added is
+      there.
+    * A trip identifier appears once in a schedule, so a trip that repeats
+      at a frequency is one trip, with an identifier of its own, per run.
+    * Every stop time has an arrival and a departure, past 86,400 for a trip
+      past midnight. Where the source leaves a time out, the processor
+      supplies it.
+    * `serviceDayStartMs` is the same in every schedule of one service date,
+      whatever the route, and is the same instant as the `serviceDateMs` of
+      the vehicles and arrivals of that date.
+    * A trip's `routeId` names the route that owns the trip. The schedule of
+      a route may list a trip another route owns, so it can differ from
+      `data.routeId`.
+
+  `decode/1` refuses a stop time with no arrival or departure, a negative
+  time, and a stop index `data.stopIds` does not reach. The other rules are
+  the processor's to keep.
+
+  `decode/1` returns the schedule as `Gobusgo.Transit.CompactSchedule`
   packs it, the form a view holds.
   """
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.CompactSchedule
-  alias Gobusgo.OneBusAway.RawRouteScheduleResponse
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.CompactSchedule
+
+  @typedoc """
+  One fetch of a route's schedule on one service date, and the CloudEvent
+  `source` its record names.
+  """
+  @type fetch :: %{
+          route_id: String.t(),
+          service_date: Date.t(),
+          source: String.t(),
+          request_id: RequestId.t(),
+          fetched_at: DateTime.t(),
+          service_day_start_ms: integer(),
+          trips: [CompactSchedule.fetched_trip()]
+        }
 
   @typedoc "What one record holds. `id` is the route identifier."
   @type decoded :: %{
@@ -56,8 +90,6 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch.Records do
           service_date: Date.t(),
           request_id: RequestId.t(),
           fetched_at: DateTime.t(),
-          data_sha256: String.t(),
-          destination: String.t(),
           schedule: CompactSchedule.t()
         }
 
@@ -72,11 +104,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch.Records do
                 %{
                   "id" => :string,
                   "routeId" => {:nullable, :string},
-                  "directionId" => :string,
                   "headsign" => {:nullable, :string},
-                  "blockId" => {:nullable, :string},
-                  "serviceId" => :string,
-                  "shapeId" => {:nullable, :string},
                   "stopIndexes" => {:list, :integer},
                   "arrivalS" => {:list, :integer},
                   "departureS" => {:list, :integer},
@@ -88,12 +116,9 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch.Records do
                 %{
                   "routeId" => :string,
                   "serviceDate" => :string,
-                  "scheduleDate" => :integer,
-                  "serviceIds" => {:list, :string},
+                  "serviceDayStartMs" => :integer,
                   "stopIds" => {:list, :string},
                   "trips" => {:list, @trip_schema},
-                  "dataSha256" => :string,
-                  "destination" => :string,
                   "fetchedAt" => :string,
                   "requestId" => :string
                 }}
@@ -103,25 +128,23 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch.Records do
   def topic, do: @topic
 
   @doc """
-  Returns the record that publishes `parsed`, a stored response as
-  `Gobusgo.OneBusAway.RawRouteScheduleResponse.parse/1` returns it. Raises
+  Returns the record that publishes `fetch`. Raises
   `Gobusgo.Assert.AssertionError` when the request identifier is not a UUID
   version 7 or the route identifier is empty.
   """
-  @spec build(RawRouteScheduleResponse.parsed()) :: Publisher.topic_record()
-  def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = parsed) do
-    %{route_id: route_id, service_date: %Date{} = service_date, schedule: schedule} = parsed
+  @spec build(fetch()) :: Publisher.topic_record()
+  def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = fetch) do
+    %{route_id: route_id, service_date: %Date{} = service_date, source: source} = fetch
     Assert.condition(RequestId.valid?(request_id), "request identifier must be a UUID version 7")
     Assert.condition(is_binary(route_id), "route identifier must be a string")
     Assert.condition(route_id != "", "route identifier must be non-empty")
-    Assert.condition(schedule.route_id == route_id, "the schedule must be the route's own")
     service_date_text = Date.to_iso8601(service_date)
     key = @key_prefix <> route_id <> "/" <> service_date_text
-    listed = CompactSchedule.list(schedule)
+    listed = CompactSchedule.list(fetch)
 
     CloudEvent.record(@topic, %{
       id: request_id <> "/" <> key,
-      source: @source,
+      source: source,
       type: @type_name,
       time: fetched_at,
       subject: route_id,
@@ -129,12 +152,9 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch.Records do
       data: %{
         "routeId" => route_id,
         "serviceDate" => service_date_text,
-        "scheduleDate" => listed.schedule_date_ms,
-        "serviceIds" => listed.service_ids,
+        "serviceDayStartMs" => listed.service_day_start_ms,
         "stopIds" => listed.stop_ids,
         "trips" => Enum.map(listed.trips, &trip_data/1),
-        "dataSha256" => parsed.data_sha256,
-        "destination" => parsed.destination,
         "fetchedAt" => DateTime.to_iso8601(fetched_at, :extended),
         "requestId" => request_id
       }
@@ -145,11 +165,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch.Records do
     %{
       "id" => trip.id,
       "routeId" => trip.route_id,
-      "directionId" => trip.direction_id,
       "headsign" => trip.headsign,
-      "blockId" => trip.block_id,
-      "serviceId" => trip.service_id,
-      "shapeId" => trip.shape_id,
       "stopIndexes" => trip.stop_indexes,
       "arrivalS" => trip.arrival_s,
       "departureS" => trip.departure_s,
@@ -186,8 +202,6 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch.Records do
          service_date: service_date,
          request_id: request_id,
          fetched_at: fetched_at,
-         data_sha256: data["dataSha256"],
-         destination: data["destination"],
          schedule: schedule
        }}
     else
@@ -198,8 +212,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch.Records do
   defp listed(data) do
     %{
       route_id: data["routeId"],
-      schedule_date_ms: data["scheduleDate"],
-      service_ids: data["serviceIds"],
+      service_day_start_ms: data["serviceDayStartMs"],
       stop_ids: data["stopIds"],
       trips: Enum.map(data["trips"], &listed_trip/1)
     }
@@ -209,11 +222,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleBatch.Records do
     %{
       id: trip["id"],
       route_id: trip["routeId"],
-      direction_id: trip["directionId"],
       headsign: trip["headsign"],
-      block_id: trip["blockId"],
-      service_id: trip["serviceId"],
-      shape_id: trip["shapeId"],
       stop_indexes: trip["stopIndexes"],
       arrival_s: trip["arrivalS"],
       departure_s: trip["departureS"],

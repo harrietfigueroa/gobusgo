@@ -13,7 +13,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleCycleTest do
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RouteScheduleCycle
-  alias Gobusgo.OneBusAway.RouteScheduleView
+  alias Gobusgo.Transit.RouteScheduleView
   alias Gobusgo.Test.RouteViewSeeds
 
   @moduletag capture_log: true

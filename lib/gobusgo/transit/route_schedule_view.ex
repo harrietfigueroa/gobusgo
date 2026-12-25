@@ -1,23 +1,24 @@
-defmodule Gobusgo.OneBusAway.RouteScheduleView do
+defmodule Gobusgo.Transit.RouteScheduleView do
   @moduledoc """
   The current schedule of each route on its latest service dates, held in
   memory for readers. This module owns the process and the table; the rules
   that decide which fetch is current live in
-  `Gobusgo.OneBusAway.RouteScheduleView.State`.
+  `Gobusgo.Transit.RouteScheduleView.State`.
 
   A view is a process registered under a name and a table of the same name.
   `apply_records/2` hands it record values, each one route's schedule on one
-  service date as `Gobusgo.OneBusAway.RouteScheduleBatch.Records` builds
+  service date as `Gobusgo.Transit.RouteScheduleRecords` builds
   it; `schedule/3`, `service_dates/2`, `known_dates/1`, and `counts/1` read
-  the tables and never wait on the process. The table holds each route's fetch of one date
-  as one entry, its schedule in the form `Gobusgo.OneBusAway.CompactSchedule`
-  packs, so a reader sees a whole schedule or the one before it.
+  the tables and never wait on the process. The table holds each route's
+  fetch of one date as one entry, its schedule in the form
+  `Gobusgo.Transit.CompactSchedule` packs, so a reader sees a whole schedule
+  or the one before it.
 
   `note_attempt/2` tells the view that a date of a route need not be
-  fetched again: its response was recorded, or the route has no service
-  that date. The attempts live in a second table, so `known_dates/1`
-  returns a date whose response never reaches the view, and a date without
-  service, beside the dates the view holds.
+  fetched again: its fetch was recorded, or the route has no service that
+  date. The attempts live in a second table, so `known_dates/1` returns a
+  date whose fetch never reaches the view, and a date without service,
+  beside the dates the view holds.
 
   A record of another type is passed over and not counted. Any other value
   that is not a record is skipped. Each call logs `debug` when a current
@@ -31,9 +32,9 @@ defmodule Gobusgo.OneBusAway.RouteScheduleView do
   require Logger
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.RouteScheduleBatch.Records
-  alias Gobusgo.OneBusAway.RouteScheduleView.State
   alias Gobusgo.Publisher
+  alias Gobusgo.Transit.RouteScheduleRecords
+  alias Gobusgo.Transit.RouteScheduleView.State
 
   @call_timeout_ms 5_000
 
@@ -66,11 +67,11 @@ defmodule Gobusgo.OneBusAway.RouteScheduleView do
 
   @doc """
   Returns the current fetch of `route_id` on `service_date` in `view`, as
-  `Gobusgo.OneBusAway.RouteScheduleBatch.Records.decode/1` returns it, or
+  `Gobusgo.Transit.RouteScheduleRecords.decode/1` returns it, or
   `nil` for a route and date the view does not hold and while the view is
   not running.
   """
-  @spec schedule(atom(), String.t(), Date.t()) :: Records.decoded() | nil
+  @spec schedule(atom(), String.t(), Date.t()) :: RouteScheduleRecords.decoded() | nil
   def schedule(view, route_id, %Date{} = service_date)
       when is_atom(view) and is_binary(route_id) do
     key = {route_id, service_date}
@@ -92,7 +93,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleView do
   `service_date`, in route order. Returns `[]` while the view is not
   running.
   """
-  @spec schedules_on(atom(), Date.t()) :: [Records.decoded()]
+  @spec schedules_on(atom(), Date.t()) :: [RouteScheduleRecords.decoded()]
   def schedules_on(view, %Date{} = service_date) when is_atom(view) do
     case :ets.whereis(view) do
       :undefined ->
@@ -278,7 +279,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleView do
   # The fetch is written before the dates that leave are deleted, so a
   # reader of the route finds a schedule throughout.
   defp apply_value(value, {state, counts}, %{table: table}) do
-    case Records.decode(value) do
+    case RouteScheduleRecords.decode(value) do
       {:ok, %{id: route_id, service_date: service_date} = fetch} ->
         case State.put(state, fetch) do
           {state, {:switched, removed_dates}} ->

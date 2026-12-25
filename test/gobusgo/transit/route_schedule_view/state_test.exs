@@ -1,10 +1,10 @@
-defmodule Gobusgo.OneBusAway.RouteScheduleView.StateTest do
+defmodule Gobusgo.Transit.RouteScheduleView.StateTest do
   # Verifies the rules of the route schedule view as pure functions: fetches
   # and attempts are written out by hand, put in sequence, and the outcome
   # and the dates each route keeps are read back.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.RouteScheduleView.State
+  alias Gobusgo.Transit.RouteScheduleView.State
 
   @request_a "0199c4a2-7e1b-7a3f-9d20-00000000000a"
   @request_b "0199c4a2-7e1b-7a3f-9d20-00000000000b"
