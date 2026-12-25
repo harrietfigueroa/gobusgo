@@ -1,0 +1,372 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790985930000,
+    "data": {
+      "entry": {
+        "arrivalsAndDepartures": [
+          {
+            "arrivalEnabled": true,
+            "departureEnabled": true,
+            "predicted": false,
+            "predictedArrivalTime": 0,
+            "predictedDepartureTime": 0,
+            "routeId": "1_100210",
+            "routeLongName": "",
+            "routeShortName": "36",
+            "scheduledArrivalTime": 1790985960000,
+            "scheduledDepartureTime": 1790985960000,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "default",
+            "stopId": "1_1471",
+            "stopSequence": 5,
+            "tripHeadsign": "Othello Station",
+            "tripId": "1_trip_passed",
+            "vehicleId": ""
+          },
+          {
+            "arrivalEnabled": true,
+            "departureEnabled": true,
+            "predicted": true,
+            "predictedArrivalTime": 1790986320000,
+            "predictedDepartureTime": 1790986320000,
+            "routeId": "1_100210",
+            "routeLongName": "",
+            "routeShortName": "36",
+            "scheduledArrivalTime": 1790986200000,
+            "scheduledDepartureTime": 1790986200000,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "default",
+            "stopId": "1_1471",
+            "stopSequence": 5,
+            "tripHeadsign": "Othello Station",
+            "tripId": "1_trip_36_a",
+            "tripStatus": {
+              "activeTripId": "1_trip_36_a",
+              "scheduleDeviation": 120
+            },
+            "vehicleId": "1_4001"
+          },
+          {
+            "arrivalEnabled": true,
+            "departureEnabled": true,
+            "predicted": false,
+            "predictedArrivalTime": 0,
+            "predictedDepartureTime": 0,
+            "routeId": "1_100210",
+            "routeLongName": "",
+            "routeShortName": "36",
+            "scheduledArrivalTime": 1790986440000,
+            "scheduledDepartureTime": 1790986440000,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "default",
+            "stopId": "1_1471",
+            "stopSequence": 5,
+            "tripHeadsign": "Othello Station",
+            "tripId": "1_trip_scheduled",
+            "vehicleId": "1_4099"
+          },
+          {
+            "arrivalEnabled": true,
+            "departureEnabled": true,
+            "predicted": true,
+            "predictedArrivalTime": 1790993821000,
+            "predictedDepartureTime": 1790993821000,
+            "routeId": "1_100210",
+            "routeLongName": "",
+            "routeShortName": "36",
+            "scheduledArrivalTime": 1790986620000,
+            "scheduledDepartureTime": 1790986620000,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "default",
+            "stopId": "1_1471",
+            "stopSequence": 5,
+            "tripHeadsign": "Othello Station",
+            "tripId": "1_trip_far_prediction",
+            "tripStatus": {
+              "activeTripId": "1_trip_36_b",
+              "scheduleDeviation": 45
+            },
+            "vehicleId": "1_4002"
+          },
+          {
+            "arrivalEnabled": true,
+            "departureEnabled": true,
+            "predicted": true,
+            "predictedArrivalTime": 1790986980000,
+            "predictedDepartureTime": 1790986980000,
+            "routeId": "1_100210",
+            "routeLongName": "",
+            "routeShortName": "36",
+            "scheduledArrivalTime": 1790986800000,
+            "scheduledDepartureTime": 1790986800000,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "default",
+            "stopId": "1_1471",
+            "stopSequence": 5,
+            "tripHeadsign": "Othello Station",
+            "tripId": "1_trip_two_vehicles",
+            "tripStatus": {
+              "activeTripId": "1_earlier_trip",
+              "scheduleDeviation": 60
+            },
+            "vehicleId": "1_4003"
+          },
+          {
+            "arrivalEnabled": true,
+            "departureEnabled": true,
+            "predicted": true,
+            "predictedArrivalTime": 1790986860000,
+            "predictedDepartureTime": 1790986860000,
+            "routeId": "1_100210",
+            "routeLongName": "",
+            "routeShortName": "36",
+            "scheduledArrivalTime": 1790986800000,
+            "scheduledDepartureTime": 1790986800000,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "default",
+            "stopId": "1_1471",
+            "stopSequence": 5,
+            "tripHeadsign": "Othello Station",
+            "tripId": "1_trip_two_vehicles",
+            "tripStatus": {
+              "activeTripId": "1_earlier_trip",
+              "scheduleDeviation": 60
+            },
+            "vehicleId": "1_4004"
+          },
+          {
+            "arrivalEnabled": true,
+            "departureEnabled": true,
+            "predicted": true,
+            "predictedArrivalTime": 1790987760000,
+            "predictedDepartureTime": 1790987760000,
+            "routeId": "40_100511",
+            "routeLongName": "",
+            "routeShortName": "542",
+            "scheduledArrivalTime": 1790987100000,
+            "scheduledDepartureTime": 1790987100000,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "default",
+            "stopId": "1_1471",
+            "stopSequence": 5,
+            "tripHeadsign": "542 Redmond",
+            "tripId": "40_trip_542",
+            "tripStatus": {
+              "activeTripId": "40_trip_542",
+              "scheduleDeviation": 660
+            },
+            "vehicleId": "40_7002"
+          },
+          {
+            "arrivalEnabled": true,
+            "departureEnabled": true,
+            "predicted": false,
+            "predictedArrivalTime": 0,
+            "predictedDepartureTime": 0,
+            "routeId": "1_100002",
+            "routeLongName": "First Hill Streetcar",
+            "routeShortName": "",
+            "scheduledArrivalTime": 1790987220000,
+            "scheduledDepartureTime": 1790987220000,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "default",
+            "stopId": "1_1471",
+            "stopSequence": 5,
+            "tripHeadsign": "",
+            "tripId": "1_trip_streetcar",
+            "vehicleId": ""
+          },
+          {
+            "arrivalEnabled": false,
+            "departureEnabled": true,
+            "predicted": false,
+            "predictedArrivalTime": 0,
+            "predictedDepartureTime": 0,
+            "routeId": "1_100999",
+            "routeLongName": "",
+            "routeShortName": "999",
+            "scheduledArrivalTime": 1790987400000,
+            "scheduledDepartureTime": 1790987460000,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "default",
+            "stopId": "1_1471",
+            "stopSequence": 0,
+            "tripHeadsign": "Othello Station",
+            "tripId": "1_trip_unlisted_route",
+            "vehicleId": ""
+          },
+          {
+            "arrivalEnabled": true,
+            "departureEnabled": true,
+            "predicted": true,
+            "predictedArrivalTime": 1790994900000,
+            "predictedDepartureTime": 1790994900000,
+            "routeId": "1_100210",
+            "routeLongName": "",
+            "routeShortName": "36",
+            "scheduledArrivalTime": 1790987700000,
+            "scheduledDepartureTime": 1790987700000,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "default",
+            "stopId": "1_1471",
+            "stopSequence": 5,
+            "tripHeadsign": "Othello Station",
+            "tripId": "1_trip_edge_prediction",
+            "tripStatus": {
+              "activeTripId": "1_trip_36_d",
+              "scheduleDeviation": 300
+            },
+            "vehicleId": "1_4005"
+          }
+        ],
+        "nearbyStopIds": [],
+        "situationIds": [],
+        "stopId": "1_1471"
+      },
+      "references": {
+        "agencies": [],
+        "routes": [],
+        "situations": [
+          {
+            "activeWindows": [],
+            "allAffects": [
+              {
+                "agencyId": "1",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "1_100210",
+                "stopId": "",
+                "tripId": ""
+              },
+              {
+                "agencyId": "",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "1_100002",
+                "stopId": "",
+                "tripId": ""
+              }
+            ],
+            "consequenceMessage": "",
+            "consequences": [],
+            "creationTime": 1790910000000,
+            "description": {
+              "lang": "en",
+              "value": "Later text.\r\nSecond line."
+            },
+            "id": "1_detour",
+            "publicationWindows": [],
+            "reason": "UNKNOWN_CAUSE",
+            "severity": "noImpact",
+            "summary": {
+              "lang": "en",
+              "value": "Route 36 detour, as the stop's fetch holds it"
+            }
+          },
+          {
+            "activeWindows": [
+              {
+                "from": 1790899500000,
+                "to": 0
+              }
+            ],
+            "allAffects": [
+              {
+                "agencyId": "",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "1_100210",
+                "stopId": "1_1471",
+                "tripId": ""
+              },
+              {
+                "agencyId": "",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "1_100210",
+                "stopId": "1_29247",
+                "tripId": ""
+              }
+            ],
+            "consequenceMessage": "",
+            "consequences": [],
+            "creationTime": 1790915000000,
+            "description": {
+              "lang": "en",
+              "value": "Details of 1_stop_closed."
+            },
+            "id": "1_stop_closed",
+            "publicationWindows": [],
+            "reason": "UNKNOWN_CAUSE",
+            "severity": "noImpact",
+            "summary": {
+              "lang": "en",
+              "value": "Stop closed until further notice"
+            },
+            "url": {
+              "lang": "en",
+              "value": " https://agency-1.example.test/stops/1471 "
+            }
+          },
+          {
+            "activeWindows": [
+              { "from": 1790899500000 }
+            ],
+            "allAffects": [
+              {
+                "agencyId": "",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "1_100999",
+                "stopId": "1_1471",
+                "tripId": ""
+              }
+            ],
+            "consequenceMessage": "",
+            "consequences": [],
+            "creationTime": 1790900000000,
+            "description": {
+              "lang": "en",
+              "value": "Details of 1_other_route_at_stop."
+            },
+            "id": "1_other_route_at_stop",
+            "publicationWindows": [],
+            "reason": "UNKNOWN_CAUSE",
+            "severity": "noImpact",
+            "summary": {
+              "lang": "en",
+              "value": "A route no agency lists, at the stop"
+            }
+          }
+        ],
+        "stopTimes": [],
+        "stops": [],
+        "trips": []
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "dataSha256": "db95376a7311a5caeab5fadc7a4b0fd597beb67cb52f65d9e73da82ac9855bf2",
+    "envelopeCurrentTime": 1790985930000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-03T00:05:30Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000009",
+    "stopId": "1_1471"
+  }
+}

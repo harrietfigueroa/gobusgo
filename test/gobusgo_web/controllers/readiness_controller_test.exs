@@ -12,12 +12,12 @@ defmodule GobusgoWeb.ReadinessControllerTest do
   import Plug.Conn
 
   alias Gobusgo.OneBusAway.AgencyBatch
-  alias Gobusgo.OneBusAway.AgencyView
   alias Gobusgo.OneBusAway.RawAgencyResponse
-  alias Gobusgo.OneBusAway.RoutePathView
-  alias Gobusgo.OneBusAway.RouteView
+  alias Gobusgo.Transit.RoutePathView
+  alias Gobusgo.Transit.RouteView
   alias Gobusgo.Test.AppEnv
   alias Gobusgo.Test.RouteViewSeeds
+  alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Writer
   alias GobusgoWeb.RouteStopTiles
   alias GobusgoWeb.RouteStopTiles.Build
@@ -196,6 +196,24 @@ defmodule GobusgoWeb.ReadinessControllerTest do
 
     test "is not logged" do
       assert GobusgoWeb.Endpoint.log_level(%Plug.Conn{request_path: "/ready"}) == false
+    end
+
+    for {region_name, status} <- [puget_sound: 503, washington_dc: 200] do
+      test "answers #{status} under #{region_name} while no view holds a fetch" do
+        AppEnv.put(:region, name: Atom.to_string(unquote(region_name)))
+
+        conn = get(build_conn(), "/ready")
+
+        assert conn.status == unquote(status)
+      end
+    end
+
+    test "answers ready under washington_dc with the tile fields beside the status" do
+      AppEnv.put(:region, name: "washington_dc")
+
+      conn = get(build_conn(), "/ready")
+
+      assert json_response(conn, 200) == %{"status" => "ready", "tiles" => "none"}
     end
   end
 end

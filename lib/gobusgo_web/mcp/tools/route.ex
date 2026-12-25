@@ -29,11 +29,14 @@ defmodule GobusgoWeb.Mcp.Tools.Route do
 
   @impl GobusgoWeb.Mcp.Tool
   def definition do
+    {:ok, region} = Gobusgo.Config.region()
+
     %{
       "name" => "route",
       "title" => "Directions and stops of a route",
       "description" =>
         Answer.description(
+          region,
           "Lists the directions of a route, each with its destination name and its stops in " <>
             "the order the route serves them, at most #{Answer.item_count_max()} stops in a " <>
             "direction, each with its identifier, name, code, and the direction it faces. " <>
@@ -141,7 +144,7 @@ defmodule GobusgoWeb.Mcp.Tools.Route do
           "items" => %{
             "type" => "object",
             "properties" => %{
-              "id" => %{"type" => "string"},
+              "id" => nullable_string,
               "name" => nullable_string,
               "stopCount" => %{"type" => "integer"},
               "stops" => %{

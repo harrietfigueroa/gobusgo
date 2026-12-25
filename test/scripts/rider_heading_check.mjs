@@ -1,7 +1,9 @@
 // Checks the rules of the cone on the rider's dot against cases written out
 // by hand: which fixes give a GPS heading, the compass readings of Safari on
 // iOS and of an absolute orientation event with the screen's angle, the
-// correction from magnetic to true north, which source the cone follows and
+// correction from magnetic to true north by each region's declination, the
+// declination a page reads from the element the server writes it on,
+// which source the cone follows and
 // when a reading is too old, when a turn redraws the cone, the way the cone
 // turns across north, how long a turn eases, when the orientation listener
 // runs, and when a click or the setting asks for the motion permission. It
@@ -10,8 +12,9 @@
 // `node test/scripts/rider_heading_check.mjs`; it exits non-zero on the
 // first case that differs.
 
-import {deepStrictEqual, ok} from "node:assert/strict"
+import {deepStrictEqual, ok, throws} from "node:assert/strict"
 import {readFileSync} from "node:fs"
+import {AssertionError} from "../../assets/js/core/assert.js"
 import {
   CONE_TURN_MS,
   CONE_WIDTH_DEGREES,
@@ -21,13 +24,13 @@ import {
   MOVING_SPEED_MPS_MIN,
   NO_READING,
   ReadingKind,
-  SEATTLE_DECLINATION_DEGREES,
   TURN_DEGREES_MIN,
   asksMotionPermission,
   compassReading,
   compassSourceOf,
   coneHeading,
   coneTurnMs,
+  declinationDegreesOf,
   gpsReading,
   isRedrawn,
   listensOrientation,
@@ -36,7 +39,11 @@ import {
 import {FollowKind} from "../../assets/js/follow_state.js"
 import {MeasureKind} from "../../assets/js/position_watch.js"
 
-const DECLINATION = 14.86
+// The declinations of the two regions, east of true north: Puget Sound's
+// lies east and Washington DC's west.
+const PUGET_SOUND_DECLINATION_DEGREES = 14.86
+const WASHINGTON_DC_DECLINATION_DEGREES = -10.7
+const DECLINATIONS = Object.freeze([PUGET_SOUND_DECLINATION_DEGREES, WASHINGTON_DC_DECLINATION_DEGREES])
 const NOW_MS = 1_800_000_000_000
 const CLOSE_DEGREES = 1e-9
 const DEGREES_PER_TURN = 360
@@ -51,7 +58,6 @@ deepStrictEqual(CONE_WIDTH_DEGREES, WIDTH_DEGREES, "the cone's width")
 deepStrictEqual(MOVING_SPEED_MPS_MIN, SPEED_MPS_MIN, "the speed from which GPS gives the heading")
 deepStrictEqual(HEADING_AGE_MS_MAX, AGE_MS_MAX, "the age past which a heading draws no cone")
 deepStrictEqual(TURN_DEGREES_MIN, TURN_DEGREES, "the turn that redraws the cone")
-deepStrictEqual(SEATTLE_DECLINATION_DEGREES, DECLINATION, "Seattle's declination east of true north")
 
 // A measure of the position watch, none for null.
 function measure(value) {
@@ -76,13 +82,15 @@ function reading(degrees) {
 }
 
 // The reading of the magnetic heading `magneticDegrees` corrected to true
-// north, none for null.
-function trueReading(magneticDegrees) {
+// north by `declinationDegrees`, none for null.
+function trueReading({magneticDegrees, declinationDegrees}) {
   if (magneticDegrees === null) {
     return NO_READING
   }
 
-  return reading((magneticDegrees + DECLINATION) % DEGREES_PER_TURN)
+  const trueDegrees = magneticDegrees + declinationDegrees
+  const turned = (trueDegrees % DEGREES_PER_TURN) + DEGREES_PER_TURN
+  return reading(turned % DEGREES_PER_TURN)
 }
 
 function isClose({actual, expected}) {
@@ -135,10 +143,50 @@ const compassCases = [
   {name: "an orientation with no alpha", source: CompassSource.absolute, event: {alpha: null, absolute: true}, screenAngle: 0, magnetic: null}
 ]
 
-for (const compassCase of compassCases) {
-  const actual = compassReading({source: compassCase.source, event: compassCase.event, screenAngle: compassCase.screenAngle, timeMs: NOW_MS})
-  const expected = trueReading(compassCase.magnetic)
-  assertReading({actual, expected, name: `compass: ${compassCase.name}`})
+for (const declinationDegrees of DECLINATIONS) {
+  for (const compassCase of compassCases) {
+    const actual = compassReading({source: compassCase.source, event: compassCase.event, screenAngle: compassCase.screenAngle, declinationDegrees, timeMs: NOW_MS})
+    const expected = trueReading({magneticDegrees: compassCase.magnetic, declinationDegrees})
+    assertReading({actual, expected, name: `compass at a declination of ${declinationDegrees}: ${compassCase.name}`})
+  }
+}
+
+// A reading is corrected by a declination the page has read; one that is no number is refused.
+function readWithNaNDeclination() {
+  return compassReading({source: CompassSource.webkit, event: {webkitCompassHeading: 0, webkitCompassAccuracy: 10}, screenAngle: 0, declinationDegrees: Number.NaN, timeMs: NOW_MS})
+}
+
+function readWithNoDeclination() {
+  return compassReading({source: CompassSource.webkit, event: {webkitCompassHeading: 0, webkitCompassAccuracy: 10}, screenAngle: 0, timeMs: NOW_MS})
+}
+
+throws(readWithNaNDeclination, AssertionError, "compass: a declination that is no number")
+throws(readWithNoDeclination, AssertionError, "compass: no declination")
+
+// The declination is the JSON number the server writes from the region the
+// instance serves, read as that number; an attribute that is missing or holds
+// no declination within a half turn either way is refused.
+const DECLINATION_TEXT_CASES = [
+  {name: "Puget Sound's", text: "14.86", expected: 14.86},
+  {name: "Washington DC's", text: "-10.7", expected: -10.7},
+  {name: "none", text: "0", expected: 0},
+]
+
+for (const {name, text, expected} of DECLINATION_TEXT_CASES) {
+  deepStrictEqual(declinationDegreesOf(text), expected, `declination: ${name}`)
+}
+
+const REFUSED_DECLINATION_TEXT_CASES = [
+  {name: "a missing attribute", text: undefined},
+  {name: "an empty attribute", text: ""},
+  {name: "null", text: "null"},
+  {name: "a number written as text", text: '"14.86"'},
+  {name: "past a half turn east", text: "180.5"},
+  {name: "past a half turn west", text: "-180.5"},
+]
+
+for (const {name, text} of REFUSED_DECLINATION_TEXT_CASES) {
+  throws(() => declinationDegreesOf(text), AssertionError, `declination refused: ${name}`)
 }
 
 const gpsEast = Object.freeze({kind: ReadingKind.measured, degrees: 90, timeMs: NOW_MS})
@@ -220,6 +268,7 @@ for (const listenCase of listenCases) {
 const askBase = {previousKind: FollowKind.off, nextKind: FollowKind.following, isShown: true, isDenied: false, canRequest: true}
 const askCases = [
   {name: "a click from Off to Following", fields: {}, asks: true},
+  {name: "a click from resume to Following", fields: {previousKind: FollowKind.resume}, asks: true},
   {name: "a click from Located to Following", fields: {previousKind: FollowKind.located}, asks: false},
   {name: "a click from Following to Off", fields: {previousKind: FollowKind.following, nextKind: FollowKind.off}, asks: false},
   {name: "the setting off", fields: {isShown: false}, asks: false},

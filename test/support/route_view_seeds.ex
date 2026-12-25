@@ -1,16 +1,15 @@
 defmodule Gobusgo.Test.RouteViewSeeds do
   @moduledoc """
-  Fills the two route fetch views for a test, with records built the way the
-  route processors build them, so a test states which agencies list which
-  routes and which routes have a path, and nothing else of a fetch.
+  Fills the two route fetch views for a test, with the records their records
+  modules build, so a test states which agencies list which routes and which
+  routes have a path, and nothing else of a fetch.
   """
 
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteRecords
 
   @request_id "0199c4a2-7e1b-7a3f-9d20-000000000001"
-  @data_sha256 String.duplicate("ab", 32)
 
   @doc "Gives `view` a fetch, made at `fetched_at`, of the routes `route_ids` of `agency_id`."
   @spec routes(atom(), %{
@@ -35,48 +34,31 @@ defmodule Gobusgo.Test.RouteViewSeeds do
         }) :: :ok
   def colored_routes(view, %{agency_id: agency_id, routes: routes, fetched_at: fetched_at}) do
     record =
-      RouteBatch.Records.build(%{
+      RouteRecords.build(%{
         agency_id: agency_id,
-        destination: "raw/oba/routes-for-agency/seeded.json.gz",
+        source: "/gobusgo/processor/test/routes",
         fetched_at: fetched_at,
-        data_sha256: @data_sha256,
         request_id: @request_id,
         routes:
           for {id, color} <- routes do
-            %{
-              id: id,
-              agency_id: agency_id,
-              short_name: nil,
-              long_name: nil,
-              description: nil,
-              type: 3,
-              color: color,
-              text_color: nil,
-              url: nil
-            }
+            %{id: id, agency_id: agency_id, short_name: nil, long_name: nil, color: color}
           end
       })
 
     :ok = FetchView.apply_records(view, [record.value])
   end
 
-  @doc "Gives `view` a fetch, made at `fetched_at`, of the stops and paths of `route_id`, all empty."
+  @doc "Gives `view` a fetch, made at `fetched_at`, of the paths of `route_id`, all empty."
   @spec route_path(atom(), %{route_id: String.t(), fetched_at: DateTime.t()}) :: :ok
   def route_path(view, %{route_id: route_id, fetched_at: fetched_at}) do
     record =
-      RoutePathBatch.Records.build(%{
+      RoutePathRecords.build(%{
         route_id: route_id,
-        destination: "raw/oba/stops-for-route/seeded.json.gz",
+        source: "/gobusgo/processor/test/route-paths",
         fetched_at: fetched_at,
-        data_sha256: @data_sha256,
         request_id: @request_id,
-        route_path: %{
-          route_id: route_id,
-          stop_ids: [],
-          polylines: [],
-          stop_groupings: [],
-          stops: []
-        }
+        polylines: [],
+        directions: []
       })
 
     :ok = FetchView.apply_records(view, [record.value])

@@ -73,11 +73,10 @@ defmodule Gobusgo.Pace do
   alias Gobusgo.Writer
 
   @doc """
-  Hands the reports of the vehicles of one fetch to the process. The fetch is
-  `fetch.agency_id` and `fetch.vehicles`, as
-  `Gobusgo.OneBusAway.RawVehicleResponse.parse/1` returns them.
+  Hands the reports of the vehicles of `fetch`, one agency's fetch, to the
+  process.
   """
-  @spec observe(GenServer.server(), %{agency_id: String.t(), vehicles: [map()]}) :: :ok
+  @spec observe(GenServer.server(), Learning.fetch()) :: :ok
   def observe(server, %{agency_id: agency_id, vehicles: vehicles})
       when is_binary(agency_id) and is_list(vehicles) do
     case GenServer.whereis(server) do
@@ -131,9 +130,9 @@ defmodule Gobusgo.Pace do
         :name,
         write_options: [],
         views: %{
-          schedule_view: Gobusgo.OneBusAway.RouteScheduleView,
-          route_path_view: Gobusgo.OneBusAway.RoutePathView,
-          stop_view: Gobusgo.OneBusAway.StopView
+          schedule_view: Gobusgo.Transit.RouteScheduleView,
+          route_path_view: Gobusgo.Transit.RoutePathView,
+          stop_view: Gobusgo.Transit.StopView
         },
         path_source: &PathSource.fetch/2,
         node: Atom.to_string(Node.self()),

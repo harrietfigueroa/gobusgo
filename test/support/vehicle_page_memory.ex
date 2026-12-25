@@ -4,7 +4,7 @@ defmodule Gobusgo.Test.VehiclePageMemory do
   @first_fetched_at ~U[2026-10-05 00:40:44Z]
   # The start of the service date of the trips running at the first fetch,
   # 2026-10-04 in America/Los_Angeles.
-  @service_date_ms 1_791_097_200_000
+  @service_day_start_ms 1_791_097_200_000
 
   # The vehicles each agency returned in the fetch cycle stored at
   # 2026-10-05T00:40:44Z, a Sunday evening in the service area.
@@ -65,14 +65,15 @@ defmodule Gobusgo.Test.VehiclePageMemory do
   at another position in each.
   """
 
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch
-  alias Gobusgo.OneBusAway.StopView
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
 
   @grid_column_count 40
   @grid_step_degrees 0.02
@@ -119,11 +120,10 @@ defmodule Gobusgo.Test.VehiclePageMemory do
     context = %{agency_id: agency_id, sequence: sequence, fetched_at: fetched_at}
 
     %{vehicles: records, manifest: manifest} =
-      Records.build(%{
+      VehicleRecords.build(%{
         agency_id: agency_id,
-        destination: "raw/oba/vehicles-for-agency/agency=#{agency_id}/#{sequence}.json",
+        source: "/gobusgo/processor/test/vehicles",
         fetched_at: fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(context),
         vehicles: for(index <- 0..(vehicle_count - 1)//1, do: vehicle(index, context))
       })
@@ -147,11 +147,7 @@ defmodule Gobusgo.Test.VehiclePageMemory do
   @spec apply_routes(%{route_view: atom(), route_path_view: atom()}) :: non_neg_integer()
   def apply_routes(%{route_view: route_view, route_path_view: route_path_view})
       when is_atom(route_view) and is_atom(route_path_view) do
-    fetch = %{
-      destination: "raw/oba/routes/synthetic.json.gz",
-      fetched_at: @first_fetched_at,
-      data_sha256: String.duplicate("ab", 32)
-    }
+    fetch = %{source: "/gobusgo/processor/test/routes", fetched_at: @first_fetched_at}
 
     route_counts =
       for %{agency_id: agency_id, route_count: route_count} <- @route_profile do
@@ -162,7 +158,7 @@ defmodule Gobusgo.Test.VehiclePageMemory do
           fetch
           |> Map.merge(%{agency_id: agency_id, request_id: request_id(context)})
           |> Map.put(:routes, Enum.map(route_ids, &route(&1, agency_id)))
-          |> RouteBatch.Records.build()
+          |> RouteRecords.build()
 
         :ok = FetchView.apply_records(route_view, [routes.value])
 
@@ -170,8 +166,8 @@ defmodule Gobusgo.Test.VehiclePageMemory do
           path =
             fetch
             |> Map.merge(%{route_id: route_id, request_id: request_id(context)})
-            |> Map.put(:route_path, route_path(route_id, index))
-            |> RoutePathBatch.Records.build()
+            |> Map.merge(%{polylines: polylines(index), directions: []})
+            |> RoutePathRecords.build()
 
           :ok = FetchView.apply_records(route_path_view, [path.value])
         end
@@ -199,20 +195,13 @@ defmodule Gobusgo.Test.VehiclePageMemory do
           for stop_index <- 0..(@route_stop_count - 1), do: stop(route_id, index, stop_index)
 
         record =
-          RoutePathBatch.StopRecords.build(%{
+          StopRecords.build(%{
             route_id: route_id,
-            destination: "raw/oba/routes/synthetic.json.gz",
+            source: "/gobusgo/processor/test/route-stops",
             fetched_at: @first_fetched_at,
-            data_sha256: String.duplicate("ab", 32),
             request_id: request_id(context),
-            route_path: %{
-              route_id: route_id,
-              stop_ids: Enum.map(stops, & &1.id),
-              polylines: [],
-              stop_groupings: [],
-              stops: stops,
-              parent_stops: []
-            }
+            stops: stops,
+            parent_stops: []
           })
 
         :ok = StopView.apply_records(stop_view, [record.value])
@@ -233,9 +222,6 @@ defmodule Gobusgo.Test.VehiclePageMemory do
       lon: @grid_west_degrees + stop_index * @stop_step_degrees,
       code: "#{route_index}#{stop_index}",
       direction: "NW",
-      location_type: 0,
-      parent: nil,
-      wheelchair_boarding: "ACCESSIBLE",
       route_ids: [route_id]
     }
   end
@@ -246,36 +232,24 @@ defmodule Gobusgo.Test.VehiclePageMemory do
       agency_id: agency_id,
       short_name: "100",
       long_name: "Downtown Seattle - University District",
-      description: "Downtown Seattle - University District",
-      type: 3,
-      color: "FDB71A",
-      text_color: "000000",
-      url: "https://agency.example.test/routes/100"
+      color: "FDB71A"
     }
   end
 
   # Polylines that start a grid step apart and run north-east, so each
   # route draws lines of its own on the map.
-  defp route_path(route_id, route_index) do
-    polylines =
-      for polyline_index <- 0..(@route_polyline_count - 1) do
-        lat = @grid_south_degrees + rem(route_index, @grid_column_count) * @grid_step_degrees
-        lon = @grid_west_degrees + polyline_index * @grid_step_degrees
+  defp polylines(route_index) do
+    for polyline_index <- 0..(@route_polyline_count - 1) do
+      lat = @grid_south_degrees + rem(route_index, @grid_column_count) * @grid_step_degrees
+      lon = @grid_west_degrees + polyline_index * @grid_step_degrees
 
-        first =
-          encode_value(round(lat * @polyline_precision)) <>
-            encode_value(round(lon * @polyline_precision))
+      first =
+        encode_value(round(lat * @polyline_precision)) <>
+          encode_value(round(lon * @polyline_precision))
 
-        step = encode_value(@point_lat_step) <> encode_value(@point_lon_step)
-
-        %{
-          points: first <> String.duplicate(step, @polyline_point_count - 1),
-          point_count: @polyline_point_count,
-          levels: nil
-        }
-      end
-
-    %{route_id: route_id, stop_ids: [], polylines: polylines, stop_groupings: [], stops: []}
+      step = encode_value(@point_lat_step) <> encode_value(@point_lon_step)
+      %{points: first <> String.duplicate(step, @polyline_point_count - 1)}
+    end
   end
 
   # One value of the encoded polyline format: the sign in the lowest bit,
@@ -361,7 +335,6 @@ defmodule Gobusgo.Test.VehiclePageMemory do
     column_index = rem(index, @grid_column_count)
     lat = @grid_south_degrees + row_index * @grid_step_degrees
     lon = @grid_west_degrees + column_index * @grid_step_degrees
-    orientation = rem(index + sequence, @degrees_per_turn) * 1.0
     route_number = @route_number_first + rem(index, @route_count)
 
     %{
@@ -372,16 +345,14 @@ defmodule Gobusgo.Test.VehiclePageMemory do
       route_long_name: "Downtown Seattle - University District",
       trip_headsign: "University District",
       position: %{lat: lat + sequence * @sequence_step_degrees, lon: lon},
-      orientation: orientation,
+      heading_degrees: rem(index + sequence, @degrees_per_turn),
       last_known_location: %{lat: lat, lon: lon},
-      last_known_orientation: orientation,
-      last_update_time_ms: report_time_ms,
       last_location_update_time_ms: report_time_ms,
       predicted: true,
       schedule_deviation_seconds: rem(index, @deviation_seconds_span),
       next_stop_id: "#{agency_id}_0_#{rem(index, @route_stop_count)}",
       next_stop_time_offset_seconds: rem(index, @offset_seconds_span),
-      service_date_ms: @service_date_ms
+      service_day_start_ms: @service_day_start_ms
     }
   end
 end

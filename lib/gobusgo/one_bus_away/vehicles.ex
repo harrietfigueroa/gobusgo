@@ -18,8 +18,8 @@ defmodule Gobusgo.OneBusAway.Vehicles do
   ## Results
 
   `{:ok, response}`, where `response` holds the `:agency_id` asked for, the
-  `:vehicles` as `t:Gobusgo.OneBusAway.VehicleBatch.Records.vehicle/0`
-  values in response order, the whole decoded `:envelope`, the
+  `:vehicles` as `t:vehicle/0` values in response order, the whole decoded
+  `:envelope`, the
   `:http_status`, the `:method` and `:host` of the request, and
   `:fetched_at`, the UTC time the response arrived. The API key is replaced
   wherever the server echoes it, and the host carries no credentials.
@@ -34,8 +34,8 @@ defmodule Gobusgo.OneBusAway.Vehicles do
   alias Gobusgo.Assert
   alias Gobusgo.OneBusAway.Client
   alias Gobusgo.OneBusAway.Envelope
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   # https://developer.onebusaway.org/api/where/methods/vehicles-for-agency — checked 2026-10-02
   @path_prefix "/api/where/vehicles-for-agency/"
@@ -43,9 +43,36 @@ defmodule Gobusgo.OneBusAway.Vehicles do
   @method "GET"
   @vehicle_count_max 5_000
 
+  @type coordinates :: %{lat: number(), lon: number()}
+
+  @typedoc """
+  One vehicle of a response. A field the source did not supply is `nil`, and
+  either update time is `0` where the source says "never". `orientation` and
+  `last_known_orientation` are in degrees counterclockwise from east.
+  """
+  @type vehicle :: %{
+          id: String.t(),
+          active_trip_id: String.t() | nil,
+          route_id: String.t() | nil,
+          route_short_name: String.t() | nil,
+          route_long_name: String.t() | nil,
+          trip_headsign: String.t() | nil,
+          position: coordinates() | nil,
+          orientation: number() | nil,
+          last_known_location: coordinates() | nil,
+          last_known_orientation: number() | nil,
+          last_update_time_ms: non_neg_integer(),
+          last_location_update_time_ms: non_neg_integer(),
+          predicted: boolean() | nil,
+          schedule_deviation_seconds: integer() | nil,
+          next_stop_id: String.t() | nil,
+          next_stop_time_offset_seconds: integer() | nil,
+          service_date_ms: non_neg_integer() | nil
+        }
+
   @type response :: %{
           agency_id: String.t(),
-          vehicles: [Records.vehicle()],
+          vehicles: [vehicle()],
           envelope: %{String.t() => term()},
           fetched_at: DateTime.t(),
           host: String.t(),
@@ -172,7 +199,7 @@ defmodule Gobusgo.OneBusAway.Vehicles do
   its active trip; one the references lack, and a name that is empty, is
   `nil`. Pure.
   """
-  @spec parse(term()) :: {:ok, [Records.vehicle()]} | {:error, parse_error()}
+  @spec parse(term()) :: {:ok, [vehicle()]} | {:error, parse_error()}
   def parse(data) do
     case Schema.mismatch(data, @data_schema) do
       nil -> parse_list(data)
@@ -219,8 +246,17 @@ defmodule Gobusgo.OneBusAway.Vehicles do
       |> Enum.find(fn {_id, count} -> count > 1 end)
 
     case duplicate do
-      nil -> {:ok, vehicles(list, references)}
+      nil -> check_routes(vehicles(list, references))
       {id, _count} -> {:error, {:duplicate_vehicle, id}}
+    end
+  end
+
+  # The route comes from the references, so it is judged once the vehicles
+  # are resolved: one the source supplies is one a filter can name.
+  defp check_routes(vehicles) do
+    case Enum.find_index(vehicles, &(not Identifier.filterable_or_nil?(&1.route_id))) do
+      nil -> {:ok, vehicles}
+      index -> {:error, {:invalid_vehicle, index}}
     end
   end
 
@@ -252,7 +288,7 @@ defmodule Gobusgo.OneBusAway.Vehicles do
     %{
       id: id,
       active_trip_id: active_trip_id,
-      route_id: trip["routeId"],
+      route_id: name(trip["routeId"]),
       route_short_name: name(route["shortName"]),
       route_long_name: name(route["longName"]),
       trip_headsign: name(trip["tripHeadsign"]),
@@ -294,7 +330,7 @@ defmodule Gobusgo.OneBusAway.Vehicles do
         raise Assert.AssertionError,
           message:
             "vehicle at index #{index} has an empty identifier, a time before zero," <>
-              " or a service date before zero"
+              " a service date before zero, or a route a filter cannot name"
 
       {:error, {:duplicate_vehicle, id}} ->
         raise Assert.AssertionError, message: "vehicle identifier #{inspect(id)} repeats"

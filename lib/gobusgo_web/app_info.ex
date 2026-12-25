@@ -20,6 +20,12 @@ defmodule GobusgoWeb.AppInfo do
   Everything here is pure, so the cadences a text states are the ones it is
   given and a test reads every text.
 
+  A text that names the region, or names a source the region may not run,
+  takes the region it is for: it names the region by its display name,
+  credits OneBusAway and Sound Transit only where the region's source
+  families hold `:one_bus_away`, and lists the shared scooters and bikes
+  among what needs a connection only where they hold `:lime_seattle`.
+
   The panel shows each setting and each fact as a message, a headline and
   a short caption, and holds the full sentences of a topic behind a
   disclosure.
@@ -32,6 +38,7 @@ defmodule GobusgoWeb.AppInfo do
 
   alias Gobusgo.Assert
   alias Gobusgo.Places.License
+  alias Gobusgo.Region
 
   @type cadences :: %{
           vehicle_interval_ms: pos_integer(),
@@ -79,10 +86,7 @@ defmodule GobusgoWeb.AppInfo do
   """
   @type component :: %{name: String.t(), license: String.t(), lock_names: [String.t()]}
 
-  @about %{
-    headline: "A live transit map of Puget Sound",
-    caption: "Where each vehicle is, the routes it runs on, and the stops it serves"
-  }
+  @about_caption "Where each vehicle is, the routes it runs on, and the stops it serves"
 
   @summaries %{
     theme: %{
@@ -91,11 +95,8 @@ defmodule GobusgoWeb.AppInfo do
     },
     offline: %{
       headline: "Offline",
-      caption: "The map, saved schedules, favorites, and trip planning keep working"
-    },
-    offline_schedules: %{
-      headline: "Save schedules offline",
-      caption: "Plan trips and see scheduled times without signal"
+      caption:
+        "Favorites stay, and with Save for offline use on, the map, schedules, and trip planning keep working"
     },
     show_direction: %{
       headline: "Show my direction",
@@ -116,17 +117,15 @@ defmodule GobusgoWeb.AppInfo do
     favorite_stop: %{
       headline: "Favorites stay in your browser",
       caption: "The server learns a stop only to fetch its arrivals"
-    },
-    credits: %{
-      headline: "Data from the region's transit agencies",
-      caption: "Served by OneBusAway · map data © OpenStreetMap contributors"
     }
   }
 
-  @disclaimer "Gobusgo is an independent project. It is not endorsed by, affiliated with, " <>
-                "or run by any of the transit agencies whose data it shows, Sound Transit, " <>
-                "or the OneBusAway project. Check with your agency before you rely on a " <>
-                "position or a time."
+  @credits_headline "Data from the region's transit agencies"
+
+  @disclaimer_lead "Gobusgo is an independent project. It is not endorsed by, affiliated " <>
+                     "with, or run by any of the transit agencies whose data it shows"
+
+  @disclaimer_trail "Check with your agency before you rely on a position or a time."
 
   # Section 4 has the terms given to everyone who receives the data, and
   # section 7 allows naming the agencies as providing it "as is".
@@ -346,11 +345,10 @@ defmodule GobusgoWeb.AppInfo do
                    "Gobusgo's server learns each stop only to fetch its arrivals, as for " <>
                    "any stop you open, and no usage record holds them."
 
-  @offline_schedules "While a page is open, your browser saves the schedules of the region " <>
-                       "for today and tomorrow, with the map's stops and routes, so they stay " <>
-                       "on your device for offline use. It saves them after the page has " <>
-                       "loaded and updates them while you are online, and turning this off " <>
-                       "removes them."
+  @offline_use_headline "Save for offline use"
+
+  @offline_use_refresh "It saves them after the page has loaded and updates them while you " <>
+                         "are online, and turning this off removes them."
 
   @megabyte_bytes 1_000_000
 
@@ -368,15 +366,16 @@ defmodule GobusgoWeb.AppInfo do
   @needs_connection_order [:arrivals, :alerts, :suggestions, :shared_vehicles]
 
   @offline_works [
-    "The map keeps its route lines and stops, and shows the vehicles where the saved " <>
-      "schedules place them, in gray, with delays, cancellations, and detours unknown. " <>
-      "A stop's arrivals are its scheduled times.",
-    "With Save the map offline on, the map draws its streets and places from " <>
-      "the saved map. With it off, the route lines and stops stand on an empty background.",
+    "With Save for offline use on, the map keeps its route lines and stops, and shows the " <>
+      "vehicles where the saved schedules place them, in gray, with delays, cancellations, " <>
+      "and detours unknown. A stop's arrivals are its scheduled times.",
+    "With Save for offline use on, the map draws its streets and places from the saved " <>
+      "map where the page offers one, and otherwise the route lines and stops stand on an " <>
+      "empty background. With it off, nothing is saved for the map to draw.",
     "Your browser keeps your favorite stops, your filter, and your settings. The filter " <>
       "stays as it is until you are back online.",
-    "From the saved schedules you can still plan a trip and center the map on a favorite " <>
-      "stop, and a trip's routes are shown on the map."
+    "With Save for offline use on, you can still plan a trip and center the map on a " <>
+      "favorite stop from the saved schedules, and a trip's routes are shown on the map."
   ]
 
   @theme "Your browser remembers the theme you choose, and Match system follows the light " <>
@@ -413,9 +412,11 @@ defmodule GobusgoWeb.AppInfo do
     %{name: "Phoenix and Phoenix LiveView", license: "MIT", lock_names: []}
   ]
 
-  @doc "What the application is, as a headline and a caption."
-  @spec about() :: message()
-  def about, do: @about
+  @doc "What the application is for `region`, as a headline and a caption."
+  @spec about(Region.t()) :: message()
+  def about(%Region{display_name: display_name}) do
+    %{headline: "A live transit map of #{display_name}", caption: @about_caption}
+  end
 
   @doc """
   The headline and the caption the panel shows of `topic`, a setting or a
@@ -424,15 +425,28 @@ defmodule GobusgoWeb.AppInfo do
   @spec summary(
           :theme
           | :offline
-          | :offline_schedules
           | :show_direction
           | :disclaimer
           | :donation
           | :location
           | :favorite_stop
-          | :credits
         ) :: message()
   def summary(topic), do: Map.fetch!(@summaries, topic)
+
+  @doc """
+  The headline and the caption of the credits of `region`: the caption
+  credits OneBusAway where the region runs it, and the map data everywhere.
+  """
+  @spec credits_summary(Region.t()) :: message()
+  def credits_summary(%Region{source_families: source_families}) do
+    caption =
+      case :one_bus_away in source_families do
+        true -> "Served by OneBusAway · map data © OpenStreetMap contributors"
+        false -> "Map data © OpenStreetMap contributors"
+      end
+
+    %{headline: @credits_headline, caption: caption}
+  end
 
   @doc """
   The facts of how the application uses OneBusAway data, each a headline
@@ -514,20 +528,43 @@ defmodule GobusgoWeb.AppInfo do
   end
 
   @doc """
-  The headline and the caption of the offline map setting, with the size of
-  the saved copy, `bytes`, in whole megabytes.
+  The headline and the caption of the offline use setting: for `nil`, a
+  basemap without an offline extract, the schedules alone, and for an
+  extract, the map too, with the size of the saved copy, `bytes`, in whole
+  megabytes.
   """
-  @spec offline_basemap_summary(%{bytes: non_neg_integer()}) :: message()
-  def offline_basemap_summary(%{bytes: bytes}) when is_integer(bytes) and bytes >= 0 do
+  @spec offline_use_summary(%{bytes: non_neg_integer()} | nil) :: message()
+  def offline_use_summary(nil) do
     %{
-      headline: "Save the map offline",
-      caption: "Keeps streets and places when you lose signal · #{megabytes(bytes)} MB"
+      headline: @offline_use_headline,
+      caption: "Plan trips and see scheduled times without signal"
     }
   end
 
-  @doc "The statement that the application is independent of the agencies and the source."
-  @spec disclaimer() :: String.t()
-  def disclaimer, do: @disclaimer
+  def offline_use_summary(%{bytes: bytes}) when is_integer(bytes) and bytes >= 0 do
+    %{
+      headline: @offline_use_headline,
+      caption:
+        "Plan trips, see scheduled times, and keep streets and places without signal · " <>
+          "Map #{megabytes(bytes)} MB"
+    }
+  end
+
+  @doc """
+  The statement that the application is independent of the agencies, and,
+  where `region` runs OneBusAway, of Sound Transit and the OneBusAway
+  project.
+  """
+  @spec disclaimer(Region.t()) :: String.t()
+  def disclaimer(%Region{source_families: source_families}) do
+    case :one_bus_away in source_families do
+      true ->
+        @disclaimer_lead <> ", Sound Transit, or the OneBusAway project. " <> @disclaimer_trail
+
+      false ->
+        @disclaimer_lead <> ". " <> @disclaimer_trail
+    end
+  end
 
   @doc """
   The paragraphs on how the application uses OneBusAway data, for a vehicle
@@ -688,33 +725,45 @@ defmodule GobusgoWeb.AppInfo do
   @spec favorite_stop() :: String.t()
   def favorite_stop, do: @favorite_stop
 
-  @doc "The statement of how a map page saves schedules for offline use."
-  @spec offline_schedules() :: String.t()
-  def offline_schedules, do: @offline_schedules
-
   @doc """
-  The statement of how a map page saves the map for offline use, with the
-  size of the saved copy, `bytes`, in whole megabytes.
+  The statement of what a map page saves for offline use: for `nil`, a
+  basemap without an offline extract, the schedules alone, and for an
+  extract, the map too, with the size of the saved copy, `bytes`, in whole
+  megabytes.
   """
-  @spec offline_basemap(%{bytes: non_neg_integer()}) :: String.t()
-  def offline_basemap(%{bytes: bytes}) when is_integer(bytes) and bytes >= 0 do
-    "With this on, your browser saves a copy of the map of the region, about " <>
-      "#{megabytes(bytes)} MB, so the map draws its streets and places while you are offline, " <>
-      "with less detail close in. It saves the copy after the page has loaded, and " <>
-      "turning this off removes it."
+  @spec offline_use(%{bytes: non_neg_integer()} | nil) :: String.t()
+  def offline_use(nil) do
+    "With this on, while a page is open, your browser saves the schedules of the region " <>
+      "for today and tomorrow, with the map's stops and routes, so they stay on your device " <>
+      "for offline use. " <> @offline_use_refresh
+  end
+
+  def offline_use(%{bytes: bytes}) when is_integer(bytes) and bytes >= 0 do
+    "With this on, while a page is open, your browser saves the schedules of the region " <>
+      "for today and tomorrow, with the map's stops and routes, and a copy of the map of the " <>
+      "region, about #{megabytes(bytes)} MB, so they stay on your device for offline use. " <>
+      "The saved map draws its streets and places with less detail close in. " <>
+      @offline_use_refresh
   end
 
   @doc """
   What a map page does while it is offline: `works`, the sentences of what
   still works, and `needs_connection`, one sentence per part of the page
-  that needs a connection, each the text that part says in place.
+  that needs a connection, each the text that part says in place. The
+  shared scooters and bikes are a part only where `region` runs Lime
+  Seattle, the one source of them.
   """
-  @spec offline() :: %{works: [String.t()], needs_connection: [String.t()]}
-  def offline do
+  @spec offline(Region.t()) :: %{works: [String.t()], needs_connection: [String.t()]}
+  def offline(%Region{source_families: source_families}) do
+    parts =
+      case :lime_seattle in source_families do
+        true -> @needs_connection_order
+        false -> List.delete(@needs_connection_order, :shared_vehicles)
+      end
+
     %{
       works: @offline_works,
-      needs_connection:
-        for(part <- @needs_connection_order, do: needs_connection(part).headline <> ".")
+      needs_connection: for(part <- parts, do: needs_connection(part).headline <> ".")
     }
   end
 

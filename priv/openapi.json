@@ -4,7 +4,7 @@
     "title": "Gobusgo API",
     "version": "1.0.0",
     "summary": "The public HTTP endpoints of Gobusgo.",
-    "description": "The JSON endpoints a client outside the application's own pages may call: the agency API, the manifests of the published routing, address, intersection, and walk graph files, this document at `/api/openapi.json`, and the MCP endpoint at `/mcp`. Every error is RFC 9457 problem details, except the JSON-RPC errors of `/mcp`. Static files, the browser pages, and the LiveView socket are not described; `GET /health` and `GET /ready` are in the operational document, `openapi.private.json`. Any method on a path under `/api` that no operation here names is answered `404` problem details, and any method but POST on `/mcp` is answered `405` (see `x-fallbacks`). This document is maintained by hand and a test checks only that its operations and catch-alls match the router, not that bodies match its schemas."
+    "description": "The JSON endpoints a client outside the application's own pages may call: the agency API, the manifests of the published routing, address, intersection, and walk graph files, this document at `/api/openapi.json`, the web app manifest at `/manifest.webmanifest`, and the MCP endpoint at `/mcp`. Every error is RFC 9457 problem details, except the JSON-RPC errors of `/mcp`. Static files, the browser pages, and the LiveView socket are not described; `GET /health` and `GET /ready` are in the operational document, `openapi.private.json`. Any method on a path under `/api` that no operation here names is answered `404` problem details, and any method but POST on `/mcp` is answered `405` (see `x-fallbacks`). This document is maintained by hand and a test checks only that its operations and catch-alls match the router, not that bodies match its schemas."
   },
   "servers": [
     {
@@ -29,6 +29,10 @@
     {
       "name": "MCP",
       "description": "The Model Context Protocol endpoint."
+    },
+    {
+      "name": "Web app",
+      "description": "The web app manifest a browser installs the site from."
     }
   ],
   "x-fallbacks": [
@@ -761,6 +765,105 @@
           }
         }
       }
+    },
+    "/manifest.webmanifest": {
+      "get": {
+        "operationId": "getWebAppManifest",
+        "tags": [
+          "Web app"
+        ],
+        "summary": "Get the web app manifest",
+        "description": "The manifest a browser installs the site from, written for the region the instance serves: its description names the region and the modes of transit it serves, and every other field is the same in every region. The request is answered whatever media types its `Accept` header names.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The manifest of the region the instance serves, `application/manifest+json`.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Cache-Control": {
+                "description": "Always `public`: a shared cache may keep the response, and revalidates it with the `etag`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public"
+                }
+              }
+            },
+            "content": {
+              "application/manifest+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAppManifest"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The `if-none-match` header names the current `etag`. No body.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Cache-Control": {
+                "description": "Always `public`: a shared cache may keep the response, and revalidates it with the `etag`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headWebAppManifest",
+        "tags": [
+          "Web app"
+        ],
+        "summary": "Check the web app manifest",
+        "description": "The status and headers the `GET` of this path answers, with no body.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The manifest of the region the instance serves, `application/manifest+json`.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Cache-Control": {
+                "description": "Always `public`: a shared cache may keep the response, and revalidates it with the `etag`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The `if-none-match` header names the current `etag`. No body.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Cache-Control": {
+                "description": "Always `public`: a shared cache may keep the response, and revalidates it with the `etag`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -851,7 +954,7 @@
         }
       },
       "AgencyUnavailable": {
-        "description": "The agency view has no current fetch yet. The `content-type` is `application/problem+json; charset=utf-8`.",
+        "description": "The agency view has no current fetch: until a start's first agency fetch, and always on an instance whose region runs no OneBusAway source, which fetches no agency. The `content-type` is `application/problem+json; charset=utf-8`.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -1689,6 +1792,87 @@
             "type": "integer",
             "minimum": 1,
             "description": "The units of a degree of latitude or longitude that a position is stored in."
+          }
+        }
+      },
+      "WebAppManifest": {
+        "type": "object",
+        "description": "A web app manifest, as the W3C Web Application Manifest specification defines it.",
+        "required": [
+          "name",
+          "short_name",
+          "description",
+          "start_url",
+          "scope",
+          "display",
+          "theme_color",
+          "background_color",
+          "icons"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "Gobusgo"
+          },
+          "short_name": {
+            "type": "string",
+            "const": "Gobusgo"
+          },
+          "description": {
+            "type": "string",
+            "description": "The region and the modes of transit it serves, such as \"Puget Sound buses, trains, and ferries on a map, with arrivals at each stop.\""
+          },
+          "start_url": {
+            "type": "string",
+            "const": "/vehicles"
+          },
+          "scope": {
+            "type": "string",
+            "const": "/"
+          },
+          "display": {
+            "type": "string",
+            "const": "standalone"
+          },
+          "theme_color": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$"
+          },
+          "background_color": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
+            "description": "The dark theme's page background, the installed app's launch screen."
+          },
+          "icons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "src",
+                "sizes",
+                "type",
+                "purpose"
+              ],
+              "properties": {
+                "src": {
+                  "type": "string"
+                },
+                "sizes": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "const": "image/png"
+                },
+                "purpose": {
+                  "type": "string",
+                  "enum": [
+                    "any",
+                    "maskable"
+                  ]
+                }
+              }
+            }
           }
         }
       }

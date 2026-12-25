@@ -1,7 +1,8 @@
 defmodule GobusgoWeb.Mcp.Methods do
   @moduledoc """
   The methods the MCP endpoint answers, each a function of the request's
-  params and the registry. Everything here is pure.
+  params, the registry, and the region the server serves. Everything here
+  is pure.
 
   `initialize` and `ping` belong to the `:legacy` revisions and
   `server/discover` to the `:modern` one; `tools/list`, `tools/call`,
@@ -11,6 +12,7 @@ defmodule GobusgoWeb.Mcp.Methods do
   """
 
   alias Gobusgo.Assert
+  alias Gobusgo.Region
   alias Gobusgo.Schema
   alias GobusgoWeb.Mcp.Error
   alias GobusgoWeb.Mcp.Message
@@ -31,41 +33,48 @@ defmodule GobusgoWeb.Mcp.Methods do
 
   @tool_result_schema {:map, %{"content" => {:list, {:map, %{}}}}}
 
-  @doc "The result of `request` under `revision`, or the error that answers it."
-  @spec call(Message.request(), Revision.revision(), Registry.t()) ::
+  @doc """
+  The result of `request` under `revision`, with the tools and resources of
+  `served.registry` for the region `served.region`, or the error that
+  answers it.
+  """
+  @spec call(Message.request(), Revision.revision(), %{registry: Registry.t(), region: Region.t()}) ::
           {:ok, %{required(String.t()) => term()}} | {:error, Error.t()}
-  def call(%{method: method, params: params}, revision, registry) do
-    dispatch(revision, method, params, registry)
+  def call(%{method: method, params: params}, revision, %{registry: _, region: _} = served) do
+    dispatch(revision, method, params, served)
   end
 
-  defp dispatch(:legacy, "initialize", params, _registry), do: initialize(params)
+  defp dispatch(:legacy, "initialize", params, %{region: region}), do: initialize(params, region)
   # The 2026-07-28 revision removes `ping`, so only a legacy request has it.
   # https://modelcontextprotocol.io/specification/2026-07-28/changelog — checked 2026-11-11
-  defp dispatch(:legacy, "ping", _params, _registry), do: {:ok, %{}}
-  defp dispatch(:modern, "server/discover", _params, _registry), do: {:ok, discover()}
+  defp dispatch(:legacy, "ping", _params, _served), do: {:ok, %{}}
 
-  defp dispatch(_revision, "tools/list", params, registry) do
+  defp dispatch(:modern, "server/discover", _params, %{region: region}),
+    do: {:ok, discover(region)}
+
+  defp dispatch(_revision, "tools/list", params, %{registry: registry}) do
     list(params, fn -> %{"tools" => Registry.tool_definitions(registry)} end)
   end
 
-  defp dispatch(_revision, "resources/list", params, registry) do
+  defp dispatch(_revision, "resources/list", params, %{registry: registry}) do
     list(params, fn -> %{"resources" => Registry.resource_definitions(registry)} end)
   end
 
-  defp dispatch(_revision, "tools/call", params, registry), do: call_tool(params, registry)
+  defp dispatch(_revision, "tools/call", params, %{registry: registry}),
+    do: call_tool(params, registry)
 
-  defp dispatch(revision, "resources/read", params, registry) do
+  defp dispatch(revision, "resources/read", params, %{registry: registry}) do
     read_resource(params, revision, registry)
   end
 
-  defp dispatch(revision, method, _params, _registry) do
+  defp dispatch(revision, method, _params, _served) do
     {:error, Error.method_not_found(method, revision)}
   end
 
   # The server answers the requested version when it speaks it, and another
   # version it speaks otherwise.
   # https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle#version-negotiation — checked 2026-11-11
-  defp initialize(params) do
+  defp initialize(params, region) do
     case Schema.mismatch(params, @initialize_schema) do
       nil ->
         {:ok,
@@ -73,7 +82,7 @@ defmodule GobusgoWeb.Mcp.Methods do
            "protocolVersion" => Revision.negotiate(params["protocolVersion"]),
            "capabilities" => ServerInfo.capabilities(),
            "serverInfo" => ServerInfo.implementation(),
-           "instructions" => ServerInfo.instructions()
+           "instructions" => ServerInfo.instructions(region)
          }}
 
       %{path: path} ->
@@ -82,11 +91,11 @@ defmodule GobusgoWeb.Mcp.Methods do
     end
   end
 
-  defp discover do
+  defp discover(region) do
     %{
       "supportedVersions" => Revision.supported(),
       "capabilities" => ServerInfo.capabilities(),
-      "instructions" => ServerInfo.instructions()
+      "instructions" => ServerInfo.instructions(region)
     }
   end
 

@@ -1,3 +1,4 @@
+import {assertCondition, unreachable} from "#core/assert.js"
 import {READY_EVENT_NAME, RESTYLED_EVENT_NAME} from "./basemap"
 import {currentTheme} from "./color_theme"
 import {writeArrivals} from "./stop_arrivals"
@@ -7,11 +8,19 @@ import {CHANGE_EVENT_NAME as FAVORITE_CHANGE_EVENT_NAME} from "./favorite_stop"
 import {holdStop, releaseStop, VIEW_HOLDER} from "./stop_holds"
 import {
   CHANGE_EVENT_NAME as DETAIL_CHANGE_EVENT_NAME,
+  DESELECT_EVENT_NAME,
   DetailKind,
+  NO_PARENT,
+  clearParentDetail,
+  detailParent,
   showDetail,
-  showsDetail
+  showsDetail,
+  shownDetail
 } from "./panel_detail"
-import {chosenStopMark, stopViewElements, suppliedName, writeFavoriteButton, writeTripLine} from "./stop_view"
+import {chosenStopMark, stopListElement, stopViewElements, suppliedName, writeFavoriteButton, writeTripLine} from "./stop_view"
+import {stopListTitle} from "./stop_text"
+import {StopTapKind, stopTapOutcome} from "./map_selection"
+import {DeviceKind, ENTRY_COUNT_MAX, HOVER_NONE_MEDIA_QUERY, TAP_TOLERANCE_PIXELS, deviceKind} from "./route_tap"
 import {CHANGE_EVENT_NAME as CHOSEN_CHANGE_EVENT_NAME} from "./chosen_journey"
 import {yourBusRow} from "./journey_stop_marks"
 import {isPicking, pickStop} from "./trip_ends"
@@ -38,7 +47,10 @@ import {
   CHIPS_IMAGE_PREFIX,
   CURB_OFFSET_UNITS,
   ChipsImageKind,
+  ICON_SIZE_AT_ZOOM_MIN,
+  ICON_WHOLE_ZOOM,
   SIGN_SIZE_PIXELS,
+  SIGN_ZOOM_MIN,
   chipFont,
   chipsImageSize,
   chipsOffsetCases,
@@ -50,6 +62,7 @@ import {
   drawStopSign,
   parseChipsImageName,
   shownChips,
+  signBox,
   southwardDirections
 } from "./stop_marker_shapes"
 
@@ -57,7 +70,7 @@ import {
 export const MARKER_LAYER_NAME = "stop-markers"
 // The zoom from which a street's stops stand apart; below it the stops of a
 // region cover its routes.
-export const ZOOM_MIN = 14
+export const ZOOM_MIN = SIGN_ZOOM_MIN
 const ARROW_LAYER_NAME = "stop-markers-arrow"
 const LABEL_LAYER_NAME = "stop-markers-label"
 const IMAGE_RESOLVER_KEY = "stop-markers"
@@ -67,8 +80,6 @@ const IMAGE_PIXEL_RATIO = 2
 const themes = ["light", "dark"]
 // The sign, its arrow, and its chips are drawn smaller at zoom 14, where a
 // street's stops first stand apart, and whole from zoom 16.
-const ICON_SIZE_AT_ZOOM_MIN = 0.75
-const ICON_WHOLE_ZOOM = 16
 const iconSize = ["interpolate", ["linear"], ["zoom"], ZOOM_MIN, ICON_SIZE_AT_ZOOM_MIN, ICON_WHOLE_ZOOM, 1]
 // The arrow's center stands this far ahead of the sign's, before it turns.
 const ARROW_OFFSET_PIXELS = 17
@@ -169,6 +180,88 @@ function isVehicleAt({map, point}) {
   }
 
   return map.queryRenderedFeatures(point, {layers}).length > 0
+}
+
+// How far from a stop's sign a tap on a sign still reaches it on a device
+// of `kind`: a finger's reach on a device whose primary pointer cannot
+// hover, and the sign itself under a pointer that hovers, which lands where
+// it is aimed.
+function tapRadiusPixels(kind) {
+  if (kind === DeviceKind.touch) {
+    return TAP_TOLERANCE_PIXELS
+  }
+
+  return 0
+}
+
+// A stop's feature as a candidate of `stopTapOutcome`, with its sign's box
+// at `zoom` and whether its stop is one of `underTapIds`, the stops the map
+// draws a sign of under the tap.
+function tapCandidate({map, feature, zoom, underTapIds}) {
+  const stopPoint = map.project(feature.geometry.coordinates)
+  const box = signBox({stopPoint, direction: feature.properties.direction, zoom})
+  const id = feature.properties.stopId
+  return {id, item: feature, center: box.center, halfSize: box.halfSize, isUnderTap: underTapIds.has(id)}
+}
+
+function featureStopId(feature) {
+  return feature.properties.stopId
+}
+
+// The signs drawn within reach of a tap at `point`: those under it for a
+// radius of 0, and those in the square that holds every point within
+// `radiusPixels` of it otherwise, which holds the point too.
+function reachedFeatures({map, point, radiusPixels, underTap}) {
+  if (radiusPixels === 0) {
+    return underTap
+  }
+
+  const square = [[point.x - radiusPixels, point.y - radiusPixels], [point.x + radiusPixels, point.y + radiusPixels]]
+  return map.queryRenderedFeatures(square, {layers: [MARKER_LAYER_NAME]})
+}
+
+// What a tap at `point` of `map` opens among the stop signs the map draws,
+// by `stopTapOutcome`: none where the map draws no sign under the point, as
+// `queryRenderedFeatures` reports it at the point, and otherwise one
+// stop's feature, or a list of every sign within `radiusPixels` of it,
+// nearest first.
+function stopTapAt({map, point, radiusPixels}) {
+  if (map.getLayer(MARKER_LAYER_NAME) === undefined) {
+    return {kind: StopTapKind.none}
+  }
+
+  const underTap = map.queryRenderedFeatures(point, {layers: [MARKER_LAYER_NAME]})
+  const underTapIdList = Array.from(underTap, featureStopId)
+  const underTapIds = new Set(underTapIdList)
+  const features = reachedFeatures({map, point, radiusPixels, underTap})
+  const zoom = map.getZoom()
+  const candidates = Array.from(features, (feature) => tapCandidate({map, feature, zoom, underTapIds}))
+  return stopTapOutcome({candidates, point, radiusPixels, countMax: ENTRY_COUNT_MAX})
+}
+
+/** Whether `map` draws a stop's sign under `point`. */
+export function isStopAt({map, point}) {
+  const outcome = stopTapAt({map, point, radiusPixels: 0})
+  return outcome.kind !== StopTapKind.none
+}
+
+function stopIdOf(stop) {
+  return stop.id
+}
+
+// A pan or zoom of the rider's own, a move whose event carries the input
+// event that started it, deselects a shown list of stops, and drops a list
+// kept as the shown stop's parent, since the move can take its stops off
+// screen.
+function closeListOnRiderMove(event) {
+  const isRiderMove = event.originalEvent !== undefined
+  const isListMoved = isRiderMove && shownDetail().kind === DetailKind.stopList
+
+  if (isListMoved) {
+    window.dispatchEvent(new CustomEvent(DESELECT_EVENT_NAME))
+  } else if (isRiderMove) {
+    clearParentDetail()
+  }
 }
 
 // The filter of a layer that draws the stops of the kept routes that meet
@@ -407,12 +500,13 @@ export const StopMarkers = {
   // the page answers with, and lets go of the stop the view showed before.
   // The stop is marked on the map while the view shows it. The stop the
   // view shows already is shown again as it is, which expands a collapsed
-  // sheet.
-  selectStop(stop) {
+  // sheet. `parent` is the item the stop was opened from, which the view's
+  // back button returns to.
+  selectStop({stop, parent}) {
     const isSameStop = this.view !== null && this.view.stop.id === stop.id
 
     if (isSameStop) {
-      showDetail({kind: DetailKind.stop, id: stop.id, title: suppliedName(stop), content: this.view.content})
+      showDetail({kind: DetailKind.stop, id: stop.id, title: suppliedName(stop), content: this.view.content, parent})
       this.revealStop(stop)
       return
     }
@@ -426,7 +520,7 @@ export const StopMarkers = {
     }
 
     holdStop({pushEvent: this.push, stopId: stop.id, holder: VIEW_HOLDER})
-    showDetail({kind: DetailKind.stop, id: stop.id, title: suppliedName(stop), content})
+    showDetail({kind: DetailKind.stop, id: stop.id, title: suppliedName(stop), content, parent})
     this.markSelected()
     this.revealStop(stop)
   },
@@ -537,17 +631,80 @@ export const StopMarkers = {
   },
 
   // A map keeps the listeners of a layer while the layer is added again.
+  // The device kind, and with it how far a tap reaches, is read once here.
   attachClicks() {
     const map = this.map
+    const kind = deviceKind({isHoverNone: window.matchMedia(HOVER_NONE_MEDIA_QUERY).matches})
+    const radiusPixels = tapRadiusPixels(kind)
 
-    map.on("click", MARKER_LAYER_NAME, (event) => {
-      if (!isVehicleAt({map, point: event.point})) {
-        this.openStop(stopFromFeature(event.features[0]))
-      }
-    })
+    map.on("click", (event) => { this.answerTap({point: event.point, radiusPixels}) })
+    map.on("movestart", closeListOnRiderMove)
 
     map.on("mouseenter", MARKER_LAYER_NAME, () => { map.getCanvas().style.cursor = "pointer" })
     map.on("mouseleave", MARKER_LAYER_NAME, () => { map.getCanvas().style.cursor = "" })
+  },
+
+  // Opens what a tap at `point` reaches among the stop signs within
+  // `radiusPixels` once one lies under it: one stop, or the list of them. A
+  // vehicle stands above the stops, so a tap on one opens no stop.
+  answerTap({point, radiusPixels}) {
+    const map = this.map
+
+    if (map.getLayer(MARKER_LAYER_NAME) === undefined) {
+      return
+    }
+
+    if (isVehicleAt({map, point})) {
+      return
+    }
+
+    const outcome = stopTapAt({map, point, radiusPixels})
+
+    switch (outcome.kind) {
+      case StopTapKind.none:
+        return
+      case StopTapKind.one: {
+        const stop = stopFromFeature(outcome.item)
+        this.openStop(stop)
+        return
+      }
+      case StopTapKind.list: {
+        const stops = Array.from(outcome.items, stopFromFeature)
+        this.openStopList({stops, count: outcome.count})
+        return
+      }
+      default:
+        unreachable(outcome.kind, "stop markers: a stop tap of unknown kind")
+    }
+  },
+
+  // Shows `stops`, the nearest of the `count` stops under a tap, as a list
+  // in the details view titled with `count`; a stop chosen from it opens
+  // with the list as its parent. The list marks nothing on the map and
+  // holds no stop open.
+  openStopList({stops, count}) {
+    assertCondition(count >= stops.length, `a list's count holds its stops, count: ${count}, stops: ${stops.length}`)
+    const id = Array.from(stops, stopIdOf).join(",")
+    const title = stopListTitle(count)
+    const restCount = count - stops.length
+    const chooseCallback = (stop) => {
+      this.chooseListedStop({stop, parent: detailParent({kind: DetailKind.stopList, id, title, content})})
+    }
+    const content = stopListElement({stops, restCount, onChoose: chooseCallback})
+    showDetail({kind: DetailKind.stopList, id, title, content, parent: NO_PARENT})
+  },
+
+  // Opens `stop`, chosen from a list, over `parent`, the list. While the
+  // Trip tab waits for a stop, `stop` is its end instead, and the list
+  // closes.
+  chooseListedStop({stop, parent}) {
+    if (isPicking()) {
+      pickStop({stopId: stop.id, name: suppliedName(stop)})
+      window.dispatchEvent(new CustomEvent(DESELECT_EVENT_NAME))
+      return
+    }
+
+    this.selectStop({stop, parent})
   },
 
   // Selects `stop` and shows it in the details view. While the Trip tab
@@ -558,7 +715,7 @@ export const StopMarkers = {
       return
     }
 
-    this.selectStop(stop)
+    this.selectStop({stop, parent: NO_PARENT})
   },
 
   // Adds the source and the layers that mark the stop the details view

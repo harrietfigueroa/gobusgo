@@ -1,5 +1,7 @@
 defmodule Gobusgo.OneBusAway.Situations do
-  @situation_count_max 200
+  alias Gobusgo.Transit.AlertRecords
+
+  @situation_count_max AlertRecords.alert_count_max()
   @summary_length_max 1_000
   @description_length_max 10_000
   @affect_count_max 500
@@ -24,7 +26,9 @@ defmodule Gobusgo.OneBusAway.Situations do
       at most #{@summary_length_max} characters, and its description, when
       present, of at most #{@description_length_max}.
     * It has at most #{@active_window_count_max} active windows, each start
-      no later than its end, and at most #{@affect_count_max} affects.
+      no later than its end, and at most #{@affect_count_max} affects, each
+      agency and route it names one a filter can name
+      (`Gobusgo.Transit.Identifier.filterable?/1`).
     * A response holds at most #{@situation_count_max} situations; those
       beyond are rejected.
 
@@ -40,6 +44,7 @@ defmodule Gobusgo.OneBusAway.Situations do
   """
 
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   @typedoc "When a situation applies, in milliseconds since the Unix epoch."
   @type active_window :: %{from_ms: integer() | nil, to_ms: integer() | nil}
@@ -93,34 +98,9 @@ defmodule Gobusgo.OneBusAway.Situations do
                          }}}}
                   }}
 
-  @data_schema {:map,
-                %{
-                  "id" => :string,
-                  "summary" => :string,
-                  "description" => {:nullable, :string},
-                  "url" => {:nullable, :string},
-                  "reason" => {:nullable, :string},
-                  "creationTimeMs" => {:nullable, :integer},
-                  "activeWindows" =>
-                    {:list,
-                     {:map, %{"fromMs" => {:nullable, :integer}, "toMs" => {:nullable, :integer}}}},
-                  "affects" =>
-                    {:list,
-                     {:map,
-                      %{
-                        "agencyId" => {:nullable, :string},
-                        "routeId" => {:nullable, :string},
-                        "stopId" => {:nullable, :string}
-                      }}}
-                }}
-
   @doc "The most situations one response holds."
   @spec situation_count_max() :: pos_integer()
   def situation_count_max, do: @situation_count_max
-
-  @doc "The schema of a situation in a published record, as `to_data/1` writes it."
-  @spec data_schema() :: Schema.t()
-  def data_schema, do: @data_schema
 
   @doc """
   Returns the situations that `data`, the `data` of a response envelope,
@@ -169,7 +149,9 @@ defmodule Gobusgo.OneBusAway.Situations do
          true <- length(windows) <= @active_window_count_max,
          true <- length(affects) <= @affect_count_max,
          active_windows = Enum.map(windows, &active_window/1),
-         true <- Enum.all?(active_windows, &ordered?/1) do
+         true <- Enum.all?(active_windows, &ordered?/1),
+         affects = Enum.map(affects, &affect/1),
+         true <- Enum.all?(affects, &filterable?/1) do
       {:ok,
        %{
          id: id,
@@ -179,7 +161,7 @@ defmodule Gobusgo.OneBusAway.Situations do
          reason: present(source["reason"]),
          creation_time_ms: source["creationTime"],
          active_windows: active_windows,
-         affects: affects |> Enum.map(&affect/1) |> Enum.reject(&empty_affect?/1)
+         affects: Enum.reject(affects, &empty_affect?/1)
        }}
     else
       _rejected -> :rejected
@@ -218,62 +200,26 @@ defmodule Gobusgo.OneBusAway.Situations do
 
   defp empty_affect?(affect), do: affect == %{agency_id: nil, route_id: nil, stop_id: nil}
 
+  defp filterable?(%{agency_id: agency_id, route_id: route_id}) do
+    Identifier.filterable_or_nil?(agency_id) and Identifier.filterable_or_nil?(route_id)
+  end
+
   # The source pads some links with white space.
   defp url(nil), do: nil
 
   defp url(value) do
     trimmed = String.trim(value)
 
-    case URI.new(trimmed) do
-      {:ok, %URI{scheme: scheme, host: host}}
-      when scheme in ["http", "https"] and is_binary(host) and host != "" ->
-        trimmed
-
-      _other ->
-        nil
+    case AlertRecords.link?(trimmed) do
+      true -> trimmed
+      false -> nil
     end
   end
 
-  @doc "Returns `situation` as a published record holds it, in camel case."
-  @spec to_data(t()) :: map()
-  def to_data(situation) do
-    %{
-      "id" => situation.id,
-      "summary" => situation.summary,
-      "description" => situation.description,
-      "url" => situation.url,
-      "reason" => situation.reason,
-      "creationTimeMs" => situation.creation_time_ms,
-      "activeWindows" =>
-        Enum.map(situation.active_windows, &%{"fromMs" => &1.from_ms, "toMs" => &1.to_ms}),
-      "affects" =>
-        Enum.map(
-          situation.affects,
-          &%{"agencyId" => &1.agency_id, "routeId" => &1.route_id, "stopId" => &1.stop_id}
-        )
-    }
-  end
-
   @doc """
-  Returns the situation `data` holds, a value that matches `data_schema/0`
-  as `to_data/1` writes it.
+  Returns `situation` as the alert `Gobusgo.Transit.AlertRecords` publishes:
+  every field but the reason.
   """
-  @spec from_data(map()) :: t()
-  def from_data(data) do
-    %{
-      id: data["id"],
-      summary: data["summary"],
-      description: data["description"],
-      url: data["url"],
-      reason: data["reason"],
-      creation_time_ms: data["creationTimeMs"],
-      active_windows:
-        Enum.map(data["activeWindows"], &%{from_ms: &1["fromMs"], to_ms: &1["toMs"]}),
-      affects:
-        Enum.map(
-          data["affects"],
-          &%{agency_id: &1["agencyId"], route_id: &1["routeId"], stop_id: &1["stopId"]}
-        )
-    }
-  end
+  @spec alert(t()) :: AlertRecords.alert()
+  def alert(situation), do: Map.delete(situation, :reason)
 end

@@ -11,10 +11,10 @@ defmodule Gobusgo.OneBusAway.ArrivalCycleTest do
   import ExUnit.CaptureLog
 
   alias Gobusgo.Demand
-  alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.ArrivalCycle
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.ArrivalRecords
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.DemandKey
 
   @moduletag capture_log: true
 
@@ -60,8 +60,7 @@ defmodule Gobusgo.OneBusAway.ArrivalCycleTest do
     view = Module.concat(__MODULE__, "View#{context.line}")
 
     start_supervised!(
-      {FetchView,
-       name: view, pubsub: Gobusgo.PubSub, records: ArrivalBatch.Records, id_count_max: 100}
+      {FetchView, name: view, pubsub: Gobusgo.PubSub, records: ArrivalRecords, id_count_max: 100}
     )
 
     stub(%{})
@@ -93,11 +92,10 @@ defmodule Gobusgo.OneBusAway.ArrivalCycleTest do
 
   defp seed(%{view: view}, stop_id, fetched_at) do
     record =
-      ArrivalBatch.Records.build(%{
+      ArrivalRecords.build(%{
         stop_id: stop_id,
-        destination: "raw/oba/arrivals-and-departures-for-stop/seeded.json.gz",
+        source: "/gobusgo/processor/test/arrivals",
         fetched_at: fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: @request_id,
         arrivals: []
       })

@@ -5,8 +5,8 @@ defmodule Gobusgo.OneBusAway.VehicleCycle do
   @fetch_retries_max 0
 
   @moduledoc """
-  One cycle of vehicle fetches: records the vehicles of every agency of the
-  agency view's current fetch through
+  One cycle of vehicle fetches: records the vehicles of every agency of
+  OneBusAway's own feed, as the agency view holds it, through
   `Gobusgo.OneBusAway.VehicleRecorder`, one agency after another, in agency
   identifier order.
 
@@ -37,8 +37,9 @@ defmodule Gobusgo.OneBusAway.VehicleCycle do
     * `:task_supervisor` (required): the `Task.Supervisor` the agencies run
       under.
     * `:agency_ids`: a zero-arity function returning the agencies to fetch.
-      Defaults to the agencies of the current fetch of
-      `Gobusgo.OneBusAway.AgencyView`.
+      Defaults to the agencies of the current fetch of the feed
+      `Gobusgo.OneBusAway.AgencyBatch` publishes, in
+      `Gobusgo.Transit.AgencyView`.
     * `:budget_ms`: defaults to #{@budget_ms_default}.
     * `:agency_deadline_ms`: defaults to #{@agency_deadline_ms_default}.
     * `:record_options`: options for
@@ -48,9 +49,10 @@ defmodule Gobusgo.OneBusAway.VehicleCycle do
   require Logger
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.Client
   alias Gobusgo.OneBusAway.VehicleRecorder
+  alias Gobusgo.Transit.AgencyView
 
   @type counts :: %{
           agency_count: non_neg_integer(),
@@ -114,7 +116,7 @@ defmodule Gobusgo.OneBusAway.VehicleCycle do
   end
 
   defp current_agency_ids do
-    case AgencyView.current(AgencyView) do
+    case AgencyView.current_fetch(AgencyView, AgencyBatch.feed_id()) do
       nil -> []
       %{agency_ids: agency_ids} -> agency_ids
     end

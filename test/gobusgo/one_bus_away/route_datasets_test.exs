@@ -138,14 +138,17 @@ defmodule Gobusgo.OneBusAway.RouteDatasetsTest do
   describe "process/2" do
     test "publishes an agency's routes for a stored routes response" do
       assert {:ok, %{agency_id: "40", route_count: 3}} = process(stored_routes())
-      assert_received {:published, [%{key: "routes-for-agency/40"}]}
+      assert_received {:published, [%{key: "routes/40"}]}
     end
 
     test "publishes a route's paths for a stored route path response" do
       assert {:ok, %{route_id: "1_100336"}} = process(stored_route_path())
 
       assert_received {:published,
-                       [%{topic: "oba.routes.state", key: "stops-for-route/1_100336"} | _stops]}
+                       [
+                         %{topic: "transit.route-paths.state", key: "route-paths/1_100336"}
+                         | _stops
+                       ]}
     end
 
     test "returns a permanent failure for a destination of neither dataset" do

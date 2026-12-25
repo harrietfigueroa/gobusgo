@@ -7,10 +7,19 @@ defmodule GobusgoWeb.Mcp.TripAppDocument do
   The document holds no script of its own: it loads the one bundle and the
   one stylesheet from the origin, and names the origin in `data-file-origin`
   so the bundle fetches the routing, places, address, and intersection files
-  from the same place. The credits are text the server writes, from
-  `GobusgoWeb.AppInfo`, the source the Settings tab reads them from.
+  from the same place. It names the region's search center in
+  `data-search-center`, the JSON of `{lat, lon}` the app's search ranks by
+  until it knows an end or the rider's position. The credits are text the
+  server writes, from `GobusgoWeb.AppInfo`, the source the Settings tab
+  reads them from.
+
+  The credits follow the region the document is for, as the Settings tab's
+  do: the transit data terms stand where the region runs OneBusAway, the
+  counties' address credits where it runs the county address build, and
+  the OpenStreetMap credit everywhere.
   """
 
+  alias Gobusgo.Region
   alias GobusgoWeb.AppInfo
 
   @title "Trip planner"
@@ -20,13 +29,23 @@ defmodule GobusgoWeb.Mcp.TripAppDocument do
   def title, do: @title
 
   @doc """
-  The document for `files`: `origin`, the scheme and host the files are
-  served from, `script_path`, and `stylesheet_path`, each a path that begins
-  with a slash.
+  The document for `files` and `region`: `origin`, the scheme and host the
+  files are served from, `script_path`, and `stylesheet_path`, each a path
+  that begins with a slash, and `region`, the region whose credits and
+  search center it carries.
   """
-  @spec render(%{origin: String.t(), script_path: String.t(), stylesheet_path: String.t()}) ::
-          String.t()
-  def render(%{origin: origin, script_path: script_path, stylesheet_path: stylesheet_path}) do
+  @spec render(%{
+          origin: String.t(),
+          script_path: String.t(),
+          stylesheet_path: String.t(),
+          region: Region.t()
+        }) :: String.t()
+  def render(%{
+        origin: origin,
+        script_path: script_path,
+        stylesheet_path: stylesheet_path,
+        region: region
+      }) do
     """
     <!doctype html>
     <html lang="en">
@@ -37,35 +56,47 @@ defmodule GobusgoWeb.Mcp.TripAppDocument do
     <link rel="stylesheet" href="#{escape(origin <> stylesheet_path)}">
     <script defer src="#{escape(origin <> script_path)}"></script>
     </head>
-    <body class="bg-white text-slate-900" data-file-origin="#{escape(origin)}">
+    <body class="bg-white text-slate-900" data-file-origin="#{escape(origin)}" data-search-center="#{escape(JSON.encode!(region.search_center))}">
     <main id="mcp-trip-app" class="mcp-trip-app">
     <noscript><p>The trip planner needs scripts.</p></noscript>
     </main>
     <footer class="mcp-trip-credits">
-    #{credits()}
+    #{credits(region)}
     </footer>
     </body>
     </html>
     """
   end
 
-  defp credits do
-    %{lead: lead, trail: trail} = AppInfo.provision()
-    %{name: terms_name, url: terms_url} = AppInfo.terms()
+  defp credits(%Region{source_families: source_families}) do
     intersections = AppInfo.intersection_source()
     places = AppInfo.places_license()
 
-    Enum.join(
-      [
-        ~s(<p>#{escape(lead)}#{escape(AppInfo.agencies_credit([]))}, under the ) <>
-          ~s(#{link(terms_name, terms_url)} #{escape(trail)}</p>),
-        ~s(<p>Places and street intersections © #{escape(intersections.credit)}, under the ) <>
-          ~s(#{link(intersections.license.name, intersections.license.url)}. ) <>
-          ~s(#{link("OpenStreetMap copyright", copyright_url(places))}</p>),
-        ~s(<p>Street addresses: #{address_credits()}</p>)
-      ],
-      "\n"
-    )
+    osm_credit =
+      ~s(<p>Places and street intersections © #{escape(intersections.credit)}, under the ) <>
+        ~s(#{link(intersections.license.name, intersections.license.url)}. ) <>
+        ~s(#{link("OpenStreetMap copyright", copyright_url(places))}</p>)
+
+    paragraphs =
+      transit_credits(source_families) ++ [osm_credit] ++ address_credits(source_families)
+
+    Enum.join(paragraphs, "\n")
+  end
+
+  defp transit_credits(source_families) do
+    case :one_bus_away in source_families do
+      true ->
+        %{lead: lead, trail: trail} = AppInfo.provision()
+        %{name: terms_name, url: terms_url} = AppInfo.terms()
+
+        [
+          ~s(<p>#{escape(lead)}#{escape(AppInfo.agencies_credit([]))}, under the ) <>
+            ~s(#{link(terms_name, terms_url)} #{escape(trail)}</p>)
+        ]
+
+      false ->
+        []
+    end
   end
 
   defp copyright_url(%{links: links}) do
@@ -73,10 +104,19 @@ defmodule GobusgoWeb.Mcp.TripAppDocument do
     url
   end
 
-  defp address_credits do
-    Enum.map_join(AppInfo.address_sources(), "; ", fn %{operator: operator, terms: terms} ->
-      "#{escape(operator)}, #{link(terms.name, terms.url)}"
-    end)
+  defp address_credits(source_families) do
+    case :county_addresses in source_families do
+      true ->
+        sources =
+          Enum.map_join(AppInfo.address_sources(), "; ", fn %{operator: operator, terms: terms} ->
+            "#{escape(operator)}, #{link(terms.name, terms.url)}"
+          end)
+
+        [~s(<p>Street addresses: #{sources}</p>)]
+
+      false ->
+        []
+    end
   end
 
   defp link(text, url) do

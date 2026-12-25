@@ -420,6 +420,7 @@ defmodule Gobusgo.OneBusAway.ArrivalsTest do
           {"an arrival at another stop", "stopId", "95_8"},
           {"an empty trip identifier", "tripId", ""},
           {"an empty route identifier", "routeId", ""},
+          {"a route identifier with a comma", "routeId", "95_1,2"},
           {"a service date of zero", "serviceDate", 0},
           {"a scheduled arrival time of zero", "scheduledArrivalTime", 0},
           {"a negative scheduled departure time", "scheduledDepartureTime", -1},

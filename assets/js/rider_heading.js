@@ -3,7 +3,8 @@
 // the time are given as values, so where the cone points, whether it is
 // drawn again, and whether the motion permission is asked for are functions
 // of them alone. Every heading here is in degrees clockwise from true
-// north, the map's north.
+// north, the map's north, and the magnetic declination that turns a compass
+// heading to it is given too, as the page reads it.
 
 import {assertCondition, unreachable} from "#core/assert.js"
 import {FollowKind} from "./follow_state.js"
@@ -25,14 +26,8 @@ export const TURN_DEGREES_MIN = 2
 /** How long a turn of the cone eases, where the browser does not ask for reduced motion. */
 export const CONE_TURN_MS = 200
 
-/**
- * Magnetic declination at Seattle, 47.6062° N 122.3321° W, east of true
- * north: 14.86° ± 0.39° on 2026-11-08 by the World Magnetic Model of 2025,
- * from NOAA's declination calculator. The map covers Puget Sound alone, across which
- * the declination varies by well under the cone's width.
- * https://www.ngdc.noaa.gov/geomag/calculators/magcalc.shtml — checked 2026-11-08
- */
-export const SEATTLE_DECLINATION_DEGREES = 14.86
+/** The largest declination either way, a half turn. */
+const DECLINATION_DEGREES_MAX = DEGREES_PER_HALF_TURN
 
 /** Whether a source gave a heading. */
 export const ReadingKind = Object.freeze({measured: "measured", none: "none"})
@@ -58,10 +53,29 @@ function isFiniteNumber(value) {
   return isFiniteValue
 }
 
+/**
+ * The magnetic declination of the region the page serves, in degrees east
+ * of true north, read from the text of an element's
+ * `data-magnetic-declination-degrees`: a JSON number within a half turn
+ * either way. A text that holds no such number throws.
+ */
+export function declinationDegreesOf(text) {
+  assertCondition(typeof text === "string", `rider heading: a declination attribute of ${String(text)}`)
+  assertCondition(text !== "", "rider heading: an empty declination attribute")
+  const declinationDegrees = JSON.parse(text)
+  assertDeclination(declinationDegrees)
+  return declinationDegrees
+}
+
+function assertDeclination(declinationDegrees) {
+  assertCondition(Number.isFinite(declinationDegrees), `rider heading: a declination of ${String(declinationDegrees)}`)
+  assertCondition(Math.abs(declinationDegrees) <= DECLINATION_DEGREES_MAX, `rider heading: a declination of ${declinationDegrees} past a half turn`)
+}
+
 // Both compasses of the browsers read magnetic north, which lies east of
 // true north by the declination.
-function trueOfMagnetic(magneticDegrees) {
-  return normalizedDegrees(magneticDegrees + SEATTLE_DECLINATION_DEGREES)
+function trueOfMagnetic({magneticDegrees, declinationDegrees}) {
+  return normalizedDegrees(magneticDegrees + declinationDegrees)
 }
 
 function measured({degrees, timeMs}) {
@@ -104,7 +118,7 @@ export function compassSourceOf({hasAbsoluteEvent}) {
 // clockwise from magnetic north, and it sends an accuracy of -1 with a
 // heading of 0 while no heading is available.
 // https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/ios/WebCoreMotionManager.mm — checked 2026-11-08
-function webkitReading({event, timeMs}) {
+function webkitReading({event, declinationDegrees, timeMs}) {
   const hasHeading = isFiniteNumber(event.webkitCompassHeading)
   const hasAccuracy = isFiniteNumber(event.webkitCompassAccuracy)
   const hasBoth = hasHeading && hasAccuracy
@@ -117,7 +131,8 @@ function webkitReading({event, timeMs}) {
     return NO_READING
   }
 
-  return measured({degrees: trueOfMagnetic(event.webkitCompassHeading), timeMs})
+  const degrees = trueOfMagnetic({magneticDegrees: event.webkitCompassHeading, declinationDegrees})
+  return measured({degrees, timeMs})
 }
 
 // Alpha turns counterclockwise about the screen's normal, so the device's
@@ -130,7 +145,7 @@ function webkitReading({event, timeMs}) {
 // https://w3c.github.io/screen-orientation/#dfn-current-orientation-angle — checked 2026-11-08
 // https://developer.android.com/reference/android/hardware/SensorEvent#values — checked 2026-11-08
 // https://github.com/chromium/chromium/blob/main/services/device/generic_sensor/platform_sensor_provider_android.cc — checked 2026-11-08
-function absoluteReading({event, screenAngle, timeMs}) {
+function absoluteReading({event, screenAngle, declinationDegrees, timeMs}) {
   const hasAlpha = isFiniteNumber(event.alpha)
   const isAbsoluteAlpha = hasAlpha && event.absolute === true
 
@@ -140,22 +155,25 @@ function absoluteReading({event, screenAngle, timeMs}) {
 
   assertCondition(Number.isFinite(screenAngle), `rider heading: a screen angle of ${screenAngle}`)
   const magneticDegrees = DEGREES_PER_TURN - event.alpha + screenAngle
-  return measured({degrees: trueOfMagnetic(magneticDegrees), timeMs})
+  const degrees = trueOfMagnetic({magneticDegrees, declinationDegrees})
+  return measured({degrees, timeMs})
 }
 
 /**
  * The compass reading of an orientation event's fields from `source`, with
  * the screen's orientation angle and the time it arrived, corrected to true
- * north; none where the event holds no heading.
+ * north by `declinationDegrees`, east of true north; none where the event
+ * holds no heading.
  */
-export function compassReading({source, event, screenAngle, timeMs}) {
+export function compassReading({source, event, screenAngle, declinationDegrees, timeMs}) {
   assertCondition(compassSources.includes(source), `rider heading: a compass source of ${String(source)}`)
+  assertDeclination(declinationDegrees)
 
   switch (source) {
     case CompassSource.webkit:
-      return webkitReading({event, timeMs})
+      return webkitReading({event, declinationDegrees, timeMs})
     case CompassSource.absolute:
-      return absoluteReading({event, screenAngle, timeMs})
+      return absoluteReading({event, screenAngle, declinationDegrees, timeMs})
     default:
       return unreachable(source, "rider heading: a compass source of unknown kind")
   }
@@ -254,13 +272,14 @@ export function listensOrientation({isDotDrawn, isVisible, isShown}) {
 
 /**
  * Whether a click on the location button asks for the motion permission:
- * a click that moves Off to Following, with the setting on, no denial
- * stored, and a browser that asks.
+ * a click that moves Off or resume to Following, with the setting on, no
+ * denial stored, and a browser that asks.
  */
 export function asksMotionPermission({previousKind, nextKind, isShown, isDenied, canRequest}) {
   assertCondition(followKinds.includes(previousKind), `rider heading: a state of kind ${String(previousKind)}`)
   assertCondition(followKinds.includes(nextKind), `rider heading: a state of kind ${String(nextKind)}`)
-  const isStart = previousKind === FollowKind.off
+  const isFromOff = previousKind === FollowKind.off
+  const isStart = isFromOff || previousKind === FollowKind.resume
   const isStartFollowing = isStart && nextKind === FollowKind.following
   const isAskable = canRequest && !isDenied
   const isShownAskable = isShown && isAskable

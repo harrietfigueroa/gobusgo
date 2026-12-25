@@ -2,31 +2,33 @@ defmodule Gobusgo.Pace.PathSource do
   @moduledoc """
   The path of a vehicle's trip, prepared for `Gobusgo.Pace.Learning`, from
   what the route path view, the stop view, and the route schedule view hold,
-  as `Gobusgo.OneBusAway.TripPath` builds it. `build/1` is pure; `fetch/2`
+  as `Gobusgo.Transit.TripPath` builds it. `build/1` is pure; `fetch/2`
   reads the views and makes no request of any source.
   """
 
-  alias Gobusgo.OneBusAway.CompactSchedule
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.StopView
-  alias Gobusgo.OneBusAway.TripPath
   alias Gobusgo.Pace.Learning
+  alias Gobusgo.Transit.CompactSchedule
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteScheduleView
+  alias Gobusgo.Transit.StopView
+  alias Gobusgo.Transit.TripPath
 
   @type views :: %{schedule_view: atom(), route_path_view: atom(), stop_view: atom()}
 
   @doc """
   Reads the views for the path of `trip.trip_id` of `trip.route_id` on the
-  service date that begins at `trip.service_date_ms`, or `:unavailable` where
+  service day that starts at `trip.service_day_start_ms`, or `:unavailable` where
   a view lacks the schedule, the route's path, or a stop's position.
   """
   @spec fetch(
-          %{route_id: String.t(), trip_id: String.t(), service_date_ms: non_neg_integer()},
+          %{route_id: String.t(), trip_id: String.t(), service_day_start_ms: non_neg_integer()},
           views()
         ) ::
           {:ok, Learning.path()} | :unavailable
-  def fetch(%{route_id: route_id, trip_id: trip_id, service_date_ms: service_date_ms}, views) do
-    service_date = service_date_ms |> DateTime.from_unix!(:millisecond) |> DateTime.to_date()
+  def fetch(%{route_id: route_id, trip_id: trip_id} = trip, views) do
+    %{service_day_start_ms: start_ms} = trip
+    service_date = start_ms |> DateTime.from_unix!(:millisecond) |> DateTime.to_date()
     schedule = RouteScheduleView.schedule(views.schedule_view, route_id, service_date)
     route_path = FetchView.current_fetch(views.route_path_view, route_id)
 
@@ -48,7 +50,7 @@ defmodule Gobusgo.Pace.PathSource do
         stop_times = CompactSchedule.stop_times(schedule, trip)
 
         build(%{
-          polylines: polylines(route_path),
+          polylines: RoutePathRecords.encoded_polylines(route_path),
           stop_positions: stop_positions(stop_times, views.stop_view),
           trip: %{id: trip_id, stop_times: stop_times}
         })
@@ -87,16 +89,6 @@ defmodule Gobusgo.Pace.PathSource do
   end
 
   def build(%{trip: %{stop_times: []}}), do: :unavailable
-
-  defp polylines(route_path) do
-    group_polylines =
-      for grouping <- route_path.stop_groupings,
-          group <- grouping["stopGroups"],
-          polyline <- group["polylines"],
-          do: polyline["points"]
-
-    Enum.map(route_path.polylines, & &1["points"]) ++ group_polylines
-  end
 
   defp stop_positions(stop_times, stop_view) do
     for stop_time <- stop_times,

@@ -30,10 +30,10 @@ defmodule Gobusgo.Routing.Names do
 
   alias Gobusgo.Assert
   alias Gobusgo.CanonicalJson
-  alias Gobusgo.OneBusAway.CompactSchedule
   alias Gobusgo.Routing.SnapshotFormat
   alias Gobusgo.Routing.Timetable
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.CompactSchedule
 
   @typedoc "A stop's names, each `nil` where the stop view holds none."
   @type stop_names :: %{name: String.t() | nil, code: String.t() | nil}

@@ -18,7 +18,7 @@ Every bus, train, ferry, bike, and scooter in the Puget Sound, moving on one map
 
 > *What about the tunnel? My map always dies in the tunnel.*
 >
-> Ah, the tunnel. While you browse, Gobusgo quietly saves the schedules of today and tomorrow, the route lines, and a directory of places. Lose the signal and the page keeps going: scheduled vehicles keep moving along their paths, stops keep showing their next arrivals, and the trip planner keeps planning. Turn on one setting and it saves the map itself, too.
+> Ah, the tunnel. Turn on Save for offline use, one setting that is off until you choose it, and Gobusgo quietly saves the schedules of today and tomorrow, the route lines, a directory of places, and the map itself. Lose the signal and the page keeps going: scheduled vehicles keep moving along their paths, stops keep showing their next arrivals, and the trip planner keeps planning.
 
 > *Wow. Can I search for "4th & Pike" or my friend's address?*
 >
@@ -53,7 +53,7 @@ The server fetches, stores, and publishes. The browser does the thinking. Read h
 
 A fresh local server knows nothing yet: it has no routing schedule until it has fetched every route, and no places, address, or intersection files until someone builds them. So point the page at production's published files instead, and let your server fetch the live vehicles, arrivals, and alerts itself.
 
-You need the toolchain from [Development](docs/development.md#setup), a basemap in `data/basemap` ([building one](docs/development.md#basemap)), and a OneBusAway API key of your own. Use your own key, never production's, so a local run takes nothing from production's rate limit.
+You need the toolchain from [Development](docs/development.md#setup), a basemap in `data/puget_sound/basemap` ([building one](docs/development.md#basemap)), and a OneBusAway API key of your own. Use your own key, never production's, so a local run takes nothing from production's rate limit.
 
 ```sh
 cp .env.example .env          # then fill in ONEBUSAWAY_BASE_URL and ONEBUSAWAY_API_KEY

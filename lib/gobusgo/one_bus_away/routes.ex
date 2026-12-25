@@ -35,6 +35,7 @@ defmodule Gobusgo.OneBusAway.Routes do
   alias Gobusgo.OneBusAway.Client
   alias Gobusgo.OneBusAway.Envelope
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   # https://developer.onebusaway.org/api/where/methods/routes-for-agency — checked 2026-10-05
   @path_prefix "/api/where/routes-for-agency/"
@@ -49,10 +50,11 @@ defmodule Gobusgo.OneBusAway.Routes do
   @color_pattern ~r/\A[0-9A-Fa-f]{6}\z/
 
   @typedoc """
-  One route of an agency. `id` and `agency_id` are non-empty, and `type` is
-  the source's route type number. Every other field is `nil` when the source
-  sends it empty. `color` and `text_color` are six hexadecimal digits with
-  no leading `#`.
+  One route of an agency. `id` is one a filter can name
+  (`Gobusgo.Transit.Identifier.filterable?/1`), `agency_id` is the agency
+  asked for, and `type` is the source's route type number. Every other field
+  is `nil` when the source sends it empty. `color` and `text_color` are six
+  hexadecimal digits with no leading `#`.
   """
   @type route :: %{
           id: String.t(),
@@ -172,12 +174,12 @@ defmodule Gobusgo.OneBusAway.Routes do
     end
   end
 
-  # The rules the schema cannot express: the identifier is non-empty, the
+  # The rules the schema cannot express: a filter can name the identifier, the
   # route belongs to the agency asked for, and a color the source supplies
   # is six hexadecimal digits.
   defp valid_route?(%{"id" => id, "agencyId" => route_agency_id} = route, agency_id) do
     cond do
-      id == "" -> false
+      not Identifier.filterable?(id) -> false
       route_agency_id != agency_id -> false
       not valid_color?(route["color"]) -> false
       true -> valid_color?(route["textColor"])
@@ -233,7 +235,8 @@ defmodule Gobusgo.OneBusAway.Routes do
       {:error, {:invalid_route, index}} ->
         raise Assert.AssertionError,
           message:
-            "route at index #{index} has an empty identifier, another agency, or a malformed color"
+            "route at index #{index} has an identifier a filter cannot name, another agency," <>
+              " or a malformed color"
 
       {:error, {:duplicate_route, id}} ->
         raise Assert.AssertionError, message: "route identifier #{inspect(id)} repeats"

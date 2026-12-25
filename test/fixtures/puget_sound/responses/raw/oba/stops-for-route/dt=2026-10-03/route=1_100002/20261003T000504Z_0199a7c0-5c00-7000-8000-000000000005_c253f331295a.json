@@ -1,0 +1,82 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790985904000,
+    "data": {
+      "entry": {
+        "polylines": [
+          {
+            "length": 3,
+            "levels": "",
+            "points": "}xmaHxf}iVchAo|FKW"
+          }
+        ],
+        "routeId": "1_100002",
+        "stopGroupings": [
+          {
+            "ordered": true,
+            "stopGroups": [],
+            "type": "direction"
+          }
+        ],
+        "stopIds": [
+          "1_1889",
+          "1_29247"
+        ]
+      },
+      "references": {
+        "agencies": [],
+        "routes": [],
+        "situations": [],
+        "stopTimes": [],
+        "stops": [
+          {
+            "code": "",
+            "direction": "",
+            "id": "1_1889",
+            "lat": 47.589374,
+            "locationType": 0,
+            "lon": -122.37944,
+            "name": "Example Dock",
+            "parent": "",
+            "routeIds": [
+              "1_100002"
+            ],
+            "staticRouteIds": [],
+            "wheelchairBoarding": "UNKNOWN"
+          },
+          {
+            "code": "29247",
+            "direction": "W",
+            "id": "1_29247",
+            "lat": 47.611,
+            "locationType": 0,
+            "lon": -122.3375,
+            "name": "Pine St & 3rd Ave",
+            "parent": "",
+            "routeIds": [
+              "1_100210",
+              "1_100002"
+            ],
+            "staticRouteIds": [],
+            "wheelchairBoarding": "UNKNOWN"
+          }
+        ],
+        "trips": []
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "dataSha256": "c253f331295a219b85033a07c1317c0fef99a5917d0e6df68fc7bc17b187b7c0",
+    "envelopeCurrentTime": 1790985904000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-03T00:05:04Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000005",
+    "routeId": "1_100002"
+  }
+}

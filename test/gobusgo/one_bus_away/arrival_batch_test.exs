@@ -10,8 +10,8 @@ defmodule Gobusgo.OneBusAway.ArrivalBatchTest do
   import ExUnit.CaptureLog
 
   alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.ArrivalBatch.Records
-  alias Gobusgo.OneBusAway.ArrivalBatch.SituationRecords
+  alias Gobusgo.Transit.AlertRecords
+  alias Gobusgo.Transit.ArrivalRecords
   alias Gobusgo.OneBusAway.RawArrivalResponse
 
   @moduletag capture_log: true
@@ -89,15 +89,15 @@ defmodule Gobusgo.OneBusAway.ArrivalBatchTest do
   end
 
   describe "process/2 success" do
-    test "publishes the arrivals, then the situations, in one call under the stop's key" do
+    test "publishes the arrivals, then the alerts, in one call under the stop's keys" do
       %{destination: destination, content: content} = stored()
 
       assert {:ok, _result} = process(destination, content)
 
       assert_received {:published,
                        [
-                         %{topic: "oba.arrivals.state", key: "arrivals/95_7"},
-                         %{topic: "oba.situations.state", key: "arrivals/95_7"}
+                         %{topic: "transit.arrivals.state", key: "arrivals/95_7"},
+                         %{topic: "transit.alerts.state", key: "stop/95_7"}
                        ]}
     end
 
@@ -106,10 +106,10 @@ defmodule Gobusgo.OneBusAway.ArrivalBatchTest do
 
       {:ok, _result} = process(destination, content)
 
-      assert_received {:published, [%{value: value}, _situations]}
+      assert_received {:published, [%{value: value}, _alerts]}
 
       assert {:ok, %{id: "95_7", request_id: @request_id, arrivals: arrivals}} =
-               Records.decode(value)
+               ArrivalRecords.decode(value)
 
       assert Enum.map(arrivals, & &1["tripId"]) ==
                ["95_74310062611", "95_37510062616", "95_73510062616", "95_47310062611"]
@@ -131,14 +131,14 @@ defmodule Gobusgo.OneBusAway.ArrivalBatchTest do
                 }}
     end
 
-    test "publishes the situations the response references" do
+    test "publishes the situations the response references as the stop's alerts" do
       %{destination: destination, content: content} = stored(source_situations())
 
       assert {:ok, %{situation_count: 4}} = process(destination, content)
       assert_received {:published, [_arrivals, %{value: value}]}
 
-      assert {:ok, %{id: "95_7", situations: situations}} = SituationRecords.decode(value)
-      assert Enum.map(situations, & &1.id) == Enum.map(source_situations(), & &1["id"])
+      assert {:ok, %{id: "95_7", alerts: alerts}} = AlertRecords.decode(value, :stop)
+      assert Enum.map(alerts, & &1.id) == Enum.map(source_situations(), & &1["id"])
     end
 
     test "logs once at warning when a situation is rejected" do

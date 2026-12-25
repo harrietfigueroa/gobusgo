@@ -1,0 +1,129 @@
+{
+  "alerts": [
+    {
+      "active_windows": [
+        {
+          "from_ms": 1790899500000,
+          "to_ms": null
+        }
+      ],
+      "description": "Details of 1_stop_closed.",
+      "id": "1_stop_closed",
+      "route_ids": [
+        "1_100210"
+      ],
+      "starts_at": null,
+      "status": "current",
+      "stop_ids": [
+        "1_1471",
+        "1_29247"
+      ],
+      "summary": "Stop closed until further notice",
+      "url": "https://agency-1.example.test/stops/1471"
+    },
+    {
+      "active_windows": [],
+      "description": "Later text.\r\nSecond line.",
+      "id": "1_detour",
+      "route_ids": [
+        "1_100002",
+        "1_100210"
+      ],
+      "starts_at": null,
+      "status": "current",
+      "stop_ids": [],
+      "summary": "Route 36 detour, as the stop's fetch holds it",
+      "url": null
+    },
+    {
+      "active_windows": [
+        {
+          "from_ms": null,
+          "to_ms": 1790989500000
+        }
+      ],
+      "description": "Details of 40_open_start.",
+      "id": "40_open_start",
+      "route_ids": [
+        "40_100479"
+      ],
+      "starts_at": null,
+      "status": "current",
+      "stop_ids": [],
+      "summary": "A window with no start",
+      "url": null
+    },
+    {
+      "active_windows": [],
+      "description": "Details of 1_no_url.",
+      "id": "1_no_url",
+      "route_ids": [
+        "1_100210"
+      ],
+      "starts_at": null,
+      "status": "current",
+      "stop_ids": [],
+      "summary": "No window and no link",
+      "url": null
+    },
+    {
+      "active_windows": [
+        {
+          "from_ms": 1790899500000,
+          "to_ms": null
+        }
+      ],
+      "description": "Details of 1_other_route_at_stop.",
+      "id": "1_other_route_at_stop",
+      "route_ids": [
+        "1_100999"
+      ],
+      "starts_at": null,
+      "status": "current",
+      "stop_ids": [
+        "1_1471"
+      ],
+      "summary": "A route no agency lists, at the stop",
+      "url": null
+    },
+    {
+      "active_windows": [],
+      "description": null,
+      "id": "40_plain",
+      "route_ids": [
+        "40_100511"
+      ],
+      "starts_at": null,
+      "status": "current",
+      "stop_ids": [],
+      "summary": "No description, link, or creation time",
+      "url": null
+    },
+    {
+      "active_windows": [
+        {
+          "from_ms": 1791158700000,
+          "to_ms": 1791245100000
+        },
+        {
+          "from_ms": 1791331500000,
+          "to_ms": 1791417900000
+        }
+      ],
+      "description": "Details of 1_upcoming.",
+      "id": "1_upcoming",
+      "route_ids": [
+        "1_100210"
+      ],
+      "starts_at": "2026-10-05T00:05:00.000Z",
+      "status": "upcoming",
+      "stop_ids": [],
+      "summary": "Two windows, the next in two days",
+      "url": "https://agency-1.example.test/upcoming"
+    }
+  ],
+  "fetch": {
+    "fetched_at": "2026-10-03T00:05:10Z",
+    "request_id": "0199a7c0-5c00-7000-8000-000000000007"
+  }
+}

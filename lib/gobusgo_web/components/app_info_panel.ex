@@ -3,10 +3,9 @@ defmodule GobusgoWeb.AppInfoPanel do
   The info panel of a map page, in two groups. First the rider's settings,
   under a Settings heading: how to install the application where the
   browser offers it, the theme setting, what works offline and what needs
-  a connection, how schedules are saved for
-  offline use, with its setting and status line, how the map is saved for
-  offline use, with its setting and status line, where the basemap has an
-  offline extract, and the Show my direction
+  a connection, what is saved for offline use, the schedules and, where the
+  basemap has an offline extract, the map, with its one setting and status
+  line, and the Show my direction
   setting of the cone on the rider's location dot. Then, under an About
   heading, what the application is, a disclaimer, what donations fund where
   a donation address is configured, how to read the map, how
@@ -16,6 +15,13 @@ defmodule GobusgoWeb.AppInfoPanel do
   licenses, and the commit the application was built from where the build
   names one, from `GobusgoWeb.AppInfo` and the statuses of
   `GobusgoWeb.VehicleMarkers`. It sends the server no event.
+
+  The texts that name a region name the one the panel is given, and a
+  source's credit and the account of how its data is used stand only where
+  that region runs the source's family: OneBusAway and Sound Transit's
+  terms for `:one_bus_away`, the counties' address points for
+  `:county_addresses`, and Lime's shared vehicles, with the offline
+  section's line that they need a connection, for `:lime_seattle`.
 
   Each setting and each fact is a bold headline over a muted caption, and
   the full sentences of a topic stand behind a disclosure under it.
@@ -28,6 +34,7 @@ defmodule GobusgoWeb.AppInfoPanel do
   alias Gobusgo.Gbfs.Systems
   alias Gobusgo.Gbfs.VehicleStatusRetention
   alias Gobusgo.OneBusAway.Sources
+  alias Gobusgo.Region
   alias Gobusgo.RetentionPolicy
   alias GobusgoWeb.AppInfo
   alias GobusgoWeb.ConnectionSignal
@@ -55,11 +62,15 @@ defmodule GobusgoWeb.AppInfoPanel do
   @doc """
   The panel's content. `agencies` are the agencies the panel credits, each
   with a `name`, in display order. `offline_archive` is the address and size
-  of the basemap's offline extract, which the offline map setting saves, or
-  `nil` for a page whose basemap has none, which offers no such setting.
+  of the basemap's offline extract, which the offline use setting saves with
+  the schedules, or `nil` for a page whose basemap has none, whose setting
+  saves the schedules alone.
+  `region` is the region the page serves, whose source families decide the
+  credits and the accounts of data use the panel holds.
   """
   attr :agencies, :list, required: true
   attr :offline_archive, :map, default: nil
+  attr :region, Region, required: true
 
   def content(assigns) do
     ~H"""
@@ -72,24 +83,8 @@ defmodule GobusgoWeb.AppInfoPanel do
         <h2 id="app-info-settings-title" class="text-base font-semibold">Settings</h2>
         <.install_app />
         <.theme_setting />
-        <.offline />
-        <section
-          id="app-info-offline-schedules"
-          class="flex flex-col gap-2"
-          phx-hook="OfflineSchedules"
-          phx-update="ignore"
-        >
-          <.setting
-            input_id="offline-schedules-enabled"
-            message={AppInfo.summary(:offline_schedules)}
-            checked
-          />
-          <p id="offline-schedules-status" data-offline-status aria-live="polite"></p>
-          <.more id="app-info-offline-schedules-more" summary="How schedules are saved">
-            <p>{AppInfo.offline_schedules()}</p>
-          </.more>
-        </section>
-        <.offline_basemap :if={@offline_archive != nil} offline_archive={@offline_archive} />
+        <.offline region={@region} />
+        <.offline_use offline_archive={@offline_archive} />
         <section
           id="app-info-show-direction"
           class="flex flex-col gap-2"
@@ -108,17 +103,17 @@ defmodule GobusgoWeb.AppInfoPanel do
       </section>
       <section id="app-info-about" class="flex flex-col gap-5" aria-labelledby="app-info-about-title">
         <h2 id="app-info-about-title" class="text-base font-semibold">About</h2>
-        <p id="app-info-what"><Message.message {AppInfo.about()} /></p>
+        <p id="app-info-what"><Message.message {AppInfo.about(@region)} /></p>
         <section id="app-info-disclaimer" class="flex flex-col gap-2">
           <.heading message={AppInfo.summary(:disclaimer)} />
           <.more id="app-info-disclaimer-more" summary="Full disclaimer">
-            <p>{AppInfo.disclaimer()}</p>
+            <p>{AppInfo.disclaimer(@region)}</p>
           </.more>
         </section>
         <DonationButton.section />
         <.legend />
-        <.data_use />
-        <.shared_vehicles />
+        <.data_use :if={runs?(@region, :one_bus_away)} />
+        <.shared_vehicles :if={runs?(@region, :lime_seattle)} />
         <section id="app-info-location" class="flex flex-col gap-2">
           <.heading message={AppInfo.summary(:location)} />
           <.more id="app-info-location-more" summary="How your location is used">
@@ -132,21 +127,20 @@ defmodule GobusgoWeb.AppInfoPanel do
           </.more>
         </section>
         <.recorded />
-        <.credits agencies={@agencies} />
+        <.credits agencies={@agencies} region={@region} />
         <.licenses />
       </section>
     </div>
     """
   end
 
-  # The offline signal opens the Settings tab here and moves focus to the
-  # section, which takes focus from a script alone.
+  attr :region, Region, required: true
+
   defp offline(assigns) do
-    assigns =
-      assign(assigns, offline: AppInfo.offline(), section_id: ConnectionSignal.section_id())
+    assigns = assign(assigns, offline: AppInfo.offline(assigns.region))
 
     ~H"""
-    <section id={@section_id} class="flex flex-col gap-2" tabindex="-1">
+    <section id="app-info-offline" class="flex flex-col gap-2">
       <.heading message={AppInfo.summary(:offline)} />
       <.more id="app-info-offline-more" summary="What works and what needs a connection">
         <p>Without a connection, the page shows what it already has.</p>
@@ -164,28 +158,43 @@ defmodule GobusgoWeb.AppInfoPanel do
   end
 
   # The browser checks the stored setting, so the server renders the
-  # default, off, unchecked.
-  defp offline_basemap(assigns) do
+  # default, off, unchecked. The extract's address is left out where the
+  # basemap has none, so the hook saves the schedules alone. The status line
+  # takes focus from a script alone.
+  attr :offline_archive, :map, required: true
+
+  defp offline_use(assigns) do
+    assigns =
+      assign(assigns,
+        archive_url: archive_url(assigns.offline_archive),
+        setting_id: ConnectionSignal.setting_id(),
+        status_id: ConnectionSignal.status_id()
+      )
+
     ~H"""
     <section
-      id="app-info-offline-basemap"
+      id="app-info-offline-use"
       class="flex flex-col gap-2"
-      phx-hook="OfflineBasemap"
+      phx-hook="OfflineUse"
       phx-update="ignore"
-      data-archive-url={@offline_archive.url}
+      data-archive-url={@archive_url}
     >
       <.setting
-        input_id="offline-basemap-enabled"
-        message={AppInfo.offline_basemap_summary(@offline_archive)}
+        input_id={@setting_id}
+        message={AppInfo.offline_use_summary(@offline_archive)}
         checked={false}
       />
-      <p id="offline-basemap-status" data-offline-status aria-live="polite"></p>
-      <.more id="app-info-offline-basemap-more" summary="How the map is saved">
-        <p>{AppInfo.offline_basemap(@offline_archive)}</p>
+      <p id={@status_id} data-offline-status aria-live="polite" tabindex="-1"></p>
+      <dl id="offline-use-breakdown" class="panel-detail-rows" data-offline-breakdown hidden></dl>
+      <.more id="app-info-offline-use-more" summary="What is saved for offline use">
+        <p>{AppInfo.offline_use(@offline_archive)}</p>
       </.more>
     </section>
     """
   end
+
+  defp archive_url(nil), do: nil
+  defp archive_url(%{url: url}), do: url
 
   # The browser checks the stored setting, so the server renders the
   # default, Match system, checked.
@@ -502,21 +511,24 @@ defmodule GobusgoWeb.AppInfoPanel do
   end
 
   attr :agencies, :list, required: true
+  attr :region, Region, required: true
 
   defp credits(assigns) do
     assigns =
       assign(assigns,
+        summary: AppInfo.credits_summary(assigns.region),
+        transit_terms_credited: runs?(assigns.region, :one_bus_away),
         terms: AppInfo.terms(),
         provision: AppInfo.provision(),
-        address_sources: AppInfo.address_sources(),
+        address_sources: credited_address_sources(assigns.region),
         intersection_source: AppInfo.intersection_source()
       )
 
     ~H"""
     <section id="app-info-credits" class="flex flex-col gap-2">
-      <.heading message={AppInfo.summary(:credits)} />
+      <.heading message={@summary} />
       <.more id="app-info-credits-more" summary="Credits and data terms">
-        <p>
+        <p :if={@transit_terms_credited}>
           {@provision.lead}{AppInfo.agencies_credit(@agencies)}, under the
           <a href={@terms.url} class="underline" rel="noopener">{@terms.name}</a>
           {@provision.trail}
@@ -552,6 +564,16 @@ defmodule GobusgoWeb.AppInfoPanel do
     </section>
     """
   end
+
+  defp credited_address_sources(region) do
+    case runs?(region, :county_addresses) do
+      true -> AppInfo.address_sources()
+      false -> []
+    end
+  end
+
+  defp runs?(%Region{source_families: source_families}, source_family),
+    do: source_family in source_families
 
   defp licenses(assigns) do
     {:ok, revision} = Gobusgo.Config.revision()

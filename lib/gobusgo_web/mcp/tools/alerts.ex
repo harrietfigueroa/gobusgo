@@ -6,7 +6,7 @@ defmodule GobusgoWeb.Mcp.Tools.Alerts do
   @moduledoc """
   The `alerts` tool: the current and upcoming service alerts that name the
   given routes or stops, as the vehicle page's alert panel reads them
-  (`GobusgoWeb.ServiceAlerts`) from the situation views. The tool starts no
+  (`GobusgoWeb.ServiceAlerts`) from the alert views. The tool starts no
   fetch.
 
   The call needs at least one of `#{@route_field}` and `#{@stop_field}`,
@@ -19,9 +19,9 @@ defmodule GobusgoWeb.Mcp.Tools.Alerts do
   `data.alerts` lists the current alerts newest first, then the upcoming
   ones soonest first, at most `GobusgoWeb.Mcp.Answer.item_count_max/0`, and
   `meta.restCount` counts the rest. `meta.fetchedAt` and `meta.requestId`
-  name the oldest situation fetch, so every alert is at least that fresh.
+  name the oldest alert fetch, so every alert is at least that fresh.
 
-  A held answer is keyed on the situation fetches and the minute, since an
+  A held answer is keyed on the alert fetches and the minute, since an
   alert's window opens and closes with the clock.
   """
 
@@ -36,11 +36,14 @@ defmodule GobusgoWeb.Mcp.Tools.Alerts do
 
   @impl GobusgoWeb.Mcp.Tool
   def definition do
+    {:ok, region} = Gobusgo.Config.region()
+
     %{
       "name" => "alerts",
       "title" => "Service alerts for routes and stops",
       "description" =>
         Answer.description(
+          region,
           "Lists the current and upcoming service alerts that name the given routes or " <>
             "stops, current ones first, at most #{Answer.item_count_max()}; give at least one " <>
             "of route and stop. Find identifiers with the find tool. The alerts are those " <>
@@ -115,17 +118,17 @@ defmodule GobusgoWeb.Mcp.Tools.Alerts do
      }}
   end
 
-  defp alert(%{situation: situation, status: status, starts_at: starts_at}) do
+  defp alert(%{alert: alert, status: status, starts_at: starts_at}) do
     %{
-      "id" => situation.id,
+      "id" => alert.id,
       "status" => Atom.to_string(status),
-      "summary" => situation.summary,
-      "description" => situation.description,
-      "url" => situation.url,
+      "summary" => alert.summary,
+      "description" => alert.description,
+      "url" => alert.url,
       "startsAt" => starts_at(starts_at),
-      "activeWindows" => Enum.map(situation.active_windows, &window/1),
-      "routeIds" => affected_ids(situation, :route_id),
-      "stopIds" => affected_ids(situation, :stop_id)
+      "activeWindows" => Enum.map(alert.active_windows, &window/1),
+      "routeIds" => affected_ids(alert, :route_id),
+      "stopIds" => affected_ids(alert, :stop_id)
     }
   end
 
@@ -134,8 +137,8 @@ defmodule GobusgoWeb.Mcp.Tools.Alerts do
 
   defp window(%{from_ms: from_ms, to_ms: to_ms}), do: %{"fromMs" => from_ms, "toMs" => to_ms}
 
-  defp affected_ids(situation, field) do
-    ids = for affect <- situation.affects, id = Map.fetch!(affect, field), id != nil, do: id
+  defp affected_ids(alert, field) do
+    ids = for affect <- alert.affects, id = Map.fetch!(affect, field), id != nil, do: id
     ids |> Enum.uniq() |> Enum.sort()
   end
 

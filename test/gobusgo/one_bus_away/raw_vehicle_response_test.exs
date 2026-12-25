@@ -165,7 +165,7 @@ defmodule Gobusgo.OneBusAway.RawVehicleResponseTest do
                {:error, :schema_mismatch}
     end
 
-    for agency_id <- ["", 40] do
+    for agency_id <- ["", 40, "40,1"] do
       test "rejects the agency #{inspect(agency_id)} in meta" do
         stored = build()
         content = alter(stored.content, ["meta", "agencyId"], unquote(agency_id))

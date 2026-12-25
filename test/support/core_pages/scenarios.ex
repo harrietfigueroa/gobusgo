@@ -14,8 +14,8 @@ defmodule Gobusgo.Test.CorePages.Scenarios do
   import PhoenixTest, only: [assert_has: 3, click_button: 2, fill_in: 3, select: 3, visit: 2]
   import PhoenixTest.Playwright, only: [click: 2, click: 3, reload_page: 2, type: 3]
 
-  alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.ArrivalRecords
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.Test.CorePages
   alias Gobusgo.Test.CorePages.Builds
   alias Gobusgo.Test.CorePages.Network
@@ -262,12 +262,14 @@ defmodule Gobusgo.Test.CorePages.Scenarios do
 
   defp show_board(conn, board) do
     {:ok, base_url} = Application.fetch_env(:phoenix_test, :base_url)
+    {:ok, region} = Gobusgo.Config.region()
 
     resource =
       ArrivalsBoardDocument.render(%{
         origin: base_url,
         script_path: "/assets/js/arrivals_board.js",
-        stylesheet_path: "/assets/css/app.css"
+        stylesheet_path: "/assets/css/app.css",
+        region: region
       })
 
     conn
@@ -340,50 +342,43 @@ defmodule Gobusgo.Test.CorePages.Scenarios do
   # first two predicted a minute late, fetched at `fetched_at`.
   defp seed_arrivals(fetched_at) do
     fetched_ms = DateTime.to_unix(fetched_at, :millisecond)
-    service_date = DateTime.to_date(fetched_at)
 
     arrivals =
       for {minutes, index} <- Enum.with_index([3, 9, 13, 19, 23, 29]) do
         scheduled_ms = fetched_ms + minutes * @minute_ms
-        arrival(%{index: index, scheduled_ms: scheduled_ms, service_date_ms: fetched_ms})
+        arrival(%{index: index, scheduled_ms: scheduled_ms, service_day_start_ms: fetched_ms})
       end
 
     record =
-      ArrivalBatch.Records.build(%{
+      ArrivalRecords.build(%{
         stop_id: @board_stop_id,
-        destination:
-          "raw/oba/arrivals-and-departures-for-stop/dt=#{service_date}/stop=#{@board_stop_id}/file.json.gz",
+        source: "/gobusgo/processor/test/arrivals",
         fetched_at: fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: Gobusgo.RequestId.generate(),
         arrivals: arrivals
       })
 
-    FetchView.apply_records(Gobusgo.OneBusAway.ArrivalView, [record.value])
+    FetchView.apply_records(Gobusgo.Transit.ArrivalView, [record.value])
   end
 
-  defp arrival(%{index: index, scheduled_ms: scheduled_ms, service_date_ms: service_date_ms}) do
-    predicted = index < 2
-
+  defp arrival(%{index: index, scheduled_ms: scheduled_ms} = arrival) do
     predicted_ms =
-      case predicted do
+      case index < 2 do
         true -> scheduled_ms + @minute_ms
         false -> nil
       end
 
     %{
       trip_id: "1_10_0_#{index}",
-      service_date_ms: service_date_ms,
+      service_day_start_ms: arrival.service_day_start_ms,
       stop_sequence: 2,
       route_id: "1_10",
       route_short_name: "10",
       route_long_name: nil,
       trip_headsign: "Belltown",
       arrival_enabled: true,
-      departure_enabled: true,
       scheduled_arrival_time_ms: scheduled_ms,
       scheduled_departure_time_ms: scheduled_ms,
-      predicted: predicted,
       predicted_arrival_time_ms: predicted_ms,
       predicted_departure_time_ms: predicted_ms,
       vehicle_id: nil,

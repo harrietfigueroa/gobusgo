@@ -144,7 +144,7 @@ defmodule Gobusgo.OneBusAway.AgencyBatchTest do
     records
   end
 
-  defp manifest_data([%{key: "manifest", value: value}]), do: JSON.decode!(value)["data"]
+  defp manifest_data([%{key: "manifest/oba", value: value}]), do: JSON.decode!(value)["data"]
 
   defp invalid(:invalid_json, raw), do: %{raw | content: "{not json"}
   defp invalid(:schema_mismatch, raw), do: %{raw | content: "{}"}
@@ -176,7 +176,7 @@ defmodule Gobusgo.OneBusAway.AgencyBatchTest do
                   agency_count: 2
                 }}
 
-      assert Enum.map(published(), & &1.key) == ["agency/1", "agency/40"]
+      assert Enum.map(published(), & &1.key) == ["agency/oba/1", "agency/oba/40"]
       assert manifest_data(published())["agencyIds"] == ["1", "40"]
       refute_received {:published, _records}
     end
@@ -189,8 +189,20 @@ defmodule Gobusgo.OneBusAway.AgencyBatchTest do
                process(stored([raw]), raw.destination)
 
       assert destination == raw.destination
-      assert Enum.map(published(), & &1.key) == ["agency/1"]
-      assert manifest_data(published())["destination"] == raw.destination
+      assert Enum.map(published(), & &1.key) == ["agency/oba/1"]
+      assert manifest_data(published())["requestId"] == @request_id
+    end
+
+    test "names its feed and its source in every record" do
+      raw = raw([@metro])
+      assert {:ok, _result} = process(stored([raw]), raw.destination)
+
+      events = Enum.map(published() ++ published(), &JSON.decode!(&1.value))
+
+      assert Enum.map(events, &{&1["source"], &1["data"]["feedId"]}) == [
+               {"/gobusgo/processor/oba/agencies-with-coverage", AgencyBatch.feed_id()},
+               {"/gobusgo/processor/oba/agencies-with-coverage", AgencyBatch.feed_id()}
+             ]
     end
 
     test "publishes the manifest alone for a fetch without agencies" do
@@ -208,7 +220,7 @@ defmodule Gobusgo.OneBusAway.AgencyBatchTest do
 
       assert {:ok, %{agency_count: 1}} = process(stored([raw, other]), raw.destination)
 
-      assert Enum.map(published(), & &1.key) == ["agency/1"]
+      assert Enum.map(published(), & &1.key) == ["agency/oba/1"]
       refute_received {:discovered, _request}
     end
 
@@ -234,11 +246,11 @@ defmodule Gobusgo.OneBusAway.AgencyBatchTest do
       stored = stored([earlier, later])
 
       assert {:ok, %{agency_count: 2}} = process(stored, earlier.destination)
-      assert Enum.map(published(), & &1.key) == ["agency/1", "agency/40"]
+      assert Enum.map(published(), & &1.key) == ["agency/oba/1", "agency/oba/40"]
       assert manifest_data(published())["agencyIds"] == ["1", "40"]
 
       assert {:ok, %{agency_count: 1}} = process(stored, later.destination)
-      assert Enum.map(published(), & &1.key) == ["agency/1"]
+      assert Enum.map(published(), & &1.key) == ["agency/oba/1"]
       assert manifest_data(published())["agencyIds"] == ["1"]
     end
 
@@ -356,7 +368,7 @@ defmodule Gobusgo.OneBusAway.AgencyBatchTest do
                     reason: unquote(reason)
                   }}
 
-        assert [%{key: "agency/1"}] = published()
+        assert [%{key: "agency/oba/1"}] = published()
         refute_received {:published, _records}
       end
     end
@@ -365,7 +377,7 @@ defmodule Gobusgo.OneBusAway.AgencyBatchTest do
       raw = raw([@metro])
 
       fail_manifest = fn
-        [%{key: "manifest"}] -> {:error, :timeout}
+        [%{key: "manifest/oba"}] -> {:error, :timeout}
         _records -> :ok
       end
 
@@ -381,8 +393,8 @@ defmodule Gobusgo.OneBusAway.AgencyBatchTest do
                   reason: :timeout
                 }}
 
-      assert [%{key: "agency/1"}] = published()
-      assert [%{key: "manifest"}] = published()
+      assert [%{key: "agency/oba/1"}] = published()
+      assert [%{key: "manifest/oba"}] = published()
     end
 
     test "logs nothing for a failure, which returns to the caller" do

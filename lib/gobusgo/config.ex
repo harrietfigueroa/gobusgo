@@ -5,6 +5,8 @@ defmodule Gobusgo.Config do
   global state.
   """
 
+  alias Gobusgo.Region
+
   @type addresses :: %{dir: String.t()}
   @type addresses_error :: {:missing, :dir}
   @type basemap :: %{dir: String.t()}
@@ -51,6 +53,9 @@ defmodule Gobusgo.Config do
   """
   @type walk_basis :: :straight | :streets
   @type walk_basis_error :: {:invalid, :walk_basis}
+
+  @type region :: Gobusgo.Region.t()
+  @type region_error :: {:invalid, :region_name}
 
   @type shared_vehicles :: %{interval_ms: pos_integer()}
   @type shared_vehicles_error :: {:invalid, :shared_vehicles_interval_ms}
@@ -257,6 +262,37 @@ defmodule Gobusgo.Config do
   def walk_basis do
     :gobusgo |> Application.get_env(:walk, []) |> fetch_walk_basis()
   end
+
+  @doc """
+  Returns the region the instance serves, from `env`: `:name`, the text of
+  one of `region_name_texts/0`. A nil or blank value is the Puget Sound
+  region.
+  """
+  @spec fetch_region(Keyword.t()) :: {:ok, region()} | {:error, region_error()}
+  def fetch_region(env) when is_list(env) do
+    case text(env, :name) do
+      nil ->
+        {:ok, Region.definition(:puget_sound)}
+
+      name_text ->
+        found = Enum.find(Region.names(), fn name -> Atom.to_string(name) == name_text end)
+
+        case found do
+          nil -> {:error, {:invalid, :region_name}}
+          name -> {:ok, Region.definition(name)}
+        end
+    end
+  end
+
+  @doc "Reads the region the running application serves."
+  @spec region() :: {:ok, region()} | {:error, region_error()}
+  def region do
+    :gobusgo |> Application.get_env(:region, []) |> fetch_region()
+  end
+
+  @doc "The texts `fetch_region/1` accepts as a region's name, in the order of `Gobusgo.Region.names/0`."
+  @spec region_name_texts() :: [String.t(), ...]
+  def region_name_texts, do: Enum.map(Region.names(), &Atom.to_string/1)
 
   @doc "Reads the shared vehicle settings configured for the running application."
   @spec shared_vehicles() :: {:ok, shared_vehicles()} | {:error, shared_vehicles_error()}

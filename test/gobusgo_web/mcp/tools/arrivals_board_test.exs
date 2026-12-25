@@ -8,7 +8,7 @@ defmodule GobusgoWeb.Mcp.Tools.ArrivalsBoardTest do
   @moduletag capture_log: true
 
   alias Gobusgo.Demand
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.DemandKey
   alias Gobusgo.Schema
   alias Gobusgo.Test.TransitSeeds
   alias GobusgoWeb.Mcp.Registry
@@ -20,7 +20,10 @@ defmodule GobusgoWeb.Mcp.Tools.ArrivalsBoardTest do
   alias GobusgoWeb.Mcp.Tools.PlanTrip
 
   @legacy "2025-11-25"
-  @registry Registry.new(%{tools: [Board], resources: [ArrivalsBoard]})
+  @served %{
+    registry: Registry.new(%{tools: [Board], resources: [ArrivalsBoard]}),
+    region: Gobusgo.Region.definition(:puget_sound)
+  }
 
   setup do
     TransitSeeds.restart_views()
@@ -42,7 +45,7 @@ defmodule GobusgoWeb.Mcp.Tools.ArrivalsBoardTest do
           body: JSON.encode!(message),
           headers: %{protocol_version: @legacy, method: nil, name: nil}
         },
-        @registry
+        @served
       )
 
     tool

@@ -5,7 +5,7 @@
 import {viewBox} from "./map_view_text"
 import {sheetInsets} from "./panel_sheet"
 import {SHARED_VEHICLE_LAYER_NAME} from "./shared_vehicles"
-import {MARKER_LAYER_NAME as STOP_LAYER_NAME, ZOOM_MIN as STOP_ZOOM_MIN} from "./stop_markers"
+import {MARKER_LAYER_NAME as STOP_LAYER_NAME, ZOOM_MIN as STOP_ZOOM_MIN, isStopAt} from "./stop_markers"
 import {markerLayerNames as vehicleLayerNames} from "./vehicle_markers"
 import {HitKind, overlayFeaturesIn, overlayHitAt} from "./vehicle_overlay"
 
@@ -89,7 +89,11 @@ export function isItemAt({map, point}) {
     return true
   }
 
-  const layerNames = [...vehicleLayerNames, STOP_LAYER_NAME, SHARED_VEHICLE_LAYER_NAME]
+  if (isStopAt({map, point})) {
+    return true
+  }
+
+  const layerNames = [...vehicleLayerNames, SHARED_VEHICLE_LAYER_NAME]
   const layers = presentLayers({map, layerNames})
 
   if (layers.length === 0) {

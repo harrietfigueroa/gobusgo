@@ -10,8 +10,9 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
   import ExUnit.CaptureLog
 
   alias Gobusgo.OneBusAway.RoutePathBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.OneBusAway.RawRoutePathResponse
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.StopRecords
 
   @moduletag capture_log: true
 
@@ -45,19 +46,68 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
   @request_id "0199c4a2-7e1b-7a3f-9d20-000000000001"
   @fetched_at ~U[2026-10-05 01:17:31Z]
 
-  defp stored do
+  defp stored(change \\ &Function.identity/1) do
     RawRoutePathResponse.build(%{
       request_id: @request_id,
       response: %{
         route_id: "1_100336",
         route_path: nil,
-        envelope: @fixture_path |> File.read!() |> JSON.decode!(),
+        envelope: @fixture_path |> File.read!() |> JSON.decode!() |> change.(),
         fetched_at: @fetched_at,
         host: "oba.example.test",
         http_status: 200,
         method: "GET"
       }
     })
+  end
+
+  # The fixture's response with `groupings` in place of its own, each
+  # `{type, group identifiers}`. The points of a group's line are the
+  # group's identifier, a letter, twice in upper case, so a line decodes and
+  # tells which group it is of.
+  defp stored_groupings(groupings) do
+    stop_groupings =
+      for {type, group_ids} <- groupings do
+        %{
+          "type" => type,
+          "ordered" => true,
+          "stopGroups" => Enum.map(group_ids, &source_group/1)
+        }
+      end
+
+    stored(&put_in(&1, ["data", "entry", "stopGroupings"], stop_groupings))
+  end
+
+  defp source_group(id) do
+    %{
+      "id" => id,
+      "name" => %{"name" => "To " <> id, "names" => ["To " <> id], "type" => "destination"},
+      "stopIds" => ["1_1889"],
+      "polylines" => [%{"points" => group_points(id), "length" => 1, "levels" => ""}],
+      "subGroups" => []
+    }
+  end
+
+  defp group_points(id), do: String.upcase(id <> id)
+
+  defp published_route_path(%{destination: destination, content: content}) do
+    {:ok, _result} = process(destination, content)
+    assert_received {:published, [%{value: value}, _stops]}
+    {:ok, route_path} = RoutePathRecords.decode(value)
+    route_path
+  end
+
+  # The fixture's response with its first stop inside a station, which the
+  # response references and the route does not list.
+  defp stored_station do
+    stored(fn envelope ->
+      [first, _second] = envelope["data"]["references"]["stops"]
+      station = %{first | "id" => "1_station", "name" => "Colman Dock", "routeIds" => []}
+
+      envelope
+      |> put_in(["data", "references", "stops", Access.at(0), "parent"], "1_station")
+      |> update_in(["data", "references", "stops"], &(&1 ++ [station]))
+    end)
   end
 
   # The backend holds a gzip stream under a compressed destination.
@@ -79,8 +129,8 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
 
       assert_received {:published,
                        [
-                         %{topic: "oba.routes.state", key: "stops-for-route/1_100336"},
-                         %{topic: "oba.stops.state", key: "stops-for-route/1_100336"}
+                         %{topic: "transit.route-paths.state", key: "route-paths/1_100336"},
+                         %{topic: "transit.stops.state", key: "route-stops/1_100336"}
                        ]}
     end
 
@@ -97,6 +147,48 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
       assert Enum.map(stops, & &1["id"]) == ["1_1889", "1_99997"]
     end
 
+    test "publishes a stop and its parent stop with the fields a stop record holds" do
+      %{destination: destination, content: content} = stored_station()
+
+      {:ok, _result} = process(destination, content)
+
+      assert_received {:published, [_route_path, %{value: value}]}
+
+      assert {:ok, %{stops: [stop, _second], parent_stops: parent_stops}} =
+               StopRecords.decode(value)
+
+      assert stop == %{
+               "id" => "1_1889",
+               "name" => "Vashon Island Water Taxi & Colman Dock",
+               "lat" => 47.601223,
+               "lon" => -122.338928,
+               "code" => "1889",
+               "direction" => nil,
+               "routeIds" => ["1_100336", "1_100337"]
+             }
+
+      assert parent_stops == [
+               %{stop | "id" => "1_station", "name" => "Colman Dock", "routeIds" => []}
+             ]
+    end
+
+    test "leaves a referenced stop that names routes out of the parent stops and the count" do
+      %{destination: destination, content: content} =
+        stored(fn envelope ->
+          [first, _second] = envelope["data"]["references"]["stops"]
+          other = %{first | "id" => "1_other", "routeIds" => ["1_100337"]}
+          references = ["data", "references", "stops"]
+
+          envelope
+          |> put_in(references ++ [Access.at(0), "parent"], "1_other")
+          |> update_in(references, &(&1 ++ [other]))
+        end)
+
+      assert {:ok, %{stop_count: 2}} = process(destination, content)
+      assert_received {:published, [_route_path, %{value: value}]}
+      assert {:ok, %{parent_stops: []}} = StopRecords.decode(value)
+    end
+
     test "returns the fetch and what it holds" do
       %{destination: destination, content: content} = stored()
 
@@ -110,6 +202,34 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
                   polyline_count: 1,
                   stop_count: 2
                 }}
+    end
+
+    test "names the processor as the source of both records" do
+      %{destination: destination, content: content} = stored()
+
+      {:ok, _result} = process(destination, content)
+
+      assert_received {:published, records}
+      sources = Enum.map(records, &JSON.decode!(&1.value)["source"])
+      assert sources == List.duplicate("/gobusgo/processor/oba/stops-for-route", 2)
+    end
+
+    test "gives the two records of one fetch different event identifiers" do
+      %{destination: destination, content: content} = stored()
+
+      {:ok, _result} = process(destination, content)
+
+      assert_received {:published, [route_path, stops]}
+      assert JSON.decode!(route_path.value)["id"] != JSON.decode!(stops.value)["id"]
+    end
+
+    test "leaves the stops the response references out of the route path record" do
+      %{destination: destination, content: content} = stored()
+
+      {:ok, _result} = process(destination, content)
+
+      assert_received {:published, [%{value: value}, _stops]}
+      refute value =~ "Colman Dock"
     end
 
     test "publishes the same record again for a repeated call" do
@@ -128,6 +248,78 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
       log = capture_log([level: :debug], fn -> process(destination, content) end)
 
       assert length(String.split(log, "Route path batch published")) == 2
+    end
+  end
+
+  describe "process/2 directions" do
+    test "publishes the route's own lines and a direction for each stop group" do
+      assert %{
+               id: "1_100336",
+               request_id: @request_id,
+               fetched_at: @fetched_at,
+               polylines: [%{"points" => "mbpaHphuiVJVbhAn|F"}],
+               directions: directions
+             } = published_route_path(stored())
+
+      assert directions == [
+               %{
+                 "id" => "1",
+                 "name" => "Downtown Seattle Water Taxi",
+                 "stopIds" => ["1_99997", "1_1889"],
+                 "polylines" => [%{"points" => "}xmaHxf}iVchAo|FKW"}]
+               },
+               %{
+                 "id" => "0",
+                 "name" => "West Seattle Water Taxi",
+                 "stopIds" => ["1_1889", "1_99997"],
+                 "polylines" => [%{"points" => "mbpaHphuiVJVbhAn|F"}]
+               }
+             ]
+    end
+
+    for {name, groupings, direction_ids} <- [
+          {"the groups of every direction grouping, in the response's order",
+           [{"direction", ["b", "a"]}, {"direction", ["d", "c"]}], ["b", "a", "d", "c"]},
+          {"nothing for a grouping of another type",
+           [{"direction", ["b"]}, {"variant", ["x", "y"]}, {"direction", ["a"]}], ["b", "a"]},
+          {"nothing for a direction grouping without groups",
+           [{"direction", []}, {"direction", ["a"]}], ["a"]},
+          {"nothing for a response without groupings", [], []}
+        ] do
+      test "publishes #{name}" do
+        %{directions: directions} = published_route_path(stored_groupings(unquote(groupings)))
+
+        assert Enum.map(directions, & &1["id"]) == unquote(direction_ids)
+      end
+    end
+
+    test "keeps the lines in the order trips are matched against them" do
+      stored = stored_groupings([{"direction", ["b", "a"]}, {"direction", ["c"]}])
+
+      assert RoutePathRecords.encoded_polylines(published_route_path(stored)) ==
+               ["mbpaHphuiVJVbhAn|F" | Enum.map(["b", "a", "c"], &group_points/1)]
+    end
+
+    test "logs once how many groupings of another type it left out" do
+      %{destination: destination, content: content} =
+        stored_groupings([{"variant", ["x"]}, {"direction", ["a"]}, {"branch", []}])
+
+      log =
+        capture_log([level: :warning, metadata: [:left_out_count]], fn ->
+          process(destination, content)
+        end)
+
+      assert length(String.split(log, "Route path batch left out stop groupings")) == 2
+      assert log =~ "left_out_count=2"
+    end
+
+    test "logs no left out grouping for a response of direction groupings" do
+      %{destination: destination, content: content} =
+        stored_groupings([{"direction", ["a"]}, {"direction", []}])
+
+      log = capture_log([level: :warning], fn -> process(destination, content) end)
+
+      refute log =~ "left out"
     end
   end
 

@@ -9,10 +9,15 @@ defmodule GobusgoWeb.Mcp.Tools.PlanTrip do
   `structuredContent`, with one line of text. It resolves no place, reads no
   schedule, and routes nothing, so the server holds no search and no
   routing for it.
+
+  Its description names the region the running application serves, which
+  `definition/0` reads from the application's settings, and `description/1`
+  writes for a region it is given.
   """
 
   @behaviour GobusgoWeb.Mcp.Tool
 
+  alias Gobusgo.Region
   alias GobusgoWeb.Mcp.Resources.TripApp
 
   @name "plan_trip"
@@ -56,20 +61,12 @@ defmodule GobusgoWeb.Mcp.Tools.PlanTrip do
 
   @impl GobusgoWeb.Mcp.Tool
   def definition do
+    {:ok, region} = Gobusgo.Config.region()
+
     %{
       "name" => @name,
       "title" => "Plan a trip",
-      "description" =>
-        "Plans a public transit trip in the Puget Sound region between two places the rider " <>
-          "names, as they said them: a stop, a place, a street address, or an intersection " <>
-          "such as \"Pine and 3rd\". The rider's device finds the places and the journeys " <>
-          "and shows them to the rider, who chooses one; the chosen journey comes back as " <>
-          "context. When the app finds both ends itself, the journeys it found reach the " <>
-          "model as context, and a journey the rider chooses replaces them. " <>
-          @end_rules <>
-          " When the rider names no " <>
-          ~s(start or says only "here", leave from out or pass "here": the app uses the ) <>
-          "device's location where the host allows it and otherwise asks the rider where they are.",
+      "description" => description(region),
       "inputSchema" => %{
         "type" => "object",
         "properties" => %{
@@ -93,6 +90,27 @@ defmodule GobusgoWeb.Mcp.Tools.PlanTrip do
       "_meta" => %{"ui" => %{"resourceUri" => TripApp.uri()}}
     }
   end
+
+  @doc """
+  The tool's description for the server of `region`, which names the region
+  and gives one of its intersections as an example.
+  """
+  @spec description(Region.t()) :: String.t()
+  def description(%Region{name: name, display_name: display_name}) do
+    "Plans a public transit trip in the #{display_name} region between two places the " <>
+      "rider names, as they said them: a stop, a place, a street address, or an " <>
+      "intersection such as \"#{intersection_example(name)}\". The rider's device finds the " <>
+      "places and the journeys and shows them to the rider, who chooses one; the chosen " <>
+      "journey comes back as context. When the app finds both ends itself, the journeys it " <>
+      "found reach the model as context, and a journey the rider chooses replaces them. " <>
+      @end_rules <>
+      " When the rider names no " <>
+      ~s(start or says only "here", leave from out or pass "here": the app uses the ) <>
+      "device's location where the host allows it and otherwise asks the rider where they are."
+  end
+
+  defp intersection_example(:puget_sound), do: "Pine and 3rd"
+  defp intersection_example(:washington_dc), do: "14th and U"
 
   @doc """
   The JSON Schema of the optional `when` argument, the time a trip or a list

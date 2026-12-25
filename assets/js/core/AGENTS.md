@@ -1,6 +1,6 @@
 # Core
 
-`assets/js/core/` holds the logic the web page shares with the native apps of GOB-419: the readers of the routing snapshots, the packed container, and the trip path files, the router, the scheduled service, the page's offline answers, and the choice of what the offline bundle saves, with the assertions and the math they use. Every other module under `assets/js/` is the web's shell around it: the hooks, the DOM, storage, the network, and the streams. GOB-419 ports this directory to Rust, so it holds only what a port can translate one for one. `assets/AGENTS.md` maps each module and the check it runs.
+`assets/js/core/` holds the logic the web page shares with the native apps of the Linear project "Native iOS and Android apps": the readers of the routing snapshots, the packed container, and the trip path files, the router, the scheduled service, the page's offline answers, and the choice of what the offline bundle saves, with the assertions and the math they use. Every other module under `assets/js/` is the web's shell around it: the hooks, the DOM, storage, the network, and the streams. This directory is ported to Rust module by module (`core/AGENTS.md`), so it holds only what a port can translate one for one. `assets/AGENTS.md` maps each module and the check it runs.
 
 ## Rules
 

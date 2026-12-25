@@ -13,7 +13,7 @@ defmodule Gobusgo.Gbfs.VehicleTypesCycleTest do
 
   alias Gobusgo.Gbfs.VehicleTypeRecords
   alias Gobusgo.Gbfs.VehicleTypesCycle
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteSchedule
 
   @moduletag capture_log: true

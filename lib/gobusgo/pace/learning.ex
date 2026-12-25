@@ -42,6 +42,25 @@ defmodule Gobusgo.Pace.Learning do
   @typedoc "A cell of the table: grid longitude, grid latitude, direction."
   @type key :: {integer(), integer(), 0..7}
 
+  @typedoc """
+  One vehicle of a fetch: the trip it serves, that trip's route, the instant
+  the trip's scheduled times count from in milliseconds since the Unix epoch,
+  and the last location the vehicle reported with its time in milliseconds
+  since the Unix epoch. A field that is not known is `nil`, and a report time
+  of `0` is a vehicle that has never reported.
+  """
+  @type vehicle :: %{
+          id: String.t(),
+          trip_id: String.t() | nil,
+          route_id: String.t() | nil,
+          service_day_start_ms: non_neg_integer() | nil,
+          reported_location: %{lat: number(), lon: number()} | nil,
+          reported_at_ms: non_neg_integer() | nil
+        }
+
+  @typedoc "The vehicles of one fetch of one agency."
+  @type fetch :: %{agency_id: String.t(), vehicles: [vehicle()]}
+
   @typedoc "One vehicle report: where a vehicle was, on which trip, and when."
   @type report :: %{
           vehicle_key: {String.t(), String.t()},
@@ -91,30 +110,30 @@ defmodule Gobusgo.Pace.Learning do
   def direction_count, do: @direction_count
 
   @doc """
-  The reports of the vehicles of one agency's fetch that name a trip, its
-  service date, a route, a location, and a time the vehicle reported it. A
-  vehicle with none of them, or whose location time is the source's `0` for
-  never, has no report.
+  The reports of the vehicles of a fetch that name a trip, the start of its
+  service day, a route, a location, and a time the vehicle reported it. A
+  vehicle that lacks one of them, or whose report time is `0`, has no
+  report.
   """
-  @spec reports(%{agency_id: String.t(), vehicles: [map()]}) :: [report()]
+  @spec reports(fetch()) :: [report()]
   def reports(%{agency_id: agency_id, vehicles: vehicles}) when is_list(vehicles) do
     for vehicle <- vehicles, {:ok, report} <- [report(agency_id, vehicle)], do: report
   end
 
   defp report(agency_id, %{
          id: vehicle_id,
-         active_trip_id: trip_id,
+         trip_id: trip_id,
          route_id: route_id,
-         service_date_ms: service_date_ms,
-         last_known_location: %{lat: lat, lon: lon},
-         last_location_update_time_ms: at_ms
+         service_day_start_ms: service_day_start_ms,
+         reported_location: %{lat: lat, lon: lon},
+         reported_at_ms: at_ms
        })
-       when is_binary(trip_id) and is_binary(route_id) and is_integer(service_date_ms) and
+       when is_binary(trip_id) and is_binary(route_id) and is_integer(service_day_start_ms) and
               is_number(lat) and is_number(lon) and is_integer(at_ms) and at_ms > 0 do
     {:ok,
      %{
        vehicle_key: {agency_id, vehicle_id},
-       trip_key: {trip_id, service_date_ms},
+       trip_key: {trip_id, service_day_start_ms},
        route_id: route_id,
        position: %{lon: lon, lat: lat},
        at_ms: at_ms

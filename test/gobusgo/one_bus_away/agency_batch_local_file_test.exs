@@ -67,8 +67,8 @@ defmodule Gobusgo.OneBusAway.AgencyBatchLocalFileTest do
              AgencyBatch.process(destination, options)
 
     assert request_id == hd(@request_ids)
-    assert Enum.map(published(), & &1.key) == ["agency/1", "agency/40"]
-    assert [%{key: "manifest"}] = published()
+    assert Enum.map(published(), & &1.key) == ["agency/oba/1", "agency/oba/40"]
+    assert [%{key: "manifest/oba"}] = published()
   end
 
   test "processes every file a reconciliation of the day names", %{

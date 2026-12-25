@@ -4,13 +4,14 @@ defmodule Gobusgo.OneBusAway.VehicleBatch do
   destination, read through `Gobusgo.Reader` and published through
   `Gobusgo.Publisher` as one record per vehicle, one tombstone per vehicle
   that has expired, one manifest record, and one record that holds the
-  situations the response references. This module orchestrates and logs;
-  the stored form of the input lives in
-  `Gobusgo.OneBusAway.RawVehicleResponse`, the published form in
-  `Gobusgo.OneBusAway.VehicleBatch.Records` and
-  `Gobusgo.OneBusAway.VehicleBatch.SituationRecords`, and the rule that
-  decides which vehicles have expired in
-  `Gobusgo.OneBusAway.VehicleView.State`.
+  situations the response references as the agency's alerts. This module
+  orchestrates and logs; the stored form of the input lives in
+  `Gobusgo.OneBusAway.RawVehicleResponse`, its translation in
+  `Gobusgo.OneBusAway.VehicleTranslation`, the published form in
+  `Gobusgo.Transit.VehicleRecords` and
+  `Gobusgo.Transit.AlertRecords`, and the rule that decides which vehicles
+  have expired in
+  `Gobusgo.Transit.VehicleView.State`.
 
   `process/2` runs in the calling process and starts none. It names no
   backend; application configuration selects them. It keeps nothing between
@@ -26,9 +27,9 @@ defmodule Gobusgo.OneBusAway.VehicleBatch do
   from it and last seen longer ago than the grace period. The manifest
   record is published after every earlier call returned `:ok`, so a manifest
   exists only for a fetch whose vehicle records and tombstones are all
-  stored. The situations record goes in the manifest's call, so a failure
+  stored. The alerts record goes in the manifest's call, so a failure
   there can leave either published. A response without vehicles publishes
-  the manifest and the situations record alone.
+  the manifest and the alerts record alone.
 
   ## Results
 
@@ -53,7 +54,7 @@ defmodule Gobusgo.OneBusAway.VehicleBatch do
     * `:read_options`: options for `Gobusgo.Reader.read/2`.
     * `:publish_options`: options for `Gobusgo.Publisher.publish/2`.
     * `:view`: the vehicle view that names the expired vehicles. Defaults to
-      `Gobusgo.OneBusAway.VehicleView`.
+      `Gobusgo.Transit.VehicleView`.
     * `:pace`: the `Gobusgo.Pace` process that learns from the vehicles'
       reports once the fetch is published. Defaults to `Gobusgo.Pace`; a
       process that is not running ignores the reports.
@@ -64,13 +65,14 @@ defmodule Gobusgo.OneBusAway.VehicleBatch do
   alias Gobusgo.Assert
   alias Gobusgo.OneBusAway.BatchFailure
   alias Gobusgo.OneBusAway.RawVehicleResponse
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
-  alias Gobusgo.OneBusAway.VehicleBatch.SituationRecords
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.OneBusAway.VehicleTranslation
   alias Gobusgo.Pace
   alias Gobusgo.Publisher
   alias Gobusgo.Reader
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.AlertRecords
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
 
   @type result :: %{
           destination: String.t(),
@@ -104,13 +106,15 @@ defmodule Gobusgo.OneBusAway.VehicleBatch do
     result =
       with {:ok, content} <- read(destination, Keyword.fetch!(options, :read_options)),
            {:ok, fetch} <- parse(destination, content),
-           %{vehicles: vehicles, manifest: manifest} = Records.build(fetch),
+           %{vehicles: vehicles, manifest: manifest} =
+             fetch |> VehicleTranslation.record_fetch() |> VehicleRecords.build(),
            tombstones = tombstones(fetch, view),
            :ok <- publish(:publish_vehicles, vehicles, publish_options),
            :ok <- publish(:publish_tombstones, tombstones, publish_options),
-           situations = SituationRecords.build(fetch),
-           :ok <- publish(:publish_manifest, [manifest, situations], publish_options) do
-        :ok = Pace.observe(Keyword.fetch!(options, :pace), fetch)
+           alerts = fetch |> VehicleTranslation.alert_fetch() |> AlertRecords.build(),
+           :ok <- publish(:publish_manifest, [manifest, alerts], publish_options) do
+        pace_fetch = VehicleTranslation.pace_fetch(fetch)
+        :ok = Pace.observe(Keyword.fetch!(options, :pace), pace_fetch)
 
         {:ok,
          %{
@@ -172,7 +176,7 @@ defmodule Gobusgo.OneBusAway.VehicleBatch do
         vehicle_ids: Enum.map(vehicles, & &1.id)
       })
 
-    Records.tombstones(%{agency_id: agency_id, vehicle_ids: expired_vehicle_ids})
+    VehicleRecords.tombstones(%{agency_id: agency_id, vehicle_ids: expired_vehicle_ids})
   end
 
   defp publish(stage, records, publish_options) do

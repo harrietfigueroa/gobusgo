@@ -2,9 +2,12 @@ defmodule GobusgoWeb.ReadinessController do
   @retry_after_seconds 5
 
   @moduledoc """
-  Answers whether the views hold what a start fills them with, as
-  `Gobusgo.OneBusAway.Readiness` reads it. It reads the views and starts no
-  fetch.
+  Answers whether the views of the source families the instance's region
+  runs hold what a start fills them with. Where the region runs
+  `:one_bus_away`, that is the answer of `Gobusgo.OneBusAway.Readiness`;
+  no other source family has views a start waits for, so a region that
+  runs no OneBusAway is ready once started. It reads the views and starts
+  no fetch.
 
   The statuses, headers, and bodies are described in
   `priv/openapi.private.json`; while the views are filling the answer asks
@@ -20,7 +23,9 @@ defmodule GobusgoWeb.ReadinessController do
 
   use Phoenix.Controller, formats: [:json]
 
+  alias Gobusgo.Config
   alias Gobusgo.OneBusAway.Readiness
+  alias Gobusgo.Region
   alias GobusgoWeb.ErrorJSON
   alias GobusgoWeb.RouteStopTiles
 
@@ -31,7 +36,9 @@ defmodule GobusgoWeb.ReadinessController do
     freshness = RouteStopTiles.freshness(%{destination: destination, now: DateTime.utc_now()})
     tiles = tiles(freshness)
 
-    case Readiness.read([]) do
+    {:ok, region} = Config.region()
+
+    case readiness(region) do
       :ready ->
         json(conn, Map.merge(%{"status" => "ready"}, tiles))
 
@@ -43,6 +50,10 @@ defmodule GobusgoWeb.ReadinessController do
         |> put_status(503)
         |> json(Map.merge(problem, tiles))
     end
+  end
+
+  defp readiness(%Region{source_families: families}) do
+    if :one_bus_away in families, do: Readiness.read([]), else: :ready
   end
 
   defp tiles(:none), do: %{"tiles" => "none"}

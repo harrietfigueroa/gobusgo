@@ -12,12 +12,12 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
-  alias Gobusgo.OneBusAway.StopView
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RouteRecords
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
   alias GobusgoWeb.VehicleLive.Trip
 
   @moduletag :tmp_dir
@@ -29,7 +29,7 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
   @ended_event "trip:filter-ended"
   @planner "#trip-planner"
   @tiles "#route-stop-tiles"
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
   @fetched_at ~U[2026-11-08 17:00:00Z]
   @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
   @manifest %{
@@ -76,20 +76,15 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
           agency_id: "1",
           short_name: short_name,
           long_name: "Long " <> short_name,
-          description: nil,
-          type: 3,
-          color: color,
-          text_color: nil,
-          url: nil
+          color: color
         }
       end
 
     record =
-      RouteBatch.Records.build(%{
+      RouteRecords.build(%{
         agency_id: "1",
-        destination: "raw/oba/routes-for-agency/dt=2026-11-08/agency=1/file.json.gz",
+        source: "/gobusgo/processor/test/routes",
         fetched_at: @fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(0),
         routes: routes
       })
@@ -112,9 +107,6 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
           lon: -122.3,
           code: code,
           direction: "N",
-          location_type: 0,
-          parent: nil,
-          wheelchair_boarding: "UNKNOWN",
           route_ids: ["1_100210"]
         }
       end
@@ -122,18 +114,11 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
     record =
       StopRecords.build(%{
         route_id: "1_100210",
-        destination: "raw/oba/stops-for-route/dt=2026-11-08/route=1_100210/file.json.gz",
+        source: "/gobusgo/processor/test/route-stops",
         fetched_at: @fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(0),
-        route_path: %{
-          route_id: "1_100210",
-          stop_ids: ["1_431", "1_11920"],
-          polylines: [],
-          stop_groupings: [],
-          stops: stops,
-          parent_stops: []
-        }
+        stops: stops,
+        parent_stops: []
       })
 
     :ok = StopView.apply_records(StopView, [record.value])
@@ -148,27 +133,24 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
       route_long_name: nil,
       trip_headsign: nil,
       position: %{lat: 47.66, lon: -122.34},
-      orientation: nil,
+      heading_degrees: nil,
       last_known_location: nil,
-      last_known_orientation: nil,
-      last_update_time_ms: nil,
       last_location_update_time_ms: DateTime.to_unix(@fetched_at, :millisecond),
       predicted: true,
       schedule_deviation_seconds: nil,
       next_stop_id: nil,
       next_stop_time_offset_seconds: nil,
-      service_date_ms: nil
+      service_day_start_ms: nil
     }
   end
 
   # Agency "1" with one vehicle on each of E, 36, and 7.
   defp apply_vehicles do
     %{vehicles: records, manifest: manifest} =
-      Records.build(%{
+      VehicleRecords.build(%{
         agency_id: "1",
-        destination: "raw/oba/vehicles-for-agency/dt=2026-11-08/agency=1/file.json",
+        source: "/gobusgo/processor/test/vehicles",
         fetched_at: @fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(1),
         vehicles:
           Enum.map(

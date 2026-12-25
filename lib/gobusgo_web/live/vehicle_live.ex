@@ -5,7 +5,7 @@ defmodule GobusgoWeb.VehicleLive do
 
   @moduledoc """
   The page at `/vehicles`: a map of the vehicles of every agency's current
-  fetch in `Gobusgo.OneBusAway.VehicleView`, over the lines and the stops of
+  fetch in `Gobusgo.Transit.VehicleView`, over the lines and the stops of
   the route and stop tile archive, with the panel sheet of
   `GobusgoWeb.PanelSheet` over it. The sheet's tabs are Trip, Favorites,
   Filter, Alerts, and Settings; a page with no basemap offers Settings alone.
@@ -17,7 +17,7 @@ defmodule GobusgoWeb.VehicleLive do
   the tabs.
 
   The page's address holds a vehicle filter, which `GobusgoWeb.FilterParams`
-  reads and `Gobusgo.OneBusAway.VehicleFilter` judges: the `agency` query
+  reads and `Gobusgo.Transit.VehicleFilter` judges: the `agency` query
   parameter names the agencies and the `route` query parameter the routes
   whose vehicles and route lines the map shows. The two apply together,
   and an address with neither shows every vehicle and line. A vehicle with
@@ -28,7 +28,7 @@ defmodule GobusgoWeb.VehicleLive do
   The Filter tab offers the filter as one text bar, from
   `GobusgoWeb.FilterBar`: a token per agency and per route the filter
   names, and under it the suggestions that the text typed into the bar
-  narrows to, the agencies of `Gobusgo.OneBusAway.AgencyView` and the
+  narrows to, the agencies of `Gobusgo.Transit.AgencyView` and the
   routes of the route view, each labeled with its kind, a bounded count of
   them with the count of the rest. The page keeps the text and the
   suggestions it shows, and neither goes into the address or the stored
@@ -98,7 +98,7 @@ defmodule GobusgoWeb.VehicleLive do
 
   The browser opens a stop with the `stop-arrivals:open` event and closes
   it with `stop-arrivals:close`, each naming the stop. Opening registers
-  the stop's arrivals key of `Gobusgo.OneBusAway.DemandKey` in
+  the stop's arrivals key of `Gobusgo.Transit.DemandKey` in
   `Gobusgo.Demand`, which is what has the arrival source fetch it; the page
   makes no OneBusAway request. The page answers with a
   `stop-arrivals:arrivals` event from `GobusgoWeb.StopArrivals`: `waiting`
@@ -110,7 +110,7 @@ defmodule GobusgoWeb.VehicleLive do
   last sent, of which it keeps a hash and no arrival.
 
   A connected page registers the vehicles key of
-  `Gobusgo.OneBusAway.DemandKey` in `Gobusgo.Demand`, so it counts as one
+  `Gobusgo.Transit.DemandKey` in `Gobusgo.Demand`, so it counts as one
   viewer of vehicles until its process exits; the static render registers
   nothing. The page monitors the registry and registers again when the
   registry it registered with goes down, so a registry that restarts counts
@@ -154,9 +154,9 @@ defmodule GobusgoWeb.VehicleLive do
 
   In the Alerts tab the page shows the service alerts
   of the routes the filter keeps with `GobusgoWeb.ServiceAlertsPanel`, from
-  `GobusgoWeb.ServiceAlerts` over the fetches of the two situation views,
-  `Gobusgo.OneBusAway.VehicleSituationView` and
-  `Gobusgo.OneBusAway.ArrivalSituationView`. A connected page subscribes to
+  `GobusgoWeb.ServiceAlerts` over the fetches of the two alert views,
+  `Gobusgo.Transit.AgencyAlertView` and
+  `Gobusgo.Transit.StopAlertView`. A connected page subscribes to
   both and reads the alerts again when either switches, when the filter
   changes, and when the route view switches, which renames routes. The
   stop and vehicle views of the sheet read the current alerts of their
@@ -171,11 +171,11 @@ defmodule GobusgoWeb.VehicleLive do
   alias Gobusgo.Basemap
   alias Gobusgo.Demand
   alias Gobusgo.Gbfs.VehicleTiles
-  alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.OneBusAway.DemandKey
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.StopView
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.DemandKey
+  alias Gobusgo.Transit.VehicleView
+  alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.Usage
   alias GobusgoWeb.AppInfoPanel
   alias GobusgoWeb.BasemapSources
@@ -203,10 +203,10 @@ defmodule GobusgoWeb.VehicleLive do
 
   @pubsub Gobusgo.PubSub
   @path "/vehicles"
-  @route_view Gobusgo.OneBusAway.RouteView
-  @arrival_view Gobusgo.OneBusAway.ArrivalView
-  @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
-  @arrival_situation_view Gobusgo.OneBusAway.ArrivalSituationView
+  @route_view Gobusgo.Transit.RouteView
+  @arrival_view Gobusgo.Transit.ArrivalView
+  @agency_alert_view Gobusgo.Transit.AgencyAlertView
+  @stop_alert_view Gobusgo.Transit.StopAlertView
   @vehicle_markers_event "vehicle-markers:agency"
   @stop_arrivals_event "stop-arrivals:arrivals"
   @trip_filter_ended_event "trip:filter-ended"
@@ -221,6 +221,8 @@ defmodule GobusgoWeb.VehicleLive do
 
   @impl Phoenix.LiveView
   def mount(_params, _session, socket) do
+    {:ok, region} = Gobusgo.Config.region()
+
     socket =
       assign(socket,
         page_title: "Vehicle map",
@@ -239,7 +241,9 @@ defmodule GobusgoWeb.VehicleLive do
         open_stops: %{},
         viewer_monitor: nil,
         service_alerts: %{current: [], upcoming: [], routes: %{}},
-        shared_vehicles: @shared_vehicles_hidden
+        shared_vehicles: @shared_vehicles_hidden,
+        region: region,
+        shared_vehicles_offered: SharedVehicles.offered?(region)
       )
 
     case connected?(socket) do
@@ -248,8 +252,8 @@ defmodule GobusgoWeb.VehicleLive do
         :ok = VehicleView.subscribe(%{view: VehicleView, pubsub: @pubsub})
         :ok = FetchView.subscribe(%{view: @route_view, pubsub: @pubsub})
         :ok = FetchView.subscribe(%{view: @arrival_view, pubsub: @pubsub})
-        :ok = FetchView.subscribe(%{view: @vehicle_situation_view, pubsub: @pubsub})
-        :ok = FetchView.subscribe(%{view: @arrival_situation_view, pubsub: @pubsub})
+        :ok = FetchView.subscribe(%{view: @agency_alert_view, pubsub: @pubsub})
+        :ok = FetchView.subscribe(%{view: @stop_alert_view, pubsub: @pubsub})
         {:ok, register_viewer(socket, 1)}
 
       false ->
@@ -337,7 +341,7 @@ defmodule GobusgoWeb.VehicleLive do
   end
 
   def handle_info({:fetch_view_switched, view}, socket)
-      when view in [@vehicle_situation_view, @arrival_situation_view] do
+      when view in [@agency_alert_view, @stop_alert_view] do
     {:noreply, assign_service_alerts(socket)}
   end
 
@@ -418,6 +422,16 @@ defmodule GobusgoWeb.VehicleLive do
 
   def handle_event("vehicle-markers:ready", _params, socket) do
     {:noreply, push_every_agency(socket)}
+  end
+
+  # A page that offers no layer has no source to hold, so it ignores the
+  # event.
+  def handle_event(
+        "shared-vehicles:show",
+        _params,
+        %{assigns: %{shared_vehicles_offered: false}} = socket
+      ) do
+    {:noreply, socket}
   end
 
   def handle_event("shared-vehicles:show", _params, socket) do
@@ -539,6 +553,7 @@ defmodule GobusgoWeb.VehicleLive do
             data-name-count-max={Trip.name_count_max()}
             data-route-count-max={Trip.route_count_max()}
             data-open-count-max={OpenStops.open_count_max()}
+            data-search-center={JSON.encode!(@region.search_center)}
             class="trip-planner"
           >
           </section>
@@ -576,6 +591,7 @@ defmodule GobusgoWeb.VehicleLive do
             supplied={@filter_supplied}
           />
           <SharedVehicleToggle.toggle
+            :if={@shared_vehicles_offered}
             shown={@shared_vehicles.shown}
             status={@shared_vehicles.status}
           />
@@ -595,6 +611,7 @@ defmodule GobusgoWeb.VehicleLive do
           <AppInfoPanel.content
             agencies={@agencies}
             offline_archive={@basemap && @basemap.offline_archive}
+            region={@region}
           />
         </:tab>
       </PanelSheet.sheet>
@@ -605,6 +622,7 @@ defmodule GobusgoWeb.VehicleLive do
         tile_archive_url={@tile_archive_url}
         kept_route_ids={@kept_route_ids}
         shared_vehicles={@shared_vehicles}
+        region={@region}
         filter_sentence={
           MapDescription.filter_sentence(%{filter: @filter, tokens: @filter_bar.tokens, trip: @trip})
         }
@@ -700,6 +718,7 @@ defmodule GobusgoWeb.VehicleLive do
   attr :kept_route_ids, :any, required: true
   attr :shared_vehicles, :map, required: true
   attr :filter_sentence, :string, required: true
+  attr :region, Gobusgo.Region, required: true
 
   defp map_elements(assigns) do
     ~H"""
@@ -794,6 +813,7 @@ defmodule GobusgoWeb.VehicleLive do
       id="follow-location"
       phx-hook="FollowLocation"
       data-bounds={JSON.encode!(@basemap.archive_bounds)}
+      data-magnetic-declination-degrees={JSON.encode!(@region.magnetic_declination_degrees)}
       hidden
     >
     </div>
@@ -1154,16 +1174,16 @@ defmodule GobusgoWeb.VehicleLive do
     Enum.reduce(events, socket, &push_event(&2, name, &1))
   end
 
-  # The alerts of the routes the page's filter keeps, as the situation
-  # views hold them now.
+  # The alerts of the routes the page's filter keeps, as the alert views
+  # hold them now.
   defp assign_service_alerts(socket) do
-    situation_fetches =
-      FetchView.current(@vehicle_situation_view) ++ FetchView.current(@arrival_situation_view)
+    alert_fetches =
+      FetchView.current(@agency_alert_view) ++ FetchView.current(@stop_alert_view)
 
     assign(socket,
       service_alerts:
         ServiceAlerts.alerts(%{
-          situation_fetches: situation_fetches,
+          alert_fetches: alert_fetches,
           kept_route_ids: socket.assigns.kept_route_ids,
           route_names: ServiceAlerts.route_names(FetchView.current(@route_view)),
           now: DateTime.utc_now()

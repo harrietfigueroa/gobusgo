@@ -1,0 +1,89 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790985900000,
+    "data": {
+      "limitExceeded": false,
+      "list": [
+        {
+          "agencyId": "97",
+          "lat": 47.9,
+          "latSpan": 0.25,
+          "lon": -122,
+          "lonSpan": 0.5
+        },
+        {
+          "agencyId": "1",
+          "lat": 47.53009,
+          "latSpan": 0.681946,
+          "lon": -122.1462285,
+          "lonSpan": 0.720787
+        },
+        {
+          "agencyId": "40",
+          "lat": 47.532444,
+          "latSpan": 0.8850840000000033,
+          "lon": -122.329459,
+          "lonSpan": 0.621608000000009
+        }
+      ],
+      "references": {
+        "agencies": [
+          {
+            "disclaimer": "",
+            "email": "",
+            "fareUrl": "",
+            "id": "1",
+            "lang": "en",
+            "name": "Metro Example",
+            "phone": "",
+            "privateService": false,
+            "timezone": "America/Los_Angeles",
+            "url": "https://agency-1.example.test"
+          },
+          {
+            "disclaimer": "",
+            "email": "",
+            "fareUrl": "",
+            "id": "40",
+            "lang": "en",
+            "name": "Regional Example",
+            "phone": "",
+            "privateService": false,
+            "timezone": "America/Los_Angeles",
+            "url": "https://agency-40.example.test"
+          },
+          {
+            "disclaimer": "",
+            "email": "",
+            "fareUrl": "",
+            "id": "97",
+            "lang": "en",
+            "name": "Everett Example é",
+            "phone": "",
+            "privateService": false,
+            "timezone": "America/Los_Angeles",
+            "url": "https://agency-97.example.test"
+          }
+        ],
+        "routes": [],
+        "situations": [],
+        "stopTimes": [],
+        "stops": [],
+        "trips": []
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "dataSha256": "c44eca0ed528b9b1b420335d97b2764f372d03f0ff3a4b2fb4c2a01713ecfd67",
+    "envelopeCurrentTime": 1790985900000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-03T00:05:00Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000001"
+  }
+}

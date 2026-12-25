@@ -52,6 +52,7 @@ defmodule Gobusgo.OneBusAway.Arrivals do
   alias Gobusgo.OneBusAway.Client
   alias Gobusgo.OneBusAway.Envelope
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   # https://developer.onebusaway.org/api/where/methods/arrivals-and-departures-for-stop — checked 2026-10-06
   @path_prefix "/api/where/arrivals-and-departures-for-stop/"
@@ -186,8 +187,9 @@ defmodule Gobusgo.OneBusAway.Arrivals do
     * `{:stop_mismatch, stop_id}` — the response is about another stop
     * `{:arrival_count_exceeded, count}` — above #{@arrival_count_max} arrivals
     * `{:invalid_arrival, index}` — an arrival at another stop, with an
-      empty trip or route identifier, or with a scheduled time or a service
-      date of zero or less
+      empty trip identifier, with a route identifier a filter cannot name
+      (`Gobusgo.Transit.Identifier.filterable?/1`), or with a scheduled time
+      or a service date of zero or less
 
   Pure.
   """
@@ -217,11 +219,11 @@ defmodule Gobusgo.OneBusAway.Arrivals do
   end
 
   # The rules the schema cannot express: the arrival is at the stop asked
-  # for, its trip and route are named, its service date and scheduled times
-  # are after zero, and its stop sequence is zero or later.
+  # for, its trip is named, a filter can name its route, its service date and
+  # scheduled times are after zero, and its stop sequence is zero or later.
   defp valid_arrival?(%{"stopId" => arrival_stop_id} = arrival, stop_id) do
-    if arrival_stop_id == stop_id and arrival["tripId"] != "" and arrival["routeId"] != "" do
-      arrival["stopSequence"] >= 0 and
+    if arrival_stop_id == stop_id and arrival["tripId"] != "" do
+      Identifier.filterable?(arrival["routeId"]) and arrival["stopSequence"] >= 0 and
         Enum.all?(@positive_fields, &(Map.fetch!(arrival, &1) > 0))
     else
       false
@@ -317,7 +319,8 @@ defmodule Gobusgo.OneBusAway.Arrivals do
       {:error, {:invalid_arrival, index}} ->
         raise Assert.AssertionError,
           message:
-            "arrival at index #{index} is at another stop, lacks an identifier, or has a time of zero or less"
+            "arrival at index #{index} is at another stop, lacks a trip, has a route a filter" <>
+              " cannot name, or has a time of zero or less"
     end
   end
 end

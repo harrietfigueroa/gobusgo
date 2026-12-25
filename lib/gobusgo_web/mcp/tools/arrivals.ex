@@ -36,11 +36,14 @@ defmodule GobusgoWeb.Mcp.Tools.Arrivals do
 
   @impl GobusgoWeb.Mcp.Tool
   def definition do
+    {:ok, region} = Gobusgo.Config.region()
+
     %{
       "name" => "arrivals",
       "title" => "Next arrivals at a stop",
       "description" =>
         Answer.description(
+          region,
           "Lists the next arrivals at a stop, soonest first, at most " <>
             "#{StopArrivals.arrival_count_max()}, each predicted or scheduled. Find the stop " <>
             "identifier with the find tool. A stop nobody has asked about recently has no " <>
