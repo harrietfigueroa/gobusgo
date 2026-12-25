@@ -1,32 +1,30 @@
-defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
+defmodule Gobusgo.Transit.ArrivalRecordsTest do
   # Verifies the published form of one fetch of a stop's arrivals as a pure
   # function of its input: the expected key and event are written out by
   # hand and compared with the decoded record, for an arrival that supplies
-  # every field and for one that supplies only what the source always sends.
+  # every field and for one that supplies only the fields that are never
+  # null.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
-  alias Gobusgo.OneBusAway.ArrivalBatch.Records
+  alias Gobusgo.Transit.ArrivalRecords
   alias Gobusgo.Transit.RoutePathRecords
 
   @request_id "0199c4a2-7e1b-7a3f-9d20-5b6c1e8f4a10"
-  @destination "raw/oba/arrivals-and-departures-for-stop/dt=2026-10-07/stop=1_1471/file.json.gz"
-  @data_sha256 String.duplicate("ab", 32)
+  @source "/gobusgo/processor/test/arrivals"
 
   defp predicted_arrival do
     %{
       trip_id: "1_800582101",
-      service_date_ms: 1_791_270_000_000,
+      service_day_start_ms: 1_791_270_000_000,
       stop_sequence: 5,
       route_id: "1_100210",
       route_short_name: "36",
       route_long_name: "Othello Station - Downtown Seattle",
       trip_headsign: "Othello Station N Beacon Hill",
       arrival_enabled: true,
-      departure_enabled: true,
       scheduled_arrival_time_ms: 1_791_336_600_000,
       scheduled_departure_time_ms: 1_791_336_600_000,
-      predicted: true,
       predicted_arrival_time_ms: 1_791_336_729_000,
       predicted_departure_time_ms: 1_791_336_729_000,
       vehicle_id: "1_4342",
@@ -41,7 +39,6 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
         route_short_name: nil,
         route_long_name: nil,
         trip_headsign: nil,
-        predicted: false,
         predicted_arrival_time_ms: nil,
         predicted_departure_time_ms: nil,
         vehicle_id: nil,
@@ -49,13 +46,12 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
     }
   end
 
-  defp parsed(arrivals, overrides \\ %{}) do
+  defp fetch(arrivals, overrides \\ %{}) do
     Map.merge(
       %{
         stop_id: "1_1471",
-        destination: @destination,
+        source: @source,
         fetched_at: ~U[2026-10-07 02:17:05Z],
-        data_sha256: @data_sha256,
         request_id: @request_id,
         arrivals: arrivals
       },
@@ -69,23 +65,23 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
 
   describe "build/1" do
     test "goes to the arrivals state topic under the stop's key" do
-      record = Records.build(parsed([predicted_arrival()]))
+      record = ArrivalRecords.build(fetch([predicted_arrival()]))
 
       assert Map.take(record, [:topic, :key, :headers]) == %{
-               topic: "oba.arrivals.state",
+               topic: "transit.arrivals.state",
                key: "arrivals/1_1471",
                headers: [{"content-type", "application/cloudevents+json"}]
              }
     end
 
     test "holds every arrival of the fetch as one CloudEvent" do
-      record = Records.build(parsed([predicted_arrival()]))
+      record = ArrivalRecords.build(fetch([predicted_arrival()]))
 
       assert JSON.decode!(record.value) == %{
                "specversion" => "1.0",
                "id" => "#{@request_id}/arrivals/1_1471",
-               "source" => "/gobusgo/processor/oba/arrivals-and-departures-for-stop",
-               "type" => "gobusgo.stop.arrivals.processed.v1",
+               "source" => @source,
+               "type" => "gobusgo.stop.arrivals.processed.v2",
                "time" => "2026-10-07T02:17:05Z",
                "subject" => "1_1471",
                "datacontenttype" => "application/json",
@@ -95,25 +91,21 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
                  "arrivals" => [
                    %{
                      "tripId" => "1_800582101",
-                     "serviceDateMs" => 1_791_270_000_000,
+                     "serviceDayStartMs" => 1_791_270_000_000,
                      "stopSequence" => 5,
                      "routeId" => "1_100210",
                      "routeShortName" => "36",
                      "routeLongName" => "Othello Station - Downtown Seattle",
                      "tripHeadsign" => "Othello Station N Beacon Hill",
                      "arrivalEnabled" => true,
-                     "departureEnabled" => true,
                      "scheduledArrivalTimeMs" => 1_791_336_600_000,
                      "scheduledDepartureTimeMs" => 1_791_336_600_000,
-                     "predicted" => true,
                      "predictedArrivalTimeMs" => 1_791_336_729_000,
                      "predictedDepartureTimeMs" => 1_791_336_729_000,
                      "vehicleId" => "1_4342",
                      "vehicleScheduleDeviationSeconds" => 129
                    }
                  ],
-                 "dataSha256" => @data_sha256,
-                 "destination" => @destination,
                  "fetchedAt" => "2026-10-07T02:17:05Z",
                  "requestId" => @request_id
                }
@@ -121,7 +113,7 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
     end
 
     test "carries a field the source did not supply as null" do
-      record = Records.build(parsed([scheduled_arrival()]))
+      record = ArrivalRecords.build(fetch([scheduled_arrival()]))
       [arrival] = JSON.decode!(record.value)["data"]["arrivals"]
 
       assert Map.take(arrival, [
@@ -145,7 +137,7 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
 
     test "keeps the arrivals in the order given, a trip listed twice included" do
       second = %{predicted_arrival() | vehicle_id: "1_8274297"}
-      record = Records.build(parsed([predicted_arrival(), second, scheduled_arrival()]))
+      record = ArrivalRecords.build(fetch([predicted_arrival(), second, scheduled_arrival()]))
       arrivals = JSON.decode!(record.value)["data"]["arrivals"]
 
       assert Enum.map(arrivals, &{&1["tripId"], &1["vehicleId"]}) == [
@@ -156,14 +148,14 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
     end
 
     test "holds no arrival for a fetch without arrivals" do
-      record = Records.build(parsed([]))
+      record = ArrivalRecords.build(fetch([]))
 
       assert JSON.decode!(record.value)["data"]["arrivals"] == []
     end
 
     test "builds the same bytes for the same fetch" do
-      assert Records.build(parsed([predicted_arrival()])) ==
-               Records.build(parsed([predicted_arrival()]))
+      assert ArrivalRecords.build(fetch([predicted_arrival()])) ==
+               ArrivalRecords.build(fetch([predicted_arrival()]))
     end
 
     for {name, overrides} <- [
@@ -172,7 +164,7 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
         ] do
       test "raises for #{name}" do
         assert_raise AssertionError, fn ->
-          Records.build(parsed([predicted_arrival()], unquote(Macro.escape(overrides))))
+          ArrivalRecords.build(fetch([predicted_arrival()], unquote(Macro.escape(overrides))))
         end
       end
     end
@@ -180,30 +172,28 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
     test "raises for an arrival whose predicted time is not an integer" do
       arrival = %{predicted_arrival() | predicted_arrival_time_ms: 1.5}
 
-      assert_raise AssertionError, fn -> Records.build(parsed([arrival])) end
+      assert_raise AssertionError, fn -> ArrivalRecords.build(fetch([arrival])) end
     end
   end
 
   describe "decode/1" do
     test "returns the fetch a built record holds, the stop as its identifier" do
-      record = Records.build(parsed([predicted_arrival(), scheduled_arrival()]))
+      record = ArrivalRecords.build(fetch([predicted_arrival(), scheduled_arrival()]))
 
       assert {:ok,
               %{
                 id: "1_1471",
                 request_id: @request_id,
                 fetched_at: ~U[2026-10-07 02:17:05Z],
-                data_sha256: @data_sha256,
-                destination: @destination,
                 arrivals: [
                   %{"tripId" => "1_800582101", "predictedArrivalTimeMs" => 1_791_336_729_000},
                   %{"tripId" => "1_800582102", "predictedArrivalTimeMs" => nil}
                 ]
-              }} = Records.decode(record.value)
+              }} = ArrivalRecords.decode(record.value)
     end
 
     test "leaves out a field this module does not document" do
-      record = Records.build(parsed([predicted_arrival()]))
+      record = ArrivalRecords.build(fetch([predicted_arrival()]))
 
       value =
         rewritten(record, fn event ->
@@ -212,7 +202,7 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
           end)
         end)
 
-      assert {:ok, %{arrivals: [arrival]}} = Records.decode(value)
+      assert {:ok, %{arrivals: [arrival]}} = ArrivalRecords.decode(value)
       refute is_map_key(arrival, "occupancyStatus")
       assert arrival["tripId"] == "1_800582101"
     end
@@ -229,22 +219,41 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch.RecordsTest do
            quote(do: &put_in(&1, ["data", "requestId"], "request"))}
         ] do
       test "rejects #{name}" do
-        record = Records.build(parsed([predicted_arrival()]))
+        record = ArrivalRecords.build(fetch([predicted_arrival()]))
 
-        assert Records.decode(rewritten(record, unquote(change))) == {:error, :schema_mismatch}
+        assert ArrivalRecords.decode(rewritten(record, unquote(change))) ==
+                 {:error, :schema_mismatch}
+      end
+    end
+
+    for field <- [
+          "tripId",
+          "serviceDayStartMs",
+          "stopSequence",
+          "routeId",
+          "arrivalEnabled",
+          "scheduledArrivalTimeMs",
+          "scheduledDepartureTimeMs"
+        ] do
+      test "rejects an arrival whose #{field} is null" do
+        record = ArrivalRecords.build(fetch([predicted_arrival()]))
+        path = ["data", "arrivals", Access.at(0), unquote(field)]
+        value = rewritten(record, &put_in(&1, path, nil))
+
+        assert ArrivalRecords.decode(value) == {:error, :schema_mismatch}
       end
     end
 
     test "names the record of another dataset as another type" do
-      record = Records.build(parsed([predicted_arrival()]))
+      record = ArrivalRecords.build(fetch([predicted_arrival()]))
       value = rewritten(record, &Map.put(&1, "type", "gobusgo.route.path.processed.v2"))
 
-      assert Records.decode(value) == {:error, :unsupported_type}
+      assert ArrivalRecords.decode(value) == {:error, :unsupported_type}
       assert {:error, _reason} = RoutePathRecords.decode(record.value)
     end
 
     test "rejects a value that is not JSON" do
-      assert Records.decode("{") == {:error, :invalid_json}
+      assert ArrivalRecords.decode("{") == {:error, :invalid_json}
     end
   end
 end

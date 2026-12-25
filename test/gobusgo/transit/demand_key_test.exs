@@ -1,11 +1,12 @@
-defmodule Gobusgo.OneBusAway.DemandKeyTest do
-  # Verifies the demand keys of the OneBusAway datasets as pure functions,
-  # and against a registry started with the datasets the module names.
+defmodule Gobusgo.Transit.DemandKeyTest do
+  # Verifies the demand keys of the arrivals and the vehicles as pure
+  # functions, and against a registry started with the datasets the module
+  # names.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
   alias Gobusgo.Demand
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.DemandKey
 
   test "the key of a stop's arrivals is in the arrivals dataset, with the stop as its item" do
     assert DemandKey.arrivals("1_100") == {DemandKey.arrivals_dataset(), "1_100"}

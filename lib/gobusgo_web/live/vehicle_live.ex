@@ -98,7 +98,7 @@ defmodule GobusgoWeb.VehicleLive do
 
   The browser opens a stop with the `stop-arrivals:open` event and closes
   it with `stop-arrivals:close`, each naming the stop. Opening registers
-  the stop's arrivals key of `Gobusgo.OneBusAway.DemandKey` in
+  the stop's arrivals key of `Gobusgo.Transit.DemandKey` in
   `Gobusgo.Demand`, which is what has the arrival source fetch it; the page
   makes no OneBusAway request. The page answers with a
   `stop-arrivals:arrivals` event from `GobusgoWeb.StopArrivals`: `waiting`
@@ -110,7 +110,7 @@ defmodule GobusgoWeb.VehicleLive do
   last sent, of which it keeps a hash and no arrival.
 
   A connected page registers the vehicles key of
-  `Gobusgo.OneBusAway.DemandKey` in `Gobusgo.Demand`, so it counts as one
+  `Gobusgo.Transit.DemandKey` in `Gobusgo.Demand`, so it counts as one
   viewer of vehicles until its process exits; the static render registers
   nothing. The page monitors the registry and registers again when the
   registry it registered with goes down, so a registry that restarts counts
@@ -171,7 +171,7 @@ defmodule GobusgoWeb.VehicleLive do
   alias Gobusgo.Basemap
   alias Gobusgo.Demand
   alias Gobusgo.Gbfs.VehicleTiles
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.DemandKey
   alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
@@ -204,7 +204,7 @@ defmodule GobusgoWeb.VehicleLive do
   @pubsub Gobusgo.PubSub
   @path "/vehicles"
   @route_view Gobusgo.Transit.RouteView
-  @arrival_view Gobusgo.OneBusAway.ArrivalView
+  @arrival_view Gobusgo.Transit.ArrivalView
   @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
   @arrival_situation_view Gobusgo.OneBusAway.ArrivalSituationView
   @vehicle_markers_event "vehicle-markers:agency"

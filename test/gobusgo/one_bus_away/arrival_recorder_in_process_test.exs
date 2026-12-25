@@ -10,6 +10,7 @@ defmodule Gobusgo.OneBusAway.ArrivalRecorderInProcessTest do
 
   alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.ArrivalRecorder
+  alias Gobusgo.Transit.ArrivalRecords
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RawArrivalResponse
   alias Gobusgo.OneBusAway.ResponseConsumer
@@ -52,7 +53,7 @@ defmodule Gobusgo.OneBusAway.ArrivalRecorderInProcessTest do
       {FetchView,
        name: view,
        pubsub: Gobusgo.PubSub,
-       records: ArrivalBatch.Records,
+       records: ArrivalRecords,
        id_count_max: 8,
        fetch_age_ms_max: @fetch_age_ms_max,
        clock: fn -> Agent.get(clock, & &1) end}
@@ -62,7 +63,7 @@ defmodule Gobusgo.OneBusAway.ArrivalRecorderInProcessTest do
       read_options: [base_dir: tmp_dir],
       publish_options: [
         backend: InProcess,
-        subscribers: %{"oba.arrivals.state" => {FetchView, :apply_records, [view]}}
+        subscribers: %{"transit.arrivals.state" => {FetchView, :apply_records, [view]}}
       ]
     ]
 
@@ -96,7 +97,7 @@ defmodule Gobusgo.OneBusAway.ArrivalRecorderInProcessTest do
 
     assert [
              %{"tripId" => "95_74310062611", "predictedArrivalTimeMs" => nil},
-             %{"tripId" => "95_37510062616", "predicted" => false},
+             %{"tripId" => "95_37510062616", "predictedArrivalTimeMs" => nil},
              %{"tripId" => "95_73510062616", "vehicleId" => nil},
              %{
                "tripId" => "95_47310062611",

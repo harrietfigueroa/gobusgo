@@ -21,7 +21,7 @@ defmodule Gobusgo.OneBusAway.Sources do
   #{@vehicle_interval_ms_min} ms with one or more, which it keeps for
   #{@vehicle_hold_ms} ms after the last viewer leaves. Its signals function
   reads, on each call, the holders of
-  `Gobusgo.OneBusAway.DemandKey.vehicles/0` in the demand registry `specs/2`
+  `Gobusgo.Transit.DemandKey.vehicles/0` in the demand registry `specs/2`
   is given, and exits when that registry does not answer. The policy's
   longest interval fits #{@tombstone_grace_interval_count_min} times into
   `Gobusgo.Transit.VehicleView.State.tombstone_grace_ms/0`, which
@@ -56,7 +56,7 @@ defmodule Gobusgo.OneBusAway.Sources do
   alias Gobusgo.OneBusAway.AgencyRecorder
   alias Gobusgo.OneBusAway.ArrivalCycle
   alias Gobusgo.OneBusAway.Client
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.DemandKey
   alias Gobusgo.OneBusAway.RouteCycle
   alias Gobusgo.OneBusAway.RouteScheduleCycle
   alias Gobusgo.OneBusAway.VehicleCycle

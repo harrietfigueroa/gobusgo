@@ -1,11 +1,11 @@
-defmodule Gobusgo.OneBusAway.DemandKey do
+defmodule Gobusgo.Transit.DemandKey do
   @arrivals_dataset :arrivals
   @vehicles_dataset :vehicles
   @vehicles_item "all"
 
   @moduledoc """
-  The keys under which the OneBusAway datasets are in demand in
-  `Gobusgo.Demand`. Everything here is pure.
+  The keys under which the arrivals at a stop and the vehicles are in
+  demand in `Gobusgo.Demand`. Everything here is pure.
 
   Arrivals have one key per stop, `arrivals/1`, so the items of
   `arrivals_dataset/0` are the stops some process has open. Vehicles have

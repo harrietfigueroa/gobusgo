@@ -10,7 +10,7 @@ defmodule Gobusgo.OneBusAway.ArrivalBatchTest do
   import ExUnit.CaptureLog
 
   alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.ArrivalBatch.Records
+  alias Gobusgo.Transit.ArrivalRecords
   alias Gobusgo.OneBusAway.ArrivalBatch.SituationRecords
   alias Gobusgo.OneBusAway.RawArrivalResponse
 
@@ -96,7 +96,7 @@ defmodule Gobusgo.OneBusAway.ArrivalBatchTest do
 
       assert_received {:published,
                        [
-                         %{topic: "oba.arrivals.state", key: "arrivals/95_7"},
+                         %{topic: "transit.arrivals.state", key: "arrivals/95_7"},
                          %{topic: "oba.situations.state", key: "arrivals/95_7"}
                        ]}
     end
@@ -109,7 +109,7 @@ defmodule Gobusgo.OneBusAway.ArrivalBatchTest do
       assert_received {:published, [%{value: value}, _situations]}
 
       assert {:ok, %{id: "95_7", request_id: @request_id, arrivals: arrivals}} =
-               Records.decode(value)
+               ArrivalRecords.decode(value)
 
       assert Enum.map(arrivals, & &1["tripId"]) ==
                ["95_74310062611", "95_37510062616", "95_73510062616", "95_47310062611"]

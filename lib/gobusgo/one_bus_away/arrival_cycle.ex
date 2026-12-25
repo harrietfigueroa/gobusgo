@@ -14,7 +14,7 @@ defmodule Gobusgo.OneBusAway.ArrivalCycle do
   another at a fixed pace.
 
   The open stops are the items of the arrivals dataset in `Gobusgo.Demand`,
-  the stops whose `Gobusgo.OneBusAway.DemandKey.arrivals/1` key at least
+  the stops whose `Gobusgo.Transit.DemandKey.arrivals/1` key at least
   one process holds, and
   `Gobusgo.OneBusAway.ArrivalSchedule` says which are due, from the attempt
   time each has in the arrivals view and the refresh age. A stop no process
@@ -63,7 +63,7 @@ defmodule Gobusgo.OneBusAway.ArrivalCycle do
     * `:stop_ids`: a zero-arity function returning the open stops. Defaults
       to the items of the arrivals dataset in `Gobusgo.Demand`.
     * `:arrival_view`: the fetch view read. Defaults to
-      `Gobusgo.OneBusAway.ArrivalView`.
+      `Gobusgo.Transit.ArrivalView`.
     * `:clock`: returns the current UTC time. Defaults to
       `DateTime.utc_now/0`.
     * `:refresh_policy`: the `Gobusgo.Cadence` policy that decides the
@@ -87,7 +87,7 @@ defmodule Gobusgo.OneBusAway.ArrivalCycle do
   alias Gobusgo.OneBusAway.ArrivalSchedule
   alias Gobusgo.OneBusAway.Client
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.DemandKey
 
   @type counts :: %{
           open_count: non_neg_integer(),
@@ -106,7 +106,7 @@ defmodule Gobusgo.OneBusAway.ArrivalCycle do
       Keyword.validate!(options, [
         :task_supervisor,
         stop_ids: &open_stop_ids/0,
-        arrival_view: Gobusgo.OneBusAway.ArrivalView,
+        arrival_view: Gobusgo.Transit.ArrivalView,
         clock: &DateTime.utc_now/0,
         refresh_policy: {:fixed, @refresh_age_ms_default},
         request_count_max: @request_count_max_default,

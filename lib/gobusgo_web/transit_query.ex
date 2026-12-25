@@ -32,7 +32,7 @@ defmodule GobusgoWeb.TransitQuery do
   alias GobusgoWeb.VehicleLive.AgencyMarkers
   alias GobusgoWeb.VehicleLive.Filter
 
-  @arrival_view Gobusgo.OneBusAway.ArrivalView
+  @arrival_view Gobusgo.Transit.ArrivalView
   @route_view Gobusgo.Transit.RouteView
   @route_path_view Gobusgo.Transit.RoutePathView
   @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView

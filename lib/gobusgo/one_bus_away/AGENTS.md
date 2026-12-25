@@ -515,24 +515,11 @@ The record's stops are the requester's `stops` and its parent stops the requeste
 
 The records of the 391 responses stored on 2026-10-05 filled the stop view with 13,026 stops, 113 of them parent stops.
 
-## Demand, open stops, and the arrival cycle
+## Open stops and the arrival cycle
 
 No scheduler can fetch the arrivals of every stop, so the arrival source fetches only the stops that are open, at its own pace: what riders look at decides which stops a cycle may fetch, and the cycle decides how many (decided in GOB-158).
 
-`Gobusgo.Demand`, outside this directory because its mechanism names no provider, holds the `{dataset, item}` keys that processes of this node have registered. The application starts one, registered under the module's name, for the datasets of `Gobusgo.OneBusAway.DemandKey.datasets/0`. A process calls `register/2` when it starts to look at something and `release/2` when it stops; the registry monitors each process that holds a key, so a process that exits, a crash included, releases its keys. `items/2` returns the items of a dataset that at least one process holds the key of, `holder_count/2` how many processes hold one key, and `holding/2` that count with `holder_absence_ms`, how long ago the key last had a holder: zero while it has one, and `nil` for a key that has had none since the registry started. The registry reads the monotonic clock it is started with at each release, each exit of a holder, and each `holding/2`. `Gobusgo.Demand.State` holds the rules, takes each time as a value, and is pure.
-
-`Gobusgo.OneBusAway.DemandKey` names the keys and is pure:
-
-- `arrivals/1` is the key of one stop's arrivals, in the dataset `arrivals_dataset/0`. A stop is open while a process holds its key, so the open stops are `Demand.items(Demand, DemandKey.arrivals_dataset())`.
-- `vehicles/0` is the one key of the vehicles of every agency. A connected vehicle page registers it when it mounts, and its static render registers nothing, so `Demand.holder_count(Demand, DemandKey.vehicles())` is the count of vehicle viewers. The vehicle source's signals function reads it, through `Demand.holding/2`, to decide the source's interval.
-
-The rules of the registry:
-
-- The bounds count inside one dataset: a dataset has at most 2,000 items and one process holds at most 5 items of one dataset, so at most 2,000 stops are open, one process has at most 5 open, and the vehicles key takes no room from either. A registration beyond a bound returns `{:error, :item_count_exceeded}` or `{:error, :holder_item_count_exceeded}`. The count of processes that hold one key has no bound in the registry.
-- A call that names a dataset the registry was not started with raises in the caller.
-- State is in memory and per node: a restart begins with no key held and no absence remembered, the registry registers nothing for the processes that held keys, and with several instances each knows only its own pages' demand. A holder that has to stay counted across a restart monitors the registry and registers again, which the vehicle page does: it registers again when the registry it registered with goes down, with at most 5 attempts 100 ms apart while the registry does not answer.
-- A dataset remembers when at most 2,000 of its keys lost their last holder, its bound on items, and forgets the earliest beyond that; a forgotten key reads as one that never had a holder.
-- Registering and releasing log nothing, since the item a process holds is what one rider looks at. The vehicle page logs `Vehicle page not counted as a viewer` at `warning`, with the refusal and no item, when its registration is refused, and with the refusal `registry_unavailable` when its last attempt finds no registry; it stays mounted.
+The open stops are `Demand.items(Demand, DemandKey.arrivals_dataset())`, the stops whose arrivals key at least one process holds. `Gobusgo.Transit.DemandKey` names the keys (`lib/gobusgo/transit/AGENTS.md`, "Demand keys") and `Gobusgo.Demand` holds them (`lib/gobusgo/AGENTS.md`, "Demand registry").
 
 `Gobusgo.OneBusAway.ArrivalSchedule.due/1` is the pure function from the open stops, the time each has in the arrivals view, the time it is, and the refresh age to the stops that are due. The arrival cycle gives it the attempt times of `FetchView.attempt_times/1` and notes each response it records and announces with `FetchView.note_attempt/2`, so a stop whose response does not process waits out the refresh age like any other. The order is: the stops with no fetch first, in identifier order, then the stops whose fetch is at least as old as the refresh age, the oldest first. It holds no age of its own; `refresh_age_ms` is a required key of its argument.
 
@@ -556,16 +543,24 @@ The rules of the registry:
 - It returns `{:ok, counts}` with `open_count`, `due_count`, `recorded_count`, `failed_count`, `skipped_count`, `deferred_count`, and `unannounced_count`, or `{:error, :nothing_recorded}` when stops are due and none is recorded.
 - It logs one line per run with those counts, `refresh_age_ms`, the refresh age the run applied, and `failures`, and no stop identifier: `debug` `OneBusAway arrival cycle found nothing due`, `info` `OneBusAway arrival cycle finished`, `warning` `OneBusAway arrival cycle finished degraded`, and `error` `OneBusAway arrival cycle failed`.
 
-## Arrival records and arrivals view
+## Arrival processor
 
-The arrivals at a stop go through the flow of the other datasets, one fetch whole in one record like a route path. The arrival source fetches the stops that processes have open. The vehicle page opens one when a rider selects a stop on the map, and one for each of the rider's favorite stops.
+The arrivals at a stop go through the flow of the other datasets, one fetch whole in one record like a route path. The published form and the view that holds it are in `lib/gobusgo/transit/AGENTS.md` ("Arrival records" and "Arrivals view"). The arrival source fetches the stops that processes have open. The vehicle page opens one when a rider selects a stop on the map, and one for each of the rider's favorite stops.
 
 - **Stored form.** `Gobusgo.OneBusAway.ArrivalRecorder.record/2` stores one stop's response under `raw/oba/arrivals-and-departures-for-stop/dt=<date>/stop=<stop>/`, the stop written like a route in a route path's destination, with `stopId` in `meta`. `Gobusgo.OneBusAway.RawArrivalResponse` holds the stored form.
 - **Event.** The recorder publishes the "response stored" event to `oba.arrivals.response-stored` under the key `oba/arrivals-and-departures-for-stop/<stop id>`, with `data.stopId`. The response consumer processes it.
-- **Record.** `Gobusgo.OneBusAway.ArrivalBatch.process/2` publishes one record to `oba.arrivals.state` under the key `arrivals/<stop id>`, of the type `gobusgo.stop.arrivals.processed.v1`, with the `source` `/gobusgo/processor/oba/arrivals-and-departures-for-stop`. `data` holds `stopId`, `arrivals`, `dataSha256`, `destination`, `fetchedAt`, and `requestId`. Each arrival holds the fields of the requester's arrival in camel case, times with an `Ms` suffix, every key present and a missing value `null`. A failed call fails at the stage `:publish_arrivals`.
-- **View.** `Gobusgo.OneBusAway.ArrivalView` is a `Gobusgo.Transit.FetchView` over `ArrivalBatch.Records`: the newest fetch per stop, read with `current_fetch/2` and announced as `{:fetch_view_switched, Gobusgo.OneBusAway.ArrivalView}`. It holds at most 2,000 stops.
-- **Expiry.** The view is started with `:fetch_age_ms_max`, 40 minutes, since a response covers the 35 minutes after its fetch; `lib/gobusgo/transit/AGENTS.md` ("Fetch view") holds what expiry does.
-- **No tombstone.** A stop nobody opens again keeps its last fetch in the view until the view drops it at its age bound.
+- **Processor.** `Gobusgo.OneBusAway.ArrivalBatch.process/2` publishes the arrivals record and the situations record ("Situations") in one call. A failed call fails at the stage `:publish_arrivals`.
+- **Horizon.** The default window of a response, 35 minutes after the request, is the horizon the arrival records promise, so the requester sends no `minutesAfter`. The window goes by the scheduled time: of 229 arrivals in the 11 responses stored on 2026-11-23 and 2026-11-24, the latest scheduled time was 34.8 minutes after its fetch and the latest predicted time 43.8 minutes after.
+
+`Gobusgo.OneBusAway.ArrivalTranslation.record_fetch/1` is the pure step from a parsed fetch to the fetch `Gobusgo.Transit.ArrivalRecords.build/1` publishes, under the `source` `/gobusgo/processor/oba/arrivals-and-departures-for-stop`. The published fields come from the parsed arrival as follows; every other one is its field of the same name.
+
+| Published field | From |
+| --- | --- |
+| `serviceDayStartMs` | The arrival's `serviceDate` |
+| `predictedArrivalTimeMs`, `predictedDepartureTimeMs` | The predictions the parser keeps, those within two hours of the schedule ("Arrivals: `arrivals-and-departures-for-stop`") |
+| `vehicleScheduleDeviationSeconds` | The deviation the parser keeps for a vehicle on the arrival's trip, and `null` for an arrival that names no vehicle, which can carry a `tripStatus` with a deviation of `0` |
+
+`predicted` and `departureEnabled` are parsed and left out, since nothing reads them: a time is a prediction when the predicted time is not `null`.
 
 ## Route schedule processor
 

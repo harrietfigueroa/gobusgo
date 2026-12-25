@@ -10,8 +10,8 @@ defmodule Gobusgo.OneBusAway.SourcesTest do
   alias Gobusgo.Assert.AssertionError
   alias Gobusgo.Cadence
   alias Gobusgo.Demand
-  alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.ArrivalRecords
+  alias Gobusgo.Transit.DemandKey
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.Sources
   alias Gobusgo.Transit.VehicleView
@@ -436,10 +436,7 @@ defmodule Gobusgo.OneBusAway.SourcesTest do
 
       start_supervised!(
         {FetchView,
-         name: arrival_view,
-         pubsub: Gobusgo.PubSub,
-         records: ArrivalBatch.Records,
-         id_count_max: 2}
+         name: arrival_view, pubsub: Gobusgo.PubSub, records: ArrivalRecords, id_count_max: 2}
       )
 
       Req.Test.stub(@stub_name, fn conn ->
@@ -482,18 +479,17 @@ defmodule Gobusgo.OneBusAway.SourcesTest do
 
         start_supervised!(
           {FetchView,
-           name: view, pubsub: Gobusgo.PubSub, records: ArrivalBatch.Records, id_count_max: 100}
+           name: view, pubsub: Gobusgo.PubSub, records: ArrivalRecords, id_count_max: 100}
         )
 
         stop_ids = ["95_7" | for(index <- 2..unquote(open_count), do: "95_#{index + 100}")]
 
         for {stop_id, age_seconds} <- Enum.zip(stop_ids, [60 | List.duplicate(1, 99)]) do
           record =
-            ArrivalBatch.Records.build(%{
+            ArrivalRecords.build(%{
               stop_id: stop_id,
-              destination: "raw/oba/arrivals-and-departures-for-stop/seeded.json.gz",
+              source: "/gobusgo/processor/test/arrivals",
               fetched_at: DateTime.add(now, -age_seconds, :second),
-              data_sha256: String.duplicate("ab", 32),
               request_id: "0199c4a2-7e1b-7a3f-9d20-000000000001",
               arrivals: []
             })

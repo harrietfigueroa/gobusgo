@@ -4,7 +4,7 @@ defmodule GobusgoWeb.Mcp.StopHolds do
   @moduledoc """
   The stops MCP clients have the arrival source fetch. A hold is a process
   of its own that registers the stop's arrivals key of
-  `Gobusgo.OneBusAway.DemandKey` in `Gobusgo.Demand`, as a vehicle page
+  `Gobusgo.Transit.DemandKey` in `Gobusgo.Demand`, as a vehicle page
   does when it opens the stop, and ends after `Gobusgo.OneBusAway.Sources.vehicle_hold_ms/0`,
   the time a page that goes away leaves its demand behind. The registry
   frees a key when its holder exits, so an ended hold needs no release. A
@@ -26,7 +26,7 @@ defmodule GobusgoWeb.Mcp.StopHolds do
   use Supervisor
 
   alias Gobusgo.Demand
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.DemandKey
   alias Gobusgo.OneBusAway.Sources
   alias GobusgoWeb.Mcp.StopHolds.Hold
 

@@ -14,6 +14,7 @@ defmodule Gobusgo.Test.TransitSeeds do
   alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.ArrivalRecords
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
@@ -22,7 +23,7 @@ defmodule Gobusgo.Test.TransitSeeds do
   alias Gobusgo.Transit.VehicleRecords
   alias Gobusgo.Transit.VehicleView
 
-  @arrival_view Gobusgo.OneBusAway.ArrivalView
+  @arrival_view Gobusgo.Transit.ArrivalView
   @route_view Gobusgo.Transit.RouteView
   @route_path_view Gobusgo.Transit.RoutePathView
   @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
@@ -243,12 +244,10 @@ defmodule Gobusgo.Test.TransitSeeds do
     now_ms = DateTime.to_unix(now(), :millisecond)
 
     record =
-      ArrivalBatch.Records.build(%{
+      ArrivalRecords.build(%{
         stop_id: stop_id,
-        destination:
-          "raw/oba/arrivals-and-departures-for-stop/dt=2026-10-07/stop=#{stop_id}/file.json.gz",
+        source: "/gobusgo/processor/test/arrivals",
         fetched_at: now(),
-        data_sha256: @sha,
         request_id: request_id(),
         arrivals:
           for {route_id, trip_id, minutes} <- arrivals do
@@ -256,17 +255,15 @@ defmodule Gobusgo.Test.TransitSeeds do
 
             %{
               trip_id: trip_id,
-              service_date_ms: 1_791_270_000_000,
+              service_day_start_ms: 1_791_270_000_000,
               stop_sequence: 5,
               route_id: route_id,
               route_short_name: "36",
               route_long_name: nil,
               trip_headsign: "Othello Station",
               arrival_enabled: true,
-              departure_enabled: true,
               scheduled_arrival_time_ms: time_ms,
               scheduled_departure_time_ms: time_ms,
-              predicted: false,
               predicted_arrival_time_ms: nil,
               predicted_departure_time_ms: nil,
               vehicle_id: nil,

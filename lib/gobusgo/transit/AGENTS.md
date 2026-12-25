@@ -1,13 +1,15 @@
 # Transit
 
-`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, the agency, vehicle, route, route path, stop, and schedule records with the views that hold them, the vehicle filter, the packed form a schedule is held in, and the paths of trips. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source.
+`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, the agency, vehicle, arrival, route, route path, stop, and schedule records with the views that hold them, the vehicle filter, the keys under which arrivals and vehicles are in demand, the packed form a schedule is held in, and the paths of trips. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source.
 
 ## Files
 
 - `agency_records.ex`, `Gobusgo.Transit.AgencyRecords`, owns the agency records' topic, keys, and types, and builds and decodes them; it is pure.
 - `agency_view.ex`, `Gobusgo.Transit.AgencyView`, owns the agency view's process and its table, and announces the switches.
 - `agency_view/state.ex`, `Gobusgo.Transit.AgencyView.State`, holds the rules that decide which fetch of each feed is current and how the feeds are merged, and is pure.
+- `arrival_records.ex`, `Gobusgo.Transit.ArrivalRecords`, owns the arrival records' topic, key, type, and horizon, and builds and decodes them; it is pure.
 - `compact_schedule.ex`, `Gobusgo.Transit.CompactSchedule`, holds the types of a schedule and packs one into the form the route schedule view holds; it is pure.
+- `demand_key.ex`, `Gobusgo.Transit.DemandKey`, names the keys under which the arrivals at a stop and the vehicles are in demand; it is pure.
 - `fetch_view.ex`, `Gobusgo.Transit.FetchView`, owns a view's process and its two tables, the fetches and the attempts, and announces the switches.
 - `fetch_view/state.ex`, `Gobusgo.Transit.FetchView.State`, holds the rules that decide which fetch is current and which attempts are kept, and is pure.
 - `route_path_records.ex`, `Gobusgo.Transit.RoutePathRecords`, owns the route path records' topic, keys, and type, builds and decodes them, and lists a route path's lines in one order; it is pure.
@@ -134,6 +136,56 @@ An agency or route identifier is opaque here and matches whole. A processor guar
 - **It holds no comma.** The vehicle page's address separates a field's values with commas (`GobusgoWeb.FilterParams`), and so does the list of a stop's routes in the route and stop tiles. A filter on the route `X,Y` is accepted and written as `route=X%2CY`, which reads back as the routes `X` and `Y` with no violation, so the page keeps the vehicles of those two and none of `X,Y`.
 - **It is at most 128 bytes**, `Gobusgo.Filter.value_bytes_max/0`. A filter that names a longer one is refused as `:value_too_long`.
 
+## Demand keys
+
+`Gobusgo.Transit.DemandKey` names the keys under which the datasets of this namespace are in demand in the registry (`lib/gobusgo/AGENTS.md`, "Demand registry"), and is pure. A source reads them to decide what to fetch.
+
+- `arrivals/1` is the key of one stop's arrivals, in the dataset `arrivals_dataset/0`. A stop is open while a process holds its key, so the open stops are `Demand.items(Demand, DemandKey.arrivals_dataset())`.
+- `vehicles/0` is the one key of the vehicles of every agency. A connected vehicle page registers it when it mounts, and its static render registers nothing, so `Demand.holder_count(Demand, DemandKey.vehicles())` is the count of vehicle viewers, which decides how often vehicles are fetched.
+
+## Arrival records
+
+`Gobusgo.Transit.ArrivalRecords.build/1` takes one fetch of the arrivals at one stop, with the CloudEvent `source` the processor gives, and returns one record that holds them all; `decode/1` reads one back and returns a rule it breaks as a value. Both are pure.
+
+| | Arrivals |
+| --- | --- |
+| Topic | `transit.arrivals.state` |
+| Key | `arrivals/<stop id>` |
+| `type` | `gobusgo.stop.arrivals.processed.v2` |
+| `subject` | The stop identifier |
+| `data` | `stopId`, `arrivals`, `fetchedAt`, `requestId` |
+
+The event's `id` and `time` follow the route record's rule, and so does the replacement of an earlier fetch. An arrival is one trip's call at the stop and always holds every key below, times in milliseconds since the Unix epoch. `decode/1` refuses an arrival that lacks one, or that holds `null` where the table does not allow it.
+
+| Field | Can be `null` | Meaning |
+| --- | --- | --- |
+| `tripId` | No | The trip |
+| `serviceDayStartMs` | No | The instant the trip's scheduled times count from: the same instant as `serviceDayStartMs` in the schedule record of the trip's service date ("Schedule records") |
+| `stopSequence` | No | A whole number that tells apart the calls of a trip that serves the stop more than once |
+| `routeId` | No | The route of the trip |
+| `routeShortName`, `routeLongName` | Yes | The names of that route; `null` for a route without one |
+| `tripHeadsign` | Yes | The destination the trip shows to riders |
+| `arrivalEnabled` | No | Whether riders can arrive at the stop on the trip; `false` at a trip's first stop, where a rider's time is the departure |
+| `scheduledArrivalTimeMs`, `scheduledDepartureTimeMs` | No | The times the schedule gives |
+| `predictedArrivalTimeMs`, `predictedDepartureTimeMs` | Yes | The times expected from real-time data; each `null` when nothing real-time backs it |
+| `vehicleId` | Yes | The vehicle matched to the trip; `null` when none is |
+| `vehicleScheduleDeviationSeconds` | Yes | How far that vehicle was from this trip's schedule at the fetch, in whole seconds, positive when late, on the measure of the vehicle record's `scheduleDeviationSeconds`; `null` unless the vehicle was on this trip at the fetch, since a vehicle can be matched to a trip while it still serves an earlier one |
+
+A processor gives `build/1` a fetch that meets these rules, which `decode/1` does not check:
+
+- **The horizon is 35 minutes.** A fetch holds the arrivals still to come that are scheduled up to `horizon_ms/0` after the fetch time. One that runs late can come later than that, and a fetch can hold arrivals already past, which a page leaves out.
+- **A prediction can be shown.** The processor decides when a predicted time is too far from the schedule to publish, and gives `null` for it.
+- **Both scheduled times are there.** A processor whose source leaves one out supplies it.
+
+Nothing identifies an arrival within a fetch: a trip matched to two vehicles is listed once for each, with the same `tripId`, `serviceDayStartMs`, and `stopSequence`, and a page shows the sooner.
+
+## Arrivals view
+
+The application starts one fetch view over the arrival records, registered as `Gobusgo.Transit.ArrivalView`, for at most 2,000 stops, and the in-process publisher hands it the topic's records. It announces a switch as `{:fetch_view_switched, Gobusgo.Transit.ArrivalView}`.
+
+- **Expiry.** The view is started with `:fetch_age_ms_max`, 40 minutes: the records' horizon and five minutes more, after which every arrival of a fetch is at least five minutes past its schedule ("Fetch view").
+- **No tombstone.** A stop nobody opens again keeps its last fetch in the view until the view drops it at its age bound.
+
 ## Route records
 
 `Gobusgo.Transit.RouteRecords.build/1` takes one fetch of one agency's routes, with the CloudEvent `source` the processor gives, and returns one record that holds them all.
@@ -224,7 +276,7 @@ A processor gives `build/1` a fetch that meets these rules, on which the routing
 - **The calendar is applied.** Every trip in a schedule runs on its service date, with calendar exceptions applied. No reader reads a calendar.
 - **A trip appears once.** A trip identifier appears once in a schedule. A processor whose source describes a trip that repeats at a frequency publishes one trip per run, each with an identifier of its own.
 - **Every stop time is complete.** It has an arrival and a departure, in whole seconds from the start of the service day, past 86,400 for a trip past midnight. A processor whose source leaves times out supplies them.
-- **One start per service date.** `serviceDayStartMs` is the instant the stop times count from, in milliseconds since the Unix epoch. Every schedule of one service date has the same one, which `Gobusgo.Routing.Timetable` asserts, and it is the same instant as the `serviceDayStartMs` of the vehicles and the `serviceDateMs` of the arrivals of that date, by which a page finds a trip's service date. Two dates' starts are 23 or 25 hours apart across a change of daylight saving time.
+- **One start per service date.** `serviceDayStartMs` is the instant the stop times count from, in milliseconds since the Unix epoch. Every schedule of one service date has the same one, which `Gobusgo.Routing.Timetable` asserts, and it is the same instant as the `serviceDayStartMs` of the vehicles and the arrivals of that date, by which a page finds a trip's service date. Two dates' starts are 23 or 25 hours apart across a change of daylight saving time.
 - **A trip names its owner.** A trip's own `routeId` names the route that owns it. The schedule of a route may list a trip another route owns, so one trip can be in two routes' schedules; the timetable keeps the listing of the owner (`lib/gobusgo/routing/AGENTS.md`, "Format, version 2").
 
 `decode/1` refuses a stop time with no arrival or departure, a negative time, and a stop index `stopIds` does not reach, as `:schema_mismatch`. It does not check the other rules.

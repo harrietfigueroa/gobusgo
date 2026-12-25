@@ -4,13 +4,13 @@ defmodule Gobusgo.ApplicationTest do
   # every topic a dataset publishes to reaches a subscriber in the application.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.RawAgencyResponse
   alias Gobusgo.OneBusAway.RawArrivalResponse
   alias Gobusgo.OneBusAway.RawRouteScheduleResponse
   alias Gobusgo.OneBusAway.RawVehicleResponse
   alias Gobusgo.OneBusAway.RouteDatasets
   alias Gobusgo.Transit.AgencyRecords
+  alias Gobusgo.Transit.ArrivalRecords
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.Transit.RouteScheduleRecords
@@ -35,7 +35,7 @@ defmodule Gobusgo.ApplicationTest do
         RouteRecords,
         RoutePathRecords,
         StopRecords,
-        ArrivalBatch.Records,
+        ArrivalRecords,
         RouteScheduleRecords
       ] do
     test "the topic of #{inspect(module)} has a subscriber" do
@@ -69,8 +69,8 @@ defmodule Gobusgo.ApplicationTest do
   end
 
   test "the arrivals state topic hands its records to the arrivals view" do
-    assert subscribers()["oba.arrivals.state"] ==
-             {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.OneBusAway.ArrivalView]}
+    assert subscribers()["transit.arrivals.state"] ==
+             {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Transit.ArrivalView]}
   end
 
   test "the schedule state topic hands its records to the route schedule view" do
@@ -95,7 +95,7 @@ defmodule Gobusgo.ApplicationTest do
              Gobusgo.Transit.RoutePathView,
              Gobusgo.Transit.StopView,
              Gobusgo.Transit.RouteScheduleView,
-             Gobusgo.OneBusAway.ArrivalView,
+             Gobusgo.Transit.ArrivalView,
              Gobusgo.OneBusAway.VehicleSituationView,
              Gobusgo.OneBusAway.ArrivalSituationView,
              Gobusgo.Gbfs.VehicleStatusView,

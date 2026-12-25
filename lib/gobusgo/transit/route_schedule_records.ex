@@ -51,7 +51,7 @@ defmodule Gobusgo.Transit.RouteScheduleRecords do
       supplies it.
     * `serviceDayStartMs` is the same in every schedule of one service date,
       whatever the route, and is the same instant as the `serviceDayStartMs`
-      of the vehicles and the `serviceDateMs` of the arrivals of that date.
+      of the vehicles and the arrivals of that date.
     * A trip's `routeId` names the route that owns the trip. The schedule of
       a route may list a trip another route owns, so it can differ from
       `data.routeId`.

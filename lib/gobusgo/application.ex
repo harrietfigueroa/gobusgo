@@ -11,13 +11,14 @@ defmodule Gobusgo.Application do
   alias Gobusgo.Gbfs.VehicleTiles
   alias Gobusgo.Gbfs.VehicleTypeRecords
   alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.DemandKey
   alias Gobusgo.OneBusAway.RequestGate
   alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.S3.Credentials
   alias Gobusgo.ScheduledSources
   alias Gobusgo.Scheduler
   alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.ArrivalRecords
+  alias Gobusgo.Transit.DemandKey
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
@@ -44,12 +45,12 @@ defmodule Gobusgo.Application do
   # paths. The 391 routes of 2026-10-05 reference 13,026 stops.
   @stop_view_stop_count_max 100_000
 
-  # The arrivals view is a fetch view of the arrivals at each stop. A
-  # response covers the 35 minutes after its fetch, so a fetch is of no use
-  # five minutes after that.
-  @arrival_view Gobusgo.OneBusAway.ArrivalView
+  # The arrivals view is a fetch view of the arrivals at each stop. It drops
+  # a fetch five minutes after the end of the fetch's horizon, when every
+  # arrival in it is past its scheduled time.
+  @arrival_view Gobusgo.Transit.ArrivalView
   @arrival_view_stop_count_max 2_000
-  @arrival_view_fetch_age_ms_max 40 * 60 * 1_000
+  @arrival_view_fetch_age_ms_max ArrivalRecords.horizon_ms() + 5 * 60 * 1_000
 
   # The situation views are fetch views of the situations each response
   # references: those of each agency's vehicle fetch, and those of each
@@ -127,7 +128,7 @@ defmodule Gobusgo.Application do
             {FetchView,
              name: @arrival_view,
              pubsub: Gobusgo.PubSub,
-             records: ArrivalBatch.Records,
+             records: ArrivalRecords,
              id_count_max: @arrival_view_stop_count_max,
              fetch_age_ms_max: @arrival_view_fetch_age_ms_max},
             {FetchView,
