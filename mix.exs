@@ -61,6 +61,7 @@ defmodule Gobusgo.MixProject do
         "tailwind default",
         "esbuild default",
         "esbuild mcp_apps",
+        "esbuild games_worker",
         "gobusgo.assets.map_library",
         "gobusgo.assets.service_worker"
       ],
@@ -69,6 +70,7 @@ defmodule Gobusgo.MixProject do
         "tailwind default --minify",
         "esbuild default --minify --drop:debugger",
         "esbuild mcp_apps --minify --drop:debugger",
+        "esbuild games_worker --minify --drop:debugger",
         "gobusgo.assets.map_library",
         "phx.digest",
         "gobusgo.assets.service_worker --digested"

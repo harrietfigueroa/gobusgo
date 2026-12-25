@@ -30,6 +30,12 @@ config :esbuild,
         bundle_options,
     cd: Path.expand("../assets", __DIR__)
   ],
+  # The games' worker, a module script a page opens as a dedicated worker
+  # when a game is first opened.
+  games_worker: [
+    args: ~w(js/games_worker.js --format=esm --outdir=../priv/static/assets/js) ++ bundle_options,
+    cd: Path.expand("../assets", __DIR__)
+  ],
   # The service worker is a script of its own at the root, so its scope is
   # the whole site. The profile defines no build: `mix
   # gobusgo.assets.service_worker` runs it with the release and the paths
@@ -229,6 +235,8 @@ if config_env() == :dev do
     watchers: [
       esbuild: {Esbuild, :install_and_run, [:default, ~w(--sourcemap=inline --watch)]},
       esbuild_mcp_apps: {Esbuild, :install_and_run, [:mcp_apps, ~w(--sourcemap=inline --watch)]},
+      esbuild_games_worker:
+        {Esbuild, :install_and_run, [:games_worker, ~w(--sourcemap=inline --watch)]},
       tailwind: {Tailwind, :install_and_run, [:default, ~w(--watch)]}
     ]
 end

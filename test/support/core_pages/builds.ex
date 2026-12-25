@@ -3,10 +3,11 @@ defmodule Gobusgo.Test.CorePages.Builds do
   The two builds of the page's bundles the core page check compares: one
   on the JavaScript core and one on the WebAssembly core, each with the
   service worker built over its own bundle. Both run the esbuild profiles
-  of the bundles `mix assets.build` runs, `:default` and `:mcp_apps`,
-  written to a directory of their own, the vehicle page's metafile with them;
-  they differ only in the aliases of the core's specifiers, `#core/<module>.js`,
-  which `assets/package.json` maps to `assets/js/core/`.
+  of the bundles `mix assets.build` runs, `:default`, `:mcp_apps`, and
+  `:games_worker`, written to a directory of their own, the vehicle page's
+  metafile with them; they differ only in the aliases of the core's
+  specifiers, `#core/<module>.js`, which `assets/package.json` maps to
+  `assets/js/core/`.
 
   The WebAssembly build keeps each alias of a core specifier the profile
   itself carries, to the file that calls the Rust core in its place, so it
@@ -30,7 +31,7 @@ defmodule Gobusgo.Test.CorePages.Builds do
   @core_alias_prefix "--alias:#core/"
   @metafile_prefix "--metafile="
   # The esbuild profiles of the bundles `mix assets.build` runs.
-  @bundle_profiles [:default, :mcp_apps]
+  @bundle_profiles [:default, :mcp_apps, :games_worker]
   # Their entry points, the bundles a build writes and installs.
   @bundles for profile <- @bundle_profiles,
                arg <- Application.compile_env!(:esbuild, [profile, :args]),
