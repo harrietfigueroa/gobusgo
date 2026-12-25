@@ -16,6 +16,10 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
   of type `#{@direction_grouping_type}`, in the response's order. A
   grouping of another type gives no direction.
 
+  The parent stops of the stops record are the response's that no route
+  serves directly. One the response names routes for is a stop of those
+  routes, whose own responses hold it, so it is left out.
+
   `process/2` runs in the calling process and starts none. It names no
   backend; application configuration selects them. It keeps nothing between
   calls, so every valid response is published, changed or not, and a
@@ -25,8 +29,8 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
 
   `{:ok, result}`, where `result` holds the `:destination`, the `:route_id`,
   the `:request_id` and `:fetched_at` of the fetch, the `:polyline_count` of
-  the whole route, and the `:stop_count` of its stops and their parent stops
-  together.
+  the whole route, and the `:stop_count` of its stops and their published
+  parent stops together.
 
   `{:error, failure}`, a `t:Gobusgo.OneBusAway.BatchFailure.t/0` whose
   `:stage` is `:read`, `:parse`, or `:publish_route_path`. Nothing is
@@ -83,7 +87,7 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
            request_id: parsed.request_id,
            fetched_at: parsed.fetched_at,
            polyline_count: length(parsed.route_path.polylines),
-           stop_count: length(parsed.route_path.stops) + length(parsed.route_path.parent_stops)
+           stop_count: length(parsed.route_path.stops) + length(parent_stops(parsed.route_path))
          }}
       end
 
@@ -132,8 +136,12 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
       request_id: parsed.request_id,
       fetched_at: parsed.fetched_at,
       stops: route_path.stops,
-      parent_stops: route_path.parent_stops
+      parent_stops: parent_stops(route_path)
     })
+  end
+
+  defp parent_stops(%{parent_stops: parent_stops}) do
+    Enum.filter(parent_stops, &(&1.route_ids == []))
   end
 
   defp directions(stop_groupings) do

@@ -8,11 +8,24 @@ defmodule Gobusgo.Transit.AlertRecordsTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
+  alias Gobusgo.Test.AlteredFetches
   alias Gobusgo.Transit.AlertRecords
 
   @request_id "0199c4a2-7e1b-7a3f-9d20-000000000001"
   @fetched_at ~U[2026-10-15 16:10:00Z]
   @source "/gobusgo/processor/test/alerts"
+
+  @odd_alerts [
+    {"a blank summary", %{summary: " "}},
+    {"a url that is not http or https", %{url: "ftp://example.test"}},
+    {"a url without a host", %{url: "https://"}},
+    {"an affect that names nothing",
+     %{affects: [%{agency_id: nil, route_id: nil, stop_id: nil}]}},
+    {"an affect whose agency is empty",
+     %{affects: [%{agency_id: "", route_id: nil, stop_id: "1"}]}},
+    {"an affect whose route holds a comma",
+     %{affects: [%{agency_id: nil, route_id: "40_1,2", stop_id: nil}]}}
+  ]
 
   defp route_wide_alert do
     %{
@@ -134,12 +147,24 @@ defmodule Gobusgo.Transit.AlertRecordsTest do
 
     for {name, overrides} <- [
           {"an empty agency", %{id: ""}},
+          {"an agency with a comma", %{id: "40,1"}},
+          {"an empty stop", %{scope: :stop, id: ""}},
           {"a request identifier that is no UUID version 7", %{request_id: "request"}}
         ] do
       test "raises for #{name}" do
         fetch = agency_fetch(unquote(Macro.escape(overrides)))
 
         assert_raise AssertionError, fn -> AlertRecords.build(fetch) end
+      end
+    end
+
+    for {name, changes} <- @odd_alerts do
+      test "raises for an alert with #{name}" do
+        alert = Map.merge(route_wide_alert(), unquote(Macro.escape(changes)))
+
+        assert_raise AssertionError, fn ->
+          AlertRecords.build(agency_fetch(%{alerts: [alert]}))
+        end
       end
     end
 
@@ -158,6 +183,17 @@ defmodule Gobusgo.Transit.AlertRecordsTest do
   end
 
   describe "decode/2" do
+    for scope <- [:agency, :stop] do
+      test "accepts whatever build/1 accepts under the scope #{scope}" do
+        fetch = agency_fetch(%{scope: unquote(scope), alerts: [route_wide_alert()]})
+
+        assert AlteredFetches.refused_by_decode(fetch, %{
+                 build: &[AlertRecords.build(&1).value],
+                 decode: &AlertRecords.decode(&1, unquote(scope))
+               }) == []
+      end
+    end
+
     for {scope, id} <- [agency: "40", stop: "1_67655"] do
       test "reads back the fetch a record of the scope #{scope} holds" do
         record = AlertRecords.build(agency_fetch(%{scope: unquote(scope), id: unquote(id)}))
@@ -208,6 +244,23 @@ defmodule Gobusgo.Transit.AlertRecordsTest do
         end)
 
       assert AlertRecords.decode(value, :agency) == {:error, :schema_mismatch}
+    end
+
+    for {name, field, value} <- [
+          {"a blank summary", "summary", " "},
+          {"a url that is not http or https", "url", "ftp://example.test"},
+          {"an affect that names nothing", "affects",
+           [%{"agencyId" => nil, "routeId" => nil, "stopId" => nil}]},
+          {"an affect whose route holds a comma", "affects",
+           [%{"agencyId" => nil, "routeId" => "40_1,2", "stopId" => nil}]}
+        ] do
+      test "refuses a record with an alert with #{name}" do
+        path = ["data", "alerts", Access.at(0), unquote(field)]
+        new = unquote(Macro.escape(value))
+        value = rewritten(AlertRecords.build(agency_fetch()), &put_in(&1, path, new))
+
+        assert AlertRecords.decode(value, :agency) == {:error, :schema_mismatch}
+      end
     end
 
     for field <- ["id", "summary", "activeWindows", "affects"] do

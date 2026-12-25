@@ -6,6 +6,7 @@ defmodule Gobusgo.Transit.StopRecordsTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
+  alias Gobusgo.Test.AlteredFetches
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.StopRecords
 
@@ -54,6 +55,8 @@ defmodule Gobusgo.Transit.StopRecordsTest do
       overrides
     )
   end
+
+  defp stop(overrides), do: Map.merge(hd(fetch().stops), overrides)
 
   # The route path record of the same fetch, with no line.
   defp route_path_value do
@@ -143,7 +146,20 @@ defmodule Gobusgo.Transit.StopRecordsTest do
 
     for {name, overrides} <- [
           {"a request identifier that is not a UUID version 7", quote(do: %{request_id: "r1"})},
-          {"an empty route identifier", quote(do: %{route_id: ""})}
+          {"an empty route identifier", quote(do: %{route_id: ""})},
+          {"a stop with an empty identifier", quote(do: %{stops: [stop(%{id: ""})]})},
+          {"a stop listed twice", quote(do: %{stops: [stop(%{}), stop(%{})]})},
+          {"a parent stop that is also a stop",
+           quote(do: %{stops: [stop(%{})], parent_stops: [stop(%{route_ids: []})]})},
+          {"a stop that does not name the route",
+           quote(do: %{stops: [stop(%{route_ids: ["1_100337"]})]})},
+          {"a stop that names a route twice",
+           quote(do: %{stops: [stop(%{route_ids: ["1_100336", "1_100336"]})]})},
+          {"a stop that names a route with a comma",
+           quote(do: %{stops: [stop(%{route_ids: ["1_100336", "1_1,2"]})]})},
+          {"a parent stop that names a route",
+           quote(do: %{parent_stops: [stop(%{id: "1_station"})]})},
+          {"a stop without a name", quote(do: %{stops: [stop(%{name: nil})]})}
         ] do
       test "raises for #{name}" do
         assert_raise AssertionError, fn -> StopRecords.build(fetch(unquote(overrides))) end
@@ -152,6 +168,13 @@ defmodule Gobusgo.Transit.StopRecordsTest do
   end
 
   describe "decode/1" do
+    test "accepts whatever build/1 accepts" do
+      assert AlteredFetches.refused_by_decode(fetch(), %{
+               build: &[StopRecords.build(&1).value],
+               decode: &StopRecords.decode/1
+             }) == []
+    end
+
     test "returns the fetch a built record holds, the route as its identifier" do
       assert StopRecords.decode(StopRecords.build(fetch()).value) ==
                {:ok,
@@ -190,7 +213,13 @@ defmodule Gobusgo.Transit.StopRecordsTest do
           {"a stop listed twice", quote(do: ["data", "stops"]),
            quote(do: fn [stop | _] = stops -> [stop | stops] end)},
           {"a parent stop that is also a stop", quote(do: ["data", "parentStops"]),
-           quote(do: fn parent_stops -> [@first_stop | parent_stops] end)}
+           quote(do: fn parent_stops -> [@first_stop | parent_stops] end)},
+          {"a stop that does not name the route",
+           quote(do: ["data", "stops", Access.at(0), "routeIds"]),
+           quote(do: fn _ -> ["1_100337"] end)},
+          {"a parent stop that names a route",
+           quote(do: ["data", "parentStops", Access.at(0), "routeIds"]),
+           quote(do: fn _ -> ["1_100336"] end)}
         ] do
       test "rejects #{name}" do
         value = alter(StopRecords.build(fetch()).value, unquote(path), unquote(change))

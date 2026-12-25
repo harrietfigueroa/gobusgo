@@ -6,8 +6,11 @@ defmodule Gobusgo.Transit.RoutePathRecordsTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
+  alias Gobusgo.Polyline
+  alias Gobusgo.Test.AlteredFetches
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
+  alias Gobusgo.Transit.TripPath
 
   @request_id "0199c4a2-7e1b-7a3f-9d20-000000000001"
   @source "/gobusgo/processor/test/route-paths"
@@ -93,7 +96,27 @@ defmodule Gobusgo.Transit.RoutePathRecordsTest do
 
     for {name, overrides} <- [
           {"a request identifier that is not a UUID version 7", quote(do: %{request_id: "r1"})},
-          {"an empty route identifier", quote(do: %{route_id: ""})}
+          {"an empty route identifier", quote(do: %{route_id: ""})},
+          {"a route identifier with a comma", quote(do: %{route_id: "1_1,2"})},
+          {"a line that ends inside a number",
+           quote(do: %{polylines: [%{points: "_p~iF~ps|U_"}]})},
+          {"a line with a character outside the format",
+           quote(do: %{polylines: [%{points: "mbpaH phuiV"}]})},
+          {"a direction's line that does not decode",
+           quote(
+             do: %{
+               directions: [%{id: nil, name: nil, stop_ids: [], polylines: [%{points: "_p~iF"}]}]
+             }
+           )},
+          {"a stop identifier that is not a string",
+           quote(do: %{directions: [%{id: nil, name: nil, stop_ids: [1], polylines: []}]})},
+          {"more lines than a trip is matched against",
+           quote(
+             do: %{
+               polylines:
+                 List.duplicate(%{points: @route_points}, TripPath.polyline_count_max() + 1)
+             }
+           )}
         ] do
       test "raises for #{name}" do
         assert_raise AssertionError, fn -> RoutePathRecords.build(fetch(unquote(overrides))) end
@@ -102,6 +125,13 @@ defmodule Gobusgo.Transit.RoutePathRecordsTest do
   end
 
   describe "decode/1" do
+    test "accepts whatever build/1 accepts" do
+      assert AlteredFetches.refused_by_decode(fetch(), %{
+               build: &[RoutePathRecords.build(&1).value],
+               decode: &RoutePathRecords.decode/1
+             }) == []
+    end
+
     test "returns the fetch a built record holds, the route as its identifier" do
       assert {:ok, decoded} = RoutePathRecords.decode(RoutePathRecords.build(fetch()).value)
 
@@ -141,7 +171,11 @@ defmodule Gobusgo.Transit.RoutePathRecordsTest do
           {"a polyline without points", quote(do: ["data", "polylines", Access.at(0)]),
            quote(do: &Map.delete(&1, "points"))},
           {"a direction without stop identifiers",
-           quote(do: ["data", "directions", Access.at(0)]), quote(do: &Map.delete(&1, "stopIds"))}
+           quote(do: ["data", "directions", Access.at(0)]),
+           quote(do: &Map.delete(&1, "stopIds"))},
+          {"a line that does not decode",
+           quote(do: ["data", "polylines", Access.at(0), "points"]),
+           quote(do: fn _ -> "_p~iF" end)}
         ] do
       test "rejects #{name}" do
         value = alter(RoutePathRecords.build(fetch()).value, unquote(path), unquote(change))
@@ -173,20 +207,23 @@ defmodule Gobusgo.Transit.RoutePathRecordsTest do
 
   describe "encoded_polylines/1" do
     test "returns the route's own lines, then each direction's, in the record's order" do
+      [first, second, third, fourth, fifth] =
+        for latitude <- 1..5, do: Polyline.encode([[-122.0, latitude]])
+
       directions =
-        for {id, points} <- [{"b", ["third", "fourth"]}, {"empty", []}, {"a", ["fifth"]}] do
+        for {id, points} <- [{"b", [third, fourth]}, {"empty", []}, {"a", [fifth]}] do
           %{id: id, name: nil, stop_ids: [], polylines: Enum.map(points, &%{points: &1})}
         end
 
       record =
         RoutePathRecords.build(
-          fetch(%{polylines: [%{points: "first"}, %{points: "second"}], directions: directions})
+          fetch(%{polylines: [%{points: first}, %{points: second}], directions: directions})
         )
 
       {:ok, route_path} = RoutePathRecords.decode(record.value)
 
       assert RoutePathRecords.encoded_polylines(route_path) ==
-               ["first", "second", "third", "fourth", "fifth"]
+               [first, second, third, fourth, fifth]
     end
   end
 end

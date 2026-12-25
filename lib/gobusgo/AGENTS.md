@@ -23,7 +23,7 @@
 - `filter.ex` is the filter contract every kind of record shares, and is pure.
 - `schema.ex` checks decoded data against a schema and returns the first mismatch as a value; `assert.ex` raises on it.
 - `request_id.ex` builds the UUID version 7 request identifiers.
-- `polyline.ex` encodes and decodes the encoded polyline format and is pure.
+- `polyline.ex` encodes and decodes the encoded polyline format, says whether a text decodes without decoding it, and is pure.
 - `transit/` holds what the datasets share whatever their source, the fetch view that keeps each dataset's latest fetches in memory, the agency, route, route path, stop, schedule, vehicle, arrival, and alert records and their views, the vehicle filter, the demand keys, and the paths of trips; read `transit/AGENTS.md`.
 - `command.ex` runs an external command to its end or to a deadline, kills the command's process at the deadline, and returns the last 4,096 bytes of its output.
 - `math/geodesy.ex`, `Gobusgo.Math.Geodesy`, holds the server's geodesy: the Earth's mean radius, which a test reads from `assets/js/core/math/geodesy.js`, the meters of a degree, π times the radius over 180, which every server caller uses (GOB-324), great-circle distance, and degrees and radians (GOB-322).
@@ -143,7 +143,7 @@ Measured on 2026-11-09 against the fixture on a development machine, a start pea
 
 ## Data flow
 
-Every dataset goes through one flow: a scheduler source runs a cycle, a recorder stores the raw response through the writer and publishes its "response stored" event, a processor reads the stored response and publishes its records to a state topic, and a view holds them for the pages. The transit records and their views name no source, so a processor of any source publishes the same ones: `transit/AGENTS.md` holds their form and the rules a processor keeps ("Records" and "What no code checks"). No dataset gets a request path of its own with a cache beside it (decided in GOB-158). A published record holds a CloudEvent 1.0 in structured mode, except a tombstone, which has an empty value.
+Every dataset goes through one flow: a scheduler source runs a cycle, a recorder stores the raw response through the writer and publishes its "response stored" event, a processor reads the stored response and publishes its records to a state topic, and a view holds them for the pages. The transit records and their views name no source, so a processor of any source publishes the same ones: `transit/AGENTS.md` holds their form, the rules `build/1` raises for, and those a processor alone keeps ("Records", "What every build checks", and "What no code checks"). No dataset gets a request path of its own with a cache beside it (decided in GOB-158). A published record holds a CloudEvent 1.0 in structured mode, except a tombstone, which has an empty value.
 
 The in-process publisher hands each "response stored" event to `Gobusgo.OneBusAway.ResponseConsumer`, which processes it in the publishing process with no retry, and hands each state topic's records straight to its view, so a scheduled fetch reaches its view before its recorder returns. `config/config.exs` names the subscribers.
 

@@ -44,6 +44,7 @@ defmodule Gobusgo.Transit.StopViewTest do
     )
   end
 
+  # The record value of a fetch whose every stop names the fetch's route.
   defp value(overrides \\ %{}) do
     fetch =
       Map.merge(
@@ -58,7 +59,8 @@ defmodule Gobusgo.Transit.StopViewTest do
         overrides
       )
 
-    StopRecords.build(fetch).value
+    stops = Enum.map(fetch.stops, &%{&1 | route_ids: [fetch.route_id]})
+    StopRecords.build(%{fetch | stops: stops}).value
   end
 
   defp newer(overrides) do
@@ -86,7 +88,9 @@ defmodule Gobusgo.Transit.StopViewTest do
     end
 
     test "return a stop with the fetch its values come from", %{view: view} do
-      :ok = StopView.apply_records(view, [value(%{stops: [stop("a", %{code: "17"})]})])
+      fetch = %{stops: [], parent_stops: [stop("a", %{code: "17"})]}
+
+      :ok = StopView.apply_records(view, [value(fetch)])
 
       assert StopView.stop(view, "a") == %{
                id: "a",

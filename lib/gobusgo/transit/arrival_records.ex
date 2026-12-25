@@ -42,7 +42,8 @@ defmodule Gobusgo.Transit.ArrivalRecords do
       (`Gobusgo.Transit.RouteScheduleRecords`).
     * `stopSequence`: a whole number that tells apart the calls of a trip
       that serves the stop more than once.
-    * `routeId`: the route of the trip.
+    * `routeId`: the route of the trip, one a filter can name
+      (`Gobusgo.Transit.Identifier.filterable?/1`).
     * `routeShortName`: the short name of that route, such as a route
       number, or `null` for a route with none.
     * `routeLongName`: the long name of that route, or `null` for a route
@@ -88,6 +89,7 @@ defmodule Gobusgo.Transit.ArrivalRecords do
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   @typedoc "One trip's call at the stop."
   @type arrival :: %{
@@ -174,8 +176,9 @@ defmodule Gobusgo.Transit.ArrivalRecords do
   @doc """
   Returns the record that publishes `fetch`. Raises
   `Gobusgo.Assert.AssertionError` when the request identifier is not a UUID
-  version 7, the stop identifier is empty, or a field of an arrival has
-  another type than `t:arrival/0` gives it.
+  version 7, the stop identifier is empty, the route identifier of an
+  arrival is not filterable, or a field of an arrival has another type than
+  `t:arrival/0` gives it.
   """
   @spec build(fetch()) :: Publisher.topic_record()
   def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = fetch) do
@@ -193,6 +196,7 @@ defmodule Gobusgo.Transit.ArrivalRecords do
     }
 
     Assert.schema(data, @data_schema)
+    Assert.condition(route_ids_filterable?(data), "every route identifier must be filterable")
 
     CloudEvent.record(@topic, %{
       id: request_id <> "/" <> key,
@@ -242,6 +246,7 @@ defmodule Gobusgo.Transit.ArrivalRecords do
     with nil <- Schema.mismatch(data, @data_schema),
          %{"stopId" => stop_id, "requestId" => request_id} = data,
          true <- stop_id != "",
+         true <- route_ids_filterable?(data),
          true <- RequestId.valid?(request_id),
          {:ok, fetched_at, 0} <- DateTime.from_iso8601(data["fetchedAt"]) do
       {:ok,
@@ -254,5 +259,9 @@ defmodule Gobusgo.Transit.ArrivalRecords do
     else
       _mismatch -> {:error, :schema_mismatch}
     end
+  end
+
+  defp route_ids_filterable?(%{"arrivals" => arrivals}) do
+    Enum.all?(arrivals, &Identifier.filterable?(&1["routeId"]))
   end
 end

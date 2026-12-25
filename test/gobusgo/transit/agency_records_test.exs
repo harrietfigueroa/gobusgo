@@ -5,6 +5,7 @@ defmodule Gobusgo.Transit.AgencyRecordsTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
+  alias Gobusgo.Test.AlteredFetches
   alias Gobusgo.Transit.AgencyRecords
 
   @request_id "0199c4a2-7e1b-7a3f-9d20-5b6c1e8f4a10"
@@ -160,11 +161,39 @@ defmodule Gobusgo.Transit.AgencyRecordsTest do
         AgencyRecords.build(fetch([agency("1", "Metro Transit"), agency("1", "Metro Transit")]))
       end
     end
+
+    for {description, id} <- [
+          {"is empty", ""},
+          {"holds a comma", "1,2"},
+          {"is longer than a filter value", String.duplicate("a", 129)}
+        ] do
+      test "raises for an agency identifier that #{description}" do
+        assert_raise AssertionError, ~r/agency identifier/, fn ->
+          AgencyRecords.build(fetch([agency(unquote(id), "Metro Transit")]))
+        end
+      end
+    end
+
+    test "raises for an agency whose name is not a string" do
+      assert_raise AssertionError, fn -> AgencyRecords.build(fetch([agency("1", nil)])) end
+    end
   end
 
   describe "decode/1" do
     defp rewritten(record, change) do
       record.value |> JSON.decode!() |> change.() |> JSON.encode!()
+    end
+
+    test "accepts whatever build/1 accepts" do
+      build = fn fetch ->
+        %{agencies: agencies, manifest: manifest} = AgencyRecords.build(fetch)
+        Enum.map([manifest | agencies], & &1.value)
+      end
+
+      assert AlteredFetches.refused_by_decode(fetch([agency("1", "Metro Transit")]), %{
+               build: build,
+               decode: &AgencyRecords.decode/1
+             }) == []
     end
 
     test "returns the agency, its feed, the fetch time, and the request identifier of an agency record" do
@@ -234,6 +263,8 @@ defmodule Gobusgo.Transit.AgencyRecordsTest do
            quote(do: &(pop_in(&1, ["data", "agency", "name"]) |> elem(1)))},
           {"an agency with an empty identifier",
            quote(do: &put_in(&1, ["data", "agency", "id"], ""))},
+          {"an agency identifier with a comma",
+           quote(do: &put_in(&1, ["data", "agency", "id"], "1,2"))},
           {"a fetch time that is not a time",
            quote(do: &put_in(&1, ["data", "fetchedAt"], "yesterday"))},
           {"a record that names no feed",
@@ -254,6 +285,13 @@ defmodule Gobusgo.Transit.AgencyRecordsTest do
     test "returns schema_mismatch for a manifest whose agency identifiers are not strings" do
       %{manifest: record} = AgencyRecords.build(fetch([agency("1", "Metro Transit")]))
       value = rewritten(record, &put_in(&1, ["data", "agencyIds"], [1]))
+
+      assert AgencyRecords.decode(value) == {:error, :schema_mismatch}
+    end
+
+    test "returns schema_mismatch for a manifest that names an identifier with a comma" do
+      %{manifest: record} = AgencyRecords.build(fetch([agency("1", "Metro Transit")]))
+      value = rewritten(record, &put_in(&1, ["data", "agencyIds"], ["1,2"]))
 
       assert AgencyRecords.decode(value) == {:error, :schema_mismatch}
     end

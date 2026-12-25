@@ -7,6 +7,7 @@ defmodule Gobusgo.Transit.ArrivalRecordsTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
+  alias Gobusgo.Test.AlteredFetches
   alias Gobusgo.Transit.ArrivalRecords
   alias Gobusgo.Transit.RoutePathRecords
 
@@ -169,6 +170,12 @@ defmodule Gobusgo.Transit.ArrivalRecordsTest do
       end
     end
 
+    test "raises for an arrival whose route holds a comma" do
+      arrival = %{predicted_arrival() | route_id: "1_1,2"}
+
+      assert_raise AssertionError, ~r/route/, fn -> ArrivalRecords.build(fetch([arrival])) end
+    end
+
     test "raises for an arrival whose predicted time is not an integer" do
       arrival = %{predicted_arrival() | predicted_arrival_time_ms: 1.5}
 
@@ -177,6 +184,13 @@ defmodule Gobusgo.Transit.ArrivalRecordsTest do
   end
 
   describe "decode/1" do
+    test "accepts whatever build/1 accepts" do
+      assert AlteredFetches.refused_by_decode(fetch([predicted_arrival()]), %{
+               build: &[ArrivalRecords.build(&1).value],
+               decode: &ArrivalRecords.decode/1
+             }) == []
+    end
+
     test "returns the fetch a built record holds, the stop as its identifier" do
       record = ArrivalRecords.build(fetch([predicted_arrival(), scheduled_arrival()]))
 
@@ -213,6 +227,8 @@ defmodule Gobusgo.Transit.ArrivalRecordsTest do
           {"arrivals that are not a list", quote(do: &put_in(&1, ["data", "arrivals"], %{}))},
           {"an arrival without its trip",
            quote(do: &put_in(&1, ["data", "arrivals"], [%{"routeId" => "1_100210"}]))},
+          {"an arrival whose route is empty",
+           quote(do: &put_in(&1, ["data", "arrivals", Access.at(0), "routeId"], ""))},
           {"a fetch time that is not a time",
            quote(do: &put_in(&1, ["data", "fetchedAt"], "yesterday"))},
           {"a request identifier that is not a UUID version 7",

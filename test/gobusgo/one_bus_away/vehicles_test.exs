@@ -400,6 +400,23 @@ defmodule Gobusgo.OneBusAway.VehiclesTest do
       end
     end
 
+    test "has no route when its trip names an empty one" do
+      assert {:ok, [%{route_id: nil} | _rest]} = Vehicles.parse(data_with_trip_routes(""))
+    end
+
+    test "returns invalid_vehicle for a trip whose route holds a comma" do
+      assert Vehicles.parse(data_with_trip_routes("40_1,2")) == {:error, {:invalid_vehicle, 0}}
+    end
+
+    # The fixture's data with `route_id` as the route of every trip.
+    defp data_with_trip_routes(route_id) do
+      put_in(
+        data("vehicles_for_agency"),
+        ["references", "trips", Access.all(), "routeId"],
+        route_id
+      )
+    end
+
     test "has no next stop when the trip status names an empty one" do
       data = data("vehicles_for_agency")
       list = List.update_at(data["list"], 0, &put_in(&1, ["tripStatus", "nextStop"], ""))

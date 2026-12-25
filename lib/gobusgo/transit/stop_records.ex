@@ -41,16 +41,18 @@ defmodule Gobusgo.Transit.StopRecords do
       of `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, and `NW`, or `null` when the
       source did not supply one.
     * `routeIds`: the identifier of every route that serves the stop
-      directly, once each, in the order to list them. A stop of `data.stops`
-      names `data.routeId` and every other route that serves it, since a
-      stop several routes serve takes its values whole from one route's
-      record. A parent stop names none.
+      directly, once each, in the order to list them, each one a filter can
+      name (`Gobusgo.Transit.Identifier.filterable?/1`). A stop of
+      `data.stops` names `data.routeId` and every other route that serves
+      it, since a stop several routes serve takes its values whole from one
+      route's record. A parent stop names none.
   """
 
   alias Gobusgo.Assert
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   @typedoc "A stop of a fetch, its fields those of a record's stop."
   @type fetched_stop :: %{
@@ -121,14 +123,27 @@ defmodule Gobusgo.Transit.StopRecords do
   @doc """
   Returns the record that publishes `fetch`. Raises
   `Gobusgo.Assert.AssertionError` when the request identifier is not a UUID
-  version 7 or the route identifier is empty.
+  version 7, a route identifier is not filterable, a stop identifier is
+  empty or repeats, a stop does not name the route or names a route twice, a
+  parent stop names a route, or a field has another type than `t:fetch/0`
+  gives it. It takes a `direction` as it is.
   """
   @spec build(fetch()) :: Publisher.topic_record()
   def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = fetch) do
     %{route_id: route_id, source: source} = fetch
     Assert.condition(RequestId.valid?(request_id), "request identifier must be a UUID version 7")
-    Assert.condition(is_binary(route_id), "route identifier must be a string")
-    Assert.condition(route_id != "", "route identifier must be non-empty")
+
+    data = %{
+      "routeId" => route_id,
+      "stops" => Enum.map(fetch.stops, &stop_data/1),
+      "parentStops" => Enum.map(fetch.parent_stops, &stop_data/1),
+      "fetchedAt" => DateTime.to_iso8601(fetched_at, :extended),
+      "requestId" => request_id
+    }
+
+    Assert.schema(data, @data_schema)
+    violation = violation(data)
+    Assert.condition(violation == nil, "stops cannot be published: #{violation}")
     key = @key_prefix <> route_id
 
     CloudEvent.record(@topic, %{
@@ -138,13 +153,7 @@ defmodule Gobusgo.Transit.StopRecords do
       time: fetched_at,
       subject: route_id,
       partition_key: key,
-      data: %{
-        "routeId" => route_id,
-        "stops" => Enum.map(fetch.stops, &stop_data/1),
-        "parentStops" => Enum.map(fetch.parent_stops, &stop_data/1),
-        "fetchedAt" => DateTime.to_iso8601(fetched_at, :extended),
-        "requestId" => request_id
-      }
+      data: data
     })
   end
 
@@ -177,10 +186,9 @@ defmodule Gobusgo.Transit.StopRecords do
   defp decode_data(data) do
     with nil <- Schema.mismatch(data, @data_schema),
          %{"routeId" => route_id, "requestId" => request_id} = data,
-         true <- route_id != "",
+         nil <- violation(data),
          true <- RequestId.valid?(request_id),
-         {:ok, fetched_at, 0} <- DateTime.from_iso8601(data["fetchedAt"]),
-         true <- distinct_ids?(data["stops"] ++ data["parentStops"]) do
+         {:ok, fetched_at, 0} <- DateTime.from_iso8601(data["fetchedAt"]) do
       {:ok,
        %{
          id: route_id,
@@ -194,13 +202,39 @@ defmodule Gobusgo.Transit.StopRecords do
     end
   end
 
-  # The rules the schema cannot express: an identifier is non-empty and
-  # names one stop of the record.
-  defp distinct_ids?(stops) do
-    ids = Enum.map(stops, & &1["id"])
+  # The first rule the schema cannot express that `data` breaks, or `nil`.
+  defp violation(%{"routeId" => route_id, "stops" => stops, "parentStops" => parent_stops}) do
+    stop_ids = Enum.map(stops ++ parent_stops, & &1["id"])
 
-    if Enum.all?(ids, &(&1 != "")) do
-      length(Enum.uniq(ids)) == length(ids)
+    cond do
+      not Identifier.filterable?(route_id) ->
+        "the route identifier is not filterable"
+
+      Enum.member?(stop_ids, "") ->
+        "a stop identifier is empty"
+
+      length(Enum.uniq(stop_ids)) != length(stop_ids) ->
+        "a stop identifier repeats"
+
+      not Enum.all?(stops, &serving_routes?(&1["routeIds"], route_id)) ->
+        "a stop does not name the route, or names a route twice or one that is not filterable"
+
+      not Enum.all?(parent_stops, &(&1["routeIds"] == [])) ->
+        "a parent stop names a route"
+
+      true ->
+        nil
+    end
+  end
+
+  @doc """
+  Whether `route_ids` can be the routes that serve a stop of the route
+  `route_id`: each filterable, none twice, and the route itself among them.
+  """
+  @spec serving_routes?([String.t()], String.t()) :: boolean()
+  def serving_routes?(route_ids, route_id) when is_list(route_ids) and is_binary(route_id) do
+    if Enum.member?(route_ids, route_id) do
+      route_ids == Enum.uniq(route_ids) and Enum.all?(route_ids, &Identifier.filterable?/1)
     else
       false
     end

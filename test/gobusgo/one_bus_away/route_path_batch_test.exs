@@ -62,8 +62,9 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
   end
 
   # The fixture's response with `groupings` in place of its own, each
-  # `{type, group identifiers}`. The points of a group's line repeat the
-  # group's identifier, a letter, so a line tells which group it is of.
+  # `{type, group identifiers}`. The points of a group's line are the
+  # group's identifier, a letter, twice in upper case, so a line decodes and
+  # tells which group it is of.
   defp stored_groupings(groupings) do
     stop_groupings =
       for {type, group_ids} <- groupings do
@@ -82,10 +83,12 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
       "id" => id,
       "name" => %{"name" => "To " <> id, "names" => ["To " <> id], "type" => "destination"},
       "stopIds" => ["1_1889"],
-      "polylines" => [%{"points" => id <> id, "length" => 1, "levels" => ""}],
+      "polylines" => [%{"points" => group_points(id), "length" => 1, "levels" => ""}],
       "subGroups" => []
     }
   end
+
+  defp group_points(id), do: String.upcase(id <> id)
 
   defp published_route_path(%{destination: destination, content: content}) do
     {:ok, _result} = process(destination, content)
@@ -167,6 +170,23 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
       assert parent_stops == [
                %{stop | "id" => "1_station", "name" => "Colman Dock", "routeIds" => []}
              ]
+    end
+
+    test "leaves a referenced stop that names routes out of the parent stops and the count" do
+      %{destination: destination, content: content} =
+        stored(fn envelope ->
+          [first, _second] = envelope["data"]["references"]["stops"]
+          other = %{first | "id" => "1_other", "routeIds" => ["1_100337"]}
+          references = ["data", "references", "stops"]
+
+          envelope
+          |> put_in(references ++ [Access.at(0), "parent"], "1_other")
+          |> update_in(references, &(&1 ++ [other]))
+        end)
+
+      assert {:ok, %{stop_count: 2}} = process(destination, content)
+      assert_received {:published, [_route_path, %{value: value}]}
+      assert {:ok, %{parent_stops: []}} = StopRecords.decode(value)
     end
 
     test "returns the fetch and what it holds" do
@@ -277,7 +297,7 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
       stored = stored_groupings([{"direction", ["b", "a"]}, {"direction", ["c"]}])
 
       assert RoutePathRecords.encoded_polylines(published_route_path(stored)) ==
-               ["mbpaHphuiVJVbhAn|F", "bb", "aa", "cc"]
+               ["mbpaHphuiVJVbhAn|F" | Enum.map(["b", "a", "c"], &group_points/1)]
     end
 
     test "logs once how many groupings of another type it left out" do

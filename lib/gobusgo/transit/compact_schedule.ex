@@ -1,4 +1,8 @@
 defmodule Gobusgo.Transit.CompactSchedule do
+  alias Gobusgo.Transit.TripPath
+
+  @stop_time_count_max TripPath.stop_time_count_max()
+
   @moduledoc """
   The form a route's schedule on one service date is held in memory: the
   route's stops once, and each trip's stops as indexes into them, with the
@@ -114,12 +118,20 @@ defmodule Gobusgo.Transit.CompactSchedule do
       route's stops do not have.
     * `{:time_out_of_range, trip_id}` — a trip has a time outside 32
       unsigned bits.
+    * `{:duplicate_trip, trip_id}` — two trips have one identifier.
+    * `{:stop_time_count_exceeded, trip_id}` — a trip has more than
+      #{@stop_time_count_max} stop times.
+    * `{:unordered_times, trip_id}` — a trip departs a stop before it
+      arrives there, or arrives at one before it departs the last.
   """
   @type pack_error ::
           :stop_count_exceeded
           | {:length_mismatch, String.t()}
           | {:index_out_of_range, String.t()}
           | {:time_out_of_range, String.t()}
+          | {:duplicate_trip, String.t()}
+          | {:stop_time_count_exceeded, String.t()}
+          | {:unordered_times, String.t()}
 
   @doc """
   Returns `schedule` as lists: the stops of every trip once, in the order
@@ -159,68 +171,97 @@ defmodule Gobusgo.Transit.CompactSchedule do
   """
   @spec pack(listed()) :: {:ok, t()} | {:error, pack_error()}
   def pack(%{stop_ids: stop_ids, trips: trips} = listed) do
-    stop_count = length(stop_ids)
-
-    if stop_count <= @index_max + 1 do
-      packed = Enum.map(trips, &pack_trip(&1, stop_count))
-
-      case Enum.find(packed, &match?({:error, _reason}, &1)) do
-        nil ->
-          trips = Enum.map(packed, fn {:ok, trip} -> trip end)
-
-          {:ok,
-           %{
-             route_id: listed.route_id,
-             service_day_start_ms: listed.service_day_start_ms,
-             stop_ids: List.to_tuple(stop_ids),
-             stop_time_count: Enum.sum_by(trips, &byte_size(&1.enabled_flags)),
-             trips: trips
-           }}
-
-        failure ->
-          failure
-      end
-    else
-      {:error, :stop_count_exceeded}
-    end
-  end
-
-  defp pack_trip(%{id: id} = trip, stop_count) do
-    lists = [
-      trip.stop_indexes,
-      trip.arrival_s,
-      trip.departure_s,
-      trip.arrival_enabled,
-      trip.departure_enabled
-    ]
-
-    lengths = Enum.map(lists, &length/1)
-    times = trip.arrival_s ++ trip.departure_s
-
-    cond do
-      Enum.uniq(lengths) != [hd(lengths)] or hd(lengths) == 0 ->
-        {:error, {:length_mismatch, id}}
-
-      Enum.any?(trip.stop_indexes, &(&1 < 0 or &1 >= stop_count)) ->
-        {:error, {:index_out_of_range, id}}
-
-      Enum.any?(times, &(&1 < 0 or &1 > @time_s_max)) ->
-        {:error, {:time_out_of_range, id}}
-
-      true ->
-        enabled = Enum.zip(trip.arrival_enabled, trip.departure_enabled)
+    case violation(listed) do
+      nil ->
+        trips = Enum.map(trips, &packed_trip/1)
 
         {:ok,
          %{
-           id: id,
-           route_id: trip.route_id,
-           headsign: trip.headsign,
-           stop_indexes: for(index <- trip.stop_indexes, into: <<>>, do: <<index::16>>),
-           arrival_s: for(time_s <- trip.arrival_s, into: <<>>, do: <<time_s::32>>),
-           departure_s: for(time_s <- trip.departure_s, into: <<>>, do: <<time_s::32>>),
-           enabled_flags: for(pair <- enabled, into: <<>>, do: <<enabled_flags(pair)>>)
+           route_id: listed.route_id,
+           service_day_start_ms: listed.service_day_start_ms,
+           stop_ids: List.to_tuple(stop_ids),
+           stop_time_count: Enum.sum_by(trips, &byte_size(&1.enabled_flags)),
+           trips: trips
          }}
+
+      reason ->
+        {:error, reason}
     end
+  end
+
+  @doc "Returns the first rule `listed` breaks, or `nil` for one `pack/1` packs."
+  @spec violation(listed()) :: pack_error() | nil
+  def violation(%{stop_ids: stop_ids, trips: trips}) do
+    stop_count = length(stop_ids)
+    trip_ids = Enum.map(trips, & &1.id)
+    distinct_ids = Enum.uniq(trip_ids)
+
+    cond do
+      stop_count > @index_max + 1 ->
+        :stop_count_exceeded
+
+      length(distinct_ids) != length(trip_ids) ->
+        {:duplicate_trip, hd(trip_ids -- distinct_ids)}
+
+      true ->
+        Enum.find_value(trips, &trip_violation(&1, stop_count))
+    end
+  end
+
+  defp trip_violation(
+         %{id: id, arrival_s: arrival_s, departure_s: departure_s} = trip,
+         stop_count
+       ) do
+    count = length(trip.stop_indexes)
+    others = [arrival_s, departure_s, trip.arrival_enabled, trip.departure_enabled]
+
+    cond do
+      count == 0 or Enum.any?(others, &(length(&1) != count)) ->
+        {:length_mismatch, id}
+
+      count > @stop_time_count_max ->
+        {:stop_time_count_exceeded, id}
+
+      Enum.any?(trip.stop_indexes, &(&1 < 0 or &1 >= stop_count)) ->
+        {:index_out_of_range, id}
+
+      Enum.any?(arrival_s, &out_of_range?/1) or Enum.any?(departure_s, &out_of_range?/1) ->
+        {:time_out_of_range, id}
+
+      not ordered?(arrival_s, departure_s, 0) ->
+        {:unordered_times, id}
+
+      true ->
+        nil
+    end
+  end
+
+  defp out_of_range?(time_s), do: time_s < 0 or time_s > @time_s_max
+
+  # Whether every time is at or after the one before it, the first at or
+  # after `time_s_before`. The two lists have one length, and each step takes
+  # one entry off both.
+  defp ordered?([], [], _time_s_before), do: true
+
+  defp ordered?([arrival_s | arrivals], [departure_s | departures], time_s_before)
+       when arrival_s >= time_s_before and departure_s >= arrival_s do
+    ordered?(arrivals, departures, departure_s)
+  end
+
+  defp ordered?(_arrivals, _departures, _time_s_before), do: false
+
+  defp packed_trip(trip) do
+    enabled = Enum.zip(trip.arrival_enabled, trip.departure_enabled)
+
+    %{
+      id: trip.id,
+      route_id: trip.route_id,
+      headsign: trip.headsign,
+      stop_indexes: for(index <- trip.stop_indexes, into: <<>>, do: <<index::16>>),
+      arrival_s: for(time_s <- trip.arrival_s, into: <<>>, do: <<time_s::32>>),
+      departure_s: for(time_s <- trip.departure_s, into: <<>>, do: <<time_s::32>>),
+      enabled_flags: for(pair <- enabled, into: <<>>, do: <<enabled_flags(pair)>>)
+    }
   end
 
   defp enabled_flags({arrival_enabled, departure_enabled}) do

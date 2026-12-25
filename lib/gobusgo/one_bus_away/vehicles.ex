@@ -35,6 +35,7 @@ defmodule Gobusgo.OneBusAway.Vehicles do
   alias Gobusgo.OneBusAway.Client
   alias Gobusgo.OneBusAway.Envelope
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   # https://developer.onebusaway.org/api/where/methods/vehicles-for-agency — checked 2026-10-02
   @path_prefix "/api/where/vehicles-for-agency/"
@@ -245,8 +246,17 @@ defmodule Gobusgo.OneBusAway.Vehicles do
       |> Enum.find(fn {_id, count} -> count > 1 end)
 
     case duplicate do
-      nil -> {:ok, vehicles(list, references)}
+      nil -> check_routes(vehicles(list, references))
       {id, _count} -> {:error, {:duplicate_vehicle, id}}
+    end
+  end
+
+  # The route comes from the references, so it is judged once the vehicles
+  # are resolved: one the source supplies is one a filter can name.
+  defp check_routes(vehicles) do
+    case Enum.find_index(vehicles, &(not Identifier.filterable_or_nil?(&1.route_id))) do
+      nil -> {:ok, vehicles}
+      index -> {:error, {:invalid_vehicle, index}}
     end
   end
 
@@ -278,7 +288,7 @@ defmodule Gobusgo.OneBusAway.Vehicles do
     %{
       id: id,
       active_trip_id: active_trip_id,
-      route_id: trip["routeId"],
+      route_id: name(trip["routeId"]),
       route_short_name: name(route["shortName"]),
       route_long_name: name(route["longName"]),
       trip_headsign: name(trip["tripHeadsign"]),
@@ -320,7 +330,7 @@ defmodule Gobusgo.OneBusAway.Vehicles do
         raise Assert.AssertionError,
           message:
             "vehicle at index #{index} has an empty identifier, a time before zero," <>
-              " or a service date before zero"
+              " a service date before zero, or a route a filter cannot name"
 
       {:error, {:duplicate_vehicle, id}} ->
         raise Assert.AssertionError, message: "vehicle identifier #{inspect(id)} repeats"

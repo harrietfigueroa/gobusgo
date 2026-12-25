@@ -116,6 +116,8 @@ defmodule Gobusgo.OneBusAway.SituationsTest do
            %{"activeWindows" => [%{"from" => 2_000, "to" => 1_000}]}},
           {"a window time that is no integer", %{"activeWindows" => [%{"from" => "soon"}]}},
           {"affects that are no list", %{"allAffects" => %{}}},
+          {"an affect whose agency holds a comma", %{"allAffects" => [%{"agencyId" => "1,40"}]}},
+          {"an affect whose route holds a comma", %{"allAffects" => [%{"routeId" => "40_1,2"}]}},
           {"a summary over the bound",
            %{"summary" => %{"value" => String.duplicate("a", 1_001)}}},
           {"a description over the bound",

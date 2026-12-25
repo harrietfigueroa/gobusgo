@@ -66,12 +66,16 @@ defmodule Gobusgo.Transit.AlertRecords do
           elsewhere nor the stop's other routes;
         * a stop and no route: the stop, for every route that serves it;
         * an agency alone: the agency as a whole.
+
+  An agency or route identifier, the scope's or an entry's, is one a filter
+  can name (`Gobusgo.Transit.Identifier.filterable?/1`).
   """
 
   alias Gobusgo.Assert
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   @typedoc "What a fetch's alerts were asked for: an agency or a stop."
   @type scope :: :agency | :stop
@@ -149,22 +153,32 @@ defmodule Gobusgo.Transit.AlertRecords do
   @spec alert_count_max() :: pos_integer()
   def alert_count_max, do: @alert_count_max
 
+  @doc "Whether `text` is an `http` or `https` address with a host, as an alert's `url` is."
+  @spec link?(String.t()) :: boolean()
+  def link?(text) when is_binary(text) do
+    case URI.new(text) do
+      {:ok, %URI{scheme: scheme, host: host}} when scheme in ["http", "https"] ->
+        is_binary(host) and host != ""
+
+      _other ->
+        false
+    end
+  end
+
   @doc """
   Returns the record that publishes `fetch`. Raises
   `Gobusgo.Assert.AssertionError` when the request identifier is not a UUID
-  version 7, the identifier of the agency or the stop is empty, an alert
-  identifier repeats, the alerts exceed `alert_count_max/0`, or a field of
-  an alert has another type than `t:alert/0` gives it.
+  version 7, the identifier of the stop is empty, an agency or route
+  identifier is not filterable, an alert identifier repeats, the alerts
+  exceed `alert_count_max/0`, a summary is blank, a `url` is not a
+  `link?/1`, an entry of `affects` names nothing, or a field of an alert has
+  another type than `t:alert/0` gives it.
   """
   @spec build(fetch()) :: Publisher.topic_record()
   def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = fetch) do
     %{scope: scope, id: id, source: source, alerts: alerts} = fetch
     Assert.condition(RequestId.valid?(request_id), "request identifier must be a UUID version 7")
-    Assert.condition(is_binary(id), "identifier must be a string")
-    Assert.condition(id != "", "identifier must be non-empty")
-    Assert.condition(distinct_bounded?(alerts), "alerts must be bounded and distinct")
     names = names(scope)
-    key = names.key_prefix <> id
 
     data = %{
       names.id_field => id,
@@ -174,6 +188,9 @@ defmodule Gobusgo.Transit.AlertRecords do
     }
 
     Assert.schema(data, data_schema(names))
+    violation = violation(%{scope: scope, id: id, alerts: alerts})
+    Assert.condition(violation == nil, "alerts cannot be published: #{violation}")
+    key = names.key_prefix <> id
 
     CloudEvent.record(@topic, %{
       id: request_id <> "/" <> key,
@@ -211,25 +228,26 @@ defmodule Gobusgo.Transit.AlertRecords do
   """
   @spec decode(binary(), scope()) :: {:ok, decoded()} | {:error, decode_error()}
   def decode(value, scope) when is_binary(value) do
-    %{type_name: type_name} = names = names(scope)
+    %{type_name: type_name} = names(scope)
 
     with {:ok, %{type: type, data: data}} <- CloudEvent.decode(value) do
       case type do
-        ^type_name -> decode_data(data, names)
+        ^type_name -> decode_data(data, scope)
         _other -> {:error, :unsupported_type}
       end
     end
   end
 
-  defp decode_data(data, names) do
+  defp decode_data(data, scope) do
+    names = names(scope)
+
     with nil <- Schema.mismatch(data, data_schema(names)),
          %{"requestId" => request_id} = data,
          id = Map.fetch!(data, names.id_field),
-         true <- id != "",
          true <- RequestId.valid?(request_id),
          {:ok, fetched_at, 0} <- DateTime.from_iso8601(data["fetchedAt"]),
          alerts = Enum.map(data["alerts"], &alert/1),
-         true <- distinct_bounded?(alerts) do
+         nil <- violation(%{scope: scope, id: id, alerts: alerts}) do
       {:ok, %{id: id, request_id: request_id, fetched_at: fetched_at, alerts: alerts}}
     else
       _mismatch -> {:error, :schema_mismatch}
@@ -266,12 +284,46 @@ defmodule Gobusgo.Transit.AlertRecords do
      }}
   end
 
-  defp distinct_bounded?(alerts) do
-    if length(alerts) <= @alert_count_max do
-      ids = Enum.map(alerts, & &1.id)
-      length(Enum.uniq(ids)) == length(ids)
-    else
-      false
+  # The first rule the schema cannot express that the fetch breaks, or `nil`.
+  defp violation(%{scope: scope, id: id, alerts: alerts}) do
+    alert_ids = Enum.map(alerts, & &1.id)
+    affects = Enum.flat_map(alerts, & &1.affects)
+
+    cond do
+      not scope_id?(scope, id) ->
+        "the identifier of the scope is empty or not filterable"
+
+      length(alerts) > @alert_count_max ->
+        "the alerts exceed #{@alert_count_max}"
+
+      length(Enum.uniq(alert_ids)) != length(alert_ids) ->
+        "an alert identifier repeats"
+
+      Enum.any?(alerts, &(String.trim(&1.summary) == "")) ->
+        "a summary is blank"
+
+      not Enum.all?(alerts, &(&1.url == nil or link?(&1.url))) ->
+        "a url is not an http or https address"
+
+      not Enum.all?(affects, &names_something?/1) ->
+        "an entry of affects names nothing"
+
+      not Enum.all?(affects, &filterable?/1) ->
+        "an entry of affects names an agency or route that is not filterable"
+
+      true ->
+        nil
     end
+  end
+
+  defp scope_id?(:agency, id), do: Identifier.filterable?(id)
+  defp scope_id?(:stop, id), do: id != ""
+
+  defp names_something?(affect) do
+    affect.agency_id != nil or affect.route_id != nil or affect.stop_id != nil
+  end
+
+  defp filterable?(%{agency_id: agency_id, route_id: route_id}) do
+    Identifier.filterable_or_nil?(agency_id) and Identifier.filterable_or_nil?(route_id)
   end
 end

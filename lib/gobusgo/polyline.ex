@@ -29,6 +29,32 @@ defmodule Gobusgo.Polyline do
   """
   @type error :: :truncated | :invalid_character
 
+  @doc """
+  Whether `points` decodes, that is, whether `decode/1` returns its points.
+  It reads the text once and builds nothing, so it costs a fraction of a
+  decoding.
+  """
+  @spec valid?(String.t()) :: boolean()
+  def valid?(points) when is_binary(points), do: whole_points?(points, :latitude)
+
+  # `expected` is the number the next character belongs to, so a text ends
+  # well only where a latitude would start. Each step consumes a character.
+  defp whole_points?("", expected), do: expected == :latitude
+
+  defp whole_points?(<<character, rest::binary>>, expected)
+       when character >= @character_offset and character <= @character_max do
+    whole_points?(rest, expected_after(expected, character - @character_offset))
+  end
+
+  defp whole_points?(_points, _expected), do: false
+
+  defp expected_after(:latitude, chunk) when chunk >= @chunk_continues, do: :latitude_rest
+  defp expected_after(:latitude, _chunk), do: :longitude
+  defp expected_after(:latitude_rest, chunk) when chunk >= @chunk_continues, do: :latitude_rest
+  defp expected_after(:latitude_rest, _chunk), do: :longitude
+  defp expected_after(:longitude, chunk) when chunk >= @chunk_continues, do: :longitude
+  defp expected_after(:longitude, _chunk), do: :latitude
+
   @doc "Returns the points `points` encodes, in order, longitude first."
   @spec decode(String.t()) :: {:ok, [point()]} | {:error, error()}
   def decode(points) when is_binary(points), do: decode_points(points, {0, 0}, [])

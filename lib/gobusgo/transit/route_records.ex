@@ -11,9 +11,8 @@ defmodule Gobusgo.Transit.RouteRecords do
   a function of the fetch alone and a repeated build yields the same bytes.
 
   A route identifier is opaque and unique within an instance, across
-  agencies. It holds no comma, which separates identifiers in a text that
-  lists several, and is at most `Gobusgo.Filter.value_bytes_max/0` bytes, so
-  a filter can name it.
+  agencies. The agency and route identifiers are ones a filter can name
+  (`Gobusgo.Transit.Identifier.filterable?/1`).
 
   The record goes to the topic `#{@topic}` and holds one
   `Gobusgo.CloudEvent` whose `source` is the one `build/1` is given and
@@ -37,6 +36,7 @@ defmodule Gobusgo.Transit.RouteRecords do
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   @type route :: %{
           id: String.t(),
@@ -75,6 +75,7 @@ defmodule Gobusgo.Transit.RouteRecords do
   @type decode_error :: :invalid_json | :schema_mismatch | :unsupported_type
 
   @route_fields ["id", "agencyId", "shortName", "longName", "color"]
+  @color_pattern ~r/\A[0-9A-Fa-f]{6}\z/
 
   @data_schema {:map,
                 %{
@@ -100,18 +101,26 @@ defmodule Gobusgo.Transit.RouteRecords do
   @doc """
   Returns the record that publishes `fetch`. Raises
   `Gobusgo.Assert.AssertionError` when the request identifier is not a UUID
-  version 7, the agency identifier is empty, or a route identifier repeats.
+  version 7, an agency or route identifier is not filterable, a route
+  identifier repeats, a color is not six hexadecimal digits, or a field of a
+  route has another type than `t:route/0` gives it.
   """
   @spec build(fetch()) :: Publisher.topic_record()
   def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = fetch) do
     %{agency_id: agency_id, source: source, routes: routes} = fetch
     Assert.condition(RequestId.valid?(request_id), "request identifier must be a UUID version 7")
-    Assert.condition(is_binary(agency_id), "agency identifier must be a string")
-    Assert.condition(agency_id != "", "agency identifier must be non-empty")
-
     routes = Enum.sort_by(routes, & &1.id)
-    route_ids = Enum.map(routes, & &1.id)
-    Assert.condition(route_ids == Enum.dedup(route_ids), "route identifiers must be unique")
+
+    data = %{
+      "agencyId" => agency_id,
+      "routes" => Enum.map(routes, &route_data/1),
+      "fetchedAt" => DateTime.to_iso8601(fetched_at, :extended),
+      "requestId" => request_id
+    }
+
+    Assert.schema(data, @data_schema)
+    violation = violation(data)
+    Assert.condition(violation == nil, "routes cannot be published: #{violation}")
     key = @key_prefix <> agency_id
 
     CloudEvent.record(@topic, %{
@@ -121,12 +130,7 @@ defmodule Gobusgo.Transit.RouteRecords do
       time: fetched_at,
       subject: agency_id,
       partition_key: key,
-      data: %{
-        "agencyId" => agency_id,
-        "routes" => Enum.map(routes, &route_data/1),
-        "fetchedAt" => DateTime.to_iso8601(fetched_at, :extended),
-        "requestId" => request_id
-      }
+      data: data
     })
   end
 
@@ -157,21 +161,45 @@ defmodule Gobusgo.Transit.RouteRecords do
   defp decode_data(data) do
     with nil <- Schema.mismatch(data, @data_schema),
          %{"agencyId" => agency_id, "requestId" => request_id, "routes" => routes} = data,
-         true <- agency_id != "",
+         nil <- violation(data),
          true <- RequestId.valid?(request_id),
-         {:ok, fetched_at, 0} <- DateTime.from_iso8601(data["fetchedAt"]),
-         route_ids = Enum.map(routes, & &1["id"]),
-         true <- route_ids == Enum.uniq(route_ids) do
+         {:ok, fetched_at, 0} <- DateTime.from_iso8601(data["fetchedAt"]) do
       {:ok,
        %{
          id: agency_id,
          request_id: request_id,
          fetched_at: fetched_at,
-         route_ids: route_ids,
+         route_ids: Enum.map(routes, & &1["id"]),
          routes: Map.new(routes, &{&1["id"], Map.take(&1, @route_fields)})
        }}
     else
       _mismatch -> {:error, :schema_mismatch}
     end
   end
+
+  # The first rule the schema cannot express that `data` breaks, or `nil`.
+  defp violation(%{"agencyId" => agency_id, "routes" => routes}) do
+    route_ids = Enum.map(routes, & &1["id"])
+    agency_ids = [agency_id | Enum.map(routes, & &1["agencyId"])]
+
+    cond do
+      not Enum.all?(agency_ids, &Identifier.filterable?/1) ->
+        "an agency identifier is not filterable"
+
+      not Enum.all?(route_ids, &Identifier.filterable?/1) ->
+        "a route identifier is not filterable"
+
+      route_ids != Enum.uniq(route_ids) ->
+        "a route identifier repeats"
+
+      not Enum.all?(routes, &color?(&1["color"])) ->
+        "a color is not six hexadecimal digits"
+
+      true ->
+        nil
+    end
+  end
+
+  defp color?(nil), do: true
+  defp color?(color), do: Regex.match?(@color_pattern, color)
 end

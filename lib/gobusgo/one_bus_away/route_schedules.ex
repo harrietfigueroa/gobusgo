@@ -42,6 +42,7 @@ defmodule Gobusgo.OneBusAway.RouteSchedules do
   alias Gobusgo.OneBusAway.Envelope
   alias Gobusgo.Schema
   alias Gobusgo.Transit.CompactSchedule
+  alias Gobusgo.Transit.Identifier
 
   # https://developer.onebusaway.org/api/where/methods/schedule-for-route — checked 2026-11-08
   @path_prefix "/api/where/schedule-for-route/"
@@ -113,6 +114,7 @@ defmodule Gobusgo.OneBusAway.RouteSchedules do
           | {:trip_count_exceeded, pos_integer()}
           | {:duplicate_trip, String.t()}
           | {:unreferenced_trip, String.t()}
+          | {:invalid_trip_route, String.t()}
           | {:stop_time_count_out_of_range, String.t()}
           | {:stop_time_trip_mismatch, String.t()}
           | {:time_out_of_range, String.t()}
@@ -270,9 +272,22 @@ defmodule Gobusgo.OneBusAway.RouteSchedules do
       missing = Enum.find(trip_ids, &(not MapSet.member?(referenced, &1))) ->
         {:error, {:unreferenced_trip, missing}}
 
+      misrouted = first_misrouted(references, MapSet.new(trip_ids)) ->
+        {:error, {:invalid_trip_route, misrouted}}
+
       true ->
         :ok
     end
+  end
+
+  # The first trip of `listed_ids` whose route the source supplies with an
+  # identifier no filter can name.
+  defp first_misrouted(references, listed_ids) do
+    Enum.find_value(references, fn %{"id" => id} = reference ->
+      route_id = supplied(reference["routeId"])
+      filterable? = Identifier.filterable_or_nil?(route_id)
+      if MapSet.member?(listed_ids, id) and not filterable?, do: id
+    end)
   end
 
   defp first_duplicate(ids) do
@@ -382,6 +397,9 @@ defmodule Gobusgo.OneBusAway.RouteSchedules do
 
   defp parse_error_message({:duplicate_trip, id}), do: "trip #{inspect(id)} is listed twice"
   defp parse_error_message({:unreferenced_trip, id}), do: "trip #{inspect(id)} has no reference"
+
+  defp parse_error_message({:invalid_trip_route, id}),
+    do: "trip #{inspect(id)} has a route identifier a filter cannot name"
 
   defp parse_error_message({:stop_time_count_out_of_range, id}),
     do: "trip #{inspect(id)} has no stop times or more than #{@stop_time_count_max}"

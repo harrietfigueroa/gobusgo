@@ -29,6 +29,7 @@ defmodule Gobusgo.OneBusAway.RawVehicleResponse do
   alias Gobusgo.OneBusAway.Situations
   alias Gobusgo.OneBusAway.Vehicles
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.Identifier
 
   @type t :: RawResponse.t()
 
@@ -50,7 +51,8 @@ defmodule Gobusgo.OneBusAway.RawVehicleResponse do
   @typedoc """
     * `:invalid_json` — the content is not JSON.
     * `:schema_mismatch` — the content is not the wrapper `build/1` produces,
-      its `meta` names no agency, or its data is not vehicle data.
+      its `meta` names no agency a filter can name, or its data is not
+      vehicle data.
     * `:hash_mismatch` — the data does not hash to `meta.dataSha256`.
     * `:destination_mismatch` — `meta` names a destination other than the one
       the content was read from.
@@ -119,12 +121,11 @@ defmodule Gobusgo.OneBusAway.RawVehicleResponse do
   end
 
   defp segments(meta) do
-    case meta do
-      %{"agencyId" => agency_id} when is_binary(agency_id) and agency_id != "" ->
-        {:ok, [agency_segment(agency_id)]}
-
-      _other ->
-        :error
+    with %{"agencyId" => agency_id} <- meta,
+         true <- Identifier.filterable?(agency_id) do
+      {:ok, [agency_segment(agency_id)]}
+    else
+      _other -> :error
     end
   end
 

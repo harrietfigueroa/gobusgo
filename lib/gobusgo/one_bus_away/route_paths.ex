@@ -36,7 +36,9 @@ defmodule Gobusgo.OneBusAway.RoutePaths do
   alias Gobusgo.Assert
   alias Gobusgo.OneBusAway.Client
   alias Gobusgo.OneBusAway.Envelope
+  alias Gobusgo.Polyline
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.StopRecords
 
   # https://developer.onebusaway.org/api/where/methods/stops-for-route — checked 2026-10-05
   @path_prefix "/api/where/stops-for-route/"
@@ -48,12 +50,6 @@ defmodule Gobusgo.OneBusAway.RoutePaths do
   @polyline_count_max 1_000
   @stop_grouping_count_max 8
   @stop_group_count_max 16
-
-  # The characters of the encoded polyline format: each is a five-bit chunk
-  # plus 63, with 32 added to every chunk but a number's last
-  # (https://developers.google.com/maps/documentation/utilities/polylinealgorithm
-  # — checked 2026-10-05).
-  @points_pattern ~r/\A[?-~]+\z/
 
   @typedoc """
   One line of a path. `points` is the line in the encoded polyline format,
@@ -89,7 +85,8 @@ defmodule Gobusgo.OneBusAway.RoutePaths do
 
   @typedoc """
   A stop the route serves. `code`, `direction`, and `parent` are `nil` when
-  the source sends them empty.
+  the source sends them empty. `route_ids` names the route itself, for a
+  stop of `stops`, and no route twice.
   """
   @type stop :: %{
           id: String.t(),
@@ -141,9 +138,11 @@ defmodule Gobusgo.OneBusAway.RoutePaths do
           | {:stop_group_count_exceeded, pos_integer()}
           | {:polyline_count_exceeded, pos_integer()}
           | {:invalid_polyline, polyline()}
+          | {:invalid_stop, non_neg_integer()}
           | {:duplicate_stop, String.t()}
           | {:unlisted_stop, String.t()}
           | {:unreferenced_stop, String.t()}
+          | {:invalid_stop_routes, String.t()}
 
   @polyline_schema {:map, %{"points" => :string, "length" => :integer, "levels" => :string}}
 
@@ -296,24 +295,28 @@ defmodule Gobusgo.OneBusAway.RoutePaths do
   end
 
   # The rules the schema cannot express: a line has at least one point, and
-  # its text holds only the characters the encoding produces.
+  # its text decodes.
   defp valid_polyline?(%{points: points, point_count: point_count}) do
-    if point_count >= 1 do
-      Regex.match?(@points_pattern, points)
+    if point_count >= 1 and points != "" do
+      Polyline.valid?(points)
     else
       false
     end
   end
 
-  defp check_stops(%{stop_ids: stop_ids, stops: stops} = route_path) do
+  defp check_stops(%{route_id: route_id, stop_ids: stop_ids, stops: stops} = route_path) do
     listed = MapSet.new(stop_ids)
     referenced = MapSet.new(stops, & &1.id)
     group_stop_ids = Enum.flat_map(stop_groups(route_path), & &1.stop_ids)
+    empty_index = Enum.find_index(stop_ids, &(&1 == ""))
+    misrouted = Enum.find(stops, &(not StopRecords.serving_routes?(&1.route_ids, route_id)))
 
     cond do
+      empty_index != nil -> {:error, {:invalid_stop, empty_index}}
       duplicate = first_duplicate(stop_ids) -> {:error, {:duplicate_stop, duplicate}}
       unlisted = first_outside(group_stop_ids, listed) -> {:error, {:unlisted_stop, unlisted}}
       missing = first_outside(stop_ids, referenced) -> {:error, {:unreferenced_stop, missing}}
+      misrouted != nil -> {:error, {:invalid_stop_routes, misrouted.id}}
       true -> :ok
     end
   end
@@ -436,6 +439,13 @@ defmodule Gobusgo.OneBusAway.RoutePaths do
     do: "polyline of #{point_count} points and #{byte_size(points)} bytes is malformed"
 
   defp parse_error_message({:duplicate_stop, id}), do: "stop identifier #{inspect(id)} repeats"
+
+  defp parse_error_message({:invalid_stop, index}),
+    do: "stop at index #{index} has an empty identifier"
+
+  defp parse_error_message({:invalid_stop_routes, id}),
+    do:
+      "stop #{inspect(id)} does not name the route, or names one twice or one no filter can name"
 
   defp parse_error_message({:unlisted_stop, id}),
     do: "stop #{inspect(id)} of a group is not among the route's stops"

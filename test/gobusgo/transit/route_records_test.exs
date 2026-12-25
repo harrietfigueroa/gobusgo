@@ -6,6 +6,7 @@ defmodule Gobusgo.Transit.RouteRecordsTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
+  alias Gobusgo.Test.AlteredFetches
   alias Gobusgo.Transit.RouteRecords
 
   @request_id "0199c4a2-7e1b-7a3f-9d20-000000000001"
@@ -99,7 +100,16 @@ defmodule Gobusgo.Transit.RouteRecordsTest do
     for {name, overrides} <- [
           {"a request identifier that is not a UUID version 7", quote(do: %{request_id: "r1"})},
           {"an empty agency identifier", quote(do: %{agency_id: ""})},
-          {"a repeated route identifier", quote(do: %{routes: [route(%{}), route(%{})]})}
+          {"a repeated route identifier", quote(do: %{routes: [route(%{}), route(%{})]})},
+          {"an agency identifier with a comma", quote(do: %{agency_id: "40,1"})},
+          {"an empty route identifier", quote(do: %{routes: [route(%{id: ""})]})},
+          {"a route identifier with a comma", quote(do: %{routes: [route(%{id: "40_1,2"})]})},
+          {"a route identifier longer than a filter value",
+           quote(do: %{routes: [route(%{id: String.duplicate("4", 129)})]})},
+          {"an empty agency on a route", quote(do: %{routes: [route(%{agency_id: ""})]})},
+          {"a color that is not six hexadecimal digits",
+           quote(do: %{routes: [route(%{color: "#28813F"})]})},
+          {"a short name that is not a string", quote(do: %{routes: [route(%{short_name: 5})]})}
         ] do
       test "raises for #{name}" do
         assert_raise AssertionError, fn -> RouteRecords.build(fetch(unquote(overrides))) end
@@ -108,6 +118,13 @@ defmodule Gobusgo.Transit.RouteRecordsTest do
   end
 
   describe "decode/1" do
+    test "accepts whatever build/1 accepts" do
+      assert AlteredFetches.refused_by_decode(fetch(), %{
+               build: &[RouteRecords.build(&1).value],
+               decode: &RouteRecords.decode/1
+             }) == []
+    end
+
     test "returns the fetch a built record holds, the agency as its identifier" do
       assert {:ok, decoded} = RouteRecords.decode(RouteRecords.build(fetch()).value)
 
@@ -146,7 +163,11 @@ defmodule Gobusgo.Transit.RouteRecordsTest do
           {"a route without a color", quote(do: ["data", "routes", Access.at(0)]),
            quote(do: &Map.delete(&1, "color"))},
           {"a repeated route", quote(do: ["data", "routes"]),
-           quote(do: fn [route | _rest] -> [route, route] end)}
+           quote(do: fn [route | _rest] -> [route, route] end)},
+          {"a route identifier with a comma", quote(do: ["data", "routes", Access.at(0), "id"]),
+           quote(do: fn _ -> "40_1,2" end)},
+          {"a color that is not six hexadecimal digits",
+           quote(do: ["data", "routes", Access.at(0), "color"]), quote(do: fn _ -> "green" end)}
         ] do
       test "rejects #{name}" do
         value = alter(RouteRecords.build(fetch()).value, unquote(path), unquote(change))

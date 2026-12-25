@@ -18,9 +18,8 @@ defmodule Gobusgo.Transit.AgencyRecords do
   every record names the feed it belongs to. A feed identifier is a
   non-empty string without `#{@key_separator}`, so the keys of two feeds
   never meet. An agency identifier is opaque and unique within an instance,
-  across feeds. It holds no comma, which separates identifiers in a text
-  that lists several, and is at most `Gobusgo.Filter.value_bytes_max/0`
-  bytes, so a filter can name it.
+  across feeds, and is one a filter can name
+  (`Gobusgo.Transit.Identifier.filterable?/1`).
 
   Every record goes to the topic `#{@topic}` and holds one
   `Gobusgo.CloudEvent` whose `source` is the one `build/1` is given and
@@ -58,6 +57,7 @@ defmodule Gobusgo.Transit.AgencyRecords do
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   @type t :: %{agencies: [Publisher.topic_record()], manifest: Publisher.topic_record()}
 
@@ -148,8 +148,9 @@ defmodule Gobusgo.Transit.AgencyRecords do
   @doc """
   Returns the records that publish `fetch`. Raises
   `Gobusgo.Assert.AssertionError` when the feed identifier is empty or holds
-  `#{@key_separator}`, the request identifier is not a UUID version 7, or an
-  agency identifier repeats.
+  `#{@key_separator}`, the request identifier is not a UUID version 7, an
+  agency identifier repeats or is not filterable, or a field of an agency
+  has another type than `t:agency/0` gives it.
   """
   @spec build(fetch()) :: t()
   def build(%{feed_id: feed_id, source: source, agencies: agencies} = fetch) do
@@ -206,7 +207,7 @@ defmodule Gobusgo.Transit.AgencyRecords do
     with nil <- Schema.mismatch(data, @agency_data_schema),
          {:ok, fetch} <- decode_fetch(data),
          %{"id" => id, "coverage" => coverage} = agency = data["agency"],
-         true <- id != "" do
+         true <- Identifier.filterable?(id) do
       agency =
         agency
         |> Map.take(@agency_fields)
@@ -220,7 +221,8 @@ defmodule Gobusgo.Transit.AgencyRecords do
 
   defp decode_manifest(data) do
     with nil <- Schema.mismatch(data, @manifest_data_schema),
-         {:ok, fetch} <- decode_fetch(data) do
+         {:ok, fetch} <- decode_fetch(data),
+         true <- Enum.all?(data["agencyIds"], &Identifier.filterable?/1) do
       {:ok, {:manifest, Map.put(fetch, :agency_ids, data["agencyIds"])}}
     else
       _mismatch -> {:error, :schema_mismatch}
@@ -256,6 +258,8 @@ defmodule Gobusgo.Transit.AgencyRecords do
         }
       })
 
+    Assert.schema(data, @agency_data_schema)
+    Identifier.assert_filterable(id, "agency identifier")
     key = @agency_key_prefix <> feed_id <> @key_separator <> id
     record(context, %{key: key, type: @agency_type, subject: id, data: data})
   end

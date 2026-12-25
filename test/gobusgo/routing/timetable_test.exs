@@ -363,7 +363,8 @@ defmodule Gobusgo.Routing.TimetableTest do
     end
 
     test "refuses sequences that do not rise within a trip, which a route listing a trip twice gives" do
-      twice = schedule(%{start_ms: @start_ms, trips: [{"t1", [100, 200]}, {"t1", [100, 200]}]})
+      once = schedule(%{start_ms: @start_ms, trips: [{"t1", [100, 200]}]})
+      twice = %{once | trips: once.trips ++ once.trips}
 
       assert_raise Gobusgo.Assert.AssertionError, ~r/sequence/, fn -> build_listed([twice]) end
     end

@@ -26,7 +26,9 @@ defmodule Gobusgo.OneBusAway.Situations do
       at most #{@summary_length_max} characters, and its description, when
       present, of at most #{@description_length_max}.
     * It has at most #{@active_window_count_max} active windows, each start
-      no later than its end, and at most #{@affect_count_max} affects.
+      no later than its end, and at most #{@affect_count_max} affects, each
+      agency and route it names one a filter can name
+      (`Gobusgo.Transit.Identifier.filterable?/1`).
     * A response holds at most #{@situation_count_max} situations; those
       beyond are rejected.
 
@@ -42,6 +44,7 @@ defmodule Gobusgo.OneBusAway.Situations do
   """
 
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   @typedoc "When a situation applies, in milliseconds since the Unix epoch."
   @type active_window :: %{from_ms: integer() | nil, to_ms: integer() | nil}
@@ -146,7 +149,9 @@ defmodule Gobusgo.OneBusAway.Situations do
          true <- length(windows) <= @active_window_count_max,
          true <- length(affects) <= @affect_count_max,
          active_windows = Enum.map(windows, &active_window/1),
-         true <- Enum.all?(active_windows, &ordered?/1) do
+         true <- Enum.all?(active_windows, &ordered?/1),
+         affects = Enum.map(affects, &affect/1),
+         true <- Enum.all?(affects, &filterable?/1) do
       {:ok,
        %{
          id: id,
@@ -156,7 +161,7 @@ defmodule Gobusgo.OneBusAway.Situations do
          reason: present(source["reason"]),
          creation_time_ms: source["creationTime"],
          active_windows: active_windows,
-         affects: affects |> Enum.map(&affect/1) |> Enum.reject(&empty_affect?/1)
+         affects: Enum.reject(affects, &empty_affect?/1)
        }}
     else
       _rejected -> :rejected
@@ -195,19 +200,19 @@ defmodule Gobusgo.OneBusAway.Situations do
 
   defp empty_affect?(affect), do: affect == %{agency_id: nil, route_id: nil, stop_id: nil}
 
+  defp filterable?(%{agency_id: agency_id, route_id: route_id}) do
+    Identifier.filterable_or_nil?(agency_id) and Identifier.filterable_or_nil?(route_id)
+  end
+
   # The source pads some links with white space.
   defp url(nil), do: nil
 
   defp url(value) do
     trimmed = String.trim(value)
 
-    case URI.new(trimmed) do
-      {:ok, %URI{scheme: scheme, host: host}}
-      when scheme in ["http", "https"] and is_binary(host) and host != "" ->
-        trimmed
-
-      _other ->
-        nil
+    case AlertRecords.link?(trimmed) do
+      true -> trimmed
+      false -> nil
     end
   end
 

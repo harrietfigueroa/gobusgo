@@ -1,9 +1,11 @@
 defmodule Gobusgo.Transit.RoutePathRecords do
   alias Gobusgo.CloudEvent
+  alias Gobusgo.Transit.TripPath
 
   @topic "transit.route-paths.state"
   @key_prefix "route-paths/"
   @type_name CloudEvent.type(%{name: "route.path.processed", version: 2})
+  @polyline_count_max TripPath.polyline_count_max()
 
   @moduledoc """
   The published form of one fetch of a route's paths: one record that holds
@@ -31,13 +33,19 @@ defmodule Gobusgo.Transit.RoutePathRecords do
     * `data.requestId`: the request identifier of the fetch.
 
   The order of the lines is part of the record: a trip is matched against
-  them in the order `encoded_polylines/1` returns.
+  them in the order `encoded_polylines/1` returns. Every line decodes
+  (`Gobusgo.Polyline.valid?/1`), and a record holds at most
+  #{@polyline_count_max}, those of the directions included. The route
+  identifier is one a filter can name
+  (`Gobusgo.Transit.Identifier.filterable?/1`).
   """
 
   alias Gobusgo.Assert
+  alias Gobusgo.Polyline
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   @typedoc "One line, in the encoded polyline format."
   @type polyline :: %{points: String.t()}
@@ -108,14 +116,26 @@ defmodule Gobusgo.Transit.RoutePathRecords do
   @doc """
   Returns the record that publishes `fetch`. Raises
   `Gobusgo.Assert.AssertionError` when the request identifier is not a UUID
-  version 7 or the route identifier is empty.
+  version 7, the route identifier is not filterable, the lines exceed
+  #{@polyline_count_max}, a line does not decode, or a field has another
+  type than `t:fetch/0` gives it.
   """
   @spec build(fetch()) :: Publisher.topic_record()
   def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = fetch) do
     %{route_id: route_id, source: source} = fetch
     Assert.condition(RequestId.valid?(request_id), "request identifier must be a UUID version 7")
-    Assert.condition(is_binary(route_id), "route identifier must be a string")
-    Assert.condition(route_id != "", "route identifier must be non-empty")
+
+    data = %{
+      "routeId" => route_id,
+      "polylines" => Enum.map(fetch.polylines, &polyline_data/1),
+      "directions" => Enum.map(fetch.directions, &direction_data/1),
+      "fetchedAt" => DateTime.to_iso8601(fetched_at, :extended),
+      "requestId" => request_id
+    }
+
+    Assert.schema(data, @data_schema)
+    violation = violation(data)
+    Assert.condition(violation == nil, "route path cannot be published: #{violation}")
     key = @key_prefix <> route_id
 
     CloudEvent.record(@topic, %{
@@ -125,13 +145,7 @@ defmodule Gobusgo.Transit.RoutePathRecords do
       time: fetched_at,
       subject: route_id,
       partition_key: key,
-      data: %{
-        "routeId" => route_id,
-        "polylines" => Enum.map(fetch.polylines, &polyline_data/1),
-        "directions" => Enum.map(fetch.directions, &direction_data/1),
-        "fetchedAt" => DateTime.to_iso8601(fetched_at, :extended),
-        "requestId" => request_id
-      }
+      data: data
     })
   end
 
@@ -152,6 +166,10 @@ defmodule Gobusgo.Transit.RoutePathRecords do
   """
   @spec encoded_polylines(decoded()) :: [String.t()]
   def encoded_polylines(%{polylines: polylines, directions: directions}) do
+    encoded_polylines(polylines, directions)
+  end
+
+  defp encoded_polylines(polylines, directions) do
     direction_polylines = Enum.flat_map(directions, & &1["polylines"])
     Enum.map(polylines ++ direction_polylines, & &1["points"])
   end
@@ -173,7 +191,7 @@ defmodule Gobusgo.Transit.RoutePathRecords do
   defp decode_data(data) do
     with nil <- Schema.mismatch(data, @data_schema),
          %{"routeId" => route_id, "requestId" => request_id} = data,
-         true <- route_id != "",
+         nil <- violation(data),
          true <- RequestId.valid?(request_id),
          {:ok, fetched_at, 0} <- DateTime.from_iso8601(data["fetchedAt"]) do
       {:ok,
@@ -186,6 +204,18 @@ defmodule Gobusgo.Transit.RoutePathRecords do
        }}
     else
       _mismatch -> {:error, :schema_mismatch}
+    end
+  end
+
+  # The first rule the schema cannot express that `data` breaks, or `nil`.
+  defp violation(%{"routeId" => route_id} = data) do
+    lines = encoded_polylines(data["polylines"], data["directions"])
+
+    cond do
+      not Identifier.filterable?(route_id) -> "the route identifier is not filterable"
+      length(lines) > @polyline_count_max -> "the lines exceed #{@polyline_count_max}"
+      not Enum.all?(lines, &Polyline.valid?/1) -> "a line does not decode"
+      true -> nil
     end
   end
 

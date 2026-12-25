@@ -7,6 +7,7 @@ defmodule Gobusgo.Transit.CompactScheduleTest do
 
   alias Gobusgo.Test.ScheduleFetch
   alias Gobusgo.Transit.CompactSchedule
+  alias Gobusgo.Transit.TripPath
 
   defp schedule, do: ScheduleFetch.fetch()
 
@@ -104,6 +105,60 @@ defmodule Gobusgo.Transit.CompactScheduleTest do
 
       assert CompactSchedule.pack(with_first_trip(listed, %{departure_s: departures})) ==
                {:error, {:time_out_of_range, trip_id}}
+    end
+
+    test "refuses a trip identifier listed twice" do
+      listed = CompactSchedule.list(schedule())
+      [_first, %{id: trip_id}] = listed.trips
+
+      assert CompactSchedule.pack(with_first_trip(listed, %{id: trip_id})) ==
+               {:error, {:duplicate_trip, trip_id}}
+    end
+
+    test "refuses a trip that departs a stop before it arrives there" do
+      listed = CompactSchedule.list(schedule())
+      [%{id: trip_id, arrival_s: arrivals} | _trips] = listed.trips
+      departures = Enum.map(arrivals, &(&1 - 1))
+
+      assert CompactSchedule.pack(with_first_trip(listed, %{departure_s: departures})) ==
+               {:error, {:unordered_times, trip_id}}
+    end
+
+    test "refuses a trip that arrives at a stop before it departs the last" do
+      listed = CompactSchedule.list(schedule())
+      [%{id: trip_id, arrival_s: arrivals, departure_s: departures} | _trips] = listed.trips
+      changes = %{arrival_s: Enum.reverse(arrivals), departure_s: Enum.reverse(departures)}
+
+      assert CompactSchedule.pack(with_first_trip(listed, changes)) ==
+               {:error, {:unordered_times, trip_id}}
+    end
+
+    test "packs a trip whose stops share one time" do
+      listed = CompactSchedule.list(schedule())
+      [%{arrival_s: arrivals} | _trips] = listed.trips
+      times = Enum.map(arrivals, fn _time_s -> 79_200 end)
+      changes = %{arrival_s: times, departure_s: times}
+
+      assert {:ok, _compact} = CompactSchedule.pack(with_first_trip(listed, changes))
+    end
+
+    test "refuses a trip with more stop times than the bound" do
+      listed = CompactSchedule.list(schedule())
+      [%{id: trip_id} | _trips] = listed.trips
+      count = TripPath.stop_time_count_max() + 1
+      times = List.duplicate(79_200, count)
+      flags = List.duplicate(true, count)
+
+      changes = %{
+        stop_indexes: List.duplicate(0, count),
+        arrival_s: times,
+        departure_s: times,
+        arrival_enabled: flags,
+        departure_enabled: flags
+      }
+
+      assert CompactSchedule.pack(with_first_trip(listed, changes)) ==
+               {:error, {:stop_time_count_exceeded, trip_id}}
     end
 
     test "refuses more stops than a 16-bit index reaches" do

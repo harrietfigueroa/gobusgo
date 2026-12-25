@@ -6,6 +6,7 @@ defmodule Gobusgo.Transit.VehicleRecordsTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
+  alias Gobusgo.Test.AlteredFetches
   alias Gobusgo.Transit.VehicleRecords
 
   @request_id "0199c4a2-7e1b-7a3f-9d20-5b6c1e8f4a10"
@@ -197,6 +198,18 @@ defmodule Gobusgo.Transit.VehicleRecordsTest do
       end
     end
 
+    test "raises for an agency identifier with a comma" do
+      assert_raise AssertionError, ~r/agency identifier/, fn ->
+        VehicleRecords.build(%{fetch([]) | agency_id: "1,40"})
+      end
+    end
+
+    test "raises for a vehicle whose route holds a comma" do
+      assert_raise AssertionError, ~r/route/, fn ->
+        VehicleRecords.build(fetch([%{reported("1_4207") | route_id: "1_1,2"}]))
+      end
+    end
+
     test "raises for a vehicle listed twice" do
       assert_raise AssertionError, ~r/unique/, fn ->
         VehicleRecords.build(fetch([bare("1_4207"), bare("1_4207")]))
@@ -262,6 +275,18 @@ defmodule Gobusgo.Transit.VehicleRecordsTest do
       end
     end
 
+    test "accepts whatever build/1 accepts" do
+      build = fn fetch ->
+        %{vehicles: vehicles, manifest: manifest} = VehicleRecords.build(fetch)
+        Enum.map([manifest | vehicles], & &1.value)
+      end
+
+      assert AlteredFetches.refused_by_decode(fetch([reported("1_4207")]), %{
+               build: build,
+               decode: &VehicleRecords.decode/1
+             }) == []
+    end
+
     for degrees <- [0, 359] do
       test "returns a heading of #{degrees} degrees" do
         vehicle = %{reported("1_4207") | heading_degrees: unquote(degrees)}
@@ -318,6 +343,8 @@ defmodule Gobusgo.Transit.VehicleRecordsTest do
            quote(do: &put_in(&1, ["data", "vehicle", "id"], ""))},
           {"a vehicle with an empty agency identifier",
            quote(do: &put_in(&1, ["data", "vehicle", "agencyId"], ""))},
+          {"a vehicle whose route holds a comma",
+           quote(do: &put_in(&1, ["data", "vehicle", "routeId"], "1_1,2"))},
           {"a position without a longitude",
            quote(do: &put_in(&1, ["data", "vehicle", "position"], %{"lat" => 47.5}))},
           {"a latitude that is not a number",
@@ -361,7 +388,9 @@ defmodule Gobusgo.Transit.VehicleRecordsTest do
     for {description, change} <- [
           {"vehicle identifiers that are not strings",
            quote(do: &put_in(&1, ["data", "vehicleIds"], [1]))},
-          {"an empty agency identifier", quote(do: &put_in(&1, ["data", "agencyId"], ""))}
+          {"an empty agency identifier", quote(do: &put_in(&1, ["data", "agencyId"], ""))},
+          {"an agency identifier with a comma",
+           quote(do: &put_in(&1, ["data", "agencyId"], "1,40"))}
         ] do
       test "returns schema_mismatch for a manifest with #{description}" do
         %{manifest: record} = VehicleRecords.build(fetch([bare("1_4207")]))

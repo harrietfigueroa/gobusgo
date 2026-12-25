@@ -49,6 +49,12 @@ defmodule Gobusgo.Transit.RouteScheduleRecords do
     * Every stop time has an arrival and a departure, past 86,400 for a trip
       past midnight. Where the source leaves a time out, the processor
       supplies it.
+    * Times never run backward along a trip: a stop time departs at or after
+      it arrives, and arrives at or after the stop before departs.
+    * A trip has a stop time, and at most
+      `Gobusgo.Transit.TripPath.stop_time_count_max/0`.
+    * The route's identifier, and a trip's `routeId`, is one a filter can
+      name (`Gobusgo.Transit.Identifier.filterable?/1`).
     * `serviceDayStartMs` is the same in every schedule of one service date,
       whatever the route, and is the same instant as the `serviceDayStartMs`
       of the vehicles and the arrivals of that date.
@@ -56,9 +62,10 @@ defmodule Gobusgo.Transit.RouteScheduleRecords do
       a route may list a trip another route owns, so it can differ from
       `data.routeId`.
 
-  `decode/1` refuses a stop time with no arrival or departure, a negative
-  time, and a stop index `data.stopIds` does not reach. The other rules are
-  the processor's to keep.
+  The calendar, the start of the service day, and the route that owns a trip
+  are the processor's to keep. `build/1` raises on a fetch that breaks
+  another rule, and `decode/1` refuses its record, as it does a negative time
+  and a stop index `data.stopIds` does not reach.
 
   `decode/1` returns the schedule as `Gobusgo.Transit.CompactSchedule`
   packs it, the form a view holds.
@@ -69,6 +76,7 @@ defmodule Gobusgo.Transit.RouteScheduleRecords do
   alias Gobusgo.RequestId
   alias Gobusgo.Schema
   alias Gobusgo.Transit.CompactSchedule
+  alias Gobusgo.Transit.Identifier
 
   @typedoc """
   One fetch of a route's schedule on one service date, and the CloudEvent
@@ -130,17 +138,32 @@ defmodule Gobusgo.Transit.RouteScheduleRecords do
   @doc """
   Returns the record that publishes `fetch`. Raises
   `Gobusgo.Assert.AssertionError` when the request identifier is not a UUID
-  version 7 or the route identifier is empty.
+  version 7, a route identifier is not filterable, the trips break a rule of
+  `t:Gobusgo.Transit.CompactSchedule.pack_error/0`, or a field has another
+  type than `t:fetch/0` gives it.
   """
   @spec build(fetch()) :: Publisher.topic_record()
   def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = fetch) do
     %{route_id: route_id, service_date: %Date{} = service_date, source: source} = fetch
     Assert.condition(RequestId.valid?(request_id), "request identifier must be a UUID version 7")
-    Assert.condition(is_binary(route_id), "route identifier must be a string")
-    Assert.condition(route_id != "", "route identifier must be non-empty")
     service_date_text = Date.to_iso8601(service_date)
-    key = @key_prefix <> route_id <> "/" <> service_date_text
     listed = CompactSchedule.list(fetch)
+
+    data = %{
+      "routeId" => route_id,
+      "serviceDate" => service_date_text,
+      "serviceDayStartMs" => listed.service_day_start_ms,
+      "stopIds" => listed.stop_ids,
+      "trips" => Enum.map(listed.trips, &trip_data/1),
+      "fetchedAt" => DateTime.to_iso8601(fetched_at, :extended),
+      "requestId" => request_id
+    }
+
+    Assert.schema(data, @data_schema)
+    Assert.condition(route_ids_filterable?(listed), "every route identifier must be filterable")
+    violation = CompactSchedule.violation(listed)
+    Assert.condition(violation == nil, "schedule cannot be published: #{inspect(violation)}")
+    key = @key_prefix <> route_id <> "/" <> service_date_text
 
     CloudEvent.record(@topic, %{
       id: request_id <> "/" <> key,
@@ -149,15 +172,7 @@ defmodule Gobusgo.Transit.RouteScheduleRecords do
       time: fetched_at,
       subject: route_id,
       partition_key: key,
-      data: %{
-        "routeId" => route_id,
-        "serviceDate" => service_date_text,
-        "serviceDayStartMs" => listed.service_day_start_ms,
-        "stopIds" => listed.stop_ids,
-        "trips" => Enum.map(listed.trips, &trip_data/1),
-        "fetchedAt" => DateTime.to_iso8601(fetched_at, :extended),
-        "requestId" => request_id
-      }
+      data: data
     })
   end
 
@@ -191,11 +206,12 @@ defmodule Gobusgo.Transit.RouteScheduleRecords do
   defp decode_data(data) do
     with nil <- Schema.mismatch(data, @data_schema),
          %{"routeId" => route_id, "requestId" => request_id} = data,
-         true <- route_id != "",
          true <- RequestId.valid?(request_id),
          {:ok, service_date} <- Date.from_iso8601(data["serviceDate"]),
          {:ok, fetched_at, 0} <- DateTime.from_iso8601(data["fetchedAt"]),
-         {:ok, schedule} <- CompactSchedule.pack(listed(data)) do
+         listed = listed(data),
+         true <- route_ids_filterable?(listed),
+         {:ok, schedule} <- CompactSchedule.pack(listed) do
       {:ok,
        %{
          id: route_id,
@@ -207,6 +223,11 @@ defmodule Gobusgo.Transit.RouteScheduleRecords do
     else
       _mismatch -> {:error, :schema_mismatch}
     end
+  end
+
+  defp route_ids_filterable?(%{route_id: route_id, trips: trips}) do
+    Identifier.filterable?(route_id) and
+      Enum.all?(trips, &Identifier.filterable_or_nil?(&1.route_id))
   end
 
   defp listed(data) do

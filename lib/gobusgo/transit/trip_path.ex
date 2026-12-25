@@ -103,6 +103,14 @@ defmodule Gobusgo.Transit.TripPath do
           polyline_skipped_count: non_neg_integer()
         }
 
+  @doc "The most lines `build_route/1` takes."
+  @spec polyline_count_max() :: pos_integer()
+  def polyline_count_max, do: @polyline_count_max
+
+  @doc "The most stop times `build_route/1` takes a trip with."
+  @spec stop_time_count_max() :: pos_integer()
+  def stop_time_count_max, do: @stop_time_count_max
+
   @doc """
   Returns the path of each of `input.trips`, at most #{@trip_count_max}
   trips of one route with at most #{@stop_time_count_max} stop times each,

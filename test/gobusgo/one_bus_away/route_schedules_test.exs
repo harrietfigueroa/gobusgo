@@ -188,6 +188,18 @@ defmodule Gobusgo.OneBusAway.RouteSchedulesTest do
       assert {:ok, %{trips: [%{route_id: nil} | _rest]}} = parse(changed)
     end
 
+    test "gives a trip no route where its reference names an empty one" do
+      changed = put_in(data(), ["references", "trips", Access.at(0), "routeId"], "")
+
+      assert {:ok, %{trips: [%{route_id: nil} | _rest]}} = parse(changed)
+    end
+
+    test "returns the trip whose reference names a route with a comma" do
+      changed = put_in(data(), ["references", "trips", Access.at(0), "routeId"], "19_1,2")
+
+      assert parse(changed) == {:error, {:invalid_trip_route, "19_t12C-b19B-sl7-v43"}}
+    end
+
     test "returns a mismatch for a response of another route" do
       assert parse(put_in(data(), ["entry", "routeId"], "19_42")) ==
                {:error, {:route_mismatch, "19_42"}}

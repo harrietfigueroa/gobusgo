@@ -35,7 +35,8 @@ defmodule Gobusgo.Transit.VehicleRecords do
 
   `data.vehicle` always holds every one of these keys. `id` and `agencyId`
   are non-empty strings; every other field is `null` when the source did not
-  supply it.
+  supply it. `agencyId` and `routeId` are ones a filter can name
+  (`Gobusgo.Transit.Identifier.filterable?/1`).
 
     * `id`: the vehicle identifier.
     * `agencyId`: the agency the fetch is of.
@@ -95,6 +96,7 @@ defmodule Gobusgo.Transit.VehicleRecords do
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
   alias Gobusgo.Schema
+  alias Gobusgo.Transit.Identifier
 
   @type t :: %{vehicles: [Publisher.topic_record()], manifest: Publisher.topic_record()}
 
@@ -205,15 +207,15 @@ defmodule Gobusgo.Transit.VehicleRecords do
   @doc """
   Returns the records that publish `fetch`. Raises
   `Gobusgo.Assert.AssertionError` when the request
-  identifier is not a UUID version 7, the agency identifier is empty, a
-  vehicle identifier repeats, or a vehicle is not a `t:vehicle/0`.
+  identifier is not a UUID version 7, the agency identifier or a vehicle's
+  route identifier is not filterable, a vehicle identifier repeats, or a
+  vehicle is not a `t:vehicle/0`.
   """
   @spec build(fetch()) :: t()
   def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = fetch) do
     %{agency_id: agency_id, source: source} = fetch
     Assert.condition(RequestId.valid?(request_id), "request identifier must be a UUID version 7")
-    Assert.condition(is_binary(agency_id), "agency identifier must be a string")
-    Assert.condition(agency_id != "", "agency identifier must be non-empty")
+    Identifier.assert_filterable(agency_id, "agency identifier")
 
     vehicles = Enum.sort_by(fetch.vehicles, & &1.id)
     vehicle_ids = Enum.map(vehicles, & &1.id)
@@ -300,7 +302,7 @@ defmodule Gobusgo.Transit.VehicleRecords do
     with nil <- Schema.mismatch(data, @manifest_data_schema),
          {:ok, fetch} <- decode_fetch(data),
          %{"agencyId" => agency_id} = data,
-         true <- agency_id != "" do
+         true <- Identifier.filterable?(agency_id) do
       {:ok,
        {:manifest,
         Map.merge(fetch, %{
@@ -321,12 +323,17 @@ defmodule Gobusgo.Transit.VehicleRecords do
     end
   end
 
-  # The rules the schema cannot express: the identifiers are non-empty, a
-  # supplied next stop is non-empty, a supplied heading is within a turn, and
-  # a supplied time is zero or later.
+  # The rules the schema cannot express: the vehicle's identifier is
+  # non-empty, its agency's and a supplied route's are filterable, a supplied
+  # next stop is non-empty, a supplied heading is within a turn, and a
+  # supplied time is zero or later.
   defp valid_vehicle?(%{"id" => id, "agencyId" => agency_id} = vehicle) do
-    if id != "" and agency_id != "" and vehicle["nextStopId"] != "" do
-      heading?(vehicle["headingDegrees"]) and Enum.all?(@time_fields, &time?(vehicle[&1]))
+    route_filterable? = Identifier.filterable_or_nil?(vehicle["routeId"])
+    filterable? = Identifier.filterable?(agency_id) and route_filterable?
+
+    if id != "" and vehicle["nextStopId"] != "" do
+      filterable? and heading?(vehicle["headingDegrees"]) and
+        Enum.all?(@time_fields, &time?(vehicle[&1]))
     else
       false
     end
@@ -373,8 +380,8 @@ defmodule Gobusgo.Transit.VehicleRecords do
 
     Assert.condition(
       valid_vehicle?(vehicle_data),
-      "vehicle must hold an identifier, a heading within a turn, no time before zero," <>
-        " and no empty next stop"
+      "vehicle must hold an identifier, no route that is not filterable, a heading within" <>
+        " a turn, no time before zero, and no empty next stop"
     )
 
     record(context, %{

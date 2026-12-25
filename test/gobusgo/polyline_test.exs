@@ -49,6 +49,24 @@ defmodule Gobusgo.PolylineTest do
     end
   end
 
+  describe "valid?/1" do
+    test "says whether decode/1 returns points, for every text of up to six of four characters" do
+      # A chunk that ends a number, one that says another follows, the
+      # highest of the format, and a character outside it.
+      characters = ["?", "_", "~", " "]
+
+      texts =
+        Enum.reduce(1..6, [""], fn _length, texts ->
+          ["" | for(text <- texts, character <- characters, do: text <> character)]
+        end)
+
+      for text <- texts do
+        decodes? = match?({:ok, _points}, Polyline.decode(text))
+        assert {text, Polyline.valid?(text)} == {text, decodes?}
+      end
+    end
+  end
+
   describe "encode_integers/1 and decode_integers/1" do
     # The documentation's first point, 38.5 and -120.2, is the integers
     # 3,850,000 and -12,020,000 at five decimal places.
