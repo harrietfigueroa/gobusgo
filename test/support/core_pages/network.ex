@@ -24,12 +24,12 @@ defmodule Gobusgo.Test.CorePages.Network do
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RouteRecords
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.OneBusAway.RouteScheduleBatch
   alias Gobusgo.OneBusAway.RouteSchedules
   alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.Routing.Snapshots.Build
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
 
   @agency_id "1"
   @agency_name "Metro Transit"
@@ -101,7 +101,7 @@ defmodule Gobusgo.Test.CorePages.Network do
     service_dates = Enum.map(0..2, &Date.add(today, &1))
     :ok = seed_agency()
     :ok = seed_routes()
-    :ok = seed_stops(today)
+    :ok = seed_stops()
     :ok = seed_schedules(service_dates)
 
     {:ok, %{built_count: 3}} =
@@ -200,24 +200,16 @@ defmodule Gobusgo.Test.CorePages.Network do
     FetchView.apply_records(Gobusgo.Transit.RouteView, [record.value])
   end
 
-  defp seed_stops(service_date) do
+  defp seed_stops do
     records =
       for route <- @routes do
         StopRecords.build(%{
           route_id: route.id,
-          destination:
-            "raw/oba/stops-for-route/dt=#{service_date}/route=#{route.id}/file.json.gz",
+          source: "/gobusgo/processor/test/route-stops",
           fetched_at: DateTime.utc_now(),
-          data_sha256: @sha,
           request_id: Gobusgo.RequestId.generate(),
-          route_path: %{
-            route_id: route.id,
-            stop_ids: route.stops,
-            polylines: [],
-            stop_groupings: [],
-            stops: Enum.map(route.stops, &stop_of(&1, route.id)),
-            parent_stops: []
-          }
+          stops: Enum.map(route.stops, &stop_of(&1, route.id)),
+          parent_stops: []
         }).value
       end
 
@@ -234,9 +226,6 @@ defmodule Gobusgo.Test.CorePages.Network do
       lon: stop.lon,
       code: stop.code,
       direction: "N",
-      location_type: 0,
-      parent: nil,
-      wheelchair_boarding: "UNKNOWN",
       route_ids: route_ids_at(stop_id, route_id)
     }
   end

@@ -68,12 +68,12 @@ defmodule Gobusgo.Test.VehiclePageMemory do
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
-  alias Gobusgo.OneBusAway.RoutePathBatch
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleBatch.Records
   alias Gobusgo.OneBusAway.VehicleView
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
 
   @grid_column_count 40
   @grid_step_degrees 0.02
@@ -196,20 +196,13 @@ defmodule Gobusgo.Test.VehiclePageMemory do
           for stop_index <- 0..(@route_stop_count - 1), do: stop(route_id, index, stop_index)
 
         record =
-          RoutePathBatch.StopRecords.build(%{
+          StopRecords.build(%{
             route_id: route_id,
-            destination: "raw/oba/routes/synthetic.json.gz",
+            source: "/gobusgo/processor/test/route-stops",
             fetched_at: @first_fetched_at,
-            data_sha256: String.duplicate("ab", 32),
             request_id: request_id(context),
-            route_path: %{
-              route_id: route_id,
-              stop_ids: Enum.map(stops, & &1.id),
-              polylines: [],
-              stop_groupings: [],
-              stops: stops,
-              parent_stops: []
-            }
+            stops: stops,
+            parent_stops: []
           })
 
         :ok = StopView.apply_records(stop_view, [record.value])
@@ -230,9 +223,6 @@ defmodule Gobusgo.Test.VehiclePageMemory do
       lon: @grid_west_degrees + stop_index * @stop_step_degrees,
       code: "#{route_index}#{stop_index}",
       direction: "NW",
-      location_type: 0,
-      parent: nil,
-      wheelchair_boarding: "ACCESSIBLE",
       route_ids: [route_id]
     }
   end

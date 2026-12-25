@@ -14,8 +14,8 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
 
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RouteRecords
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
-  alias Gobusgo.OneBusAway.StopView
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.OneBusAway.VehicleBatch.Records
   alias Gobusgo.OneBusAway.VehicleView
   alias GobusgoWeb.VehicleLive.Trip
@@ -107,9 +107,6 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
           lon: -122.3,
           code: code,
           direction: "N",
-          location_type: 0,
-          parent: nil,
-          wheelchair_boarding: "UNKNOWN",
           route_ids: ["1_100210"]
         }
       end
@@ -117,18 +114,11 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
     record =
       StopRecords.build(%{
         route_id: "1_100210",
-        destination: "raw/oba/stops-for-route/dt=2026-11-08/route=1_100210/file.json.gz",
+        source: "/gobusgo/processor/test/route-stops",
         fetched_at: @fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(0),
-        route_path: %{
-          route_id: "1_100210",
-          stop_ids: ["1_431", "1_11920"],
-          polylines: [],
-          stop_groupings: [],
-          stops: stops,
-          parent_stops: []
-        }
+        stops: stops,
+        parent_stops: []
       })
 
     :ok = StopView.apply_records(StopView, [record.value])

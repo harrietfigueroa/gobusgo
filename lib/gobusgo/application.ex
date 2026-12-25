@@ -14,7 +14,6 @@ defmodule Gobusgo.Application do
   alias Gobusgo.OneBusAway.DemandKey
   alias Gobusgo.OneBusAway.RequestGate
   alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.OneBusAway.VehicleView
   alias Gobusgo.S3.Credentials
@@ -24,6 +23,7 @@ defmodule Gobusgo.Application do
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.Usage
 
   @ingestion_task_count_max 12

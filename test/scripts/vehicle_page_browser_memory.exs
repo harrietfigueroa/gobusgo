@@ -53,7 +53,7 @@ defmodule Gobusgo.Test.VehiclePageBrowserMemory do
         route_path_view: Gobusgo.Transit.RoutePathView
       })
 
-    stop_count = VehiclePageMemory.apply_stops(Gobusgo.OneBusAway.StopView)
+    stop_count = VehiclePageMemory.apply_stops(Gobusgo.Transit.StopView)
 
     {:ok, %{archive_bytes: archive_bytes}} =
       GobusgoWeb.RouteStopTiles.Build.run(server: GobusgoWeb.RouteStopTiles)

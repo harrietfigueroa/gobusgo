@@ -18,9 +18,9 @@ defmodule GobusgoWeb.VehicleLiveMemoryTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleView
   alias Gobusgo.Test.VehiclePageMemory
+  alias Gobusgo.Transit.StopView
   alias GobusgoWeb.VehicleLive.AgencyMarkers
   alias GobusgoWeb.VehicleLive.Filter
 

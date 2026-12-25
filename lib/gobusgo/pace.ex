@@ -133,7 +133,7 @@ defmodule Gobusgo.Pace do
         views: %{
           schedule_view: Gobusgo.OneBusAway.RouteScheduleView,
           route_path_view: Gobusgo.Transit.RoutePathView,
-          stop_view: Gobusgo.OneBusAway.StopView
+          stop_view: Gobusgo.Transit.StopView
         },
         path_source: &PathSource.fetch/2,
         node: Atom.to_string(Node.self()),

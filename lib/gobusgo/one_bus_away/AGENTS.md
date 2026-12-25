@@ -546,41 +546,19 @@ The two route datasets share their event topic, because both describe a route (d
 
 Both events go to `oba.routes.response-stored`. The identifier in a destination is escaped as the vehicle dataset escapes an agency.
 
-**Translation.** The routes processor publishes each route's `id`, `agency_id`, `short_name`, `long_name`, and `color`, and the requester's other fields are validated and not published. The route path processor publishes the points of the route's `polylines`, and as directions the groups of every stop grouping of `type` `direction`, in the response's order, each with its `id`, `name`, `stop_ids`, and the points of its `polylines`. A grouping of another `type` gives no direction: a call that publishes a response holding one logs `warning` `Route path batch left out stop groupings` once, with `destination`, `request_id`, `route_id`, and `left_out_count`. The stops the response references go into the stops record below. The largest responses of 2026-10-05 gave a record of at most 36 KB for an agency's routes and 55 KB for a route path, against the publisher's limit of 1 MB.
+**Translation.** The routes processor publishes each route's `id`, `agency_id`, `short_name`, `long_name`, and `color`, and the requester's other fields are validated and not published. The route path processor publishes the points of the route's `polylines`, and as directions the groups of every stop grouping of `type` `direction`, in the response's order, each with its `id`, `name`, `stop_ids`, and the points of its `polylines`. A grouping of another `type` gives no direction: a call that publishes a response holding one logs `warning` `Route path batch left out stop groupings` once, with `destination`, `request_id`, `route_id`, and `left_out_count`. The stops the response references go into the stops record ("Stops" below). The largest responses of 2026-10-05 gave a record of at most 36 KB for an agency's routes and 55 KB for a route path, against the publisher's limit of 1 MB.
 
 **One consumer for both datasets.** `Gobusgo.OneBusAway.RouteDatasets` is the event module and the processor module the response consumer takes for the shared event topic. `decode/1` returns what the event module of either dataset decodes, and `process/2` hands a destination to the processor whose destinations start with its prefix; a destination of neither is a permanent `DESTINATION_MISMATCH`. Its `dataset/0` is `oba/routes`, the name in the consumer's log lines.
 
-## Stop records and stop view
+## Stops
 
 Stops have no request of their own: they are the stops a `stops-for-route` response references, which is every stop some route serves (decided in GOB-93 and GOB-97). Against `stop-ids-for-agency` on 2026-10-05, the 391 stored responses held 13,026 of the 13,167 stops of the 12 agencies; the 141 left serve no route, 134 of them entrances of Sound Transit stations.
 
-`Gobusgo.OneBusAway.RoutePathBatch.StopRecords` is the published form of the stops in one fetch of a route's stops and paths, and is pure. `build/1` takes what `RawRoutePathResponse.parse/1` returns, the same input as the route path record.
+`RoutePathBatch.process/2` publishes the stops record of `lib/gobusgo/transit/AGENTS.md` ("Stop records"), `Gobusgo.Transit.StopRecords`, after the route path record, in the one publisher call and under the same `source`, and returns the `stop_count` of the stops and parent stops together. A call that fails at `:publish_route_path` can leave either record published; the next fetch of the route publishes both again.
 
-| | Stops |
-| --- | --- |
-| Topic | `oba.stops.state` |
-| Key | `stops-for-route/<route id>` |
-| `type` | `gobusgo.route.stops.processed.v1` |
-| `id` | `<requestId>/route-stops/<route id>`, another than the route path record's under the one `source` |
-| `data` | `routeId`, `stops`, `parentStops`, `dataSha256`, `destination`, `fetchedAt`, `requestId` |
+The record's stops are the requester's `stops` and its parent stops the requester's `parent_stops`, each with its `id`, `name`, `lat`, `lon`, `code`, `direction`, and `route_ids`. `location_type`, `parent`, and `wheelchair_boarding` are validated and not published. In the newest stored response of each of the 391 routes, read on 2026-12-24, every stop's `routeIds` named the route that listed it, `direction` was empty or one of the eight compass directions, and the 114 parent stops had empty `routeIds` and were in no route's `stopIds`, as the record's contract asks. The stops of the largest route on 2026-10-05 were 43 KB of JSON, in the record's earlier form.
 
-A stop holds `id`, `name`, `lat`, `lon`, `code`, `direction`, `locationType`, `parent`, `wheelchairBoarding`, and `routeIds`, with `null` for a `code`, `direction`, or `parent` the source sends empty. `decode/1` rejects a record in which a stop identifier is empty or appears twice in `stops` and `parentStops` together. The stops of the largest route on 2026-10-05 were 43 KB of JSON.
-
-`Gobusgo.OneBusAway.StopView` holds the stops in memory, one entry per stop, and `Gobusgo.OneBusAway.StopView.State` holds its rules and is pure.
-
-- A fetch replaces its route's current one by the rules of `FetchView.State`. A stop is held for as long as the current fetch of some route lists it, as a stop or as a parent stop, so a stop every route drops is removed and no tombstone exists.
-- A stop that several routes list has the values of the latest fetch that supplied it, with that fetch's `request_id` and `fetched_at`. When the route that supplied them drops the stop, the values stay until another route's fetch supplies it again.
-- The view takes `:route_count_max` and `:stop_count_max`. The fetch of a route beyond the first is ignored, and a fetch that would hold more stops than the second is refused whole and logged.
-- `current/1` returns every stop in identifier order, `stop/2` one stop, `stop_ids/1` the identifiers alone, `stop_count/1` their number, and `request_ids/1` the request of every fetch whose stops it holds, once each and sorted, which changes when a route's fetch switches (GOB-389). All five read the table and return nothing while the view is not running.
-- A call that holds or removes at least one stop announces `{:stop_view_switched, view, change}` once to the processes that called `subscribe/1`. `change` holds `held_ids` and `removed_ids`, each identifier in one of them, so a subscriber reads the stops that changed and no others.
-
-`RoutePathBatch.process/2` publishes the stops record after the route path record, in the one publisher call, and returns the `stop_count` of the stops and parent stops together. A call that fails at `:publish_route_path` can leave either record published; the next fetch of the route publishes both again.
-
-The application starts one view, registered as `Gobusgo.OneBusAway.StopView`, for at most 5,000 routes and 100,000 stops, and the in-process publisher hands it the records published to `oba.stops.state`; under test the in-process publisher hands the topic's records to the view. The vehicle page reads it.
-
-Measured against the local broker on 2026-10-05: the processor published the records of the 391 stored responses in 4 seconds, and a view fed by a subscriber of `oba.stops.state` held 13,026 stops, 113 of them parent stops, in a table of 16.6 MB beside 4.1 MB of process memory.
-
-A route's stops record stays in the topic after its agency stops listing the route, as its path record does, so the stops only that route lists stay in the view.
+The records of the 391 responses stored on 2026-10-05 filled the stop view with 13,026 stops, 113 of them parent stops.
 
 ## Demand, open stops, and the arrival cycle
 

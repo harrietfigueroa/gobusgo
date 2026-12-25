@@ -172,10 +172,10 @@ defmodule GobusgoWeb.VehicleLive do
   alias Gobusgo.Demand
   alias Gobusgo.Gbfs.VehicleTiles
   alias Gobusgo.OneBusAway.DemandKey
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleView
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.Usage
   alias GobusgoWeb.AppInfoPanel
   alias GobusgoWeb.BasemapSources

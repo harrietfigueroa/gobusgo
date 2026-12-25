@@ -9,10 +9,10 @@ defmodule Gobusgo.Pace.PathSource do
   alias Gobusgo.OneBusAway.CompactSchedule
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.TripPath
   alias Gobusgo.Pace.Learning
   alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.StopView
 
   @type views :: %{schedule_view: atom(), route_path_view: atom(), stop_view: atom()}
 

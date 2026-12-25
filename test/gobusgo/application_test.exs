@@ -10,12 +10,12 @@ defmodule Gobusgo.ApplicationTest do
   alias Gobusgo.OneBusAway.RawRouteScheduleResponse
   alias Gobusgo.OneBusAway.RawVehicleResponse
   alias Gobusgo.OneBusAway.RouteDatasets
-  alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.RouteScheduleBatch
   alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
+  alias Gobusgo.Transit.StopRecords
 
   defp subscribers do
     :gobusgo
@@ -34,7 +34,7 @@ defmodule Gobusgo.ApplicationTest do
         VehicleBatch.Records,
         RouteRecords,
         RoutePathRecords,
-        RoutePathBatch.StopRecords,
+        StopRecords,
         ArrivalBatch.Records,
         RouteScheduleBatch.Records
       ] do
@@ -59,8 +59,8 @@ defmodule Gobusgo.ApplicationTest do
   end
 
   test "the stop state topic hands its records to the stop view" do
-    assert subscribers()["oba.stops.state"] ==
-             {Gobusgo.OneBusAway.StopView, :apply_records, [Gobusgo.OneBusAway.StopView]}
+    assert subscribers()["transit.stops.state"] ==
+             {Gobusgo.Transit.StopView, :apply_records, [Gobusgo.Transit.StopView]}
   end
 
   test "the arrivals state topic hands its records to the arrivals view" do
@@ -88,7 +88,7 @@ defmodule Gobusgo.ApplicationTest do
              Gobusgo.OneBusAway.VehicleView,
              Gobusgo.Transit.RouteView,
              Gobusgo.Transit.RoutePathView,
-             Gobusgo.OneBusAway.StopView,
+             Gobusgo.Transit.StopView,
              Gobusgo.OneBusAway.RouteScheduleView,
              Gobusgo.OneBusAway.ArrivalView,
              Gobusgo.OneBusAway.VehicleSituationView,

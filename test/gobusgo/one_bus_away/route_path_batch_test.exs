@@ -10,9 +10,9 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
   import ExUnit.CaptureLog
 
   alias Gobusgo.OneBusAway.RoutePathBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.OneBusAway.RawRoutePathResponse
   alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.StopRecords
 
   @moduletag capture_log: true
 
@@ -94,6 +94,19 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
     route_path
   end
 
+  # The fixture's response with its first stop inside a station, which the
+  # response references and the route does not list.
+  defp stored_station do
+    stored(fn envelope ->
+      [first, _second] = envelope["data"]["references"]["stops"]
+      station = %{first | "id" => "1_station", "name" => "Colman Dock", "routeIds" => []}
+
+      envelope
+      |> put_in(["data", "references", "stops", Access.at(0), "parent"], "1_station")
+      |> update_in(["data", "references", "stops"], &(&1 ++ [station]))
+    end)
+  end
+
   # The backend holds a gzip stream under a compressed destination.
   defp held({:error, reason}), do: {:error, reason}
   defp held(content) when is_binary(content), do: :zlib.gzip(content)
@@ -114,7 +127,7 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
       assert_received {:published,
                        [
                          %{topic: "transit.route-paths.state", key: "route-paths/1_100336"},
-                         %{topic: "oba.stops.state", key: "stops-for-route/1_100336"}
+                         %{topic: "transit.stops.state", key: "route-stops/1_100336"}
                        ]}
     end
 
@@ -129,6 +142,31 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
                StopRecords.decode(value)
 
       assert Enum.map(stops, & &1["id"]) == ["1_1889", "1_99997"]
+    end
+
+    test "publishes a stop and its parent stop with the fields a stop record holds" do
+      %{destination: destination, content: content} = stored_station()
+
+      {:ok, _result} = process(destination, content)
+
+      assert_received {:published, [_route_path, %{value: value}]}
+
+      assert {:ok, %{stops: [stop, _second], parent_stops: parent_stops}} =
+               StopRecords.decode(value)
+
+      assert stop == %{
+               "id" => "1_1889",
+               "name" => "Vashon Island Water Taxi & Colman Dock",
+               "lat" => 47.601223,
+               "lon" => -122.338928,
+               "code" => "1889",
+               "direction" => nil,
+               "routeIds" => ["1_100336", "1_100337"]
+             }
+
+      assert parent_stops == [
+               %{stop | "id" => "1_station", "name" => "Colman Dock", "routeIds" => []}
+             ]
     end
 
     test "returns the fetch and what it holds" do
@@ -146,13 +184,23 @@ defmodule Gobusgo.OneBusAway.RoutePathBatchTest do
                 }}
     end
 
-    test "names the processor as the source of the route path record" do
+    test "names the processor as the source of both records" do
       %{destination: destination, content: content} = stored()
 
       {:ok, _result} = process(destination, content)
 
-      assert_received {:published, [%{value: value}, _stops]}
-      assert %{"source" => "/gobusgo/processor/oba/stops-for-route"} = JSON.decode!(value)
+      assert_received {:published, records}
+      sources = Enum.map(records, &JSON.decode!(&1.value)["source"])
+      assert sources == List.duplicate("/gobusgo/processor/oba/stops-for-route", 2)
+    end
+
+    test "gives the two records of one fetch different event identifiers" do
+      %{destination: destination, content: content} = stored()
+
+      {:ok, _result} = process(destination, content)
+
+      assert_received {:published, [route_path, stops]}
+      assert JSON.decode!(route_path.value)["id"] != JSON.decode!(stops.value)["id"]
     end
 
     test "leaves the stops the response references out of the route path record" do

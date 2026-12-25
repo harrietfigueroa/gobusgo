@@ -15,7 +15,7 @@ defmodule Gobusgo.OneBusAway.RouteRecordersInProcessTest do
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.OneBusAway.RoutePathRecorder
   alias Gobusgo.OneBusAway.RouteRecorder
-  alias Gobusgo.OneBusAway.StopView
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.Publisher.InProcess
 
   @moduletag :tmp_dir
@@ -70,7 +70,7 @@ defmodule Gobusgo.OneBusAway.RouteRecordersInProcessTest do
     state_subscribers = %{
       "transit.routes.state" => {FetchView, :apply_records, [route_view]},
       "transit.route-paths.state" => {FetchView, :apply_records, [route_path_view]},
-      "oba.stops.state" => {StopView, :apply_records, [stop_view]}
+      "transit.stops.state" => {StopView, :apply_records, [stop_view]}
     }
 
     process_options = [

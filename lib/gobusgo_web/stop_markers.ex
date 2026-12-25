@@ -15,7 +15,7 @@ defmodule GobusgoWeb.StopMarkers do
   serves, such as a parent station, is never drawn.
   """
 
-  alias Gobusgo.OneBusAway.StopView
+  alias Gobusgo.Transit.StopView
   alias GobusgoWeb.RouteLines
 
   @type marker :: %{

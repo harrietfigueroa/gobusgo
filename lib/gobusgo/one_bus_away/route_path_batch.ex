@@ -9,8 +9,8 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
   route's paths, then one that holds its stops. This module orchestrates and
   logs; the stored form of the input lives in
   `Gobusgo.OneBusAway.RawRoutePathResponse` and the published forms in
-  `Gobusgo.Transit.RoutePathRecords`, whose record names `#{@source}` as
-  its `source`, and `Gobusgo.OneBusAway.RoutePathBatch.StopRecords`.
+  `Gobusgo.Transit.RoutePathRecords` and `Gobusgo.Transit.StopRecords`.
+  Both records name `#{@source}` as their `source`.
 
   The directions of the route path are the groups of every stop grouping
   of type `#{@direction_grouping_type}`, in the response's order. A
@@ -49,11 +49,11 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
 
   alias Gobusgo.OneBusAway.BatchFailure
   alias Gobusgo.OneBusAway.RawRoutePathResponse
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.Publisher
   alias Gobusgo.Reader
   alias Gobusgo.RequestId
   alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.StopRecords
 
   @type result :: %{
           destination: String.t(),
@@ -72,7 +72,7 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
     result =
       with {:ok, content} <- read(destination, Keyword.fetch!(options, :read_options)),
            {:ok, parsed} <- parse(destination, content),
-           records = [route_path_record(parsed), StopRecords.build(parsed)],
+           records = [route_path_record(parsed), stop_record(parsed)],
            :ok <- publish(records, Keyword.fetch!(options, :publish_options)) do
         :ok = log_left_out(parsed)
 
@@ -122,6 +122,17 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch do
       fetched_at: parsed.fetched_at,
       polylines: route_path.polylines,
       directions: directions(route_path.stop_groupings)
+    })
+  end
+
+  defp stop_record(%{route_id: route_id, route_path: route_path} = parsed) do
+    StopRecords.build(%{
+      route_id: route_id,
+      source: @source,
+      request_id: parsed.request_id,
+      fetched_at: parsed.fetched_at,
+      stops: route_path.stops,
+      parent_stops: route_path.parent_stops
     })
   end
 

@@ -1,12 +1,12 @@
-defmodule Gobusgo.OneBusAway.StopView do
+defmodule Gobusgo.Transit.StopView do
   @moduledoc """
   The stops the current fetches of the routes list, held in memory for
   readers. This module owns the process and the table; the rules that decide
-  which stops are held live in `Gobusgo.OneBusAway.StopView.State`.
+  which stops are held live in `Gobusgo.Transit.StopView.State`.
 
   A view is a process registered under a name and a table of the same name.
   `apply_records/2` hands it record values, each the stops of one route's
-  fetch as `Gobusgo.OneBusAway.RoutePathBatch.StopRecords` builds it;
+  fetch as `Gobusgo.Transit.StopRecords` builds it;
   `current/1`, `stop/2`, `stop_ids/1`, and `stop_count/1` read the table and
   never wait on the process. The table holds each stop as one entry, so a reader sees a
   whole stop. A reader of several stops during a call of `apply_records/2`
@@ -34,9 +34,9 @@ defmodule Gobusgo.OneBusAway.StopView do
   require Logger
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
-  alias Gobusgo.OneBusAway.StopView.State
   alias Gobusgo.Publisher
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView.State
 
   @call_timeout_ms 5_000
 

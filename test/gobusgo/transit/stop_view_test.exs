@@ -1,6 +1,6 @@
-defmodule Gobusgo.OneBusAway.StopViewTest do
+defmodule Gobusgo.Transit.StopViewTest do
   # Starts a view per test, hands it record values built by StopRecords from
-  # route paths written here, and observes the view through its readers and
+  # stops written here, and observes the view through its readers and
   # its announcements. The rules that decide which stops are held are
   # covered with the state module.
   use ExUnit.Case, async: true
@@ -8,9 +8,9 @@ defmodule Gobusgo.OneBusAway.StopViewTest do
   import ExUnit.CaptureLog
 
   alias Gobusgo.Assert.AssertionError
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
 
   @moduletag capture_log: true
 
@@ -38,20 +38,18 @@ defmodule Gobusgo.OneBusAway.StopViewTest do
         lon: -122.3,
         code: nil,
         direction: nil,
-        location_type: 0,
-        parent: nil,
-        wheelchair_boarding: "UNKNOWN",
         route_ids: []
       },
       overrides
     )
   end
 
-  defp parsed(overrides) do
+  defp value(overrides \\ %{}) do
     fetch =
       Map.merge(
         %{
           route_id: "40_1",
+          source: "/gobusgo/processor/test/route-stops",
           request_id: @first_request_id,
           fetched_at: @earlier,
           stops: [stop("a"), stop("b")],
@@ -60,24 +58,8 @@ defmodule Gobusgo.OneBusAway.StopViewTest do
         overrides
       )
 
-    %{
-      route_id: fetch.route_id,
-      destination: "raw/oba/stops-for-route/dt=2026-10-05/route=#{fetch.route_id}/file.json.gz",
-      fetched_at: fetch.fetched_at,
-      data_sha256: String.duplicate("ab", 32),
-      request_id: fetch.request_id,
-      route_path: %{
-        route_id: fetch.route_id,
-        stop_ids: Enum.map(fetch.stops, & &1.id),
-        polylines: [],
-        stop_groupings: [],
-        stops: fetch.stops,
-        parent_stops: fetch.parent_stops
-      }
-    }
+    StopRecords.build(fetch).value
   end
-
-  defp value(overrides \\ %{}), do: StopRecords.build(parsed(overrides)).value
 
   defp newer(overrides) do
     value(Map.merge(%{request_id: @second_request_id, fetched_at: @later}, overrides))
@@ -117,9 +99,6 @@ defmodule Gobusgo.OneBusAway.StopViewTest do
                  "lon" => -122.3,
                  "code" => "17",
                  "direction" => nil,
-                 "locationType" => 0,
-                 "parent" => nil,
-                 "wheelchairBoarding" => "UNKNOWN",
                  "routeIds" => []
                }
              }
@@ -151,7 +130,7 @@ defmodule Gobusgo.OneBusAway.StopViewTest do
     end
 
     test "return a parent stop like any stop", %{view: view} do
-      fetch = %{stops: [stop("a", %{parent: "station"})], parent_stops: [stop("station")]}
+      fetch = %{stops: [stop("a")], parent_stops: [stop("station")]}
 
       :ok = StopView.apply_records(view, [value(fetch)])
 

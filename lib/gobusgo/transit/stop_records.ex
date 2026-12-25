@@ -1,48 +1,77 @@
-defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecords do
+defmodule Gobusgo.Transit.StopRecords do
   alias Gobusgo.CloudEvent
 
-  @topic "oba.stops.state"
-  @source "/gobusgo/processor/oba/stops-for-route"
-  @key_prefix "stops-for-route/"
-  @id_infix "/route-stops/"
-  @type_name CloudEvent.type(%{name: "route.stops.processed", version: 1})
+  @topic "transit.stops.state"
+  @key_prefix "route-stops/"
+  @type_name CloudEvent.type(%{name: "route.stops.processed", version: 2})
 
   @moduledoc """
-  The published form of the stops in one fetch of a route's stops and
-  paths: one record that holds every stop the route lists and the parent
-  stops those stops name. Everything here is pure, so the record is a
-  function of the stored response alone and a repeated build yields the same
-  bytes.
+  The published form of one fetch of a route's stops: one record that holds
+  every stop the route serves and the parent stops of those stops.
+  Everything here is pure, so the record is a function of the fetch alone
+  and a repeated build yields the same bytes.
 
-  The record goes to the topic `#{@topic}` and holds one `Gobusgo.CloudEvent`
-  whose `source` is `#{@source}` and whose `time` is the fetch time.
+  A stop identifier is opaque and unique within an instance, across routes.
+
+  The record goes to the topic `#{@topic}` and holds one
+  `Gobusgo.CloudEvent` whose `source` is the one `build/1` is given and
+  whose `time` is the fetch time.
 
     * Key: `#{@key_prefix}<route id>`, so a route's newest record replaces
       its earlier ones.
     * `type`: `#{@type_name}`.
-    * `id`: `<requestId>#{@id_infix}<route id>`.
+    * `id`: `<requestId>/#{@key_prefix}<route id>`.
     * `subject`: the route identifier.
     * `data.routeId`: the route.
-    * `data.stops`: the stops the route lists, in the route's order, each
-      with `id`, `name`, `lat`, `lon`, `code`, `direction`, `locationType`,
-      `parent`, `wheelchairBoarding`, and `routeIds`. `code`, `direction`,
-      and `parent` are `null` when the source did not supply them.
-    * `data.parentStops`: the stops outside `data.stops` that those stops
-      name as `parent`, in identifier order, with the same fields.
-    * `data.dataSha256`: the data hash of the stored response.
-    * `data.destination`: the destination of the stored response.
+    * `data.stops`: the stops the route serves, in the order they were
+      given.
+    * `data.parentStops`: the stops no route serves directly that group
+      stops of `data.stops`, such as the station of a platform, in the order
+      they were given.
     * `data.fetchedAt`: the fetch time in UTC extended ISO 8601.
     * `data.requestId`: the request identifier of the fetch.
 
   A stop identifier appears once in `data.stops` and `data.parentStops`
-  together.
+  together. A stop of either list holds:
+
+    * `id`, `name`, and its position as `lat` and `lon` in degrees.
+    * `code`: the code riders know the stop by, or `null` when the source
+      did not supply one.
+    * `direction`: the compass direction vehicles travel in at the stop, one
+      of `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, and `NW`, or `null` when the
+      source did not supply one.
+    * `routeIds`: the identifier of every route that serves the stop
+      directly, once each, in the order to list them. A stop of `data.stops`
+      names `data.routeId` and every other route that serves it, since a
+      stop several routes serve takes its values whole from one route's
+      record. A parent stop names none.
   """
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.RawRoutePathResponse
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
   alias Gobusgo.Schema
+
+  @typedoc "A stop of a fetch, its fields those of a record's stop."
+  @type fetched_stop :: %{
+          id: String.t(),
+          name: String.t(),
+          lat: number(),
+          lon: number(),
+          code: String.t() | nil,
+          direction: String.t() | nil,
+          route_ids: [String.t()]
+        }
+
+  @typedoc "One fetch of a route's stops, and the CloudEvent `source` its record names."
+  @type fetch :: %{
+          route_id: String.t(),
+          source: String.t(),
+          request_id: RequestId.t(),
+          fetched_at: DateTime.t(),
+          stops: [fetched_stop()],
+          parent_stops: [fetched_stop()]
+        }
 
   @typedoc "A stop as a record holds it: the JSON value, limited to the fields this module documents."
   @type stop :: %{String.t() => term()}
@@ -52,8 +81,6 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecords do
           id: String.t(),
           request_id: RequestId.t(),
           fetched_at: DateTime.t(),
-          data_sha256: String.t(),
-          destination: String.t(),
           stops: [stop()],
           parent_stops: [stop()]
         }
@@ -65,6 +92,8 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecords do
   """
   @type decode_error :: :invalid_json | :schema_mismatch | :unsupported_type
 
+  @stop_fields ["id", "name", "lat", "lon", "code", "direction", "routeIds"]
+
   @stop_schema {:map,
                 %{
                   "id" => :string,
@@ -73,22 +102,14 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecords do
                   "lon" => :number,
                   "code" => {:nullable, :string},
                   "direction" => {:nullable, :string},
-                  "locationType" => :integer,
-                  "parent" => {:nullable, :string},
-                  "wheelchairBoarding" => :string,
                   "routeIds" => {:list, :string}
                 }}
-
-  {:map, stop_fields} = @stop_schema
-  @stop_fields Map.keys(stop_fields)
 
   @data_schema {:map,
                 %{
                   "routeId" => :string,
                   "stops" => {:list, @stop_schema},
                   "parentStops" => {:list, @stop_schema},
-                  "dataSha256" => :string,
-                  "destination" => :string,
                   "fetchedAt" => :string,
                   "requestId" => :string
                 }}
@@ -98,32 +119,29 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecords do
   def topic, do: @topic
 
   @doc """
-  Returns the record that publishes the stops of `parsed`, a stored response
-  as `Gobusgo.OneBusAway.RawRoutePathResponse.parse/1` returns it. Raises
+  Returns the record that publishes `fetch`. Raises
   `Gobusgo.Assert.AssertionError` when the request identifier is not a UUID
   version 7 or the route identifier is empty.
   """
-  @spec build(RawRoutePathResponse.parsed()) :: Publisher.topic_record()
-  def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = parsed) do
-    %{route_id: route_id, route_path: route_path} = parsed
+  @spec build(fetch()) :: Publisher.topic_record()
+  def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = fetch) do
+    %{route_id: route_id, source: source} = fetch
     Assert.condition(RequestId.valid?(request_id), "request identifier must be a UUID version 7")
     Assert.condition(is_binary(route_id), "route identifier must be a string")
     Assert.condition(route_id != "", "route identifier must be non-empty")
-    Assert.condition(route_path.route_id == route_id, "the stops must be the route's own")
+    key = @key_prefix <> route_id
 
     CloudEvent.record(@topic, %{
-      id: request_id <> @id_infix <> route_id,
-      source: @source,
+      id: request_id <> "/" <> key,
+      source: source,
       type: @type_name,
       time: fetched_at,
       subject: route_id,
-      partition_key: @key_prefix <> route_id,
+      partition_key: key,
       data: %{
         "routeId" => route_id,
-        "stops" => Enum.map(route_path.stops, &stop_data/1),
-        "parentStops" => Enum.map(route_path.parent_stops, &stop_data/1),
-        "dataSha256" => parsed.data_sha256,
-        "destination" => parsed.destination,
+        "stops" => Enum.map(fetch.stops, &stop_data/1),
+        "parentStops" => Enum.map(fetch.parent_stops, &stop_data/1),
         "fetchedAt" => DateTime.to_iso8601(fetched_at, :extended),
         "requestId" => request_id
       }
@@ -138,9 +156,6 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecords do
       "lon" => stop.lon,
       "code" => stop.code,
       "direction" => stop.direction,
-      "locationType" => stop.location_type,
-      "parent" => stop.parent,
-      "wheelchairBoarding" => stop.wheelchair_boarding,
       "routeIds" => stop.route_ids
     }
   end
@@ -171,8 +186,6 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecords do
          id: route_id,
          request_id: request_id,
          fetched_at: fetched_at,
-         data_sha256: data["dataSha256"],
-         destination: data["destination"],
          stops: Enum.map(data["stops"], &Map.take(&1, @stop_fields)),
          parent_stops: Enum.map(data["parentStops"], &Map.take(&1, @stop_fields))
        }}

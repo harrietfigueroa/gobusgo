@@ -8,8 +8,8 @@ defmodule GobusgoWeb.VehicleLive.Routes do
   """
 
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleFilter
+  alias Gobusgo.Transit.StopView
   alias GobusgoWeb.MapExtent
   alias GobusgoWeb.StopMarkers
   alias GobusgoWeb.VehicleLive.Filter

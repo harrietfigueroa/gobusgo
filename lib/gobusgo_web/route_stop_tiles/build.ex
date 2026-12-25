@@ -54,10 +54,10 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
 
   alias Gobusgo.Assert
   alias Gobusgo.Command
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.RetentionPolicy
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.Writer
   alias GobusgoWeb.RouteLines
   alias GobusgoWeb.RouteStopTiles

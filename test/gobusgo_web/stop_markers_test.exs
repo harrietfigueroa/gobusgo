@@ -16,9 +16,6 @@ defmodule GobusgoWeb.StopMarkersTest do
           "lon" => -122.30513,
           "code" => "75403",
           "direction" => "SW",
-          "locationType" => 0,
-          "parent" => nil,
-          "wheelchairBoarding" => "ACCESSIBLE",
           "routeIds" => ["1_44", "1_45"]
         },
         overrides

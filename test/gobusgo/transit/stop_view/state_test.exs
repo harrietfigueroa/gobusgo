@@ -1,11 +1,11 @@
-defmodule Gobusgo.OneBusAway.StopView.StateTest do
+defmodule Gobusgo.Transit.StopView.StateTest do
   # Verifies the rules of the stop view as pure functions: each case puts
   # fetches into a state and reads the outcomes, which name the stops to
   # hold and the stops removed, and the number of stops held.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
-  alias Gobusgo.OneBusAway.StopView.State
+  alias Gobusgo.Transit.StopView.State
 
   @first_request_id "0199c4a2-7e1b-7a3f-9d20-000000000001"
   @second_request_id "0199c4a2-7e1b-7a3f-9d20-000000000002"

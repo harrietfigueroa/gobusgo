@@ -10,10 +10,8 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
-  alias Gobusgo.OneBusAway.RoutePathBatch
   alias Gobusgo.OneBusAway.RouteScheduleBatch
   alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.Packed
   alias Gobusgo.Routing.Snapshots
   alias Gobusgo.Routing.Snapshots.Build
@@ -21,6 +19,8 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   alias Gobusgo.Routing.TripPathIndex
   alias Gobusgo.Routing.TripPathShard
   alias Gobusgo.Test.TripPathShardFixture
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
 
   @moduletag capture_log: true
 
@@ -78,17 +78,6 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
     names
   end
 
-  defp parsed_route_path(request_id) do
-    %{
-      route_id: @route_id,
-      route_path: TripPathShardFixture.route_path(),
-      request_id: request_id,
-      fetched_at: ~U[2026-11-09 04:20:32Z],
-      data_sha256: String.duplicate("0", 64),
-      destination: "raw/oba/stops-for-route/test"
-    }
-  end
-
   defp hold_route_path(context, request_id \\ Gobusgo.RequestId.generate()) do
     route_path = TripPathShardFixture.route_path()
 
@@ -106,7 +95,18 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   end
 
   defp hold_stops(context) do
-    record = RoutePathBatch.StopRecords.build(parsed_route_path(Gobusgo.RequestId.generate()))
+    route_path = TripPathShardFixture.route_path()
+
+    record =
+      StopRecords.build(%{
+        route_id: @route_id,
+        source: "/gobusgo/processor/test/route-stops",
+        request_id: Gobusgo.RequestId.generate(),
+        fetched_at: ~U[2026-11-09 04:20:32Z],
+        stops: route_path.stops,
+        parent_stops: route_path.parent_stops
+      })
+
     :ok = StopView.apply_records(context.stop_view, [record.value])
   end
 

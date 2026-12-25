@@ -1,45 +1,55 @@
-defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
+defmodule Gobusgo.Transit.StopRecordsTest do
   # Verifies the published form of a route's stops as a pure function of a
-  # stored fetch: the record is built from the route path the requester
-  # parses out of the live fixture, with a parent station added to it, its
-  # CloudEvent is compared whole, and decode/1 is driven with built values
-  # altered one rule at a time.
+  # fetch: the record is built from two stops and a parent stop written out
+  # here, its CloudEvent is compared whole, and decode/1 is driven with built
+  # values altered one rule at a time.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
-  alias Gobusgo.OneBusAway.RoutePaths
   alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.StopRecords
 
-  @fixture_path Path.expand("../../../fixtures/one_bus_away/stops_for_route.json", __DIR__)
   @request_id "0199c4a2-7e1b-7a3f-9d20-000000000001"
-  @destination "raw/oba/stops-for-route/dt=2026-10-05/route=1_100336/file.json.gz"
-  @data_sha256 String.duplicate("ab", 32)
+  @source "/gobusgo/processor/test/route-stops"
 
-  # The fixture's route with its first stop inside a station.
-  defp route_path do
-    data = @fixture_path |> File.read!() |> JSON.decode!() |> Map.fetch!("data")
-    [first, _second] = data["references"]["stops"]
-    station = %{first | "id" => "1_station", "name" => "Colman Dock", "routeIds" => []}
-
-    data =
-      data
-      |> put_in(["references", "stops", Access.at(0), "parent"], "1_station")
-      |> update_in(["references", "stops"], &(&1 ++ [station]))
-
-    {:ok, route_path} = RoutePaths.parse(data, "1_100336")
-    route_path
-  end
-
-  defp parsed(overrides \\ %{}) do
+  defp fetch(overrides \\ %{}) do
     Map.merge(
       %{
         route_id: "1_100336",
-        destination: @destination,
+        source: @source,
         fetched_at: ~U[2026-10-05 01:59:49Z],
-        data_sha256: @data_sha256,
         request_id: @request_id,
-        route_path: route_path()
+        stops: [
+          %{
+            id: "1_1889",
+            name: "Vashon Island Water Taxi & Colman Dock",
+            lat: 47.601223,
+            lon: -122.338928,
+            code: "1889",
+            direction: "NW",
+            route_ids: ["1_100336", "1_100337"]
+          },
+          %{
+            id: "1_99997",
+            name: "Water Taxi Route & Harbor Ave SW",
+            lat: 47.589374,
+            lon: -122.37944,
+            code: nil,
+            direction: nil,
+            route_ids: ["1_100336"]
+          }
+        ],
+        parent_stops: [
+          %{
+            id: "1_station",
+            name: "Colman Dock",
+            lat: 47.601223,
+            lon: -122.338928,
+            code: "1889",
+            direction: nil,
+            route_ids: []
+          }
+        ]
       },
       overrides
     )
@@ -47,13 +57,11 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
 
   # The route path record of the same fetch, with no line.
   defp route_path_value do
-    %{route_id: route_id, request_id: request_id, fetched_at: fetched_at} = parsed()
-
     RoutePathRecords.build(%{
-      route_id: route_id,
-      source: "/gobusgo/processor/oba/stops-for-route",
-      request_id: request_id,
-      fetched_at: fetched_at,
+      route_id: "1_100336",
+      source: @source,
+      request_id: @request_id,
+      fetched_at: ~U[2026-10-05 01:59:49Z],
       polylines: [],
       directions: []
     }).value
@@ -69,10 +77,7 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
     "lat" => 47.601223,
     "lon" => -122.338928,
     "code" => "1889",
-    "direction" => nil,
-    "locationType" => 0,
-    "parent" => "1_station",
-    "wheelchairBoarding" => "ACCESSIBLE",
+    "direction" => "NW",
     "routeIds" => ["1_100336", "1_100337"]
   }
 
@@ -81,11 +86,8 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
     "name" => "Water Taxi Route & Harbor Ave SW",
     "lat" => 47.589374,
     "lon" => -122.37944,
-    "code" => "99997",
+    "code" => nil,
     "direction" => nil,
-    "locationType" => 0,
-    "parent" => nil,
-    "wheelchairBoarding" => "UNKNOWN",
     "routeIds" => ["1_100336"]
   }
 
@@ -96,35 +98,30 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
     "lon" => -122.338928,
     "code" => "1889",
     "direction" => nil,
-    "locationType" => 0,
-    "parent" => nil,
-    "wheelchairBoarding" => "ACCESSIBLE",
     "routeIds" => []
   }
 
   describe "build/1" do
     test "goes to the stop state topic under the route's key" do
-      assert Map.take(StopRecords.build(parsed()), [:topic, :key, :headers]) == %{
-               topic: "oba.stops.state",
-               key: "stops-for-route/1_100336",
+      assert Map.take(StopRecords.build(fetch()), [:topic, :key, :headers]) == %{
+               topic: "transit.stops.state",
+               key: "route-stops/1_100336",
                headers: [{"content-type", "application/cloudevents+json"}]
              }
     end
 
     test "holds the stops of the route and their parent stops as one CloudEvent" do
-      assert JSON.decode!(StopRecords.build(parsed()).value) == %{
+      assert JSON.decode!(StopRecords.build(fetch()).value) == %{
                "specversion" => "1.0",
                "id" => @request_id <> "/route-stops/1_100336",
-               "source" => "/gobusgo/processor/oba/stops-for-route",
-               "type" => "gobusgo.route.stops.processed.v1",
+               "source" => @source,
+               "type" => "gobusgo.route.stops.processed.v2",
                "time" => "2026-10-05T01:59:49Z",
                "subject" => "1_100336",
                "datacontenttype" => "application/json",
-               "partitionkey" => "stops-for-route/1_100336",
+               "partitionkey" => "route-stops/1_100336",
                "data" => %{
                  "routeId" => "1_100336",
-                 "dataSha256" => @data_sha256,
-                 "destination" => @destination,
                  "fetchedAt" => "2026-10-05T01:59:49Z",
                  "requestId" => @request_id,
                  "stops" => [@first_stop, @second_stop],
@@ -134,37 +131,34 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
     end
 
     test "has another event identifier than the route path record of the same fetch" do
-      stops_id = JSON.decode!(StopRecords.build(parsed()).value)["id"]
+      stops_id = JSON.decode!(StopRecords.build(fetch()).value)["id"]
       path_id = JSON.decode!(route_path_value())["id"]
 
       assert stops_id != path_id
     end
 
     test "builds the same bytes for the same fetch" do
-      assert StopRecords.build(parsed()) == StopRecords.build(parsed())
+      assert StopRecords.build(fetch()) == StopRecords.build(fetch())
     end
 
     for {name, overrides} <- [
           {"a request identifier that is not a UUID version 7", quote(do: %{request_id: "r1"})},
-          {"an empty route identifier", quote(do: %{route_id: ""})},
-          {"the stops of another route", quote(do: %{route_id: "1_100337"})}
+          {"an empty route identifier", quote(do: %{route_id: ""})}
         ] do
       test "raises for #{name}" do
-        assert_raise AssertionError, fn -> StopRecords.build(parsed(unquote(overrides))) end
+        assert_raise AssertionError, fn -> StopRecords.build(fetch(unquote(overrides))) end
       end
     end
   end
 
   describe "decode/1" do
     test "returns the fetch a built record holds, the route as its identifier" do
-      assert StopRecords.decode(StopRecords.build(parsed()).value) ==
+      assert StopRecords.decode(StopRecords.build(fetch()).value) ==
                {:ok,
                 %{
                   id: "1_100336",
                   request_id: @request_id,
                   fetched_at: ~U[2026-10-05 01:59:49Z],
-                  data_sha256: @data_sha256,
-                  destination: @destination,
                   stops: [@first_stop, @second_stop],
                   parent_stops: [@parent_stop]
                 }}
@@ -172,7 +166,7 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
 
     test "leaves out a field this module does not document" do
       value =
-        alter(StopRecords.build(parsed()).value, ["data", "stops", Access.at(0)], fn stop ->
+        alter(StopRecords.build(fetch()).value, ["data", "stops", Access.at(0)], fn stop ->
           Map.put(stop, "extra", true)
         end)
 
@@ -199,7 +193,7 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
            quote(do: fn parent_stops -> [@first_stop | parent_stops] end)}
         ] do
       test "rejects #{name}" do
-        value = alter(StopRecords.build(parsed()).value, unquote(path), unquote(change))
+        value = alter(StopRecords.build(fetch()).value, unquote(path), unquote(change))
 
         assert StopRecords.decode(value) == {:error, :schema_mismatch}
       end
@@ -208,7 +202,7 @@ defmodule Gobusgo.OneBusAway.RoutePathBatch.StopRecordsTest do
     test "names the record of the route's paths as another type" do
       assert StopRecords.decode(route_path_value()) == {:error, :unsupported_type}
 
-      assert RoutePathRecords.decode(StopRecords.build(parsed()).value) ==
+      assert RoutePathRecords.decode(StopRecords.build(fetch()).value) ==
                {:error, :unsupported_type}
     end
 

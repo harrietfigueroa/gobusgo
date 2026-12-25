@@ -11,8 +11,6 @@ defmodule Gobusgo.Test.TransitSeeds do
   """
 
   alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.OneBusAway.VehicleView
   alias Gobusgo.Transit.AgencyRecords
@@ -20,6 +18,8 @@ defmodule Gobusgo.Test.TransitSeeds do
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
 
   @arrival_view Gobusgo.OneBusAway.ArrivalView
   @route_view Gobusgo.Transit.RouteView
@@ -161,37 +161,25 @@ defmodule Gobusgo.Test.TransitSeeds do
   """
   @spec stops(String.t(), [{String.t(), String.t(), String.t() | nil}]) :: :ok
   def stops(route_id, stops) do
-    stop_ids = for {id, _name, _code} <- stops, do: id
-
     record =
       StopRecords.build(%{
         route_id: route_id,
-        destination: "raw/oba/stops-for-route/dt=2026-10-07/route=#{route_id}/file.json.gz",
+        source: "/gobusgo/processor/test/route-stops",
         fetched_at: now(),
-        data_sha256: @sha,
         request_id: request_id(),
-        route_path: %{
-          route_id: route_id,
-          stop_ids: stop_ids,
-          polylines: [],
-          stop_groupings: [],
-          stops:
-            for {id, name, code} <- stops do
-              %{
-                id: id,
-                name: name,
-                lat: 47.6,
-                lon: -122.3,
-                code: code,
-                direction: "N",
-                location_type: 0,
-                parent: nil,
-                wheelchair_boarding: "UNKNOWN",
-                route_ids: [route_id]
-              }
-            end,
-          parent_stops: []
-        }
+        stops:
+          for {id, name, code} <- stops do
+            %{
+              id: id,
+              name: name,
+              lat: 47.6,
+              lon: -122.3,
+              code: code,
+              direction: "N",
+              route_ids: [route_id]
+            }
+          end,
+        parent_stops: []
       })
 
     StopView.apply_records(StopView, [record.value])

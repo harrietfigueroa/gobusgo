@@ -16,7 +16,7 @@ defmodule Gobusgo.OneBusAway.RouteRebuildTest do
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.OneBusAway.RouteRebuild
   alias Gobusgo.OneBusAway.RouteSchedule
-  alias Gobusgo.OneBusAway.StopView
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.Publisher.InProcess
   alias Gobusgo.Writer
 
@@ -77,7 +77,7 @@ defmodule Gobusgo.OneBusAway.RouteRebuildTest do
     subscribers = %{
       "transit.routes.state" => {FetchView, :apply_records, [views.route_view]},
       "transit.route-paths.state" => {FetchView, :apply_records, [views.route_path_view]},
-      "oba.stops.state" => {StopView, :apply_records, [views.stop_view]}
+      "transit.stops.state" => {StopView, :apply_records, [views.stop_view]}
     }
 
     options = [

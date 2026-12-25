@@ -1,4 +1,4 @@
-defmodule Gobusgo.OneBusAway.StopView.State do
+defmodule Gobusgo.Transit.StopView.State do
   @moduledoc """
   The rules of the stop view: which stops are held, and which fetch each
   one's values come from. Everything here is pure.
@@ -26,9 +26,9 @@ defmodule Gobusgo.OneBusAway.StopView.State do
   """
 
   alias Gobusgo.Assert
-  alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.StopRecords
 
   @typedoc "A stop with the fetch its values come from."
   @type held_stop :: %{

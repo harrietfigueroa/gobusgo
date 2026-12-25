@@ -60,7 +60,7 @@ defmodule Gobusgo.Routing.Snapshots.Build do
     * `:server` (required): the `Gobusgo.Routing.Snapshots` process.
     * `:schedule_view`, `:stop_view`, `:route_view`, and `:agency_view`:
       the views read. Default to `Gobusgo.OneBusAway.RouteScheduleView`,
-      `Gobusgo.OneBusAway.StopView`, `Gobusgo.Transit.RouteView`, and
+      `Gobusgo.Transit.StopView`, `Gobusgo.Transit.RouteView`, and
       `Gobusgo.Transit.AgencyView`.
     * `:clock`: returns the current UTC time. Defaults to
       `DateTime.utc_now/0`.
@@ -77,7 +77,6 @@ defmodule Gobusgo.Routing.Snapshots.Build do
 
   alias Gobusgo.Assert
   alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.Routing.Names
   alias Gobusgo.Routing.Snapshot
   alias Gobusgo.Routing.Snapshots
@@ -87,6 +86,7 @@ defmodule Gobusgo.Routing.Snapshots.Build do
   alias Gobusgo.Routing.Timetable
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.Writer
 
   @type counts :: %{

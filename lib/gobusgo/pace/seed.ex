@@ -121,7 +121,7 @@ defmodule Gobusgo.Pace.Seed do
         views: %{
           schedule_view: Gobusgo.OneBusAway.RouteScheduleView,
           route_path_view: Gobusgo.Transit.RoutePathView,
-          stop_view: Gobusgo.OneBusAway.StopView
+          stop_view: Gobusgo.Transit.StopView
         },
         path_source: &PathSource.fetch/2,
         prepare_views: nil,

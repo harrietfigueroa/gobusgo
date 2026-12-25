@@ -25,11 +25,11 @@ defmodule Gobusgo.Routing.Snapshots.TripPaths do
   alias Gobusgo.OneBusAway.CompactSchedule
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.Packed
   alias Gobusgo.Routing.TripPathIndex
   alias Gobusgo.Routing.TripPathShard
   alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.Writer
 
   @typedoc "The files of a date: its index's manifest entry, or `nil` where no route has a path."

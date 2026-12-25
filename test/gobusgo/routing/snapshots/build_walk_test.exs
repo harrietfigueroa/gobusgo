@@ -12,7 +12,7 @@ defmodule Gobusgo.Routing.Snapshots.BuildWalkTest do
   alias Gobusgo.OneBusAway.RouteScheduleBatch.Records
   alias Gobusgo.OneBusAway.RouteSchedules
   alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.StopView
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.Reader
   alias Gobusgo.Routing.Snapshots
   alias Gobusgo.Routing.Snapshots.Build

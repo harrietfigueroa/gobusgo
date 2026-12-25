@@ -1,6 +1,6 @@
 # Transit
 
-`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, and the agency, route, and route path records with the views that hold them. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source.
+`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, and the agency, route, route path, and stop records with the views that hold them. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source.
 
 ## Files
 
@@ -11,6 +11,9 @@
 - `fetch_view/state.ex`, `Gobusgo.Transit.FetchView.State`, holds the rules that decide which fetch is current and which attempts are kept, and is pure.
 - `route_path_records.ex`, `Gobusgo.Transit.RoutePathRecords`, owns the route path records' topic, keys, and type, builds and decodes them, and lists a route path's lines in one order; it is pure.
 - `route_records.ex`, `Gobusgo.Transit.RouteRecords`, owns the route records' topic, keys, and type, and builds and decodes them; it is pure.
+- `stop_records.ex`, `Gobusgo.Transit.StopRecords`, owns the stop records' topic, keys, and type, and builds and decodes them; it is pure.
+- `stop_view.ex`, `Gobusgo.Transit.StopView`, owns the stop view's process and its table, and announces the switches.
+- `stop_view/state.ex`, `Gobusgo.Transit.StopView.State`, holds the rules that decide which stops are held and which fetch each one's values come from, and is pure.
 
 ## Fetch view
 
@@ -93,3 +96,33 @@ The application starts one fetch view over these records, registered as `Gobusgo
 - `encoded_polylines/1` returns a decoded route path's lines, the route's own and then each direction's in the record's order. A trip's path is matched against the lines in this order, so every reader that matches takes them from this function.
 
 The application starts one fetch view over these records, registered as `Gobusgo.Transit.RoutePathView`, for at most 5,000 routes, and the in-process publisher hands it the topic's records. The path of a route no agency lists any more stays in the view; nothing removes it.
+
+## Stop records
+
+`Gobusgo.Transit.StopRecords.build/1` takes one fetch of one route's stops, with the CloudEvent `source` the processor gives, and returns one record that holds the stops the route serves and their parent stops.
+
+| | Stops |
+| --- | --- |
+| Topic | `transit.stops.state` |
+| Key | `route-stops/<route id>` |
+| `type` | `gobusgo.route.stops.processed.v2` |
+| `subject` | The route identifier |
+| `data` | `routeId`, `stops` and `parentStops` (each stop `id`, `name`, `lat`, `lon`, `code`, `direction`, `routeIds`), `fetchedAt`, `requestId` |
+
+- The event's `id` and `time` follow the route record's rule, and so does the replacement of an earlier fetch.
+- A stop identifier is opaque and unique within an instance. `decode/1` rejects a record in which one is empty or appears twice in `stops` and `parentStops` together.
+- `code` is the code riders know the stop by, and `direction` the compass direction vehicles travel in at the stop: `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, or `NW`. Each is `null` where the source has none. The map turns a stop's sign and sets it at the curb by those eight values; `decode/1` accepts any text, which the stop view of the page shows as it is.
+- `routeIds` names every route that serves the stop directly, once each, in the order to list them: the record's own route and every other. The stop view takes a stop's values whole from one route's record, so a record that named its own route alone would hide the stop from a map drawn for another of its routes.
+- `parentStops` holds the stops no route serves directly that group stops of `stops`, such as the station of a platform, and their `routeIds` is empty, so no map draws them. They are held because a stop search finds them by name.
+
+## Stop view
+
+`Gobusgo.Transit.StopView` holds the stops in memory, one entry per stop, and `Gobusgo.Transit.StopView.State` holds its rules.
+
+- A fetch replaces its route's current one by the rules of `FetchView.State`. A stop is held for as long as the current fetch of some route lists it, as a stop or as a parent stop, so a stop every route drops is removed and no tombstone exists.
+- A stop that several routes list has the values of the latest fetch that supplied it, with that fetch's `request_id` and `fetched_at`. When the route that supplied them drops the stop, the values stay until another route's fetch supplies it again.
+- The view takes `:route_count_max` and `:stop_count_max`. The fetch of a route beyond the first is ignored, and a fetch that would hold more stops than the second is refused whole and logged.
+- `current/1` returns every stop in identifier order, `stop/2` one stop, `stop_ids/1` the identifiers alone, `stop_count/1` their number, and `request_ids/1` the request of every fetch whose stops it holds, once each and sorted, which changes when a route's fetch switches (GOB-389). All five read the table and return nothing while the view is not running.
+- A call that holds or removes at least one stop announces `{:stop_view_switched, view, change}` once to the processes that called `subscribe/1`. `change` holds `held_ids` and `removed_ids`, each identifier in one of them, so a subscriber reads the stops that changed and no others.
+
+The application starts one view, registered as `Gobusgo.Transit.StopView`, for at most 5,000 routes and 100,000 stops, and the in-process publisher hands it the topic's records. The stops of a route no agency lists any more stay in the view, as its path does.
