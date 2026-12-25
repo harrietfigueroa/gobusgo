@@ -6,7 +6,9 @@ defmodule Gobusgo.Credits.Entry do
     * `id` is unique among the entries of its datastore: lowercase letters,
       digits, and hyphens.
     * `kind` is `:transit`, a transit agency or a server of agencies' data;
-      `:data`, any other source of data; or `:software`, code a page ships.
+      `:data`, any other source of data; `:software`, code a page ships; or
+      `:algorithm`, a published method or format the application's own code
+      follows.
     * `source_family` is the family of sources that reads the provider, or
       `nil` for one that no scheduled source reads.
     * `regions` names the regions the provider is listed for, or is `:every`.
@@ -14,7 +16,10 @@ defmodule Gobusgo.Credits.Entry do
       where the credit names it.
     * `links` holds the provider's own site, its usage agreement, and its
       licenses. A provider that publishes no usage agreement has `nil`, and
-      one that publishes no license has none.
+      one that publishes no license has none. The site of an `:algorithm`
+      known by its papers alone is the first of them.
+    * `works` are the papers that describe an `:algorithm`, in the order they
+      were published, none for an entry of another kind.
     * `credit` is the credit the terms require, word for word, with the
       address it links to, or `nil` where they require no wording.
     * `summary` is what the terms say, in the application's words, where a
@@ -31,7 +36,7 @@ defmodule Gobusgo.Credits.Entry do
   alias Gobusgo.Credits.Permission
   alias Gobusgo.Region
 
-  @type kind :: :transit | :data | :software
+  @type kind :: :transit | :data | :software | :algorithm
 
   @typedoc """
   A family of sources that reads providers: `:one_bus_away`, the OneBusAway
@@ -57,6 +62,17 @@ defmodule Gobusgo.Credits.Entry do
   @type links :: %{site: String.t(), usage_agreement: link() | nil, licenses: [license()]}
 
   @type credit :: %{text: String.t(), url: String.t()}
+
+  @typedoc """
+  A paper: its `authors` as a sentence names them, its title, the journal
+  and year or the archive it was `published_in`, and its address.
+  """
+  @type work :: %{
+          authors: String.t(),
+          title: String.t(),
+          published_in: String.t(),
+          url: String.t()
+        }
 
   @type disclaimer :: %{title: String.t(), text: String.t()}
 
@@ -87,7 +103,8 @@ defmodule Gobusgo.Credits.Entry do
           provision: provision() | nil,
           checked_on: Date.t(),
           permissions: Permission.permissions(),
-          lock_names: [String.t()]
+          lock_names: [String.t()],
+          works: [work()]
         }
 
   @enforce_keys [:id, :kind, :name, :used_for, :links, :checked_on, :permissions]
@@ -100,6 +117,7 @@ defmodule Gobusgo.Credits.Entry do
                 summary: nil,
                 disclaimers: [],
                 provision: nil,
-                lock_names: []
+                lock_names: [],
+                works: []
               ]
 end

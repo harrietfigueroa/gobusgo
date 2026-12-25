@@ -184,6 +184,8 @@
 :where(
   .panel-sheet,
   .panel-sheet *,
+  .credits-dialog,
+  .credits-dialog *,
   .surface,
   .surface *,
   .maplibregl-ctrl,
@@ -715,6 +717,95 @@ a.inline-target {
   color: var(--message-caption-color);
   font-size: 0.8125rem;
   text-decoration: underline;
+}
+
+/* The button that opens the credits popup. */
+.credits-dialog-opener {
+  align-self: flex-start;
+  min-height: var(--inline-target-size);
+  padding: 4px 12px;
+  font-weight: 600;
+}
+
+/* The credits popup: a modal over the page, a title and a close button over
+   the one part that scrolls, so both stay in view on a phone. */
+.credits-dialog {
+  flex-direction: column;
+  width: min(40rem, calc(100vw - 2 * var(--panel-sheet-margin)));
+  max-width: none;
+  max-height: calc(
+    100dvh - 2 * var(--panel-sheet-margin) - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+  margin: auto;
+  overflow: hidden;
+  background-color: var(--surface-fill);
+  border: var(--surface-border-width) solid var(--surface-border-color);
+  border-radius: var(--panel-sheet-radius-wide);
+  color: var(--panel-sheet-text-color);
+  font-size: 0.875rem;
+}
+
+.credits-dialog[open] {
+  display: flex;
+}
+
+/* A backdrop takes no custom property from the page in the older browsers
+   the site supports, so its color is written out. */
+.credits-dialog::backdrop {
+  background-color: rgb(15 23 42 / 0.6);
+}
+
+.credits-dialog-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--panel-sheet-rule-color);
+}
+
+.credits-dialog-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.credits-provider {
+  border-bottom: 1px solid var(--panel-sheet-rule-color);
+}
+
+.credits-provider > summary {
+  padding-inline: 4px;
+  cursor: pointer;
+}
+
+.credits-provider[open] > summary {
+  font-weight: 600;
+}
+
+.credits-provider-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 4px 12px 20px;
+}
+
+.credits-provider-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.credits-provider-links dt {
+  color: var(--message-caption-color);
+  font-size: 0.8125rem;
 }
 
 /* What needs a connection is hidden while the page is offline, and a note

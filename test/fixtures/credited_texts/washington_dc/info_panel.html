@@ -262,20 +262,10 @@
     <section id="app-info-credits" class="flex flex-col gap-2">
   <h3 class="message-headline">Data from the region&#39;s transit agencies</h3>
 <p class="message-caption">Map data © OpenStreetMap contributors</p>
-  <details id="app-info-credits-more" class="app-info-more">
-  <summary class="inline-target cursor-pointer">Credits and data terms</summary>
-  <div class="flex flex-col gap-2 pt-2">
-    
-    <p>
-      Map data © OpenStreetMap contributors, under the Open Database License, from a
-      Protomaps build.
-    </p>
-    
-    <p id="app-info-intersection-source">
-      Street intersections are © OpenStreetMap contributors, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" class="underline" rel="noopener">Open Database License 1.0</a>. The street intersections the search finds, and the streets and paths a journey&#39;s walks are drawn along, are made from the roads and paths of OpenStreetMap. The files that hold them are a derivative database, offered to anyone under the same license. The files are at /intersections/.
-    </p>
-  </div>
-</details>
+  
+  <button id="credits-dialog-opener" type="button" class="surface credits-dialog-opener" phx-hook="CreditsDialog" aria-haspopup="dialog" aria-controls="credits-dialog">
+  Credits and licenses
+</button>
 </section>
     <section id="app-info-licenses" class="flex flex-col gap-2">
   <h3 class="message-headline">Open source under the MIT License</h3>
@@ -287,27 +277,6 @@
     <p id="app-info-revision">
       This version is built from commit <span class="break-all font-mono">0123456789abcdef0123456789abcdef01234567</span>.
     </p>
-    <p>The page also uses:</p>
-    <ul class="list-disc pl-5">
-      <li>MapLibre GL JS: BSD-3-Clause</li><li>PMTiles: BSD-3-Clause</li><li>Protomaps basemap styles: BSD-3-Clause</li><li>fflate: MIT</li><li>Noto Sans fonts and Protomaps map icons: SIL Open Font License 1.1 for the fonts, MIT for the icons</li><li>Phoenix and Phoenix LiveView: MIT</li>
-    </ul>
-    <p>The places file is offered under:</p>
-    <ul class="list-disc pl-5">
-      <li>
-        <span id="app-info-places-license">
-          Places: ODbL 1.0, © OpenStreetMap contributors
-        </span>
-        <ul id="app-info-places-license-links" class="list-disc pl-5">
-          <li>
-            <a href="https://opendatacommons.org/licenses/odbl/1-0/" class="underline" rel="noopener">Open Database License 1.0</a>
-          </li><li>
-            <a href="https://www.openstreetmap.org/copyright" class="underline" rel="noopener">OpenStreetMap copyright</a>
-          </li><li>
-            <a href="/places/manifest.json" class="underline" rel="noopener">Places file</a>
-          </li>
-        </ul>
-      </li>
-    </ul>
   </div>
 </details>
 </section>

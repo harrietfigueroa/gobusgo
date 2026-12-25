@@ -1,9 +1,10 @@
 defmodule GobusgoWeb.CreditedTextsTest do
   # Pins the texts in which the server states a credit, terms, or a license,
-  # for each region: the info panel, what the MCP endpoint says of itself and
-  # of its tools and resources, the documents of the two MCP apps, the map's
-  # attribution, and the notice and the license parts of the published
-  # manifests. Each is rendered or published and compared, byte for byte,
+  # for each region: the info panel, the credits popup with agencies and
+  # with none, what the MCP endpoint says of itself and of its tools and
+  # resources, the documents of the two MCP apps, the map's attribution, and
+  # the notice and the license parts of the published manifests. Each is
+  # rendered or published and compared, byte for byte,
   # with a file under test/fixtures/credited_texts/, one directory per
   # region. The region, the public host, and the commit are application
   # settings, hence the non-async case.
@@ -30,6 +31,7 @@ defmodule GobusgoWeb.CreditedTextsTest do
   alias Gobusgo.WalkGraph
   alias Gobusgo.Writer
   alias GobusgoWeb.AppInfoPanel
+  alias GobusgoWeb.CreditsDialog
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
@@ -54,7 +56,8 @@ defmodule GobusgoWeb.CreditedTextsTest do
   # Each file of a region's directory, with the surface whose text it holds.
   @surfaces [
     {"info_panel.html", :info_panel},
-    {"info_panel_with_agencies.html", :info_panel_with_agencies},
+    {"credits_popup.html", :credits_popup},
+    {"credits_popup_with_agencies.html", :credits_popup_with_agencies},
     {"map_attribution.html", :map_attribution},
     {"mcp_instructions.text", :mcp_instructions},
     {"mcp_tool_descriptions.text", :mcp_tool_descriptions},
@@ -103,8 +106,13 @@ defmodule GobusgoWeb.CreditedTextsTest do
   defp expected_path(region_name, file_name),
     do: Path.join([@expected_directory, Atom.to_string(region_name), file_name])
 
-  defp text(:info_panel, _tmp_dir), do: info_panel([])
-  defp text(:info_panel_with_agencies, _tmp_dir), do: info_panel(@agencies)
+  defp text(:info_panel, _tmp_dir) do
+    {:ok, region} = Gobusgo.Config.region()
+    render_component(&AppInfoPanel.content/1, offline_archive: nil, region: region)
+  end
+
+  defp text(:credits_popup, _tmp_dir), do: credits_popup([])
+  defp text(:credits_popup_with_agencies, _tmp_dir), do: credits_popup(@agencies)
 
   defp text(:map_attribution, _tmp_dir) do
     {:ok, _view, html} = live(build_conn(), "/vehicles")
@@ -189,14 +197,9 @@ defmodule GobusgoWeb.CreditedTextsTest do
     tmp_dir |> Path.join(published.manifest_destination) |> File.read!() |> license_parts()
   end
 
-  defp info_panel(agencies) do
+  defp credits_popup(agencies) do
     {:ok, region} = Gobusgo.Config.region()
-
-    render_component(&AppInfoPanel.content/1,
-      agencies: agencies,
-      offline_archive: nil,
-      region: region
-    )
+    render_component(&CreditsDialog.dialog/1, agencies: agencies, region: region)
   end
 
   defp rpc(method, params) do

@@ -16,10 +16,10 @@ defmodule Gobusgo.Credits.ProvidersTest do
 
   @datastore "lib/gobusgo/credits/"
 
-  # Each entry's addresses: its site, its usage agreement, its licenses, and
-  # its credit.
-  defp addresses(%Entry{links: links, credit: credit}) do
-    linked = [links.usage_agreement, credit | links.licenses]
+  # Each entry's addresses: its site, its usage agreement, its credit, its
+  # licenses, and its papers.
+  defp addresses(%Entry{links: links, credit: credit, works: works}) do
+    linked = [links.usage_agreement, credit | links.licenses ++ works]
     [links.site | for(%{url: url} <- linked, do: url)]
   end
 
@@ -44,9 +44,10 @@ defmodule Gobusgo.Credits.ProvidersTest do
         end
       end
 
-      test "#{entry.id} links a usage agreement or a license" do
-        %{links: links} = Providers.entry(unquote(entry.id))
-        assert links.usage_agreement != nil or links.licenses != []
+      test "#{entry.id} links a usage agreement or a license, or, an algorithm, its papers" do
+        %{kind: kind, links: links, works: works} = Providers.entry(unquote(entry.id))
+        has_terms = links.usage_agreement != nil or links.licenses != []
+        assert has_terms or (kind == :algorithm and works != [])
       end
 
       test "#{entry.id} holds a valid state for every use and for no other" do
@@ -74,8 +75,37 @@ defmodule Gobusgo.Credits.ProvidersTest do
              ]
     end
 
+    test "gives the algorithms with who published each and where" do
+      published =
+        for %{name: name, works: works} <- Providers.of_kind(:algorithm),
+            do: {name, for(work <- works, do: {work.authors, work.url})}
+
+      assert published == [
+               {"TheTransitClock", []},
+               {"Google's encoded polyline format", []},
+               {"Connection Scan Algorithm",
+                [
+                  {"Julian Dibbelt, Thomas Pajor, Ben Strasser, and Dorothea Wagner",
+                   "https://arxiv.org/abs/1703.05997"}
+                ]},
+               {"A* search",
+                [
+                  {"Peter Hart, Nils Nilsson, and Bertram Raphael",
+                   "https://doi.org/10.1109/TSSC.1968.300136"}
+                ]},
+               {"Dijkstra's algorithm",
+                [{"E. W. Dijkstra", "https://doi.org/10.1007/BF01386390"}]},
+               {"Ramer-Douglas-Peucker line simplification",
+                [
+                  {"Urs Ramer", "https://doi.org/10.1016/S0146-664X(72)80017-0"},
+                  {"David H. Douglas and Thomas K. Peucker",
+                   "https://doi.org/10.3138/FM57-6770-U75U-7727"}
+                ]}
+             ]
+    end
+
     test "gives every entry under one kind" do
-      by_kind = Providers.of_kind(:data) ++ Providers.of_kind(:software)
+      by_kind = Enum.flat_map([:data, :software, :algorithm], &Providers.of_kind/1)
       assert by_kind == Providers.all()
     end
 

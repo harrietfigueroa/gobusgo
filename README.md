@@ -80,5 +80,11 @@ The data and the code it ships carry their own terms:
 | fflate | Vendored front-end package | MIT |
 | Noto Sans fonts and Protomaps map icons | Vendored basemap assets | SIL Open Font License 1.1 for the fonts, MIT for the icons |
 | Phoenix and Phoenix LiveView | Server dependencies | MIT |
+| TheTransitClock | Historical travel times per segment, from [its site](https://thetransitclock.github.io) and [its repository](https://github.com/TheTransitClock/transitime) | GPL-3.0-or-later; the idea is followed and no code is copied |
+| Google's encoded polyline format | [Encoded Polyline Algorithm Format](https://developers.google.com/maps/documentation/utilities/polylinealgorithm) | Implemented in Gobusgo's own code |
+| Connection Scan Algorithm | Dibbelt, Pajor, Strasser, and Wagner, [Connection Scan Algorithm](https://arxiv.org/abs/1703.05997), 2017 | Implemented in Gobusgo's own code |
+| A* search | Hart, Nilsson, and Raphael, [A Formal Basis for the Heuristic Determination of Minimum Cost Paths](https://doi.org/10.1109/TSSC.1968.300136), 1968 | Implemented in Gobusgo's own code |
+| Dijkstra's algorithm | Dijkstra, [A note on two problems in connexion with graphs](https://doi.org/10.1007/BF01386390), 1959 | Implemented in Gobusgo's own code |
+| Ramer-Douglas-Peucker line simplification | Ramer, [An iterative procedure for the polygonal approximation of plane curves](https://doi.org/10.1016/S0146-664X(72)80017-0), 1972; Douglas and Peucker, [Algorithms for the reduction of the number of points required to represent a digitized line or its caricature](https://doi.org/10.3138/FM57-6770-U75U-7727), 1973 | Implemented in Gobusgo's own code |
 
-Anyone you hand the transit data to gets the Transit Data Terms of Use along with it. The app's Settings tab carries the same credits, the full county disclaimers, and the version of every package it ships.
+Anyone you hand the transit data to gets the Transit Data Terms of Use along with it. The app's Settings tab opens the same credits, with the full county disclaimers, under "Credits and licenses".

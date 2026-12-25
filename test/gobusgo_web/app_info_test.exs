@@ -6,6 +6,7 @@ defmodule GobusgoWeb.AppInfoTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Credits
+  alias Gobusgo.Credits.Providers
   alias Gobusgo.Region
   alias Gobusgo.Test.Regions
   alias GobusgoWeb.AppInfo
@@ -842,19 +843,20 @@ defmodule GobusgoWeb.AppInfoTest do
     end
   end
 
-  describe "components/0" do
-    test "names a license for every vendored package and archive" do
+  describe "the software entries" do
+    test "name a license for every vendored package and archive" do
       lock = @lock_path |> File.read!() |> JSON.decode!()
       locked_names = for entry <- lock["packages"] ++ lock["archives"], do: entry["name"]
 
-      named = Enum.flat_map(AppInfo.components(), & &1.lock_names)
+      named = Enum.flat_map(Providers.of_kind(:software), & &1.lock_names)
 
       assert Enum.sort(named) == Enum.sort(locked_names)
     end
 
-    test "gives every component a name and a license" do
-      for component <- AppInfo.components() do
-        assert %{name: <<_, _::binary>>, license: <<_, _::binary>>} = component
+    test "give every component a name and a license" do
+      for %{name: name, links: %{licenses: licenses}} <- Providers.of_kind(:software) do
+        assert <<_, _::binary>> = name
+        assert [%{name: <<_, _::binary>>} | _rest] = licenses
       end
     end
   end

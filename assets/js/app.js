@@ -6,6 +6,7 @@ import {ColorTheme, followSystemTheme} from "./color_theme"
 import {ConnectionSignal} from "./connection_signal.js"
 import {ConnectionState, watchConnection} from "./connection_state.js"
 import {coreVersion} from "./core.js"
+import {CreditsDialog} from "./credits_dialog"
 import {FavoriteStop} from "./favorite_stop"
 import {FilterBar} from "./filter_bar"
 import {FollowLocation} from "./follow_location"
@@ -51,6 +52,7 @@ const hooks = {
   ColorTheme,
   ConnectionSignal,
   ConnectionState,
+  CreditsDialog,
   FavoriteStop,
   FilterBar,
   FollowLocation,

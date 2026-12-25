@@ -16,7 +16,7 @@ defmodule GobusgoWeb.AppInfo do
   what donations fund,
   what it records of a page connection, what its session cookie holds,
   the terms that data is provided under, and
-  the licenses of the application and of what a page ships to the browser.
+  the licenses of the application and of the files it makes from map data.
   Everything here is pure, so the cadences a text states are the ones it is
   given and a test reads every text. The names, links, credits, and
   disclaimers of the providers every region shares are those of
@@ -97,13 +97,6 @@ defmodule GobusgoWeb.AppInfo do
           license: String.t(),
           links: [%{text: String.t(), url: String.t()}]
         }
-
-  @typedoc """
-  One thing a page ships to the browser, with its license. `lock_names` are
-  the entries of the vendored packages' lock file the component stands for,
-  none for a component that is no vendored package.
-  """
-  @type component :: %{name: String.t(), license: String.t(), lock_names: [String.t()]}
 
   @about_caption "Where each vehicle is, the routes it runs on, and the stops it serves"
 
@@ -694,17 +687,16 @@ defmodule GobusgoWeb.AppInfo do
     end
   end
 
-  @doc "The credit of the map data, as text."
-  @spec map_data_credit() :: String.t()
-  def map_data_credit, do: openstreetmap().credit.text
+  @doc "The sentence that credits the map data and the build of it the basemap is cut from."
+  @spec map_data_source() :: String.t()
+  def map_data_source do
+    %Entry{name: builder} = Providers.entry("protomaps")
+    "Map data #{map_data_credit()}, under the Open Database License, from a #{builder} build."
+  end
 
   @doc "The page that states how the map data may be used, as a name and an address."
   @spec map_data_terms() :: terms()
   def map_data_terms, do: openstreetmap().links.usage_agreement
-
-  @doc "The name of the provider whose build the basemap is cut from."
-  @spec basemap_builder() :: String.t()
-  def basemap_builder, do: Providers.entry("protomaps").name
 
   @doc """
   Where the street intersections the search finds come from: the credit, the
@@ -752,26 +744,7 @@ defmodule GobusgoWeb.AppInfo do
     }
   end
 
-  @doc "Everything a page ships to the browser that has a license of its own, in display order."
-  @spec components() :: [component()]
-  def components do
-    for %Entry{} = entry <- Providers.of_kind(:software) do
-      %{
-        name: entry.name,
-        license: licenses_text(entry.links.licenses),
-        lock_names: entry.lock_names
-      }
-    end
-  end
-
-  # A component whose parts share one license names it once.
-  defp licenses_text(licenses) do
-    case Enum.uniq_by(licenses, & &1.name) do
-      [%{name: name}] -> name
-      several -> Enum.map_join(several, ", ", &"#{&1.name} for #{&1.covers}")
-    end
-  end
-
+  defp map_data_credit, do: openstreetmap().credit.text
   defp openstreetmap, do: Providers.entry("openstreetmap")
 
   defp database_license do

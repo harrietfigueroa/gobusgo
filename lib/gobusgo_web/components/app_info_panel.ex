@@ -11,18 +11,20 @@ defmodule GobusgoWeb.AppInfoPanel do
   a donation address is configured, how to read the map, how
   OneBusAway data is used, how shared scooter and bike data is used, with
   the credit its operator's terms ask for, how the rider's location is used, how favorite
-  stops are kept, what is recorded of a connection, the credits, the
-  licenses, and the commit the application was built from where the build
-  names one, from `GobusgoWeb.AppInfo` and the statuses of
-  `GobusgoWeb.VehicleMarkers`. It sends the server no event.
+  stops are kept, what is recorded of a connection, the credits, with the
+  button that opens the popup of `GobusgoWeb.CreditsDialog`, which holds
+  them in full, and the application's license with the commit it was built
+  from where the build names one, from `GobusgoWeb.AppInfo` and the statuses
+  of `GobusgoWeb.VehicleMarkers`. It sends the server no event.
 
   The texts that name a region name the one the panel is given, and a
   provider's credit stands only where that region serves the provider, as
-  `Gobusgo.Credits` decides, with the statement a transit provider's terms
-  have displayed in view whether or not the disclosure under it is open. The
-  account of how OneBusAway data is used stands only where the region runs
-  `:one_bus_away`, and Lime's shared vehicles, with the offline section's
-  line that they need a connection, only where it runs `:lime_seattle`.
+  `Gobusgo.Credits` decides. The statement a transit provider's terms have
+  displayed wherever its data is shown is in the panel itself, outside the
+  popup. The account of how OneBusAway data is used stands only where the
+  region runs `:one_bus_away`, and Lime's shared vehicles, with the offline
+  section's line that they need a connection, only where it runs
+  `:lime_seattle`.
 
   Each setting and each fact is a bold headline over a muted caption, and
   the full sentences of a topic stand behind a disclosure under it.
@@ -40,6 +42,7 @@ defmodule GobusgoWeb.AppInfoPanel do
   alias Gobusgo.RetentionPolicy
   alias GobusgoWeb.AppInfo
   alias GobusgoWeb.ConnectionSignal
+  alias GobusgoWeb.CreditsDialog
   alias GobusgoWeb.DonationButton
   alias GobusgoWeb.Message
   alias GobusgoWeb.VehicleMarkers
@@ -62,15 +65,13 @@ defmodule GobusgoWeb.AppInfoPanel do
   ]
 
   @doc """
-  The panel's content. `agencies` are the agencies the panel credits, each
-  with a `name`, in display order. `offline_archive` is the address and size
+  The panel's content. `offline_archive` is the address and size
   of the basemap's offline extract, which the offline use setting saves with
   the schedules, or `nil` for a page whose basemap has none, whose setting
   saves the schedules alone.
   `region` is the region the page serves, whose source families decide the
   credits and the accounts of data use the panel holds.
   """
-  attr :agencies, :list, required: true
   attr :offline_archive, :map, default: nil
   attr :region, Region, required: true
 
@@ -129,7 +130,7 @@ defmodule GobusgoWeb.AppInfoPanel do
           </.more>
         </section>
         <.recorded />
-        <.credits agencies={@agencies} region={@region} />
+        <.credits region={@region} />
         <.licenses />
       </section>
     </div>
@@ -512,69 +513,23 @@ defmodule GobusgoWeb.AppInfoPanel do
     """
   end
 
-  attr :agencies, :list, required: true
   attr :region, Region, required: true
 
   defp credits(assigns) do
+    transit = Credits.served_transit(assigns.region)
+
     assigns =
       assign(assigns,
         summary: AppInfo.credits_summary(assigns.region),
-        transit_credits: AppInfo.transit_credits(assigns.region, assigns.agencies),
-        address_sources: AppInfo.address_sources(assigns.region),
-        intersection_source: AppInfo.intersection_source()
+        required: for(%{credit: %{}} = entry <- transit, do: entry)
       )
 
     ~H"""
     <section id="app-info-credits" class="flex flex-col gap-2">
-      <.credits_heading message={@summary} transit_credits={@transit_credits} />
-      <.more id="app-info-credits-more" summary="Credits and data terms">
-        <p :for={credit <- @transit_credits}>
-          {credit.lead}
-          <a :if={credit.terms != nil} href={credit.terms.url} class="underline" rel="noopener">{credit.terms.name}</a>
-          {credit.trail}
-        </p>
-        <p phx-no-format>
-          Map data {AppInfo.map_data_credit()}, under the Open Database License, from a
-          {AppInfo.basemap_builder()} build.
-        </p>
-        <div
-          :for={source <- @address_sources}
-          id={"app-info-address-source-#{source.id}"}
-          class="flex flex-col gap-2"
-        >
-          <p>
-            Street addresses are from {source.operator}'s "{source.layer}" layer, under the <a
-              href={source.terms.url}
-              class="underline"
-              rel="noopener"
-            >{source.terms.name}</a>. {source.summary}
-          </p>
-          <p :for={disclaimer <- source.disclaimers}>
-            <span class="font-semibold">{disclaimer.title}.</span> {disclaimer.text}
-          </p>
-        </div>
-        <p id="app-info-intersection-source">
-          Street intersections are © {@intersection_source.credit}, under the <a
-            href={@intersection_source.license.url}
-            class="underline"
-            rel="noopener"
-          >{@intersection_source.license.name}</a>. {@intersection_source.summary} The files are at {@intersection_source.path}.
-        </p>
-      </.more>
+      <.heading message={@summary} />
+      <p :for={entry <- @required} id={"app-info-required-credit-#{entry.id}"} phx-no-format><a href={entry.credit.url} class="underline" rel="noopener">{entry.credit.text}</a></p>
+      <CreditsDialog.opener />
     </section>
-    """
-  end
-
-  attr :message, :map, required: true
-  attr :transit_credits, :list, required: true
-
-  defp credits_heading(assigns) do
-    ~H"""
-    <.heading message={@message} /><p
-      :for={%{id: id, required_credit: %{text: text, url: url}} <- @transit_credits}
-      id={"app-info-required-credit-#{id}"}
-      phx-no-format
-    ><a href={url} class="underline" rel="noopener">{text}</a></p>
     """
   end
 
@@ -584,8 +539,6 @@ defmodule GobusgoWeb.AppInfoPanel do
     assigns =
       assign(assigns,
         app_license: AppInfo.app_license(),
-        components: AppInfo.components(),
-        places_license: AppInfo.places_license(),
         revision: revision
       )
 
@@ -597,23 +550,6 @@ defmodule GobusgoWeb.AppInfoPanel do
         <p :if={@revision} id="app-info-revision">
           This version is built from commit <span class="break-all font-mono">{@revision}</span>.
         </p>
-        <p>The page also uses:</p>
-        <ul class="list-disc pl-5">
-          <li :for={component <- @components}>{component.name}: {component.license}</li>
-        </ul>
-        <p>The places file is offered under:</p>
-        <ul class="list-disc pl-5">
-          <li>
-            <span id="app-info-places-license">
-              {@places_license.name}: {@places_license.license}
-            </span>
-            <ul id="app-info-places-license-links" class="list-disc pl-5">
-              <li :for={link <- @places_license.links}>
-                <a href={link.url} class="underline" rel="noopener">{link.text}</a>
-              </li>
-            </ul>
-          </li>
-        </ul>
       </.more>
     </section>
     """

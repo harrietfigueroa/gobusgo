@@ -180,6 +180,7 @@ defmodule GobusgoWeb.VehicleLive do
   alias GobusgoWeb.AppInfoPanel
   alias GobusgoWeb.BasemapSources
   alias GobusgoWeb.ConnectionSignal
+  alias GobusgoWeb.CreditsDialog
   alias GobusgoWeb.DonationButton
   alias GobusgoWeb.FilterParams
   alias GobusgoWeb.MapExtent
@@ -609,12 +610,13 @@ defmodule GobusgoWeb.VehicleLive do
 
         <:tab name="settings" label="Settings">
           <AppInfoPanel.content
-            agencies={@agencies}
             offline_archive={@basemap && @basemap.offline_archive}
             region={@region}
           />
         </:tab>
       </PanelSheet.sheet>
+
+      <CreditsDialog.dialog agencies={@agencies} region={@region} />
 
       <.map_elements
         :if={@basemap != nil}

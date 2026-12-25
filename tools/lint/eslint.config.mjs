@@ -107,13 +107,24 @@ function isProgressiveHint(node) {
   return isManifest || isAttributeValue({node, name: "name", value: "theme-color"})
 }
 
+// A `<details>` with a `name` closes the others of that name, which a browser
+// that does not know the attribute leaves open: each still opens and closes.
+// https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details#name — checked 2026-12-25
+function isExclusiveDisclosure(node) {
+  return node.name === "details" && hasAttribute(node, "name")
+}
+
+function isBaselineExempt(node) {
+  return isProgressiveHint(node) || isExclusiveDisclosure(node)
+}
+
 const htmlRules = html.rules
 
 const local = {
   rules: {
     "require-content": exempting({rule: htmlRules["require-content"], isExempt: isLiveRegion}),
     "require-form-method": exempting({rule: htmlRules["require-form-method"], isExempt: isLiveViewForm}),
-    "use-baseline": exempting({rule: htmlRules["use-baseline"], isExempt: isProgressiveHint})
+    "use-baseline": exempting({rule: htmlRules["use-baseline"], isExempt: isBaselineExempt})
   }
 }
 

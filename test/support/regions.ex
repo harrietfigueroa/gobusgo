@@ -26,10 +26,14 @@ defmodule Gobusgo.Test.Regions do
   @doc "The Washington DC region serving Fairfax Connector alone, as read from its own feed."
   def washington_dc_with_fairfax, do: washington_dc_serving(["fairfax"])
 
-  @doc "The Washington DC region listing `ids` alone, each as read from its own feed."
+  @doc """
+  The Washington DC region with `ids` alone as its transit providers, each as
+  read from its own feed.
+  """
   def washington_dc_serving(ids) when is_list(ids) do
-    providers = for id <- ids, do: %{TransitProviders.entry(id) | source_family: :gtfs}
-    %{Region.definition(:washington_dc) | providers: providers}
+    transit = for id <- ids, do: %{TransitProviders.entry(id) | source_family: :gtfs}
+    region = Region.definition(:washington_dc)
+    %{region | providers: transit ++ Enum.reject(region.providers, &(&1.kind == :transit))}
   end
 
   @doc "The region `change.region` with the permissions of the provider `change.id` replaced."

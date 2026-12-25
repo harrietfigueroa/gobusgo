@@ -271,49 +271,10 @@
     <section id="app-info-credits" class="flex flex-col gap-2">
   <h3 class="message-headline">Data from the region&#39;s transit agencies</h3>
 <p class="message-caption">Served by OneBusAway · map data © OpenStreetMap contributors</p>
-  <details id="app-info-credits-more" class="app-info-more">
-  <summary class="inline-target cursor-pointer">Credits and data terms</summary>
-  <div class="flex flex-col gap-2 pt-2">
-    <p>
-      Transit data is provided on an &quot;as is&quot; basis by the transit agencies of the Puget Sound region, under the
-      <a href="https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use" class="underline" rel="noopener">Transit Data Terms of Use</a>
-      of Sound Transit&#39;s Open Transit Data program, and served by OneBusAway.
-    </p>
-    <p>
-      Map data © OpenStreetMap contributors, under the Open Database License, from a
-      Protomaps build.
-    </p>
-    <div id="app-info-address-source-king" class="flex flex-col gap-2">
-      <p>
-        Street addresses are from King County's "Addresses in King County" layer, under the <a href="https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights" class="underline" rel="noopener">King County GIS Center terms and conditions</a>. King County provides the layer as is, with no warranty. It allows copying, distributing, and using it, and allows no sale of it without a written agreement.
-      </p>
-      
-    </div><div id="app-info-address-source-pierce" class="flex flex-col gap-2">
-      <p>
-        Street addresses are from Pierce County's "Address_Points" layer, under the <a href="https://matterhorn.piercecountywa.gov/Disclaimer/PierceCountyGISDataTermsofUse.pdf" class="underline" rel="noopener">Pierce County GIS Data Terms of Use</a>. Pierce County provides the layer as is and with all faults. Pierce County does not warrant the Data in any way and makes each of the disclaimers set forth in its terms of use, which follow. The county may require that its data stop being used.
-      </p>
-      <p>
-        <span class="font-semibold">Data warranty disclaimer.</span> All Pierce County GIS data is expressly provided “AS IS” and “WITH ALL FAULTS”. The County makes no warranty of any kind, express or implied, concerning this information, including but not limited to any warranties of merchantability or fitness for any particular purpose. Pierce County assumes no responsibility or legal liability concerning the Data’s accuracy, reliability, completeness, timeliness, or usefulness. The Data is not intended to constitute advice nor is it to be used as a substitute for specific advice from a professional. Users should not act (or refrain from acting) based upon information in the Data without independently verifying the information and obtaining any necessary professional advice. Users are solely responsible for ensuring the accuracy, currency and other qualities of any products derived from or in connection with Pierce County’s Data. The Data is collected from various sources and may be modified over time without notice to improve spatial and attribute accuracy. The County disclaims responsibility for the spatial accuracy and attribution of GIS features and makes no warranty concerning same.
-      </p><p>
-        <span class="font-semibold">Liability disclaimer.</span> Pierce County disclaims any responsibility or legal liability to users for damages of any kind, including lost profits, lost savings or any other incidental or consequential damages relating to the providing of the Data or the use of it. Pierce County expressly disclaims any responsibility to defend or indemnify users against claims of others based on users’ copying, distribution, or other use of any of the Data. Users assume the risk of using this Data and shall have no remedy at law or equity against Pierce County in case the Data provided is inaccurate, incomplete or otherwise defective in any way.
-      </p><p>
-        <span class="font-semibold">No authority to act as County.</span> Users are not authorized by Pierce County to combine this Data with other data with the intent or effect of representing a County business function, such as, but not limited to, matters relating to land development, permitting, or flood hazard evaluation. When using this Data, a user has no authority to represent its products or services as though user were a County agent or office.
-      </p><p>
-        <span class="font-semibold">Termination of data availability.</span> Pierce County reserves the right to modify the Data in any way or discontinue providing any or all Data at any time without notice, and is not liable for any modification, suspension, or discontinuation of access to the Data. Additionally, Pierce County may require the termination of all display, distribution, or other use of any or all Data for any reason including, without limitation, the violation of any provision of these Terms of Use.
-      </p>
-    </div><div id="app-info-address-source-snohomish" class="flex flex-col gap-2">
-      <p>
-        Street addresses are from Snohomish County's "Building Address Points" layer, under the <a href="https://www.arcgis.com/home/item.html?id=3c07edee19f142d2926dc1f7e4efc474" class="underline" rel="noopener">Building Address Points item license</a>. Snohomish County provides the layer with no warranty, and Washington law bars commercial use of lists of individuals in it.
-      </p>
-      <p>
-        <span class="font-semibold">Disclaimer.</span> All maps, data, and information set forth herein (“Data”), are for illustrative purposes only and are not to be considered an official citation to, or representation of, the Snohomish County Code. Amendments and updates to the Data, together with other applicable County Code provisions, may apply which are not depicted herein. Snohomish County makes no representation or warranty concerning the content, accuracy, currency, completeness or quality of the Data contained herein and expressly disclaims any warranty of merchantability or fitness for any particular purpose. All persons accessing or otherwise using this Data assume all responsibility for use thereof and agree to hold Snohomish County harmless from and against any damages, loss, claim or liability arising out of any error, defect or omission contained within said Data. Washington State Law, Ch. 42.56 RCW, prohibits state and local agencies from providing access to lists of individuals intended for use for commercial purposes and, thus, no commercial use may be made of any Data comprising lists of individuals contained herein.
-      </p>
-    </div>
-    <p id="app-info-intersection-source">
-      Street intersections are © OpenStreetMap contributors, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" class="underline" rel="noopener">Open Database License 1.0</a>. The street intersections the search finds, and the streets and paths a journey&#39;s walks are drawn along, are made from the roads and paths of OpenStreetMap. The files that hold them are a derivative database, offered to anyone under the same license. The files are at /intersections/.
-    </p>
-  </div>
-</details>
+  
+  <button id="credits-dialog-opener" type="button" class="surface credits-dialog-opener" phx-hook="CreditsDialog" aria-haspopup="dialog" aria-controls="credits-dialog">
+  Credits and licenses
+</button>
 </section>
     <section id="app-info-licenses" class="flex flex-col gap-2">
   <h3 class="message-headline">Open source under the MIT License</h3>
@@ -325,27 +286,6 @@
     <p id="app-info-revision">
       This version is built from commit <span class="break-all font-mono">0123456789abcdef0123456789abcdef01234567</span>.
     </p>
-    <p>The page also uses:</p>
-    <ul class="list-disc pl-5">
-      <li>MapLibre GL JS: BSD-3-Clause</li><li>PMTiles: BSD-3-Clause</li><li>Protomaps basemap styles: BSD-3-Clause</li><li>fflate: MIT</li><li>Noto Sans fonts and Protomaps map icons: SIL Open Font License 1.1 for the fonts, MIT for the icons</li><li>Phoenix and Phoenix LiveView: MIT</li>
-    </ul>
-    <p>The places file is offered under:</p>
-    <ul class="list-disc pl-5">
-      <li>
-        <span id="app-info-places-license">
-          Places: ODbL 1.0, © OpenStreetMap contributors
-        </span>
-        <ul id="app-info-places-license-links" class="list-disc pl-5">
-          <li>
-            <a href="https://opendatacommons.org/licenses/odbl/1-0/" class="underline" rel="noopener">Open Database License 1.0</a>
-          </li><li>
-            <a href="https://www.openstreetmap.org/copyright" class="underline" rel="noopener">OpenStreetMap copyright</a>
-          </li><li>
-            <a href="/places/manifest.json" class="underline" rel="noopener">Places file</a>
-          </li>
-        </ul>
-      </li>
-    </ul>
   </div>
 </details>
 </section>

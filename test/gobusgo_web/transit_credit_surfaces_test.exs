@@ -1,10 +1,11 @@
 defmodule GobusgoWeb.TransitCreditSurfacesTest do
   # Serves the Washington DC region with Fairfax Connector permitted and read
   # by a source, and reads every surface that credits transit providers: the
-  # info panel, what the MCP endpoint says of itself and of each live-data
-  # tool and resource, and the documents of its two apps. Each must hold the
-  # statement Fairfax's license has displayed, with the address it links, and
-  # the terms. The region is an application setting, hence the non-async case.
+  # info panel, its credits popup, what the MCP endpoint says of itself and
+  # of each live-data tool and resource, and the documents of its two apps.
+  # The panel must hold the statement Fairfax's license has displayed, with
+  # the address it links, and each of the others that statement and the
+  # terms. The region is an application setting, hence the non-async case.
   use ExUnit.Case, async: false
 
   import Phoenix.LiveViewTest
@@ -12,6 +13,7 @@ defmodule GobusgoWeb.TransitCreditSurfacesTest do
   alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.Test.Regions
   alias GobusgoWeb.AppInfoPanel
+  alias GobusgoWeb.CreditsDialog
   alias GobusgoWeb.Mcp.Resources
   alias GobusgoWeb.Mcp.ServerInfo
   alias GobusgoWeb.Mcp.Tools
@@ -39,7 +41,13 @@ defmodule GobusgoWeb.TransitCreditSurfacesTest do
 
   defp panel(region) do
     (&AppInfoPanel.content/1)
-    |> render_component(agencies: [], offline_archive: nil, region: region)
+    |> render_component(offline_archive: nil, region: region)
+    |> LazyHTML.from_fragment()
+  end
+
+  defp popup(region) do
+    (&CreditsDialog.dialog/1)
+    |> render_component(agencies: [], region: region)
     |> LazyHTML.from_fragment()
   end
 
@@ -54,8 +62,12 @@ defmodule GobusgoWeb.TransitCreditSurfacesTest do
     assert html |> LazyHTML.query("details a[href='#{@statement_url}']") |> Enum.empty?()
   end
 
-  test "the info panel links the terms", %{region: region} do
-    assert region |> panel() |> linked(@terms_url) ==
+  test "the credits popup shows the statement, linked", %{region: region} do
+    assert region |> popup() |> linked(@statement_url) == @statement
+  end
+
+  test "the credits popup links the terms", %{region: region} do
+    assert region |> popup() |> linked(@terms_url) ==
              TransitProviders.entry("fairfax").links.usage_agreement.name
   end
 

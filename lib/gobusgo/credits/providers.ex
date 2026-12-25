@@ -1,9 +1,10 @@
 defmodule Gobusgo.Credits.Providers do
   @moduledoc """
   The providers other than the transit ones: the data that comes from no
-  transit agency, and the software a page ships to the browser. Each is one entry,
-  the one place its name, links, credit, disclaimers, and permissions are
-  stated. Everything here is pure data.
+  transit agency, the software a page ships to the browser, and the
+  algorithms the application's own code follows. Each is one entry, the one
+  place its name, links, credit, disclaimers, and permissions are stated.
+  Everything here is pure data.
 
   An entry's `regions` say where it is listed: Lime's vehicles and the
   counties' addresses in Puget Sound, and the rest in every region.
@@ -431,8 +432,177 @@ defmodule Gobusgo.Credits.Providers do
     }
   ]
 
+  @paper_basis "The method is published for anyone to follow. The application implements it in " <>
+                 "code of its own and copies none of the paper's text or figures."
+  @paper_summary "Gobusgo follows the published method in code of its own."
+
+  # The authors, title, journal, and year of each paper are those of its
+  # record at https://api.crossref.org/works/<DOI>, or on arXiv, and each
+  # address was followed on the entry's `checked_on`.
+  @connection_scan_url "https://arxiv.org/abs/1703.05997"
+  @a_star_url "https://doi.org/10.1109/TSSC.1968.300136"
+  @dijkstra_url "https://doi.org/10.1007/BF01386390"
+  @ramer_url "https://doi.org/10.1016/S0146-664X(72)80017-0"
+
+  @algorithms [
+    # The repository's license file is the GPL's version 3, and its source
+    # files say "either version 3 of the License, or any later version".
+    # https://github.com/TheTransitClock/transitime/blob/dee0402/transitclock/src/main/java/org/transitclock/core/travelTimes/TravelTimesProcessor.java — checked 2026-12-25
+    %Entry{
+      id: "thetransitclock",
+      kind: :algorithm,
+      name: "TheTransitClock",
+      used_for:
+        "The idea of historical travel times per segment, by which Gobusgo learns how fast " <>
+          "vehicles move along each stretch of their routes.",
+      links: %{
+        site: "https://thetransitclock.github.io",
+        usage_agreement: nil,
+        licenses: [
+          %{
+            name: "GPL-3.0-or-later",
+            identifier: "GPL-3.0-or-later",
+            url: "https://github.com/TheTransitClock/transitime/blob/develop/LICENSE",
+            covers: "TheTransitClock's own code"
+          }
+        ]
+      },
+      summary:
+        "Gobusgo follows the idea in code of its own, and copies none of TheTransitClock's.",
+      checked_on: ~D[2026-12-25],
+      permissions:
+        Permission.every_use(
+          {:published_openly,
+           "The project publishes its method in open source. The GPL covers its code, of which " <>
+             "the application copies none."}
+        )
+    },
+    # The page's footer puts its content under CC BY 4.0 and its code samples
+    # under Apache 2.0, and names the site policies.
+    # https://developers.google.com/maps/documentation/utilities/polylinealgorithm — checked 2026-12-25
+    %Entry{
+      id: "encoded-polyline",
+      kind: :algorithm,
+      name: "Google's encoded polyline format",
+      used_for:
+        "The compact text the lines of routes and trips are read from and sent to the browser in.",
+      links: %{
+        site: "https://developers.google.com/maps/documentation/utilities/polylinealgorithm",
+        usage_agreement: %{
+          name: "Google Developers Site Policies",
+          url: "https://developers.google.com/site-policies"
+        },
+        licenses: [
+          %{
+            name: "Creative Commons Attribution 4.0 License",
+            identifier: "CC-BY-4.0",
+            url: "https://creativecommons.org/licenses/by/4.0/",
+            covers: "the page that describes the format"
+          },
+          %{
+            name: "Apache 2.0 License",
+            identifier: "Apache-2.0",
+            url: "https://www.apache.org/licenses/LICENSE-2.0",
+            covers: "its code samples"
+          }
+        ]
+      },
+      summary: "Gobusgo reads and writes the format in code of its own.",
+      checked_on: ~D[2026-12-25],
+      permissions:
+        Permission.every_use(
+          {:published_openly,
+           "Google documents the format openly. The application implements it in code of its " <>
+             "own and copies neither the page nor its samples."}
+        )
+    },
+    %Entry{
+      id: "connection-scan",
+      kind: :algorithm,
+      name: "Connection Scan Algorithm",
+      used_for: "Finds the journeys of a trip plan in the schedules, in your browser.",
+      links: %{site: @connection_scan_url, usage_agreement: nil, licenses: []},
+      summary: @paper_summary,
+      works: [
+        %{
+          authors: "Julian Dibbelt, Thomas Pajor, Ben Strasser, and Dorothea Wagner",
+          title: "Connection Scan Algorithm",
+          published_in: "arXiv 1703.05997, 2017",
+          url: @connection_scan_url
+        }
+      ],
+      checked_on: ~D[2026-12-25],
+      permissions: Permission.every_use({:published_openly, @paper_basis})
+    },
+    %Entry{
+      id: "a-star",
+      kind: :algorithm,
+      name: "A* search",
+      used_for: "Finds the shortest way along streets and paths for a journey's walk.",
+      links: %{site: @a_star_url, usage_agreement: nil, licenses: []},
+      summary: @paper_summary,
+      works: [
+        %{
+          authors: "Peter Hart, Nils Nilsson, and Bertram Raphael",
+          title: "A Formal Basis for the Heuristic Determination of Minimum Cost Paths",
+          published_in: "IEEE Transactions on Systems Science and Cybernetics, 1968",
+          url: @a_star_url
+        }
+      ],
+      checked_on: ~D[2026-12-25],
+      permissions: Permission.every_use({:published_openly, @paper_basis})
+    },
+    %Entry{
+      id: "dijkstra",
+      kind: :algorithm,
+      name: "Dijkstra's algorithm",
+      used_for: "Finds the stops within a walk of a place, by the length of the streets to them.",
+      links: %{site: @dijkstra_url, usage_agreement: nil, licenses: []},
+      summary: @paper_summary,
+      works: [
+        %{
+          authors: "E. W. Dijkstra",
+          title: "A note on two problems in connexion with graphs",
+          published_in: "Numerische Mathematik, 1959",
+          url: @dijkstra_url
+        }
+      ],
+      checked_on: ~D[2026-12-25],
+      permissions: Permission.every_use({:published_openly, @paper_basis})
+    },
+    # Crossref gives the title of the 1973 paper in capitals.
+    %Entry{
+      id: "ramer-douglas-peucker",
+      kind: :algorithm,
+      name: "Ramer-Douglas-Peucker line simplification",
+      used_for:
+        "Leaves out the points a street or path does not need for its shape, so the files a " <>
+          "journey's walks are drawn from are smaller.",
+      links: %{site: @ramer_url, usage_agreement: nil, licenses: []},
+      summary: @paper_summary,
+      works: [
+        %{
+          authors: "Urs Ramer",
+          title: "An iterative procedure for the polygonal approximation of plane curves",
+          published_in: "Computer Graphics and Image Processing, 1972",
+          url: @ramer_url
+        },
+        %{
+          authors: "David H. Douglas and Thomas K. Peucker",
+          title:
+            "Algorithms for the reduction of the number of points required to represent a " <>
+              "digitized line or its caricature",
+          published_in: "Cartographica, 1973",
+          url: "https://doi.org/10.3138/FM57-6770-U75U-7727"
+        }
+      ],
+      checked_on: ~D[2026-12-25],
+      permissions: Permission.every_use({:published_openly, @paper_basis})
+    }
+  ]
+
   @data [@openstreetmap, @protomaps, @king_county, @pierce_county, @snohomish_county, @lime]
-  @entries @data ++ @software
+  @entries @data ++ @software ++ @algorithms
 
   @doc "Every entry, in display order within its kind."
   @spec all() :: [Entry.t(), ...]

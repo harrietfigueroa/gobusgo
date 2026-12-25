@@ -58,6 +58,18 @@ defmodule Gobusgo.Credits do
   def served_transit(%Region{} = region), do: Enum.filter(served(region), &(&1.kind == :transit))
 
   @doc """
+  The providers of `kind` a page of `region` credits, in display order. A
+  transit provider is credited once it is served; the data, the software,
+  and the algorithms a build or a page uses with no source to read them,
+  such as OpenStreetMap's, are credited wherever they are `servable?/1`.
+  """
+  @spec credited(Region.t(), Entry.kind()) :: [Entry.t()]
+  def credited(%Region{} = region, :transit), do: served_transit(region)
+
+  def credited(%Region{providers: providers}, kind) when kind in [:data, :software, :algorithm],
+    do: Enum.filter(providers, &(&1.kind == kind and servable?(&1)))
+
+  @doc """
   The providers `region` serves that `source_family` reads, by whose
   identifiers a family of several feeds knows which of them to fetch.
   """

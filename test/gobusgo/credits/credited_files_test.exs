@@ -79,6 +79,14 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
         for license <- licenses, do: assert(row =~ license.name)
       end
     end
+
+    for %{id: id, name: name} <- Providers.of_kind(:algorithm) do
+      test "links where #{name} is published" do
+        %{links: %{site: site}, works: works} = Providers.entry(unquote(id))
+        row = readme_row("| #{unquote(name)} |")
+        for address <- [site | Enum.map(works, & &1.url)], do: assert(row =~ "](#{address})")
+      end
+    end
   end
 
   describe "docs/development.md" do

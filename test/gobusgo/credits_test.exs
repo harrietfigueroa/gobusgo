@@ -8,6 +8,7 @@ defmodule Gobusgo.CreditsTest do
   alias Gobusgo.Assert.AssertionError
   alias Gobusgo.Credits
   alias Gobusgo.Credits.Permission
+  alias Gobusgo.Credits.Providers
   alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.Region
   alias Gobusgo.Test.Regions
@@ -101,6 +102,29 @@ defmodule Gobusgo.CreditsTest do
           })
 
         assert region |> Credits.served() |> ids() == unquote(served_ids)
+      end
+    end
+  end
+
+  describe "credited/2" do
+    for {region_name, credited_ids} <- [
+          puget_sound: ["openstreetmap", "protomaps", "king", "pierce", "snohomish"],
+          washington_dc: ["openstreetmap", "protomaps"]
+        ] do
+      test "gives the data #{region_name} uses, read by a source or not, and none it holds back" do
+        region = Region.definition(unquote(region_name))
+        assert region |> Credits.credited(:data) |> ids() == unquote(credited_ids)
+      end
+    end
+
+    test "leaves out a transit provider no source reads" do
+      assert Credits.credited(Region.definition(:washington_dc), :transit) == []
+    end
+
+    for kind <- [:software, :algorithm] do
+      test "gives every entry of the kind #{kind}" do
+        region = Region.definition(:washington_dc)
+        assert Credits.credited(region, unquote(kind)) == Providers.of_kind(unquote(kind))
       end
     end
   end
