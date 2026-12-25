@@ -229,7 +229,7 @@ deepStrictEqual({...binding.sudokuPhaseNames()}, {...SudokuPhase}, "the phases a
   deepStrictEqual(board.digits, digits, "a digit is drawn")
   deepStrictEqual(board.repeatedCells, REPEATED_CELLS, "the cells of a repeat are named, a given in the row and one in the column")
   strictEqual(board.canUndo, true, "a change can be undone")
-  const record = {puzzleVersion, givens, digits, notes: new Array(CELL_COUNT).fill(0), history: [0, 0, 0], elapsedMs: 300}
+  const record = {puzzleVersion, givens, digits, notes: new Array(CELL_COUNT).fill(0), history: [0, 0, 0], elapsedMs: 300, isSolved: false}
   deepStrictEqual(storeOf(entered), {date: DATE, level: SudokuLevel.easy, record}, "a change is stored, in plain arrays")
   deepStrictEqual(entered.wake, {kind: WakeKind.due, atMs: 1000}, "an entry leaves the next wake at the whole second")
   const erased = act({step: entered, action: {kind: SudokuActionKind.erase, cell: 0}, nowMs: 400})
@@ -270,6 +270,7 @@ deepStrictEqual({...binding.sudokuPhaseNames()}, {...SudokuPhase}, "the phases a
   deepStrictEqual(resumed.wake, {kind: WakeKind.due, atMs: 600}, "its clock goes on from the time played")
   const solved = act({step: resumed, action: {kind: SudokuActionKind.enterDigit, cell: 0, digit: 1}, nowMs: 500})
   strictEqual(boardOf(solved).phase, SudokuPhase.solved, "the last digit solves it")
+  strictEqual(storeOf(solved).record.isSolved, true, "and is stored as solved")
   deepStrictEqual(solved.wake, {kind: WakeKind.none}, "a solved game's clock stands")
   const older = {date: DATE, levels: {easy: {...nearlySolved, puzzleVersion: 0}}}
   const goneOn = act({step: start({stored: older}), action: {kind: SudokuActionKind.resume}, nowMs: 0})
@@ -278,6 +279,8 @@ deepStrictEqual({...binding.sudokuPhaseNames()}, {...SudokuPhase}, "the phases a
   const solvedDigits = nearlySolved.digits.with(0, 1)
   const solvedStart = start({stored: {date: DATE, levels: {easy: {...nearlySolved, digits: solvedDigits}}}})
   strictEqual(boardOf(solvedStart).phase, SudokuPhase.solved, "a stored solved game is drawn solved")
+  const claimed = start({stored: {date: DATE, levels: {easy: {...nearlySolved, isSolved: true}}}})
+  strictEqual(boardOf(claimed).phase, SudokuPhase.paused, "a record that says it is solved and lacks a digit is not")
 }
 
 const unreadValues = [

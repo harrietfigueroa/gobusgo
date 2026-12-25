@@ -5,13 +5,18 @@
 // One worker serves every session. It is opened by the first start and ended
 // with the last session, and any failure ends it with every session it
 // played, so a start after a failure opens one anew.
+//
+// A session that ends stores what it did last: it is told of nothing more to
+// draw and of no failure, but its values are still delivered until the worker
+// answers its end, and the worker is kept that long, within a bound.
 
 import {assertCondition, unreachable} from "#core/assert.js"
-import {AnswerKind, GAME_START_MS_MAX, RequestKind} from "./games_messages.js"
+import {AnswerKind, GAME_END_MS_MAX, GAME_START_MS_MAX, RequestKind} from "./games_messages.js"
 
 /**
- * Why a worker was given up: it failed to load or threw, it gave a session
- * no first state in time, or it left too many messages unanswered.
+ * Why a worker was given up: it failed to load or threw, it gave a session no
+ * first state or the last end no answer in time, or it left too many messages
+ * unanswered.
  */
 export const FailureReason = Object.freeze({crashed: "crashed", silent: "silent", overrun: "overrun"})
 
@@ -28,6 +33,10 @@ const WaitKind = Object.freeze({over: "over", waiting: "waiting"})
 const CLOSED = Object.freeze({kind: LinkKind.closed})
 const WAIT_OVER = Object.freeze({kind: WaitKind.over})
 
+function isLive({isEnding}) {
+  return !isEnding
+}
+
 /**
  * The link to the worker `openWorker` opens. It is called with
  * `{answered, failed}`, which take each answer of the worker and the
@@ -37,14 +46,14 @@ const WAIT_OVER = Object.freeze({kind: WaitKind.over})
  * given the `reason` and the `err` of each failure, once.
  */
 export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure}) {
-  // The live sessions by number, each with its game, its callbacks, and its
-  // wait for a first state.
+  // The sessions by number, each with its game, its callbacks, its wait for a
+  // first state, and whether it is ending.
   const entries = new Map()
   let link = CLOSED
   let sessionNumberLast = 0
 
   function open() {
-    const opened = {kind: LinkKind.loading, held: [], waitingCount: 0}
+    const opened = {kind: LinkKind.loading, held: [], waitingCount: 0, endWait: WAIT_OVER}
 
     // An ended worker can have answers under way, which are no longer heard.
     function answered(answer) {
@@ -63,25 +72,27 @@ export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure
     link = opened
   }
 
-  function dropWait({wait}) {
+  function dropWait(wait) {
     if (wait.kind === WaitKind.waiting) {
       clearTimer(wait.timer)
     }
   }
 
   function close() {
+    dropWait(link.endWait)
     link.worker.terminate()
     link = CLOSED
   }
 
   // The sessions are told last, since a callback can start a game again.
   function fail({reason, err}) {
-    const failedEntries = Array.from(entries.values())
+    const sessions = Array.from(entries.values())
+    const failedEntries = sessions.filter(isLive)
     entries.clear()
     close()
 
     for (const entry of failedEntries) {
-      dropWait(entry)
+      dropWait(entry.wait)
     }
 
     reportFailure({reason, err})
@@ -141,6 +152,9 @@ export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure
       case AnswerKind.store:
         hearStore(answer)
         break
+      case AnswerKind.ended:
+        hearEnded(answer)
+        break
       case AnswerKind.failed:
         fail({reason: FailureReason.crashed, err: answer.err})
         break
@@ -150,9 +164,9 @@ export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure
   }
 
   function hearState({session: number, state}) {
-    if (entries.has(number)) {
+    if (hasLive(number)) {
       const entry = entries.get(number)
-      dropWait(entry)
+      dropWait(entry.wait)
       entries.set(number, {...entry, wait: WAIT_OVER})
       entry.onState(state)
     }
@@ -164,30 +178,69 @@ export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure
     }
   }
 
-  function failSilent() {
+  function hearEnded({session: number}) {
+    entries.delete(number)
+
+    if (entries.size === 0) {
+      close()
+    }
+  }
+
+  function failSilentStart() {
     fail({reason: FailureReason.silent, err: new Error(`no first state within ${GAME_START_MS_MAX} ms`)})
   }
 
+  function failSilentEnd() {
+    fail({reason: FailureReason.silent, err: new Error(`no answer to the last end within ${GAME_END_MS_MAX} ms`)})
+  }
+
+  function hasLive(number) {
+    return entries.has(number) && isLive(entries.get(number))
+  }
+
   function act({number, action}) {
-    if (entries.has(number)) {
+    if (hasLive(number)) {
       const {game} = entries.get(number)
       send({kind: RequestKind.act, game, session: number, action})
     }
   }
 
+  // A session with no first state was never drawn, so there is nothing of it
+  // to store and nothing to wait for.
   function destroy(number) {
-    if (!entries.has(number)) {
+    if (!hasLive(number)) {
       return
     }
 
     const entry = entries.get(number)
-    dropWait(entry)
-    entries.delete(number)
+    dropWait(entry.wait)
+
+    if (entry.wait.kind === WaitKind.waiting) {
+      entries.delete(number)
+    } else {
+      entries.set(number, {...entry, isEnding: true})
+    }
 
     if (entries.size === 0) {
       close()
-    } else {
-      send({kind: RequestKind.end, game: entry.game, session: number})
+      return
+    }
+
+    send({kind: RequestKind.end, game: entry.game, session: number})
+    awaitLastEnd()
+  }
+
+  // A worker with a live session goes on for that session, so only the last
+  // end needs a bound. The send before this can have found the worker stuck.
+  function awaitLastEnd() {
+    const sessions = Array.from(entries.values())
+    const isOpen = link.kind !== LinkKind.closed
+    const isLastEnd = isOpen && !sessions.some(isLive)
+
+    if (isLastEnd) {
+      dropWait(link.endWait)
+      const timer = setTimer(failSilentEnd, GAME_END_MS_MAX)
+      link.endWait = {kind: WaitKind.waiting, timer}
     }
   }
 
@@ -200,8 +253,9 @@ export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure
      * by another start. None is called before this returns.
      *
      * A session is `{act, destroy}`: `act` sends what the rider did, an
-     * action of the game's, and `destroy` ends it. Both do nothing on a
-     * session that has ended or failed.
+     * action of the game's, and `destroy` ends it, after which `onStore`
+     * alone is still called, for what the session did before its end. Both do
+     * nothing on a session that has ended or failed.
      */
     start({game, options, onState, onStore, onFailure}) {
       // A worker stuck on the messages of other sessions is replaced.
@@ -215,8 +269,10 @@ export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure
 
       sessionNumberLast += 1
       const number = sessionNumberLast
-      const timer = setTimer(failSilent, GAME_START_MS_MAX)
-      entries.set(number, {game, onState, onStore, onFailure, wait: {kind: WaitKind.waiting, timer}})
+      const timer = setTimer(failSilentStart, GAME_START_MS_MAX)
+      entries.set(number, {game, onState, onStore, onFailure, wait: {kind: WaitKind.waiting, timer}, isEnding: false})
+      dropWait(link.endWait)
+      link.endWait = WAIT_OVER
       send({kind: RequestKind.start, game, session: number, options})
       return {
         act(action) { act({number, action}) },

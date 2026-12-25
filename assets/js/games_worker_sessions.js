@@ -86,6 +86,7 @@ export function createWorkerSessions({games, post, now, setTimer, clearTimer}) {
     const entry = entryOf(number)
     dropTimer(entry)
     entries.delete(number)
+    post({kind: AnswerKind.ended, game: entry.name, session: number})
   }
 
   function handle(request) {

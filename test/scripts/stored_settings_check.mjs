@@ -3,7 +3,9 @@
 // missing key; the schema version and its migrations, the merge of the two
 // offline settings into one among them; the favorites' limit
 // and their order, moved to each index and read again by a page loaded
-// anew; the recent trips' shapes, order, and limit; and storage that throws. It also runs the theme script of the service
+// anew; the recent trips' shapes, order, and limit; the day's Sudoku read,
+// and stored by two tabs, across a change of date, and over a value that is
+// damaged; and storage that is full and that throws. It also runs the theme script of the service
 // worker's offline screen against the same double, so the screen reads the
 // key and accepts the values the module does, and sets the theme color of
 // the theme each setting resolves to on a light and on a dark system. Run it with
@@ -23,14 +25,16 @@ import {
   migrateValues,
   openStoredSettings
 } from "../../assets/js/stored_settings.js"
+import {NO_PROGRESS} from "../../assets/js/sudoku_progress.js"
 import {OFFLINE_SCREEN} from "../../assets/js/offline_screen.js"
 
 const COUNT_MAX = 6
 const COUNT_PAST_MAX = COUNT_MAX + 1
 const VERSION_TEXT = String(SCHEMA_VERSION)
 // Under storage that throws: one warning for the migration, one per read
-// and per write, and the adds and the remove each read before they write.
-const THROWING_WARNING_COUNT = 21
+// and per write, and the adds, the remove, and the Sudoku level each read
+// before they write.
+const THROWING_WARNING_COUNT = 24
 
 // Every key the module reads, the retired keys its migrations read among
 // them, each held as null until it is written, since Storage's getItem
@@ -108,6 +112,13 @@ class ThrowingStorage {
 
 function unreachableStorage() {
   throw new Error("storage blocked")
+}
+
+// A storage double that answers reads and has no room for a write.
+class FullStorage extends MemoryStorage {
+  setItem() {
+    throw new Error("quota exceeded")
+  }
 }
 
 function settingsOver(storage) {
@@ -266,6 +277,7 @@ const motionDenialCases = [
 ]
 
 deepStrictEqual(StorageKey.motionPermission, "gobusgo:motion-permission", "the motion denial's key")
+deepStrictEqual(StorageKey.sudoku, "gobusgo:sudoku", "the Sudoku progress's key")
 
 for (const denialCase of motionDenialCases) {
   const {settings} = settingsOver(new MemoryStorage(denialCase.entries))
@@ -615,6 +627,56 @@ const throwingCases = [
   {name: "storage that cannot be reached", storage: unreachableStorage}
 ]
 
+// The day's Sudoku. A record is a stand-in, since storing one judges nothing.
+const SUDOKU_DATE = "2026-12-25"
+const SUDOKU_DATE_NEXT = "2026-12-26"
+const sudokuRecord = {puzzleVersion: 1, elapsedMs: 300, isSolved: false}
+const sudokuEasy = {date: SUDOKU_DATE, level: "easy", record: sudokuRecord}
+const sudokuHard = {date: SUDOKU_DATE, level: "hard", record: sudokuRecord}
+const sudokuStored = {date: SUDOKU_DATE, levels: {easy: sudokuRecord}}
+
+const sudokuReadCases = [
+  {name: "a day's levels", text: JSON.stringify(sudokuStored), stored: sudokuStored, warningCount: 0},
+  {name: "a missing key", text: null, stored: NO_PROGRESS, warningCount: 0},
+  {name: "a value of another shape, which the worker refuses", text: "[1]", stored: [1], warningCount: 0},
+  {name: "text that is not JSON", text: "{\"date\":", stored: NO_PROGRESS, warningCount: 1}
+]
+
+for (const {name, text, stored, warningCount} of sudokuReadCases) {
+  const {settings, warnings} = settingsOver(new MemoryStorage({[StorageKey.sudoku]: text}))
+  deepStrictEqual(settings.readSudokuProgress(), stored, `sudoku read: ${name}`)
+  deepStrictEqual(warnings.length, warningCount, `sudoku read, warnings: ${name}`)
+  settings.writeSudokuLevel(sudokuHard)
+  const {levels} = settings.readSudokuProgress()
+  deepStrictEqual(levels.hard, sudokuRecord, `sudoku stored over: ${name}`)
+}
+
+// Two tabs over one storage, each reading it again as it writes.
+{
+  const storage = new MemoryStorage({})
+  const {settings: first} = settingsOver(storage)
+  const {settings: second} = settingsOver(storage)
+  first.writeSudokuLevel(sudokuEasy)
+  second.writeSudokuLevel(sudokuHard)
+  first.writeSudokuLevel(sudokuEasy)
+  deepStrictEqual(second.readSudokuProgress(), {date: SUDOKU_DATE, levels: {hard: sudokuRecord, easy: sudokuRecord}}, "sudoku: each tab's level is kept")
+  second.writeSudokuLevel({...sudokuEasy, date: SUDOKU_DATE_NEXT})
+  const nextDay = {date: SUDOKU_DATE_NEXT, levels: {easy: sudokuRecord}}
+  deepStrictEqual(first.readSudokuProgress(), nextDay, "sudoku: a new date drops the old levels")
+  const writeCount = storage.writeCounts.get(StorageKey.sudoku)
+  first.writeSudokuLevel(sudokuHard)
+  deepStrictEqual(first.readSudokuProgress(), nextDay, "sudoku: an earlier date changes nothing")
+  deepStrictEqual(storage.writeCounts.get(StorageKey.sudoku), writeCount, "sudoku: an earlier date writes nothing")
+}
+
+// A full storage.
+{
+  const {settings, warnings} = settingsOver(new FullStorage({[StorageKey.sudoku]: JSON.stringify(sudokuStored), [StorageKey.schemaVersion]: VERSION_TEXT}))
+  settings.writeSudokuLevel(sudokuHard)
+  deepStrictEqual(settings.readSudokuProgress(), sudokuStored, "sudoku: a full storage keeps what it held")
+  deepStrictEqual(warnings, ["Sudoku progress not stored"], "sudoku: a write a full storage refuses is warned of")
+}
+
 for (const throwingCase of throwingCases) {
   const warnings = []
   const settings = openStoredSettings({storage: throwingCase.storage, warn: (description) => { warnings.push(description) }})
@@ -633,11 +695,14 @@ for (const throwingCase of throwingCases) {
   settings.writeShowDirection(false)
   settings.writeMotionPermissionDenied()
   const added = settings.addFavorite({favorite: favoriteA, countMax: COUNT_MAX})
+  const sudokuRead = settings.readSudokuProgress()
+  settings.writeSudokuLevel(sudokuEasy)
   const removed = settings.removeFavorite({stopId: favoriteA.stopId, countMax: COUNT_MAX})
   const recents = settings.listRecentTrips(COUNT_MAX)
   const recentAdded = settings.addRecentTrip({trip: tripA, countMax: COUNT_MAX})
 
   deepStrictEqual(recents, [], `${throwingCase.name}: recent trips`)
+  deepStrictEqual(sudokuRead, NO_PROGRESS, `${throwingCase.name}: sudoku`)
   deepStrictEqual(recentAdded, [tripA], `${throwingCase.name}: recent trip added`)
   deepStrictEqual(theme, ThemeSetting.system, `${throwingCase.name}: theme`)
   deepStrictEqual(read, {kind: FilterKind.none}, `${throwingCase.name}: filter`)

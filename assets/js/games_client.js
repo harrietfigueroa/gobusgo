@@ -59,7 +59,8 @@ const link = createGamesLink({
  * Starts a session of a game, `{game, options, onState, onStore, onFailure}`,
  * and returns `{act, destroy}` at once, before any of its callbacks is called.
  * `act` sends what the rider did, an action of the game's. The first start
- * opens the worker, and the last destroy ends it. Local storage is reached
+ * opens the worker, and the last destroy ends it once `onStore` has been given
+ * what its session stored last, within a bound. Local storage is reached
  * from the page alone, so the value read from it is handed over in the options
  * and the one to write comes back through `onStore`.
  */

@@ -26,13 +26,18 @@ export const RequestKind = Object.freeze({load: "load", start: "start", act: "ac
  * - `{kind: ready}`, once: the module is loaded.
  * - `{kind: state, game, session, state}`: the state to draw.
  * - `{kind: store, game, session, value}`: what to store of the session.
+ * - `{kind: ended, game, session}`: the session has ended, after every other
+ *   answer of it.
  * - `{kind: received}`: one start, act, or end is handled, after its answers.
  * - `{kind: failed, err: {message, stack}}`: the worker cannot go on.
  */
-export const AnswerKind = Object.freeze({ready: "ready", state: "state", store: "store", received: "received", failed: "failed"})
+export const AnswerKind = Object.freeze({ready: "ready", state: "state", store: "store", ended: "ended", received: "received", failed: "failed"})
 
 /** The longest a session waits for its first state, the worker's start and the module's fetch included. */
 export const GAME_START_MS_MAX = 10 * 1000
+
+/** The longest the worker is kept for the last session's end, which delivers what that session stored last. */
+export const GAME_END_MS_MAX = 2 * 1000
 
 /** Sudoku's levels, under the core's names. */
 export const SudokuLevel = Object.freeze({easy: "easy", medium: "medium", hard: "hard"})
@@ -43,7 +48,7 @@ export const SudokuPhase = Object.freeze({running: "running", paused: "paused", 
 /**
  * What a rider does in a Sudoku session, whose start takes
  * `{date, level, stored}`: the rider's date, `YYYY-MM-DD`, the level to
- * open, and the value read from storage, whatever it holds, or `null`.
+ * open, and the value read from storage, whatever it holds.
  *
  * - `{kind: reopen, date, stored}`: the window is open again. Another date
  *   than the session's starts that date's puzzles at the same level.
@@ -74,8 +79,9 @@ export const SudokuActionKind = Object.freeze({
  *
  * Its value to store is `{date, level, record}`, sent after each change and
  * each pause of a running clock. A record is `{puzzleVersion, givens, digits,
- * notes, history, elapsedMs}`, its columns plain arrays. The value a start or
- * a reopen reads back is `{date, levels}`, with the record of each level
- * under its name.
+ * notes, history, elapsedMs, isSolved}`, its columns plain arrays. The value a
+ * start or a reopen reads back is `{date, levels}`, with the record of each
+ * level under its name. Whether a game read back is solved is worked out from
+ * its digits, and `isSolved` is for a reader that has no rules.
  */
 export const SudokuStateKind = Object.freeze({preparing: "preparing", board: "board", unavailable: "unavailable"})

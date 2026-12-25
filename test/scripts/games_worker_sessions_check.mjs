@@ -141,7 +141,6 @@ function drawn({session, state}) {
   deepStrictEqual(delays(), [], "a session with nothing due any more drops its timer")
 }
 
-// An end.
 // A timer takes whole milliseconds and drops a fraction, which would wake the
 // session before it is due.
 {
@@ -159,7 +158,7 @@ function drawn({session, state}) {
   sessions.receive(start(1))
   taken()
   sessions.receive(end(1))
-  deepStrictEqual(taken(), [received], "an end is received and answered with nothing else")
+  deepStrictEqual(taken(), [{kind: AnswerKind.ended, game: GAME, session: 1}, received], "an end is answered, then received")
   deepStrictEqual(delays(), [], "an ended session wakes no more")
 }
 

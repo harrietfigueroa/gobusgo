@@ -61,9 +61,25 @@
 //   motion permission prompt was answered with a denial, so the page never
 //   asks again. Any other text, and no key, read as never denied. Losing it
 //   asks once more on the next click that starts following.
+// - `gobusgo:sudoku`: the day's Sudoku as JSON, `{"date":"2026-12-25",
+//   "levels":{"easy":{...}}}`: the rider's date by the device's calendar and
+//   the record of each level started on it, under `easy`, `medium`, or
+//   `hard`. A record is `{puzzleVersion, givens, digits, notes, history,
+//   elapsedMs, isSolved}`: the version of the puzzles that made it, a whole
+//   number; the given digit, the digit, and the notes of each of the 81
+//   cells, with 0 for none and bit n of the notes for the digit n + 1; each
+//   change that can be undone, at most 500, as three numbers, its cell and
+//   the digit and notes the cell held before; the milliseconds played; and
+//   whether it is solved, which a row reads and the rules work out anew. A
+//   level is stored over the value read at that moment: the other levels of
+//   its date are kept, those of an earlier date are dropped, and a level of
+//   an earlier date than the stored one is not stored. No key, text that is
+//   not JSON, a value of another shape, and one of another date read as no
+//   progress, and a record the rules refuse as a level not started. Losing it
+//   starts the day's puzzles over.
 // - `gobusgo:stored-settings-version`: the schema version of the keys
 //   above, as decimal text, now "2". A key added whose absence reads as its
-//   default, as the recent trips and the last three are, leaves the stored
+//   default, as the recent trips and the last four are, leaves the stored
 //   values as they are and needs no migration, so it keeps the version.
 //
 // The retired keys, which only a migration reads, and which it removes:
@@ -89,6 +105,7 @@
 
 import contract from "./stored_settings.json" with {type: "json"}
 import {assertCondition} from "#core/assert.js"
+import {NO_PROGRESS, ProgressChangeKind, progressAfter} from "./sudoku_progress.js"
 import {Theme, ThemeSetting, parseSetting} from "./theme.js"
 
 /** The schema version of the stored keys. */
@@ -233,6 +250,10 @@ export function openStoredSettings({storage, warn}) {
     })
   }
 
+  function readSudokuProgress() {
+    return guarded({description: "Sudoku progress not readable", fallback: NO_PROGRESS, operation: readSudokuProgressFrom})
+  }
+
   // Stores the favorites of `change` when it changed them, and returns it.
   function storeChange(change) {
     if (change.kind === FavoriteChangeKind.changed) {
@@ -344,6 +365,27 @@ export function openStoredSettings({storage, warn}) {
         fallback: undefined,
         operation: (reached) => { writeSharedVehiclesShownTo({reached, shown}) }
       })
+    },
+
+    /** What this browser keeps of the day's Sudoku, whatever it holds, or `NO_PROGRESS`. */
+    readSudokuProgress,
+
+    /**
+     * Stores the record of one level, `{date, level, record}`, beside the
+     * other levels of its date as storage holds them now. It is not stored
+     * where storage holds a later date.
+     */
+    writeSudokuLevel(value) {
+      const stored = readSudokuProgress()
+      const change = progressAfter({stored, value})
+
+      if (change.kind === ProgressChangeKind.changed) {
+        guarded({
+          description: "Sudoku progress not stored",
+          fallback: undefined,
+          operation: (reached) => { writeSudokuProgressTo({reached, progress: change.progress}) }
+        })
+      }
     },
 
     /** The stored favorites, each once, at most `countMax` of them. */
@@ -517,6 +559,21 @@ function listFavoritesFrom({reached, countMax}) {
 function writeFavoritesTo({reached, favorites}) {
   const text = JSON.stringify(favorites)
   reached.setItem(StorageKey.favoriteStops, text)
+}
+
+function readSudokuProgressFrom(reached) {
+  const text = reached.getItem(StorageKey.sudoku)
+
+  if (text === null) {
+    return NO_PROGRESS
+  }
+
+  return JSON.parse(text)
+}
+
+function writeSudokuProgressTo({reached, progress}) {
+  const text = JSON.stringify(progress)
+  reached.setItem(StorageKey.sudoku, text)
 }
 
 function migrateStorage(reached) {

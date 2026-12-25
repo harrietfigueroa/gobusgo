@@ -125,7 +125,8 @@ export function sudokuGame(binding) {
   function storeAnswer(session) {
     const {date, level} = session
     const entry = openLevelOf(session)
-    const record = recordOf(entry)
+    const isSolved = binding.sudokuPhase(entry.game) === Phase.solved
+    const record = {...recordOf(entry), isSolved}
     return {kind: AnswerKind.store, value: {date, level, record}}
   }
 

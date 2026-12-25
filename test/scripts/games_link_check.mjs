@@ -8,7 +8,7 @@
 import {deepStrictEqual, strictEqual, throws} from "node:assert/strict"
 import {AssertionError} from "../../assets/js/core/assert.js"
 import {FailureReason, MESSAGE_WAITING_COUNT_MAX, createGamesLink} from "../../assets/js/games_link.js"
-import {AnswerKind, GAME_START_MS_MAX, GameName, RequestKind} from "../../assets/js/games_messages.js"
+import {AnswerKind, GAME_END_MS_MAX, GAME_START_MS_MAX, GameName, RequestKind} from "../../assets/js/games_messages.js"
 
 const game = GameName.sudoku
 const add = {kind: "add"}
@@ -16,6 +16,7 @@ const ready = {kind: AnswerKind.ready}
 const received = {kind: AnswerKind.received}
 const LAST_INDEX = -1
 const TWO_WORKERS = 2
+const SECOND = 2
 const FULL_ROUNDS = 2
 
 function harness() {
@@ -87,6 +88,18 @@ function stateOf({session, state}) {
   return {kind: AnswerKind.state, game, session, state}
 }
 
+function storeOf({session, value}) {
+  return {kind: AnswerKind.store, game, session, value}
+}
+
+function endOf(session) {
+  return {kind: RequestKind.end, game, session}
+}
+
+function endedOf(session) {
+  return {kind: AnswerKind.ended, game, session}
+}
+
 // A first start, with calls before the worker is ready.
 {
   const {start, workers, timers} = harness()
@@ -105,7 +118,7 @@ function stateOf({session, state}) {
   deepStrictEqual(delays, [GAME_START_MS_MAX], "a session waits so long for its first state")
   worker.answered(stateOf({session: 1, state: "drawn"}))
   strictEqual(timers.size, 0, "a first state ends the wait")
-  worker.answered({kind: AnswerKind.store, game, session: 1, value: "kept"})
+  worker.answered(storeOf({session: 1, value: "kept"}))
   deepStrictEqual(heard, [{state: "drawn"}, {value: "kept"}], "a session hears its states and its values to store")
 }
 
@@ -121,15 +134,103 @@ function stateOf({session, state}) {
   first.session.destroy()
   strictEqual(timers.size, 0, "an ended session waits for no state")
   strictEqual(worker.isTerminated, false, "the worker goes on while a session is left")
-  deepStrictEqual(worker.sent.at(LAST_INDEX), {kind: RequestKind.end, game, session: 1}, "the worker is told of the end")
+  deepStrictEqual(worker.sent.at(LAST_INDEX), endOf(1), "the worker is told of the end")
   worker.answered(stateOf({session: 1, state: "late"}))
   deepStrictEqual(first.heard, [], "an answer for an ended session is dropped")
   deepStrictEqual(second.heard, [{state: "second"}], "a session hears its own answers")
   first.session.act(add)
   first.session.destroy()
-  strictEqual(worker.sent.at(LAST_INDEX).kind, RequestKind.end, "an ended session sends nothing more")
+  deepStrictEqual(worker.sent.at(LAST_INDEX), endOf(1), "an ended session sends nothing more")
+  worker.answered(endedOf(1))
   second.session.destroy()
+  strictEqual(worker.isTerminated, false, "the worker goes on until the last end is answered")
+  worker.answered(endedOf(SECOND))
   strictEqual(worker.isTerminated, true, "the worker ends with its last session")
+}
+
+// A session that has drawn its first state, and is ended.
+function endedHarness({beforeEnd}) {
+  const context = harness()
+  const {session, heard} = context.start()
+  const [worker] = context.workers
+  worker.answered(ready)
+  worker.answered(stateOf({session: 1, state: "drawn"}))
+  beforeEnd(session)
+  session.destroy()
+
+  function waits() {
+    const waiting = context.timers.values()
+    return Array.from(waiting, delayOf)
+  }
+
+  return {...context, session, heard, worker, waits}
+}
+
+// A pause followed at once by the end, as the games' window ends a session:
+// what the pause stores is delivered, and nothing is drawn.
+{
+  const pause = {kind: "pause"}
+  const {session, heard, worker, waits, reports} = endedHarness({beforeEnd(ending) { ending.act(pause) }})
+  session.destroy()
+  session.act(add)
+  deepStrictEqual(worker.sent.slice(1), [actOf({session: 1, action: pause}), endOf(1)], "the pause and one end are sent, and nothing after")
+  deepStrictEqual(waits(), [GAME_END_MS_MAX], "the last end is waited for so long")
+  worker.answered(stateOf({session: 1, state: "paused"}))
+  worker.answered(storeOf({session: 1, value: "paused"}))
+  worker.answered(received)
+  strictEqual(worker.isTerminated, false, "the worker goes on until the end is answered")
+  worker.answered(endedOf(1))
+  worker.answered(received)
+  deepStrictEqual(heard, [{state: "drawn"}, {value: "paused"}], "the value is delivered and the state is not")
+  strictEqual(worker.isTerminated, true, "the worker is ended")
+  deepStrictEqual(waits(), [], "nothing is left waiting")
+  deepStrictEqual(reports, [], "and nothing failed")
+}
+
+// A worker that leaves the last end unanswered is ended all the same.
+{
+  const {heard, worker, waits, reports, fire} = endedHarness({beforeEnd: ignore})
+  fire()
+  strictEqual(worker.isTerminated, true, "the worker is ended at the bound")
+  deepStrictEqual(reports, [FailureReason.silent], "which is reported")
+  worker.answered(storeOf({session: 1, value: "late"}))
+  deepStrictEqual(heard, [{state: "drawn"}], "the ended session is told of no failure and of no later value")
+  deepStrictEqual(waits(), [], "nothing is left waiting")
+}
+
+// A worker that fails while a session ends.
+{
+  const {heard, worker, waits, reports} = endedHarness({beforeEnd: ignore})
+  worker.failed({message: "a rule threw", stack: ""})
+  deepStrictEqual(heard, [{state: "drawn"}], "the ended session is told of no failure")
+  deepStrictEqual(reports, [FailureReason.crashed], "which is reported all the same")
+  deepStrictEqual(waits(), [], "nothing is left waiting")
+}
+
+// A start while the last session ends goes on in the same worker.
+{
+  const {start, workers, heard, worker, waits} = endedHarness({beforeEnd: ignore})
+  const second = start()
+  strictEqual(workers.length, 1, "no second worker is opened")
+  deepStrictEqual(waits(), [GAME_START_MS_MAX], "the wait for the end gives way to the one for a first state")
+  worker.answered(storeOf({session: 1, value: "kept"}))
+  worker.answered(endedOf(1))
+  strictEqual(worker.isTerminated, false, "the worker goes on")
+  deepStrictEqual(heard, [{state: "drawn"}, {value: "kept"}], "the ended session's value is delivered")
+  worker.answered(stateOf({session: SECOND, state: "second"}))
+  deepStrictEqual(second.heard, [{state: "second"}], "the new session is heard")
+}
+
+// A session with no first state has nothing to store, so nothing waits for
+// its end, and the end before it is waited for again.
+{
+  const {start, worker, waits} = endedHarness({beforeEnd: ignore})
+  const second = start()
+  second.session.destroy()
+  deepStrictEqual(waits(), [GAME_END_MS_MAX], "the earlier end is waited for again")
+  worker.answered(endedOf(1))
+  strictEqual(worker.isTerminated, true, "and its answer ends the worker")
+  worker.answered(endedOf(SECOND))
 }
 
 // A new start after the end.
