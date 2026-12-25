@@ -213,7 +213,7 @@ jobs:
       core: ${{ steps.paths.outputs.core }}
     env:
       BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-      CONFORMANCE_PATHS: ^(assets/js/core/|core/|test/fixtures/(math|routing|packed/core-v1|one_bus_away/trip_path)/|test/scripts/routing_(engine_cases\.mjs|timetable\.js)$|tools/conformance/|lib/mix/tasks/gobusgo\.assets\.core\.ex$|mix\.(exs|lock)$|\.tool-versions$|mise\.toml$|\.github/workflows/ci\.yml$)
+      CONFORMANCE_PATHS: ^(assets/js/core/|core/|test/fixtures/(games|math|routing|packed/core-v1|one_bus_away/trip_path)/|test/scripts/routing_(engine_cases\.mjs|timetable\.js)$|tools/conformance/|lib/mix/tasks/gobusgo\.assets\.core\.ex$|mix\.(exs|lock)$|\.tool-versions$|mise\.toml$|\.github/workflows/ci\.yml$)
       CORE_PAGES_PATHS: ^(assets/js/|assets/package\.json$|core/|test/gobusgo_web/core_pages|test/support/core_pages/|tools/conformance/|lib/mix/tasks/gobusgo\.assets\.|config/|mix\.(exs|lock)$|\.tool-versions$|mise\.toml$|\.github/workflows/ci\.yml$)
       CORE_PATHS: ^(core/|test/fixtures/games/|\.github/workflows/ci\.yml$)
     steps:
@@ -242,7 +242,7 @@ jobs:
           decide core-pages "$CORE_PAGES_PATHS"
           decide core "$CORE_PATHS"
 
-  # Runs the core's conformance cases in Chromium, Firefox, and WebKit, once per implementation of the core: the JavaScript modules, and the Rust core through the WebAssembly binding `mix gobusgo.assets.core` builds.
+  # Runs the core's conformance cases in Chromium, Firefox, and WebKit, once per implementation of the core: the JavaScript modules, and the Rust core through the WebAssembly binding `mix gobusgo.assets.core` builds. The games' cases run against their own binding alone.
   # rustup on the runner installs the toolchain core/rust-toolchain.toml pins the first time cargo runs under core/.
   conformance:
     name: conformance
@@ -351,7 +351,7 @@ jobs:
           path: tmp/core_pages/traces
           if-no-files-found: ignore
 
-  # The Rust half of the gate over the core's workspace: the formatter, clippy with every warning an error, the tests, and the release build of the WebAssembly binding.
+  # The Rust half of the gate over the core's workspace: the formatter, clippy with every warning an error, the tests, and the release build of the two WebAssembly bindings.
   # rustup on the runner installs the toolchain core/rust-toolchain.toml pins the first time cargo runs under core/.
   core:
     name: core
@@ -378,7 +378,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
-      - run: cargo build --locked --release --package gobusgo-core-wasm --target wasm32-unknown-unknown
+      - run: cargo build --locked --release --package gobusgo-core-wasm --package gobusgo-games-wasm --target wasm32-unknown-unknown
 
   image:
     name: image

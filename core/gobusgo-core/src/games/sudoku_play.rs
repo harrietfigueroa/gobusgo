@@ -58,6 +58,28 @@ pub struct Game {
     pub ticked_at_ms: Option<f64>,
 }
 
+/// The kinds of the answer to a change of a game, or to a stored game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutcomeKind {
+    /// The answer is a game.
+    Accepted,
+    /// The answer is the reason there is none.
+    Refused,
+}
+
+impl OutcomeKind {
+    pub const ALL: [Self; 2] = [Self::Accepted, Self::Refused];
+
+    /// The kind's name.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Accepted => "accepted",
+            Self::Refused => "refused",
+        }
+    }
+}
+
 /// What a game is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
@@ -67,6 +89,8 @@ pub enum Phase {
 }
 
 impl Phase {
+    pub const ALL: [Self; 3] = [Self::Running, Self::Paused, Self::Solved];
+
     /// The phase's name.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -98,6 +122,16 @@ pub enum PlayRefusal {
 }
 
 impl PlayRefusal {
+    pub const ALL: [Self; 7] = [
+        Self::Paused,
+        Self::Running,
+        Self::Solved,
+        Self::Given,
+        Self::Filled,
+        Self::NothingToErase,
+        Self::NothingToUndo,
+    ];
+
     /// The refusal's name.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -160,6 +194,14 @@ pub enum StoredRefusal {
 }
 
 impl StoredRefusal {
+    pub const ALL: [Self; 5] = [
+        Self::InvalidShape,
+        Self::OutOfBounds,
+        Self::ChangedGiven,
+        Self::NotOneSolution,
+        Self::TooManySteps,
+    ];
+
     /// The refusal's name.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -171,6 +213,21 @@ impl StoredRefusal {
             Self::TooManySteps => "tooManySteps",
         }
     }
+}
+
+/// `column` as the numbers of a board's cells, which must be one for each cell;
+/// `name` names the column in a failure.
+#[must_use]
+#[track_caller]
+pub fn board_column<Number>(column: Vec<Number>, name: &str) -> [Number; CELL_COUNT] {
+    let count = column.len();
+    let Ok(numbers) = column.try_into() else {
+        assert::unreachable(
+            &count,
+            &format!("sudoku play: the {name} hold a number for each of {CELL_COUNT} cells"),
+        );
+    };
+    numbers
 }
 
 /// The game of a puzzle before its first entry, paused at no time played.

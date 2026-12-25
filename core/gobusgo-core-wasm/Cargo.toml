@@ -14,6 +14,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 gobusgo-core.workspace = true
+gobusgo-wasm-values.workspace = true
 wasm-bindgen.workspace = true
 
 [lints]

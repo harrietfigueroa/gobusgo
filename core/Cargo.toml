@@ -1,6 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["gobusgo-core", "gobusgo-core-ffi", "gobusgo-core-wasm"]
+members = [
+  "gobusgo-core",
+  "gobusgo-core-ffi",
+  "gobusgo-core-wasm",
+  "gobusgo-games-wasm",
+  "gobusgo-wasm-values",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -18,6 +24,7 @@ publish = false
 # https://rustwasm.github.io/docs/wasm-bindgen/reference/cli.html — checked 2026-11-13
 [workspace.dependencies]
 gobusgo-core = { path = "gobusgo-core" }
+gobusgo-wasm-values = { path = "gobusgo-wasm-values" }
 uniffi = "0.32.2"
 wasm-bindgen = "=0.2.130"
 

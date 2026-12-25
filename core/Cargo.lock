@@ -209,6 +209,24 @@ name = "gobusgo-core-wasm"
 version = "0.1.0"
 dependencies = [
  "gobusgo-core",
+ "gobusgo-wasm-values",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "gobusgo-games-wasm"
+version = "0.1.0"
+dependencies = [
+ "gobusgo-core",
+ "gobusgo-wasm-values",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "gobusgo-wasm-values"
+version = "0.1.0"
+dependencies = [
+ "gobusgo-core",
  "wasm-bindgen",
 ]
 

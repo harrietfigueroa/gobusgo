@@ -9,6 +9,8 @@
 //! on every panic: an assertion's failure is a programmer error, and a native
 //! caller handles none.
 
+mod sudoku;
+
 use gobusgo_core::math::angles::{self, Turn};
 use gobusgo_core::math::checks;
 use gobusgo_core::math::geodesy::{self, Between, PlaneCoverage, Position, TangentPlane};

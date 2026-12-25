@@ -54,6 +54,8 @@ struct LevelRules {
 }
 
 impl Level {
+    pub const ALL: [Self; 3] = [Self::Easy, Self::Medium, Self::Hard];
+
     /// The level's name, which `level_named` reads back.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -132,6 +134,40 @@ pub enum Attempt {
     Missed(Search),
     /// No puzzle of the level on the last attempt the search makes.
     Exhausted,
+}
+
+impl Attempt {
+    /// What the attempt came to, without the puzzle or the search it holds.
+    #[must_use]
+    pub const fn kind(&self) -> AttemptKind {
+        match self {
+            Self::Found(_) => AttemptKind::Found,
+            Self::Missed(_) => AttemptKind::Missed,
+            Self::Exhausted => AttemptKind::Exhausted,
+        }
+    }
+}
+
+/// The kinds of an attempt's outcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AttemptKind {
+    Found,
+    Missed,
+    Exhausted,
+}
+
+impl AttemptKind {
+    pub const ALL: [Self; 3] = [Self::Found, Self::Missed, Self::Exhausted];
+
+    /// The kind's name.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Found => "found",
+            Self::Missed => "missed",
+            Self::Exhausted => "exhausted",
+        }
+    }
 }
 
 /// The search for the puzzle of `level` on `date`, before its first attempt.

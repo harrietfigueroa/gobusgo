@@ -7,10 +7,10 @@
 
 use gobusgo_core::games::sudoku_play::{
     CHANGE_NUMBER_COUNT, ELAPSED_MS_MAX, Entry, Erasure, Game, HISTORY_COUNT_MAX, PlayRefusal,
-    StoredGame, StoredRefusal, TICK_MS_MAX, enter_digit, erase, new_game, pause, phase,
-    read_stored, repeated_cells, resume, tick, toggle_note, undo,
+    StoredGame, StoredRefusal, TICK_MS_MAX, board_column, enter_digit, erase, new_game, pause,
+    phase, read_stored, repeated_cells, resume, tick, toggle_note, undo,
 };
-use gobusgo_core::games::sudoku_puzzle::{EMPTY, Givens};
+use gobusgo_core::games::sudoku_puzzle::{CELL_COUNT, EMPTY, Givens};
 
 use crate::assert_fails;
 use crate::byte_count;
@@ -438,6 +438,20 @@ fn one_digit_alone_can_be_added_to_the_givens() {
 fn a_change_takes_the_numbers_of_its_fields() {
     let game = toggled(1);
     assert_eq!(stored(&game).history.len(), CHANGE_NUMBER_COUNT);
+}
+
+#[test]
+fn a_column_of_the_board_keeps_its_numbers() {
+    let givens = start_game("fresh").givens;
+    assert_eq!(board_column(givens.to_vec(), "givens"), givens);
+}
+
+#[test]
+fn a_column_one_cell_short_of_the_board_is_refused() {
+    assert_eq!(
+        failure_of(|| board_column(vec![0; CELL_COUNT - 1], "givens")).message(),
+        "sudoku play: the givens hold a number for each of 81 cells: 80"
+    );
 }
 
 #[test]
