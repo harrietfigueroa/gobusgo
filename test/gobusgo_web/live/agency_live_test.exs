@@ -1,14 +1,14 @@
 defmodule GobusgoWeb.AgencyLiveTest do
   # Mounts the page with Phoenix.LiveViewTest and fills the application's
-  # agency view with the record values AgencyBatch.Records builds. Each test
+  # agency view with the record values AgencyRecords builds. Each test
   # restarts that view, which is global state, hence the non-async case.
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Gobusgo.OneBusAway.AgencyBatch.Records
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.Transit.AgencyRecords
+  alias Gobusgo.Transit.AgencyView
 
   @moduletag capture_log: true
 
@@ -40,12 +40,12 @@ defmodule GobusgoWeb.AgencyLiveTest do
 
   defp apply_fetch(agencies, overrides \\ %{}) do
     %{agencies: records, manifest: manifest} =
-      Records.build(
+      AgencyRecords.build(
         Map.merge(
           %{
-            destination: "raw/oba/agencies-with-coverage/dt=2026-10-02/file.json",
+            feed_id: "feed",
+            source: "/gobusgo/processor/test/agencies",
             fetched_at: ~U[2026-10-02 03:15:00Z],
-            data_sha256: String.duplicate("ab", 32),
             request_id: @request_id,
             agencies: agencies
           },

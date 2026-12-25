@@ -1,7 +1,7 @@
 defmodule GobusgoWeb.ServiceAlertsTest do
-  # Builds the alerts a page shows from situation fetches written out here,
+  # Builds the alerts a page shows from alert fetches written out here,
   # one rule at a time: which alerts are current and which upcoming at a
-  # given time, which routes keep them, how a repeated situation is read
+  # given time, which routes keep them, how a repeated alert is read
   # once, and what the popups are given per route.
   use ExUnit.Case, async: true
 
@@ -12,14 +12,13 @@ defmodule GobusgoWeb.ServiceAlertsTest do
   @hour_ms 60 * 60 * 1_000
   @day_ms 24 * @hour_ms
 
-  defp situation(overrides) do
+  defp alert(overrides) do
     Map.merge(
       %{
         id: "40_1",
         summary: "Detour",
         description: "Use the stop on 4th Ave.",
         url: "https://example.test/detour",
-        reason: "CONSTRUCTION",
         creation_time_ms: @now_ms - @day_ms,
         active_windows: [],
         affects: [%{agency_id: "40", route_id: "40_100479", stop_id: nil}]
@@ -28,15 +27,15 @@ defmodule GobusgoWeb.ServiceAlertsTest do
     )
   end
 
-  defp fetch(situations, fetched_at \\ @now) do
-    %{id: "40", fetched_at: fetched_at, situations: situations}
+  defp fetch(alerts, fetched_at \\ @now) do
+    %{id: "40", fetched_at: fetched_at, alerts: alerts}
   end
 
   defp alerts(fetches, overrides \\ %{}) do
     ServiceAlerts.alerts(
       Map.merge(
         %{
-          situation_fetches: fetches,
+          alert_fetches: fetches,
           kept_route_ids: :every,
           route_names: %{"40_100479" => "1 Line"},
           now: @now
@@ -64,7 +63,7 @@ defmodule GobusgoWeb.ServiceAlertsTest do
         windows = unquote(Macro.escape(windows))
 
         assert %{current: [%{id: "40_1"}], upcoming: []} =
-                 alerts([fetch([situation(%{active_windows: windows})])])
+                 alerts([fetch([alert(%{active_windows: windows})])])
       end
     end
 
@@ -73,7 +72,7 @@ defmodule GobusgoWeb.ServiceAlertsTest do
       windows = [%{from_ms: starts_ms, to_ms: starts_ms + @day_ms}]
 
       assert %{current: [], upcoming: [alert]} =
-               alerts([fetch([situation(%{active_windows: windows})])])
+               alerts([fetch([alert(%{active_windows: windows})])])
 
       assert alert.starts_at == DateTime.from_unix!(starts_ms, :millisecond)
     end
@@ -86,7 +85,7 @@ defmodule GobusgoWeb.ServiceAlertsTest do
         %{from_ms: nearest_ms, to_ms: nearest_ms + @hour_ms}
       ]
 
-      assert %{upcoming: [alert]} = alerts([fetch([situation(%{active_windows: windows})])])
+      assert %{upcoming: [alert]} = alerts([fetch([alert(%{active_windows: windows})])])
       assert alert.starts_at == DateTime.from_unix!(nearest_ms, :millisecond)
     end
 
@@ -99,13 +98,13 @@ defmodule GobusgoWeb.ServiceAlertsTest do
         windows = unquote(Macro.escape(windows))
 
         assert %{current: [], upcoming: []} =
-                 alerts([fetch([situation(%{active_windows: windows})])])
+                 alerts([fetch([alert(%{active_windows: windows})])])
       end
     end
 
     test "orders current alerts by creation, the newest first" do
-      older = situation(%{id: "40_old", creation_time_ms: @now_ms - 2 * @day_ms})
-      newer = situation(%{id: "40_new", creation_time_ms: @now_ms - @hour_ms})
+      older = alert(%{id: "40_old", creation_time_ms: @now_ms - 2 * @day_ms})
+      newer = alert(%{id: "40_new", creation_time_ms: @now_ms - @hour_ms})
 
       assert %{current: current} = alerts([fetch([older, newer])])
       assert ids(current) == ["40_new", "40_old"]
@@ -113,13 +112,13 @@ defmodule GobusgoWeb.ServiceAlertsTest do
 
     test "orders upcoming alerts by start, the soonest first" do
       later =
-        situation(%{
+        alert(%{
           id: "40_later",
           active_windows: [%{from_ms: @now_ms + 2 * @day_ms, to_ms: nil}]
         })
 
       sooner =
-        situation(%{id: "40_sooner", active_windows: [%{from_ms: @now_ms + @day_ms, to_ms: nil}]})
+        alert(%{id: "40_sooner", active_windows: [%{from_ms: @now_ms + @day_ms, to_ms: nil}]})
 
       assert %{upcoming: upcoming} = alerts([fetch([later, sooner])])
       assert ids(upcoming) == ["40_sooner", "40_later"]
@@ -128,10 +127,10 @@ defmodule GobusgoWeb.ServiceAlertsTest do
 
   describe "alerts/1 routes" do
     test "keeps an alert of a route the filter keeps and leaves out one of another" do
-      kept = situation(%{id: "40_kept"})
+      kept = alert(%{id: "40_kept"})
 
       other =
-        situation(%{
+        alert(%{
           id: "40_other",
           affects: [%{agency_id: "40", route_id: "40_2LINE", stop_id: nil}]
         })
@@ -144,13 +143,13 @@ defmodule GobusgoWeb.ServiceAlertsTest do
 
     test "keeps nothing under a filter that keeps no route" do
       assert %{current: [], upcoming: [], routes: routes} =
-               alerts([fetch([situation(%{})])], %{kept_route_ids: []})
+               alerts([fetch([alert(%{})])], %{kept_route_ids: []})
 
       assert routes == %{}
     end
 
     test "leaves out an alert that names no route" do
-      agency_wide = situation(%{affects: [%{agency_id: "40", route_id: nil, stop_id: nil}]})
+      agency_wide = alert(%{affects: [%{agency_id: "40", route_id: nil, stop_id: nil}]})
 
       assert %{current: []} = alerts([fetch([agency_wide])])
     end
@@ -161,15 +160,22 @@ defmodule GobusgoWeb.ServiceAlertsTest do
         %{agency_id: "40", route_id: "40_UNNAMED", stop_id: nil}
       ]
 
-      assert %{current: [alert]} = alerts([fetch([situation(%{affects: affects})])])
+      assert %{current: [alert]} = alerts([fetch([alert(%{affects: affects})])])
       assert alert.route_names == ["1 Line", "40_UNNAMED"]
     end
   end
 
-  describe "alerts/1 situations from several fetches" do
-    test "reads a situation that several fetches hold once, as the newest fetch holds it" do
-      older = fetch([situation(%{summary: "Older"})], DateTime.add(@now, -60))
-      newer = %{fetch([situation(%{summary: "Newer"})]) | id: "1_67655"}
+  describe "alerts/1 alerts from several fetches" do
+    test "reads an alert that two fetches of one time hold as the last given holds it" do
+      first = fetch([alert(%{summary: "First"})])
+      last = %{fetch([alert(%{summary: "Last"})]) | id: "1_67655"}
+
+      assert %{current: [%{summary: "Last"}]} = alerts([first, last])
+    end
+
+    test "reads an alert that several fetches hold once, as the newest fetch holds it" do
+      older = fetch([alert(%{summary: "Older"})], DateTime.add(@now, -60))
+      newer = %{fetch([alert(%{summary: "Newer"})]) | id: "1_67655"}
 
       assert %{current: [alert]} = alerts([older, newer])
       assert alert.summary == "Newer"
@@ -178,7 +184,7 @@ defmodule GobusgoWeb.ServiceAlertsTest do
 
   describe "alerts/1 popup lines" do
     test "gives each kept route its current alerts, route-wide with no stop" do
-      assert %{routes: routes} = alerts([fetch([situation(%{})])])
+      assert %{routes: routes} = alerts([fetch([alert(%{})])])
 
       assert routes == %{"40_100479" => [%{id: "40_1", summary: "Detour", stop_ids: []}]}
     end
@@ -189,7 +195,7 @@ defmodule GobusgoWeb.ServiceAlertsTest do
         %{agency_id: "40", route_id: "40_532", stop_id: "1_67655"}
       ]
 
-      assert %{routes: %{"40_532" => [line]}} = alerts([fetch([situation(%{affects: affects})])])
+      assert %{routes: %{"40_532" => [line]}} = alerts([fetch([alert(%{affects: affects})])])
       assert line.stop_ids == ["1_67655", "29_355"]
     end
 
@@ -200,14 +206,14 @@ defmodule GobusgoWeb.ServiceAlertsTest do
       ]
 
       assert %{routes: %{"40_532" => [%{stop_ids: []}]}} =
-               alerts([fetch([situation(%{affects: affects})])])
+               alerts([fetch([alert(%{affects: affects})])])
     end
 
     test "gives no route an upcoming alert" do
       windows = [%{from_ms: @now_ms + @day_ms, to_ms: nil}]
 
       assert %{upcoming: [_alert], routes: routes} =
-               alerts([fetch([situation(%{active_windows: windows})])])
+               alerts([fetch([alert(%{active_windows: windows})])])
 
       assert routes == %{}
     end
@@ -219,7 +225,7 @@ defmodule GobusgoWeb.ServiceAlertsTest do
       ]
 
       assert %{routes: routes} =
-               alerts([fetch([situation(%{affects: affects})])], %{kept_route_ids: ["40_2LINE"]})
+               alerts([fetch([alert(%{affects: affects})])], %{kept_route_ids: ["40_2LINE"]})
 
       assert Map.keys(routes) == ["40_2LINE"]
     end
@@ -229,7 +235,7 @@ defmodule GobusgoWeb.ServiceAlertsTest do
     defp matching(fetches, overrides) do
       ServiceAlerts.matching(
         Map.merge(
-          %{situation_fetches: fetches, route_ids: [], stop_ids: [], now: @now},
+          %{alert_fetches: fetches, route_ids: [], stop_ids: [], now: @now},
           overrides
         )
       )
@@ -241,49 +247,49 @@ defmodule GobusgoWeb.ServiceAlertsTest do
     test "keeps the alerts that affect a named route" do
       fetches = [
         fetch([
-          situation(%{id: "40_1"}),
-          situation(%{id: "40_2", affects: [stop_affect("40_other", nil)]})
+          alert(%{id: "40_1"}),
+          alert(%{id: "40_2", affects: [stop_affect("40_other", nil)]})
         ])
       ]
 
       found = matching(fetches, %{route_ids: ["40_100479"]})
 
-      assert Enum.map(found, & &1.situation.id) == ["40_1"]
+      assert Enum.map(found, & &1.alert.id) == ["40_1"]
     end
 
     test "keeps the alerts that affect a named stop" do
       fetches = [
         fetch([
-          situation(%{id: "40_1", affects: [stop_affect("40_100479", "40_s1")]}),
-          situation(%{id: "40_2", affects: [stop_affect("40_100479", "40_s2")]})
+          alert(%{id: "40_1", affects: [stop_affect("40_100479", "40_s1")]}),
+          alert(%{id: "40_2", affects: [stop_affect("40_100479", "40_s2")]})
         ])
       ]
 
       found = matching(fetches, %{stop_ids: ["40_s1"]})
 
-      assert Enum.map(found, & &1.situation.id) == ["40_1"]
+      assert Enum.map(found, & &1.alert.id) == ["40_1"]
     end
 
     test "keeps an alert that matches a route or a stop once" do
       fetches = [
-        fetch([situation(%{id: "40_1", affects: [stop_affect("40_100479", "40_s1")]})])
+        fetch([alert(%{id: "40_1", affects: [stop_affect("40_100479", "40_s1")]})])
       ]
 
       found = matching(fetches, %{route_ids: ["40_100479"], stop_ids: ["40_s1"]})
 
-      assert Enum.map(found, & &1.situation.id) == ["40_1"]
+      assert Enum.map(found, & &1.alert.id) == ["40_1"]
     end
 
     test "leaves out an alert that names an agency and no route or stop" do
       fetches = [
-        fetch([situation(%{affects: [%{agency_id: "40", route_id: nil, stop_id: nil}]})])
+        fetch([alert(%{affects: [%{agency_id: "40", route_id: nil, stop_id: nil}]})])
       ]
 
       assert matching(fetches, %{route_ids: ["40_100479"], stop_ids: ["40_s1"]}) == []
     end
 
     test "matches nothing when it names no route and no stop" do
-      assert matching([fetch([situation(%{})])], %{}) == []
+      assert matching([fetch([alert(%{})])], %{}) == []
     end
 
     test "lists the current alerts newest first, then the upcoming by start" do
@@ -292,16 +298,16 @@ defmodule GobusgoWeb.ServiceAlertsTest do
 
       fetches = [
         fetch([
-          situation(%{id: "40_later", active_windows: [%{from_ms: later, to_ms: nil}]}),
-          situation(%{id: "40_old", creation_time_ms: @now_ms - 2 * @day_ms}),
-          situation(%{id: "40_soon", active_windows: [%{from_ms: soon, to_ms: nil}]}),
-          situation(%{id: "40_new", creation_time_ms: @now_ms - @hour_ms})
+          alert(%{id: "40_later", active_windows: [%{from_ms: later, to_ms: nil}]}),
+          alert(%{id: "40_old", creation_time_ms: @now_ms - 2 * @day_ms}),
+          alert(%{id: "40_soon", active_windows: [%{from_ms: soon, to_ms: nil}]}),
+          alert(%{id: "40_new", creation_time_ms: @now_ms - @hour_ms})
         ])
       ]
 
       found = matching(fetches, %{route_ids: ["40_100479"]})
 
-      assert Enum.map(found, &{&1.situation.id, &1.status}) == [
+      assert Enum.map(found, &{&1.alert.id, &1.status}) == [
                {"40_new", :current},
                {"40_old", :current},
                {"40_soon", :upcoming},
@@ -319,8 +325,8 @@ defmodule GobusgoWeb.ServiceAlertsTest do
     test "leaves out an alert past its last window or further off than the upcoming days" do
       fetches = [
         fetch([
-          situation(%{id: "40_past", active_windows: [%{from_ms: nil, to_ms: @now_ms - 1}]}),
-          situation(%{
+          alert(%{id: "40_past", active_windows: [%{from_ms: nil, to_ms: @now_ms - 1}]}),
+          alert(%{
             id: "40_far",
             active_windows: [%{from_ms: @now_ms + 8 * @day_ms, to_ms: nil}]
           })
@@ -330,13 +336,13 @@ defmodule GobusgoWeb.ServiceAlertsTest do
       assert matching(fetches, %{route_ids: ["40_100479"]}) == []
     end
 
-    test "reads a situation several fetches hold as the newest fetch holds it" do
-      older = fetch([situation(%{summary: "Old"})], DateTime.add(@now, -60, :second))
-      newer = fetch([situation(%{summary: "New"})])
+    test "reads an alert several fetches hold as the newest fetch holds it" do
+      older = fetch([alert(%{summary: "Old"})], DateTime.add(@now, -60, :second))
+      newer = fetch([alert(%{summary: "New"})])
 
       [found] = matching([newer, older], %{route_ids: ["40_100479"]})
 
-      assert found.situation.summary == "New"
+      assert found.alert.summary == "New"
     end
   end
 

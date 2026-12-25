@@ -119,9 +119,9 @@ defmodule Gobusgo.OneBusAway.RawAgencyResponse do
   Returns what `content`, read back from `destination`, stored: the fetch
   time, the data hash, the request identifier, and the agencies. The content
   must be the wrapper `build/1` produces, its data must hash to the recorded
-  hash, its `meta` must name `destination`, and its agencies must carry
-  distinct, non-empty identifiers. The first rule it breaks returns as a
-  value.
+  hash, its `meta` must name `destination`, and its data must be agencies
+  `Gobusgo.OneBusAway.Agencies.parse/1` returns. The first rule it breaks
+  returns as a value.
   """
   @spec parse(%{destination: String.t(), content: binary()}) ::
           {:ok, parsed()} | {:error, parse_error()}
@@ -150,20 +150,8 @@ defmodule Gobusgo.OneBusAway.RawAgencyResponse do
 
   defp parse_agencies(data) do
     case Agencies.parse(data) do
-      {:ok, agencies} ->
-        if identifiable?(agencies) do
-          {:ok, agencies}
-        else
-          {:error, :schema_mismatch}
-        end
-
-      {:error, _reason} ->
-        {:error, :schema_mismatch}
+      {:ok, agencies} -> {:ok, agencies}
+      {:error, _reason} -> {:error, :schema_mismatch}
     end
-  end
-
-  defp identifiable?(agencies) do
-    ids = Enum.map(agencies, & &1.id)
-    "" not in ids and ids == Enum.uniq(ids)
   end
 end

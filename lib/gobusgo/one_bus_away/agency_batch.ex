@@ -1,11 +1,15 @@
 defmodule Gobusgo.OneBusAway.AgencyBatch do
+  @feed_id "oba"
+  @source "/gobusgo/processor/oba/agencies-with-coverage"
+
   @moduledoc """
   Processes one stored agency discovery response: the response at a
   destination, read through `Gobusgo.Reader` and published through
   `Gobusgo.Publisher` as one record per agency followed by one manifest
   record. This module orchestrates and logs; the stored form of the input
   lives in `Gobusgo.OneBusAway.RawAgencyResponse` and the published form in
-  `Gobusgo.OneBusAway.AgencyBatch.Records`.
+  `Gobusgo.Transit.AgencyRecords`. The agencies OneBusAway covers are one
+  feed, `#{@feed_id}`, and every record names `#{@source}` as its `source`.
 
   `process/2` runs in the calling process and starts none. It names no
   backend; application configuration selects them. It keeps nothing between
@@ -64,12 +68,12 @@ defmodule Gobusgo.OneBusAway.AgencyBatch do
 
   require Logger
 
-  alias Gobusgo.OneBusAway.AgencyBatch.Records
   alias Gobusgo.OneBusAway.BatchFailure
   alias Gobusgo.OneBusAway.RawAgencyResponse
   alias Gobusgo.Publisher
   alias Gobusgo.Reader
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.AgencyRecords
 
   @type result :: %{
           destination: String.t(),
@@ -88,6 +92,10 @@ defmodule Gobusgo.OneBusAway.AgencyBatch do
             Reader.error_reason() | RawAgencyResponse.parse_error() | Publisher.error_reason()
         }
 
+  @doc "The feed the published agencies belong to."
+  @spec feed_id() :: AgencyRecords.feed_id()
+  def feed_id, do: @feed_id
+
   @doc "Publishes the agencies and the manifest of the response stored at `destination`."
   @spec process(String.t(), Keyword.t()) :: {:ok, result()} | {:error, failure()}
   def process(destination, options) when is_binary(destination) and is_list(options) do
@@ -97,7 +105,7 @@ defmodule Gobusgo.OneBusAway.AgencyBatch do
     result =
       with {:ok, content} <- read(destination, Keyword.fetch!(options, :read_options)),
            {:ok, parsed} <- parse(destination, content),
-           %{agencies: agencies, manifest: manifest} = Records.build(parsed),
+           %{agencies: agencies, manifest: manifest} = records(parsed),
            :ok <- publish(:publish_agencies, agencies, publish_options),
            :ok <- publish(:publish_manifest, [manifest], publish_options) do
         {:ok,
@@ -132,6 +140,16 @@ defmodule Gobusgo.OneBusAway.AgencyBatch do
       {:ok, parsed} -> {:ok, parsed}
       {:error, reason} -> {:error, BatchFailure.parse(reason)}
     end
+  end
+
+  defp records(%{request_id: request_id, fetched_at: fetched_at, agencies: agencies}) do
+    AgencyRecords.build(%{
+      feed_id: @feed_id,
+      source: @source,
+      request_id: request_id,
+      fetched_at: fetched_at,
+      agencies: agencies
+    })
   end
 
   defp publish(:publish_agencies, [], _publish_options), do: :ok

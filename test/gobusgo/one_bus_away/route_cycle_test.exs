@@ -10,10 +10,10 @@ defmodule Gobusgo.OneBusAway.RouteCycleTest do
 
   import ExUnit.CaptureLog
 
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RouteCycle
-  alias Gobusgo.OneBusAway.RoutePathBatch
+  alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Test.RouteViewSeeds
 
   @moduletag capture_log: true
@@ -56,8 +56,8 @@ defmodule Gobusgo.OneBusAway.RouteCycleTest do
     route_path_view = Module.concat(__MODULE__, "RoutePathView#{context.line}")
 
     for {view, records} <- [
-          {route_view, RouteBatch.Records},
-          {route_path_view, RoutePathBatch.Records}
+          {route_view, RouteRecords},
+          {route_path_view, RoutePathRecords}
         ] do
       start_supervised!(
         {FetchView, name: view, pubsub: Gobusgo.PubSub, records: records, id_count_max: 100}

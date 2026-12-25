@@ -1,0 +1,129 @@
+{
+  "formatVersion": 2,
+  "snapshots": [
+    {
+      "builtAt": "2026-10-03T00:06:30Z",
+      "connectionChunks": [
+        {
+          "count": 4,
+          "departureSMax": 22020,
+          "departureSMin": 21600
+        },
+        {
+          "count": 3,
+          "departureSMax": 30600,
+          "departureSMin": 28800
+        },
+        {
+          "count": 1,
+          "departureSMax": 32400,
+          "departureSMin": 32400
+        },
+        {
+          "count": 3,
+          "departureSMax": 86300,
+          "departureSMin": 85800
+        },
+        {
+          "count": 2,
+          "departureSMax": 86760,
+          "departureSMin": 86560
+        }
+      ],
+      "connectionCount": 13,
+      "files": {
+        "names": {},
+        "positions": {},
+        "stops": {},
+        "transfers": {},
+        "tripPaths": {},
+        "trips": {}
+      },
+      "previousServiceDateIncluded": false,
+      "routeCount": 3,
+      "serviceDate": "2026-10-02",
+      "serviceDayStartMs": 1790924400000,
+      "sourceFetchedAt": {
+        "newest": "2026-10-02T07:15:03Z",
+        "oldest": "2026-10-02T07:15:01Z"
+      },
+      "stopCount": 8,
+      "transferRules": {
+        "minimumTransferS": 120,
+        "walkBasis": "straight",
+        "walkLinkCountPerStopMax": 64,
+        "walkRadiusM": 400,
+        "walkSpeedMPerS": 1.2
+      },
+      "tripCount": 7,
+      "walkingLinkCount": 4
+    },
+    {
+      "builtAt": "2026-10-03T00:06:30Z",
+      "connectionChunks": [
+        {
+          "count": 2,
+          "departureSMax": 360,
+          "departureSMin": 160
+        },
+        {
+          "count": 3,
+          "departureSMax": 22020,
+          "departureSMin": 21600
+        },
+        {
+          "count": 1,
+          "departureSMax": 25200,
+          "departureSMin": 25200
+        },
+        {
+          "count": 1,
+          "departureSMax": 30600,
+          "departureSMin": 30600
+        },
+        {
+          "count": 1,
+          "departureSMax": 36000,
+          "departureSMin": 36000
+        },
+        {
+          "count": 1,
+          "departureSMax": 85800,
+          "departureSMin": 85800
+        },
+        {
+          "count": 1,
+          "departureSMax": 86760,
+          "departureSMin": 86760
+        }
+      ],
+      "connectionCount": 10,
+      "files": {
+        "names": {},
+        "positions": {},
+        "stops": {},
+        "transfers": {},
+        "tripPaths": {},
+        "trips": {}
+      },
+      "previousServiceDateIncluded": true,
+      "routeCount": 4,
+      "serviceDate": "2026-10-03",
+      "serviceDayStartMs": 1791010800000,
+      "sourceFetchedAt": {
+        "newest": "2026-10-02T23:15:04Z",
+        "oldest": "2026-10-02T07:15:01Z"
+      },
+      "stopCount": 9,
+      "transferRules": {
+        "minimumTransferS": 120,
+        "walkBasis": "straight",
+        "walkLinkCountPerStopMax": 64,
+        "walkRadiusM": 400,
+        "walkSpeedMPerS": 1.2
+      },
+      "tripCount": 7,
+      "walkingLinkCount": 4
+    }
+  ]
+}

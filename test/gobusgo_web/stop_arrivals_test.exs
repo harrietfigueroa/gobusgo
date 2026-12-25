@@ -15,17 +15,15 @@ defmodule GobusgoWeb.StopArrivalsTest do
     Map.merge(
       %{
         "tripId" => "1_800582101",
-        "serviceDateMs" => 1_791_270_000_000,
+        "serviceDayStartMs" => 1_791_270_000_000,
         "stopSequence" => 5,
         "routeId" => "1_100210",
         "routeShortName" => "36",
         "routeLongName" => "Othello Station - Downtown Seattle",
         "tripHeadsign" => "Othello Station",
         "arrivalEnabled" => true,
-        "departureEnabled" => true,
         "scheduledArrivalTimeMs" => in_minutes(10),
         "scheduledDepartureTimeMs" => in_minutes(10),
-        "predicted" => true,
         "predictedArrivalTimeMs" => in_minutes(12),
         "predictedDepartureTimeMs" => in_minutes(12),
         "vehicleId" => "1_4342",
@@ -40,8 +38,6 @@ defmodule GobusgoWeb.StopArrivalsTest do
       id: "1_1471",
       request_id: "0199c4a2-7e1b-7a3f-9d20-000000000001",
       fetched_at: fetched_at,
-      data_sha256: String.duplicate("ab", 32),
-      destination: "raw/oba/arrivals-and-departures-for-stop/file.json.gz",
       arrivals: arrivals
     }
   end
@@ -157,7 +153,7 @@ defmodule GobusgoWeb.StopArrivalsTest do
     end
 
     test "is the schedule, marked as such, where the fetch holds no prediction" do
-      fields = %{"predicted" => false, "predictedArrivalTimeMs" => nil}
+      fields = %{"predictedArrivalTimeMs" => nil}
 
       assert %{minutes: 10, predicted: false} = line(fields)
     end
@@ -180,7 +176,7 @@ defmodule GobusgoWeb.StopArrivalsTest do
     end
 
     test "is sent as the scheduled time where the fetch holds no prediction" do
-      fields = %{"predicted" => false, "predictedArrivalTimeMs" => nil}
+      fields = %{"predictedArrivalTimeMs" => nil}
 
       assert line(fields).time_ms == in_minutes(10)
     end
@@ -266,7 +262,7 @@ defmodule GobusgoWeb.StopArrivalsTest do
 
     test "keeps the schedule of an arrival with no prediction, whatever its vehicle" do
       vehicles = %{"1_4342" => vehicle(%{"scheduleDeviationSeconds" => 600})}
-      fields = %{"predicted" => false, "predictedArrivalTimeMs" => nil}
+      fields = %{"predictedArrivalTimeMs" => nil}
 
       assert %{minutes: 10, predicted: false} = line(fields, vehicles)
     end

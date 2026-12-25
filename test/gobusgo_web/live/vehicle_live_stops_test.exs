@@ -10,18 +10,19 @@ defmodule GobusgoWeb.VehicleLiveStopsTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch
-  alias Gobusgo.OneBusAway.StopView
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteRecords
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
 
   @endpoint GobusgoWeb.Endpoint
   @push_wait_ms 50
-  @route_view Gobusgo.OneBusAway.RouteView
-  @route_path_view Gobusgo.OneBusAway.RoutePathView
+  @route_view Gobusgo.Transit.RouteView
+  @route_path_view Gobusgo.Transit.RoutePathView
   @fetched_at ~U[2026-10-05 01:00:00Z]
   @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
   @manifest %{
@@ -55,28 +56,6 @@ defmodule GobusgoWeb.VehicleLiveStopsTest do
     "0199c4a2-7e1b-7a3f-9d20-" <> String.pad_leading(Integer.to_string(sequence), 12, "0")
   end
 
-  defp parsed(%{route_id: route_id, sequence: sequence}, route_path) do
-    %{
-      route_id: route_id,
-      destination: "raw/oba/stops-for-route/dt=2026-10-05/route=#{route_id}/file.json.gz",
-      fetched_at: DateTime.add(@fetched_at, sequence, :second),
-      data_sha256: String.duplicate("ab", 32),
-      request_id: request_id(sequence),
-      route_path:
-        Map.merge(
-          %{
-            route_id: route_id,
-            stop_ids: [],
-            polylines: [],
-            stop_groupings: [],
-            stops: [],
-            parent_stops: []
-          },
-          route_path
-        )
-    }
-  end
-
   defp stop(id, overrides) do
     Map.merge(
       %{
@@ -86,9 +65,6 @@ defmodule GobusgoWeb.VehicleLiveStopsTest do
         lon: -122.3,
         code: nil,
         direction: nil,
-        location_type: 0,
-        parent: nil,
-        wheelchair_boarding: "UNKNOWN",
         route_ids: []
       },
       overrides
@@ -99,11 +75,10 @@ defmodule GobusgoWeb.VehicleLiveStopsTest do
   # `sequence` orders the fetches of a test.
   defp apply_routes(routes, %{agency_id: agency_id, sequence: sequence}) do
     record =
-      RouteBatch.Records.build(%{
+      RouteRecords.build(%{
         agency_id: agency_id,
-        destination: "raw/oba/routes-for-agency/dt=2026-10-05/agency=#{agency_id}/file.json.gz",
+        source: "/gobusgo/processor/test/routes",
         fetched_at: DateTime.add(@fetched_at, sequence, :second),
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(sequence),
         routes:
           for {id, short_name} <- routes do
@@ -112,11 +87,7 @@ defmodule GobusgoWeb.VehicleLiveStopsTest do
               agency_id: agency_id,
               short_name: short_name,
               long_name: nil,
-              description: nil,
-              type: 3,
-              color: nil,
-              text_color: nil,
-              url: nil
+              color: nil
             }
           end
       })
@@ -125,21 +96,33 @@ defmodule GobusgoWeb.VehicleLiveStopsTest do
   end
 
   # Publishes a fetch of the path of the route, which gives the route a line.
-  defp apply_path(fetch) do
-    record = RoutePathBatch.Records.build(parsed(fetch, %{}))
+  defp apply_path(%{route_id: route_id, sequence: sequence}) do
+    record =
+      RoutePathRecords.build(%{
+        route_id: route_id,
+        source: "/gobusgo/processor/test/route-paths",
+        fetched_at: DateTime.add(@fetched_at, sequence, :second),
+        request_id: request_id(sequence),
+        polylines: [],
+        directions: []
+      })
+
     :ok = FetchView.apply_records(@route_path_view, [record.value])
   end
 
-  # Publishes a fetch of the stops of the route: `stops` the route lists and
-  # `parent_stops` those name.
-  defp apply_stops(stops, fetch, parent_stops \\ []) do
-    route_path = %{
-      stop_ids: Enum.map(stops, & &1.id),
-      stops: stops,
-      parent_stops: parent_stops
-    }
+  # Publishes a fetch of the stops of the route: `stops` the route serves
+  # and `parent_stops`, the parent stops of those.
+  defp apply_stops(stops, %{route_id: route_id, sequence: sequence}, parent_stops \\ []) do
+    record =
+      StopRecords.build(%{
+        route_id: route_id,
+        source: "/gobusgo/processor/test/route-stops",
+        fetched_at: DateTime.add(@fetched_at, sequence, :second),
+        request_id: request_id(sequence),
+        stops: stops,
+        parent_stops: parent_stops
+      })
 
-    record = RoutePathBatch.StopRecords.build(parsed(fetch, route_path))
     :ok = StopView.apply_records(StopView, [record.value])
   end
 

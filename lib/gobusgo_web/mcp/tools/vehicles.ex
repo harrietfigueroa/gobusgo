@@ -2,7 +2,7 @@ defmodule GobusgoWeb.Mcp.Tools.Vehicles do
   @moduledoc """
   The `vehicles` tool: the vehicles the vehicle page shows under the same
   `agency` and `route` filter, with the texts the page shows for each. The
-  filter is the contract of `Gobusgo.OneBusAway.VehicleFilter`: agencies
+  filter is the contract of `Gobusgo.Transit.VehicleFilter`: agencies
   combine with routes as AND, and the values of one field as OR. The tool
   starts no fetch.
 
@@ -14,7 +14,7 @@ defmodule GobusgoWeb.Mcp.Tools.Vehicles do
   @behaviour GobusgoWeb.Mcp.Tool
 
   alias Gobusgo.Filter
-  alias Gobusgo.OneBusAway.VehicleFilter
+  alias Gobusgo.Transit.VehicleFilter
   alias GobusgoWeb.Mcp.Answer
   alias GobusgoWeb.Mcp.AnswerCache
   alias GobusgoWeb.TransitQuery

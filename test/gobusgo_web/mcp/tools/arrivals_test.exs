@@ -10,7 +10,7 @@ defmodule GobusgoWeb.Mcp.Tools.ArrivalsTest do
   @moduletag capture_log: true
 
   alias Gobusgo.Demand
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.DemandKey
   alias Gobusgo.OneBusAway.Sources
   alias Gobusgo.Schema
   alias Gobusgo.Test.TransitSeeds

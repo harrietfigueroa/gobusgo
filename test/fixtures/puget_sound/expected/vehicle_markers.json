@@ -1,0 +1,309 @@
+[
+  {
+    "agency_id": "1",
+    "fetched_at_ms": 1790985910000,
+    "markers": [
+      {
+        "color": "#FDB71A",
+        "heading": 90,
+        "headsign": "Othello Station",
+        "id": "1/1_4001",
+        "lat": 47.6097,
+        "location_age": "20 s ago",
+        "lon": -122.3331,
+        "next_stop": "Pine St & 3rd Ave · 2 min",
+        "real_time": "Yes",
+        "report": {
+          "lat": 47.61,
+          "lon": -122.33,
+          "time_ms": 1790985890000
+        },
+        "route": "36",
+        "route_id": "1_100210",
+        "schedule": "3 min late",
+        "service_date_ms": 1790924400000,
+        "status": "reported",
+        "trip_id": "1_trip_36_a",
+        "vehicle_id": "1_4001"
+      },
+      {
+        "color": "#FDB71A",
+        "heading": 0,
+        "headsign": null,
+        "id": "1/1_4002",
+        "lat": 47.6097,
+        "location_age": "0 s ago",
+        "lon": -122.3331,
+        "next_stop": "2 min",
+        "real_time": "Yes",
+        "report": {
+          "lat": 47.61,
+          "lon": -122.33,
+          "time_ms": 1790985910000
+        },
+        "route": "36",
+        "route_id": "1_100210",
+        "schedule": "on time",
+        "service_date_ms": 1790924400000,
+        "status": "reported",
+        "trip_id": "1_trip_36_b",
+        "vehicle_id": "1_4002"
+      },
+      {
+        "color": "#FDB71A",
+        "heading": 0,
+        "headsign": "36 Downtown",
+        "id": "1/1_4003",
+        "lat": 47.6097,
+        "location_age": "5 s ago",
+        "lon": -122.3331,
+        "next_stop": "Pine St & 3rd Ave",
+        "real_time": "Yes",
+        "report": {
+          "lat": 47.61,
+          "lon": -122.33,
+          "time_ms": 1790985905000
+        },
+        "route": "36",
+        "route_id": "1_100210",
+        "schedule": "2 min early",
+        "service_date_ms": 1790924400000,
+        "status": "reported",
+        "trip_id": "1_trip_36_c",
+        "vehicle_id": "1_4003"
+      },
+      {
+        "color": "#6b7280",
+        "heading": 359,
+        "headsign": "Example Dock",
+        "id": "1/1_4004",
+        "lat": 47.6097,
+        "location_age": "5 s ago",
+        "lon": -122.3331,
+        "next_stop": "under 1 min",
+        "real_time": "Yes",
+        "report": {
+          "lat": 47.61,
+          "lon": -122.33,
+          "time_ms": 1790985905000
+        },
+        "route": "First Hill Streetcar",
+        "route_id": "1_100002",
+        "schedule": "on time",
+        "service_date_ms": 1790924400000,
+        "status": "reported",
+        "trip_id": "1_trip_streetcar",
+        "vehicle_id": "1_4004"
+      },
+      {
+        "color": "#FDB71A",
+        "heading": 180,
+        "headsign": "Downtown",
+        "id": "1/1_4005",
+        "lat": 47.6097,
+        "location_age": "10 min 10 s ago",
+        "lon": -122.3331,
+        "next_stop": null,
+        "real_time": "Yes",
+        "report": {
+          "lat": 47.61,
+          "lon": -122.33,
+          "time_ms": 1790985300000
+        },
+        "route": "36",
+        "route_id": "1_100210",
+        "schedule": null,
+        "service_date_ms": 1790924400000,
+        "status": "stale",
+        "trip_id": "1_trip_36_d",
+        "vehicle_id": "1_4005"
+      },
+      {
+        "color": "#9ca3af",
+        "heading": null,
+        "headsign": "Downtown",
+        "id": "1/1_4006",
+        "lat": 47.6097,
+        "location_age": "10 s ago",
+        "lon": -122.3331,
+        "next_stop": "Pine St & 3rd Ave · 2 min",
+        "real_time": "No",
+        "report": {
+          "lat": 47.61,
+          "lon": -122.33,
+          "time_ms": 1790985900000
+        },
+        "route": "36",
+        "route_id": "1_100210",
+        "schedule": null,
+        "service_date_ms": 1790924400000,
+        "status": "scheduled",
+        "trip_id": "1_trip_36_e",
+        "vehicle_id": "1_4006"
+      },
+      {
+        "color": "#9ca3af",
+        "heading": null,
+        "headsign": "Downtown",
+        "id": "1/1_4007",
+        "lat": 47.6097,
+        "location_age": "No location reported",
+        "lon": -122.3331,
+        "next_stop": "Pine St & 3rd Ave · 2 min",
+        "real_time": "Yes",
+        "report": null,
+        "route": "36",
+        "route_id": "1_100210",
+        "schedule": null,
+        "service_date_ms": 1790924400000,
+        "status": "scheduled",
+        "trip_id": "1_trip_36_f",
+        "vehicle_id": "1_4007"
+      },
+      {
+        "color": "#6b7280",
+        "heading": 90,
+        "headsign": null,
+        "id": "1/1_4009",
+        "lat": 47.6097,
+        "location_age": "0 s ago",
+        "lon": -122.3331,
+        "next_stop": "Pine St & 3rd Ave · 2 min",
+        "real_time": "Yes",
+        "report": {
+          "lat": 47.61,
+          "lon": -122.33,
+          "time_ms": 1790985940000
+        },
+        "route": null,
+        "route_id": null,
+        "schedule": "on time",
+        "service_date_ms": 1790924400000,
+        "status": "reported",
+        "trip_id": "1_trip_unreferenced",
+        "vehicle_id": "1_4009"
+      },
+      {
+        "color": "#4298cc",
+        "heading": 270,
+        "headsign": "Example Dock",
+        "id": "1/1_4010",
+        "lat": 47.6097,
+        "location_age": "2 min 0 s ago",
+        "lon": -122.3331,
+        "next_stop": "Pine St & 3rd Ave · 2 min",
+        "real_time": "Yes",
+        "report": {
+          "lat": 47.61,
+          "lon": -122.33,
+          "time_ms": 1790985790000
+        },
+        "route": "973",
+        "route_id": "1_100336",
+        "schedule": "on time",
+        "service_date_ms": 1790924400000,
+        "status": "reported",
+        "trip_id": "1_trip_taxi",
+        "vehicle_id": "1_4010"
+      },
+      {
+        "color": "#FDB71A",
+        "heading": 327,
+        "headsign": "36 Downtown",
+        "id": "1/1_4011",
+        "lat": 47.6097,
+        "location_age": "2 min 1 s ago",
+        "lon": -122.3331,
+        "next_stop": null,
+        "real_time": "Yes",
+        "report": {
+          "lat": 47.61,
+          "lon": -122.33,
+          "time_ms": 1790985789000
+        },
+        "route": "36",
+        "route_id": "1_100210",
+        "schedule": null,
+        "service_date_ms": 1790924400000,
+        "status": "stale",
+        "trip_id": "1_trip_36_c",
+        "vehicle_id": "1_4011"
+      }
+    ]
+  },
+  {
+    "agency_id": "40",
+    "fetched_at_ms": 1790985920000,
+    "markers": [
+      {
+        "color": "#28813F",
+        "heading": 180,
+        "headsign": "Federal Way",
+        "id": "40/40_7001",
+        "lat": 47.59827,
+        "location_age": "2 h 5 min ago",
+        "lon": -122.32808,
+        "next_stop": null,
+        "real_time": "Yes",
+        "report": {
+          "lat": 47.61,
+          "lon": -122.33,
+          "time_ms": 1790978400000
+        },
+        "route": "1 Line",
+        "route_id": "40_100479",
+        "schedule": null,
+        "service_date_ms": 1790924400000,
+        "status": "stale",
+        "trip_id": "40_trip_line",
+        "vehicle_id": "40_7001"
+      },
+      {
+        "color": "#2B376E",
+        "heading": 112,
+        "headsign": "542 Redmond",
+        "id": "40/40_7002",
+        "lat": 47.6097,
+        "location_age": "8 s ago",
+        "lon": -122.3331,
+        "next_stop": "Beacon Ave S & S Example St · under 1 min",
+        "real_time": "Yes",
+        "report": {
+          "lat": 47.61,
+          "lon": -122.33,
+          "time_ms": 1790985912000
+        },
+        "route": "542",
+        "route_id": "40_100511",
+        "schedule": "11 min late",
+        "service_date_ms": 1790924400000,
+        "status": "reported",
+        "trip_id": "40_trip_542",
+        "vehicle_id": "40_7002"
+      },
+      {
+        "color": "#6b7280",
+        "heading": 135,
+        "headsign": "Downtown",
+        "id": "40/40_7003",
+        "lat": 47.6097,
+        "location_age": "8 s ago",
+        "lon": -122.3331,
+        "next_stop": "Pine St & 3rd Ave · 2 min",
+        "real_time": "Yes",
+        "report": {
+          "lat": 47.61,
+          "lon": -122.33,
+          "time_ms": 1790985912000
+        },
+        "route": "36",
+        "route_id": "1_100210",
+        "schedule": "on time",
+        "service_date_ms": 1790924400000,
+        "status": "reported",
+        "trip_id": "1_trip_36_g",
+        "vehicle_id": "40_7003"
+      }
+    ]
+  }
+]

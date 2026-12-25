@@ -1,0 +1,197 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790982901000,
+    "data": {
+      "entry": {
+        "routeId": "1_100210",
+        "scheduleDate": 1791010800000,
+        "serviceIds": [
+          "1_2026-10-03"
+        ],
+        "stopTripGroupings": [
+          {
+            "directionId": "0",
+            "stopIds": [
+              "1_29247",
+              "1_1471",
+              "1_9999"
+            ],
+            "tripHeadsigns": [
+              ""
+            ],
+            "tripIds": [
+              "1_trip_36_owl"
+            ],
+            "tripsWithStopTimes": [
+              {
+                "stopTimes": [
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 85800,
+                    "departureEnabled": true,
+                    "departureTime": 85800,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_29247",
+                    "tripId": "1_trip_36_owl"
+                  },
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 86700,
+                    "departureEnabled": true,
+                    "departureTime": 86760,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_1471",
+                    "tripId": "1_trip_36_owl"
+                  },
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 87600,
+                    "departureEnabled": true,
+                    "departureTime": 87600,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_9999",
+                    "tripId": "1_trip_36_owl"
+                  }
+                ],
+                "tripId": "1_trip_36_owl"
+              }
+            ]
+          },
+          {
+            "directionId": "1",
+            "stopIds": [
+              "1_1471",
+              "1_29247"
+            ],
+            "tripHeadsigns": [
+              "Downtown via Pine",
+              "Pine St"
+            ],
+            "tripIds": [
+              "1_trip_36_a",
+              "1_trip_shared"
+            ],
+            "tripsWithStopTimes": [
+              {
+                "stopTimes": [
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 25200,
+                    "departureEnabled": true,
+                    "departureTime": 25200,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_1471",
+                    "tripId": "1_trip_36_a"
+                  },
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 25800,
+                    "departureEnabled": true,
+                    "departureTime": 25800,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_29247",
+                    "tripId": "1_trip_36_a"
+                  }
+                ],
+                "tripId": "1_trip_36_a"
+              },
+              {
+                "stopTimes": [
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 30600,
+                    "departureEnabled": true,
+                    "departureTime": 30600,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_1471",
+                    "tripId": "1_trip_shared"
+                  },
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 31200,
+                    "departureEnabled": true,
+                    "departureTime": 31200,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_29247",
+                    "tripId": "1_trip_shared"
+                  }
+                ],
+                "tripId": "1_trip_shared"
+              }
+            ]
+          }
+        ]
+      },
+      "references": {
+        "agencies": [],
+        "routes": [],
+        "situations": [],
+        "stopTimes": [],
+        "stops": [],
+        "trips": [
+          {
+            "blockId": "1_block_1",
+            "directionId": "1",
+            "id": "1_trip_36_a",
+            "peakOffpeak": 0,
+            "routeId": "1_100210",
+            "routeShortName": "",
+            "serviceId": "1_2026-10-03",
+            "shapeId": "1_shape_1",
+            "timeZone": "",
+            "tripHeadsign": "Downtown via Pine",
+            "tripShortName": ""
+          },
+          {
+            "blockId": "1_block_9",
+            "directionId": "0",
+            "id": "1_trip_36_owl",
+            "peakOffpeak": 0,
+            "routeId": "1_100210",
+            "routeShortName": "",
+            "serviceId": "1_2026-10-03",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "",
+            "tripShortName": ""
+          },
+          {
+            "blockId": "",
+            "directionId": "1",
+            "id": "1_trip_shared",
+            "peakOffpeak": 0,
+            "routeId": "",
+            "routeShortName": "",
+            "serviceId": "1_2026-10-03",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Pine St",
+            "tripShortName": ""
+          }
+        ]
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "dataSha256": "f82b265f857319a71583402c2b9e8af66d0baf20ab24223fcb83cbd2e3709966",
+    "envelopeCurrentTime": 1790982901000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-02T23:15:01Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000014",
+    "routeId": "1_100210",
+    "serviceDate": "2026-10-03"
+  }
+}

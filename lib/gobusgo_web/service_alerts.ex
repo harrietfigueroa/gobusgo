@@ -6,14 +6,15 @@ defmodule GobusgoWeb.ServiceAlerts do
   @dom_id_prefix "service-alert-"
 
   @moduledoc """
-  The service alerts a map page shows, from the situations of
-  `Gobusgo.OneBusAway.Situations` that the situation views hold: those of
-  the trips each agency's vehicles serve, and those of the stops riders
-  have open. Everything here is pure; the time is an argument.
+  The service alerts a map page shows, from the alerts of
+  `Gobusgo.Transit.AlertRecords` that the two alert views hold: those of
+  each agency, and those of the stops riders have open. Everything here is
+  pure; the time is an argument.
 
   An alert is kept when it affects a route the page's filter keeps; one
-  that names no route is left out. A situation that several fetches hold is
-  read once, as the newest of them holds it.
+  that names no route is left out. An alert that several fetches hold is
+  read once, as the newest of them holds it, and as the last given of those
+  fetched at the same time.
 
     * Current: an alert with no active window, or with a window that has
       begun and not ended at the time given. Ordered by creation, the
@@ -28,6 +29,7 @@ defmodule GobusgoWeb.ServiceAlerts do
   popup shows has its alert in the current list.
   """
 
+  alias Gobusgo.Transit.AlertRecords
   alias GobusgoWeb.StopMarkers
 
   @typedoc """
@@ -64,18 +66,18 @@ defmodule GobusgoWeb.ServiceAlerts do
   def upcoming_day_count, do: @upcoming_day_count
 
   @doc """
-  Returns the alerts of `situation_fetches`, the fetches of the situation
-  views, that affect `kept_route_ids`, the routes the page's filter keeps
-  or `:every`, at `now`. `route_names` names the routes by identifier.
+  Returns the alerts of `alert_fetches`, the fetches of the alert views,
+  that affect `kept_route_ids`, the routes the page's filter keeps or
+  `:every`, at `now`. `route_names` names the routes by identifier.
   """
   @spec alerts(%{
-          situation_fetches: [map()],
+          alert_fetches: [AlertRecords.decoded()],
           kept_route_ids: :every | [String.t()],
           route_names: %{String.t() => String.t()},
           now: DateTime.t()
         }) :: t()
   def alerts(%{
-        situation_fetches: situation_fetches,
+        alert_fetches: alert_fetches,
         kept_route_ids: kept_route_ids,
         route_names: route_names,
         now: %DateTime{} = now
@@ -83,67 +85,67 @@ defmodule GobusgoWeb.ServiceAlerts do
     now_ms = DateTime.to_unix(now, :millisecond)
 
     kept =
-      for situation <- latest_situations(situation_fetches),
-          route_ids = kept_affected_route_ids(situation, kept_route_ids),
+      for alert <- latest_alerts(alert_fetches),
+          route_ids = kept_affected_route_ids(alert, kept_route_ids),
           route_ids != [] do
-        {situation, route_ids}
+        {alert, route_ids}
       end
 
     {current, later} =
-      Enum.split_with(kept, fn {situation, _route_ids} -> current?(situation, now_ms) end)
+      Enum.split_with(kept, fn {alert, _route_ids} -> current?(alert, now_ms) end)
 
     current =
       current
-      |> Enum.sort_by(fn {situation, _route_ids} ->
-        {-(situation.creation_time_ms || 0), situation.id}
+      |> Enum.sort_by(fn {alert, _route_ids} ->
+        {-(alert.creation_time_ms || 0), alert.id}
       end)
       |> Enum.take(@alert_count_max)
 
     upcoming =
-      for {situation, route_ids} <- later,
-          starts_ms = next_start_ms(situation, now_ms),
+      for {alert, route_ids} <- later,
+          starts_ms = next_start_ms(alert, now_ms),
           starts_ms != nil,
           starts_ms <= now_ms + @upcoming_window_ms do
-        {situation, route_ids, starts_ms}
+        {alert, route_ids, starts_ms}
       end
-      |> Enum.sort_by(fn {situation, _route_ids, starts_ms} -> {starts_ms, situation.id} end)
+      |> Enum.sort_by(fn {alert, _route_ids, starts_ms} -> {starts_ms, alert.id} end)
       |> Enum.take(@alert_count_max)
 
     %{
       current:
-        Enum.map(current, fn {situation, route_ids} ->
-          alert(situation, route_ids, nil, route_names)
+        Enum.map(current, fn {alert, route_ids} ->
+          page_alert(alert, route_ids, nil, route_names)
         end),
       upcoming:
-        Enum.map(upcoming, fn {situation, route_ids, starts_ms} ->
-          alert(situation, route_ids, DateTime.from_unix!(starts_ms, :millisecond), route_names)
+        Enum.map(upcoming, fn {alert, route_ids, starts_ms} ->
+          page_alert(alert, route_ids, DateTime.from_unix!(starts_ms, :millisecond), route_names)
         end),
       routes: route_lines(current)
     }
   end
 
   @doc """
-  Returns the alerts of `situation_fetches` that affect a route of
-  `route_ids` or a stop of `stop_ids`, at `now`, as whole situations: the
+  Returns the alerts of `alert_fetches` that affect a route of `route_ids`
+  or a stop of `stop_ids`, at `now`, each whole as its fetch holds it: the
   current ones, newest first, then the upcoming ones, soonest first, with
   each upcoming alert's start in `starts_at`. The lists are not bounded. An
   alert that names an agency and no route or stop matches nothing, as on a
   page.
   """
   @spec matching(%{
-          situation_fetches: [map()],
+          alert_fetches: [AlertRecords.decoded()],
           route_ids: [String.t()],
           stop_ids: [String.t()],
           now: DateTime.t()
         }) :: [
           %{
-            situation: map(),
+            alert: AlertRecords.alert(),
             status: :current | :upcoming,
             starts_at: DateTime.t() | nil
           }
         ]
   def matching(%{
-        situation_fetches: situation_fetches,
+        alert_fetches: alert_fetches,
         route_ids: route_ids,
         stop_ids: stop_ids,
         now: %DateTime{} = now
@@ -151,9 +153,9 @@ defmodule GobusgoWeb.ServiceAlerts do
     now_ms = DateTime.to_unix(now, :millisecond)
 
     kept =
-      for situation <- latest_situations(situation_fetches),
-          names_route_or_stop?(situation, %{route_ids: route_ids, stop_ids: stop_ids}) do
-        situation
+      for alert <- latest_alerts(alert_fetches),
+          names_route_or_stop?(alert, %{route_ids: route_ids, stop_ids: stop_ids}) do
+        alert
       end
 
     {current, later} = Enum.split_with(kept, &current?(&1, now_ms))
@@ -161,19 +163,19 @@ defmodule GobusgoWeb.ServiceAlerts do
     current =
       current
       |> Enum.sort_by(&{-(&1.creation_time_ms || 0), &1.id})
-      |> Enum.map(&%{situation: &1, status: :current, starts_at: nil})
+      |> Enum.map(&%{alert: &1, status: :current, starts_at: nil})
 
     upcoming =
-      for situation <- later,
-          starts_ms = next_start_ms(situation, now_ms),
+      for alert <- later,
+          starts_ms = next_start_ms(alert, now_ms),
           starts_ms != nil,
           starts_ms <= now_ms + @upcoming_window_ms do
-        {situation, starts_ms}
+        {alert, starts_ms}
       end
-      |> Enum.sort_by(fn {situation, starts_ms} -> {starts_ms, situation.id} end)
-      |> Enum.map(fn {situation, starts_ms} ->
+      |> Enum.sort_by(fn {alert, starts_ms} -> {starts_ms, alert.id} end)
+      |> Enum.map(fn {alert, starts_ms} ->
         %{
-          situation: situation,
+          alert: alert,
           status: :upcoming,
           starts_at: DateTime.from_unix!(starts_ms, :millisecond)
         }
@@ -199,26 +201,26 @@ defmodule GobusgoWeb.ServiceAlerts do
   @spec dom_id(String.t()) :: String.t()
   def dom_id(id) when is_binary(id), do: @dom_id_prefix <> Base.url_encode64(id, padding: false)
 
-  # The newest fetch's version of each situation.
-  defp latest_situations(situation_fetches) do
-    situation_fetches
+  # The newest fetch's version of each alert.
+  defp latest_alerts(alert_fetches) do
+    alert_fetches
     |> Enum.sort_by(& &1.fetched_at, DateTime)
-    |> Enum.flat_map(& &1.situations)
-    |> Enum.reduce(%{}, fn situation, by_id -> Map.put(by_id, situation.id, situation) end)
+    |> Enum.flat_map(& &1.alerts)
+    |> Enum.reduce(%{}, fn alert, by_id -> Map.put(by_id, alert.id, alert) end)
     |> Map.values()
   end
 
-  defp kept_affected_route_ids(situation, kept_route_ids) do
+  defp kept_affected_route_ids(alert, kept_route_ids) do
     affected =
-      for %{route_id: route_id} <- situation.affects, route_id != nil, uniq: true, do: route_id
+      for %{route_id: route_id} <- alert.affects, route_id != nil, uniq: true, do: route_id
 
     affected
     |> Enum.filter(&kept_route?(&1, kept_route_ids))
     |> Enum.sort()
   end
 
-  defp names_route_or_stop?(situation, %{route_ids: route_ids, stop_ids: stop_ids}) do
-    Enum.any?(situation.affects, fn %{route_id: route_id, stop_id: stop_id} ->
+  defp names_route_or_stop?(alert, %{route_ids: route_ids, stop_ids: stop_ids}) do
+    Enum.any?(alert.affects, fn %{route_id: route_id, stop_id: stop_id} ->
       names_route = route_id != nil and route_id in route_ids
       names_stop = stop_id != nil and stop_id in stop_ids
       names_route or names_stop
@@ -246,13 +248,13 @@ defmodule GobusgoWeb.ServiceAlerts do
     end
   end
 
-  defp alert(situation, route_ids, starts_at, route_names) do
+  defp page_alert(alert, route_ids, starts_at, route_names) do
     %{
-      id: situation.id,
-      dom_id: dom_id(situation.id),
-      summary: situation.summary,
-      description: situation.description,
-      url: situation.url,
+      id: alert.id,
+      dom_id: dom_id(alert.id),
+      summary: alert.summary,
+      description: alert.description,
+      url: alert.url,
       starts_at: starts_at,
       route_names: Enum.map(route_ids, &Map.get(route_names, &1, &1))
     }
@@ -261,9 +263,8 @@ defmodule GobusgoWeb.ServiceAlerts do
   # Each kept route's current alerts, in the order of the current list.
   defp route_lines(current) do
     lines =
-      for {situation, route_ids} <- current, route_id <- route_ids do
-        {route_id,
-         %{id: situation.id, summary: situation.summary, stop_ids: stop_ids(situation, route_id)}}
+      for {alert, route_ids} <- current, route_id <- route_ids do
+        {route_id, %{id: alert.id, summary: alert.summary, stop_ids: stop_ids(alert, route_id)}}
       end
 
     Enum.group_by(lines, &elem(&1, 0), &elem(&1, 1))
@@ -271,8 +272,8 @@ defmodule GobusgoWeb.ServiceAlerts do
 
   # An alert that affects the route as a whole anywhere affects it at every
   # stop, which no list of stops says.
-  defp stop_ids(situation, route_id) do
-    stop_ids = for %{route_id: ^route_id, stop_id: stop_id} <- situation.affects, do: stop_id
+  defp stop_ids(alert, route_id) do
+    stop_ids = for %{route_id: ^route_id, stop_id: stop_id} <- alert.affects, do: stop_id
 
     if Enum.member?(stop_ids, nil) do
       []

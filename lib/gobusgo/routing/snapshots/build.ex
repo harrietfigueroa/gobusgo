@@ -59,16 +59,16 @@ defmodule Gobusgo.Routing.Snapshots.Build do
 
     * `:server` (required): the `Gobusgo.Routing.Snapshots` process.
     * `:schedule_view`, `:stop_view`, `:route_view`, and `:agency_view`:
-      the views read. Default to `Gobusgo.OneBusAway.RouteScheduleView`,
-      `Gobusgo.OneBusAway.StopView`, `Gobusgo.OneBusAway.RouteView`, and
-      `Gobusgo.OneBusAway.AgencyView`.
+      the views read. Default to `Gobusgo.Transit.RouteScheduleView`,
+      `Gobusgo.Transit.StopView`, `Gobusgo.Transit.RouteView`, and
+      `Gobusgo.Transit.AgencyView`.
     * `:clock`: returns the current UTC time. Defaults to
       `DateTime.utc_now/0`.
     * `:write_options`: options for `Gobusgo.Writer.write/2`.
     * `:date_heap_words_max`: the heap cap of a date's build, in words.
       Defaults to #{@date_heap_words_max}.
     * `:route_path_view`: the view of the route paths the trip paths are
-      built over. Defaults to `Gobusgo.OneBusAway.RoutePathView`.
+      built over. Defaults to `Gobusgo.Transit.RoutePathView`.
     * `:trip_path_heap_words_max`: the heap cap of a date's trip path
       build, in words. Defaults to #{@trip_path_heap_words_max}.
   """
@@ -76,10 +76,6 @@ defmodule Gobusgo.Routing.Snapshots.Build do
   require Logger
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.Routing.Names
   alias Gobusgo.Routing.Snapshot
   alias Gobusgo.Routing.Snapshots
@@ -87,6 +83,10 @@ defmodule Gobusgo.Routing.Snapshots.Build do
   alias Gobusgo.Routing.Snapshots.TripPaths
   alias Gobusgo.Routing.TripPathRetry
   alias Gobusgo.Routing.Timetable
+  alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RouteScheduleView
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.Writer
 
   @type counts :: %{
@@ -110,12 +110,12 @@ defmodule Gobusgo.Routing.Snapshots.Build do
         :server,
         schedule_view: RouteScheduleView,
         stop_view: StopView,
-        route_view: Gobusgo.OneBusAway.RouteView,
+        route_view: Gobusgo.Transit.RouteView,
         agency_view: AgencyView,
         clock: &DateTime.utc_now/0,
         write_options: [],
         date_heap_words_max: @date_heap_words_max,
-        route_path_view: Gobusgo.OneBusAway.RoutePathView,
+        route_path_view: Gobusgo.Transit.RoutePathView,
         trip_path_heap_words_max: @trip_path_heap_words_max,
         walk_basis: nil,
         walk_read_options: [],

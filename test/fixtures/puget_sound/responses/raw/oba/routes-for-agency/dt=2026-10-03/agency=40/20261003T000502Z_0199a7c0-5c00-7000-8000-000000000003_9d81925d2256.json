@@ -1,0 +1,69 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790985902000,
+    "data": {
+      "limitExceeded": false,
+      "list": [
+        {
+          "agencyId": "40",
+          "color": "2B376E",
+          "description": "Redmond - University District",
+          "id": "40_100511",
+          "longName": "",
+          "nullSafeShortName": "542",
+          "shortName": "542",
+          "textColor": "FFFFFF",
+          "type": 3,
+          "url": ""
+        },
+        {
+          "agencyId": "40",
+          "color": "28813F",
+          "description": "",
+          "id": "40_100479",
+          "longName": "Lynnwood - Federal Way",
+          "nullSafeShortName": "1 Line",
+          "shortName": "1 Line",
+          "textColor": "FFFFFF",
+          "type": 0,
+          "url": ""
+        }
+      ],
+      "references": {
+        "agencies": [
+          {
+            "disclaimer": "",
+            "email": "",
+            "fareUrl": "",
+            "id": "40",
+            "lang": "en",
+            "name": "Regional Example",
+            "phone": "",
+            "privateService": false,
+            "timezone": "America/Los_Angeles",
+            "url": "https://agency-40.example.test"
+          }
+        ],
+        "routes": [],
+        "situations": [],
+        "stopTimes": [],
+        "stops": [],
+        "trips": []
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "agencyId": "40",
+    "dataSha256": "9d81925d225669c5770c445be69e74a0c440a95214baa16ad9377ce49f082bef",
+    "envelopeCurrentTime": 1790985902000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-03T00:05:02Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000003"
+  }
+}

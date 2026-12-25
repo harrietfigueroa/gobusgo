@@ -8,7 +8,7 @@ defmodule Gobusgo.OneBusAway.VehicleCycleInProcessTest do
 
   alias Gobusgo.OneBusAway.ResponseConsumer
   alias Gobusgo.OneBusAway.VehicleCycle
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Publisher.InProcess
 
   @moduletag :tmp_dir
@@ -36,7 +36,7 @@ defmodule Gobusgo.OneBusAway.VehicleCycleInProcessTest do
       read_options: [base_dir: tmp_dir],
       publish_options: [
         backend: InProcess,
-        subscribers: %{"oba.vehicles-for-agency.state" => {VehicleView, :apply_records, [view]}}
+        subscribers: %{"transit.vehicles.state" => {VehicleView, :apply_records, [view]}}
       ]
     ]
 

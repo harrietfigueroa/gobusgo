@@ -1,0 +1,93 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790982902000,
+    "data": {
+      "entry": {
+        "routeId": "1_100002",
+        "scheduleDate": 1791010800000,
+        "serviceIds": [
+          "1_2026-10-03"
+        ],
+        "stopTripGroupings": [
+          {
+            "directionId": "1",
+            "stopIds": [
+              "1_1471",
+              "1_29247"
+            ],
+            "tripHeadsigns": [
+              "Pine St"
+            ],
+            "tripIds": [
+              "1_trip_shared"
+            ],
+            "tripsWithStopTimes": [
+              {
+                "stopTimes": [
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 30600,
+                    "departureEnabled": true,
+                    "departureTime": 30600,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_1471",
+                    "tripId": "1_trip_shared"
+                  },
+                  {
+                    "arrivalEnabled": true,
+                    "arrivalTime": 31200,
+                    "departureEnabled": true,
+                    "departureTime": 31200,
+                    "serviceId": "",
+                    "stopHeadsign": "",
+                    "stopId": "1_29247",
+                    "tripId": "1_trip_shared"
+                  }
+                ],
+                "tripId": "1_trip_shared"
+              }
+            ]
+          }
+        ]
+      },
+      "references": {
+        "agencies": [],
+        "routes": [],
+        "situations": [],
+        "stopTimes": [],
+        "stops": [],
+        "trips": [
+          {
+            "blockId": "",
+            "directionId": "1",
+            "id": "1_trip_shared",
+            "peakOffpeak": 0,
+            "routeId": "",
+            "routeShortName": "",
+            "serviceId": "1_2026-10-03",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Pine St",
+            "tripShortName": ""
+          }
+        ]
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "dataSha256": "480305646c35fe11083f7b23304fa91c2b23278304496ad2d45641f110140baa",
+    "envelopeCurrentTime": 1790982902000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-02T23:15:02Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000015",
+    "routeId": "1_100002",
+    "serviceDate": "2026-10-03"
+  }
+}

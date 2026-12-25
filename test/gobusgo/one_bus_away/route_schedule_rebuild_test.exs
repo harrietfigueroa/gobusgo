@@ -11,7 +11,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleRebuildTest do
   alias Gobusgo.OneBusAway.RawRouteScheduleResponse
   alias Gobusgo.OneBusAway.RouteScheduleRebuild
   alias Gobusgo.OneBusAway.RouteSchedules
-  alias Gobusgo.OneBusAway.RouteScheduleView
+  alias Gobusgo.Transit.RouteScheduleView
   alias Gobusgo.Publisher.InProcess
   alias Gobusgo.Writer
 
@@ -51,7 +51,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleRebuildTest do
       read_options: [base_dir: context.tmp_dir],
       publish_options: [
         backend: InProcess,
-        subscribers: %{"oba.schedules.state" => {RouteScheduleView, :apply_records, [view]}}
+        subscribers: %{"transit.schedules.state" => {RouteScheduleView, :apply_records, [view]}}
       ]
     ]
 

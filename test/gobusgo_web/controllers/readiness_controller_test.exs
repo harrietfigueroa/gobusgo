@@ -12,12 +12,12 @@ defmodule GobusgoWeb.ReadinessControllerTest do
   import Plug.Conn
 
   alias Gobusgo.OneBusAway.AgencyBatch
-  alias Gobusgo.OneBusAway.AgencyView
   alias Gobusgo.OneBusAway.RawAgencyResponse
-  alias Gobusgo.OneBusAway.RoutePathView
-  alias Gobusgo.OneBusAway.RouteView
+  alias Gobusgo.Transit.RoutePathView
+  alias Gobusgo.Transit.RouteView
   alias Gobusgo.Test.AppEnv
   alias Gobusgo.Test.RouteViewSeeds
+  alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Writer
   alias GobusgoWeb.RouteStopTiles
   alias GobusgoWeb.RouteStopTiles.Build

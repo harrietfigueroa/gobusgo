@@ -6,13 +6,10 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   # contents the double receives and from the manifest.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch
-  alias Gobusgo.OneBusAway.RouteScheduleBatch
-  alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.StopView
+  alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RoutePathRecords
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.Packed
   alias Gobusgo.Routing.Snapshots
   alias Gobusgo.Routing.Snapshots.Build
@@ -20,6 +17,10 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   alias Gobusgo.Routing.TripPathIndex
   alias Gobusgo.Routing.TripPathShard
   alias Gobusgo.Test.TripPathShardFixture
+  alias Gobusgo.Transit.RouteScheduleRecords
+  alias Gobusgo.Transit.RouteScheduleView
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
 
   @moduletag capture_log: true
 
@@ -63,16 +64,13 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
       {FetchView,
        name: names.route_path_view,
        pubsub: Gobusgo.PubSub,
-       records: RoutePathBatch.Records,
+       records: RoutePathRecords,
        id_count_max: 8}
     )
 
     start_supervised!(
       {FetchView,
-       name: names.route_view,
-       pubsub: Gobusgo.PubSub,
-       records: RouteBatch.Records,
-       id_count_max: 8}
+       name: names.route_view, pubsub: Gobusgo.PubSub, records: RouteRecords, id_count_max: 8}
     )
 
     start_supervised!({AgencyView, name: names.agency_view, pubsub: Gobusgo.PubSub})
@@ -80,37 +78,50 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
     names
   end
 
-  defp parsed_route_path(request_id) do
-    %{
-      route_id: @route_id,
-      route_path: TripPathShardFixture.route_path(),
-      request_id: request_id,
-      fetched_at: ~U[2026-11-09 04:20:32Z],
-      data_sha256: String.duplicate("0", 64),
-      destination: "raw/oba/stops-for-route/test"
-    }
-  end
-
   defp hold_route_path(context, request_id \\ Gobusgo.RequestId.generate()) do
-    record = RoutePathBatch.Records.build(parsed_route_path(request_id))
+    route_path = TripPathShardFixture.route_path()
+
+    record =
+      RoutePathRecords.build(%{
+        route_id: @route_id,
+        source: "/gobusgo/processor/test/route-paths",
+        request_id: request_id,
+        fetched_at: ~U[2026-11-09 04:20:32Z],
+        polylines: route_path.polylines,
+        directions: Enum.flat_map(route_path.stop_groupings, & &1.stop_groups)
+      })
+
     :ok = FetchView.apply_records(context.route_path_view, [record.value])
   end
 
   defp hold_stops(context) do
-    record = RoutePathBatch.StopRecords.build(parsed_route_path(Gobusgo.RequestId.generate()))
+    route_path = TripPathShardFixture.route_path()
+
+    record =
+      StopRecords.build(%{
+        route_id: @route_id,
+        source: "/gobusgo/processor/test/route-stops",
+        request_id: Gobusgo.RequestId.generate(),
+        fetched_at: ~U[2026-11-09 04:20:32Z],
+        stops: route_path.stops,
+        parent_stops: route_path.parent_stops
+      })
+
     :ok = StopView.apply_records(context.stop_view, [record.value])
   end
 
   defp hold_schedule(context) do
+    schedule = TripPathShardFixture.parsed_schedule()
+
     record =
-      RouteScheduleBatch.Records.build(%{
+      RouteScheduleRecords.build(%{
         route_id: @route_id,
         service_date: @service_date,
+        source: "/gobusgo/processor/test/schedules",
         request_id: Gobusgo.RequestId.generate(),
         fetched_at: ~U[2026-11-09 04:20:32Z],
-        data_sha256: String.duplicate("0", 64),
-        destination: "raw/oba/schedule-for-route/test",
-        schedule: TripPathShardFixture.parsed_schedule()
+        service_day_start_ms: schedule.schedule_date_ms,
+        trips: schedule.trips
       })
 
     :ok = RouteScheduleView.apply_records(context.schedule_view, [record.value])

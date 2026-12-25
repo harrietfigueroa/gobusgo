@@ -324,6 +324,26 @@ defmodule Gobusgo.OneBusAway.AgenciesTest do
                {:error, {:unreferenced_agency, "99"}}
     end
 
+    for {name, id} <- [
+          {"an empty identifier", ""},
+          {"an identifier with a comma", "1,40"},
+          {"an identifier longer than a filter value", String.duplicate("1", 129)}
+        ] do
+      test "returns invalid_agency for a list entry with #{name}" do
+        data = data("agencies_with_coverage")
+        list = List.update_at(data["list"], 1, &Map.put(&1, "agencyId", unquote(id)))
+
+        assert Agencies.parse(Map.put(data, "list", list)) == {:error, {:invalid_agency, 1}}
+      end
+    end
+
+    test "returns the identifier of a repeated agency" do
+      data =
+        update_in(data("agencies_with_coverage"), ["list"], fn [first | _] -> [first, first] end)
+
+      assert Agencies.parse(data) == {:error, {:duplicate_agency, "1"}}
+    end
+
     test "returns a schema mismatch when the limit is exceeded" do
       assert {:error, {:schema_mismatch, %{path: ["limitExceeded"]}}} =
                Agencies.parse(data("agencies_with_coverage_limit_exceeded"))

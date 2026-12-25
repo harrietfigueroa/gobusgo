@@ -9,8 +9,8 @@ defmodule GobusgoWeb.DonationButtonTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Gobusgo.OneBusAway.AgencyBatch
-  alias Gobusgo.OneBusAway.AgencyView
+  alias Gobusgo.Transit.AgencyRecords
+  alias Gobusgo.Transit.AgencyView
   alias GobusgoWeb.AppInfo
 
   @moduletag :tmp_dir
@@ -173,10 +173,10 @@ defmodule GobusgoWeb.DonationButtonTest do
   # Publishes a fetch of agencies, each `{id, name}`.
   defp apply_agencies(agencies) do
     %{agencies: records, manifest: manifest} =
-      AgencyBatch.Records.build(%{
-        destination: "raw/oba/agencies-with-coverage/dt=2026-10-02/file.json",
+      AgencyRecords.build(%{
+        feed_id: "feed",
+        source: "/gobusgo/processor/test/agencies",
         fetched_at: ~U[2026-10-02 03:15:00Z],
-        data_sha256: String.duplicate("ab", 32),
         request_id: "0199c4a2-7e1b-7a3f-9d20-000000000000",
         agencies:
           for {id, name} <- agencies do

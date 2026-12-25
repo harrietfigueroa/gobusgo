@@ -19,7 +19,7 @@
 # again after a forced collection. Memory outside those heaps, such as the
 # map's tiles on the graphics side, is not read.
 defmodule Gobusgo.Test.VehiclePageBrowserMemory do
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Test.Chrome
   alias Gobusgo.Test.VehiclePageMemory
 
@@ -49,11 +49,11 @@ defmodule Gobusgo.Test.VehiclePageBrowserMemory do
 
     route_count =
       VehiclePageMemory.apply_routes(%{
-        route_view: Gobusgo.OneBusAway.RouteView,
-        route_path_view: Gobusgo.OneBusAway.RoutePathView
+        route_view: Gobusgo.Transit.RouteView,
+        route_path_view: Gobusgo.Transit.RoutePathView
       })
 
-    stop_count = VehiclePageMemory.apply_stops(Gobusgo.OneBusAway.StopView)
+    stop_count = VehiclePageMemory.apply_stops(Gobusgo.Transit.StopView)
 
     {:ok, %{archive_bytes: archive_bytes}} =
       GobusgoWeb.RouteStopTiles.Build.run(server: GobusgoWeb.RouteStopTiles)

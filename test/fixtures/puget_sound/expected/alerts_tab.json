@@ -1,0 +1,96 @@
+{
+  "current": [
+    {
+      "id": "1_stop_closed",
+      "links": [
+        "https://agency-1.example.test/stops/1471"
+      ],
+      "paragraphs": [
+        "Stop closed until further notice",
+        "Route: 36",
+        "Details of 1_stop_closed."
+      ]
+    },
+    {
+      "id": "1_detour",
+      "links": [],
+      "paragraphs": [
+        "Route 36 detour, as the stop's fetch holds it",
+        "Routes: First Hill Streetcar, 36",
+        "Later text.\nSecond line."
+      ]
+    },
+    {
+      "id": "1_no_url",
+      "links": [],
+      "paragraphs": [
+        "No window and no link",
+        "Route: 36",
+        "Details of 1_no_url."
+      ]
+    },
+    {
+      "id": "1_other_route_at_stop",
+      "links": [],
+      "paragraphs": [
+        "A route no agency lists, at the stop",
+        "Route: 1_100999",
+        "Details of 1_other_route_at_stop."
+      ]
+    },
+    {
+      "id": "40_plain",
+      "links": [],
+      "paragraphs": [
+        "No description, link, or creation time",
+        "Route: 542"
+      ]
+    }
+  ],
+  "routes": {
+    "1_100002": [
+      {
+        "id": "1_detour",
+        "stop_ids": [],
+        "summary": "Route 36 detour, as the stop's fetch holds it"
+      }
+    ],
+    "1_100210": [
+      {
+        "id": "1_stop_closed",
+        "stop_ids": [
+          "1_1471",
+          "1_29247"
+        ],
+        "summary": "Stop closed until further notice"
+      },
+      {
+        "id": "1_detour",
+        "stop_ids": [],
+        "summary": "Route 36 detour, as the stop's fetch holds it"
+      },
+      {
+        "id": "1_no_url",
+        "stop_ids": [],
+        "summary": "No window and no link"
+      }
+    ],
+    "1_100999": [
+      {
+        "id": "1_other_route_at_stop",
+        "stop_ids": [
+          "1_1471"
+        ],
+        "summary": "A route no agency lists, at the stop"
+      }
+    ],
+    "40_100511": [
+      {
+        "id": "40_plain",
+        "stop_ids": [],
+        "summary": "No description, link, or creation time"
+      }
+    ]
+  },
+  "upcoming": []
+}

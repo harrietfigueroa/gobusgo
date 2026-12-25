@@ -15,15 +15,15 @@ defmodule GobusgoWeb.VehicleLiveStopArrivalsTest do
   import Phoenix.LiveViewTest
 
   alias Gobusgo.Demand
-  alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.DemandKey
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
-  alias Gobusgo.OneBusAway.StopView
-  alias Gobusgo.OneBusAway.VehicleBatch
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.ArrivalRecords
+  alias Gobusgo.Transit.DemandKey
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
   alias GobusgoWeb.VehicleLive.OpenStops
   alias Gobusgo.Test.RouteViewSeeds
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
@@ -33,8 +33,8 @@ defmodule GobusgoWeb.VehicleLiveStopArrivalsTest do
   @push_wait_ms 50
   @registration_check_interval_ms 20
   @registration_check_count_max 250
-  @arrival_view Gobusgo.OneBusAway.ArrivalView
-  @route_view Gobusgo.OneBusAway.RouteView
+  @arrival_view Gobusgo.Transit.ArrivalView
+  @route_view Gobusgo.Transit.RouteView
   @stop_id "1_1471"
   @trip_id "1_800582101"
   @vehicle_id "1_4342"
@@ -83,9 +83,6 @@ defmodule GobusgoWeb.VehicleLiveStopArrivalsTest do
           lon: -122.3,
           code: nil,
           direction: nil,
-          location_type: 0,
-          parent: nil,
-          wheelchair_boarding: "UNKNOWN",
           route_ids: ["1_100210"]
         }
       end
@@ -93,18 +90,11 @@ defmodule GobusgoWeb.VehicleLiveStopArrivalsTest do
     record =
       StopRecords.build(%{
         route_id: "1_100210",
-        destination: "raw/oba/stops-for-route/dt=2026-10-07/route=1_100210/file.json.gz",
+        source: "/gobusgo/processor/test/route-stops",
         fetched_at: now,
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(0),
-        route_path: %{
-          route_id: "1_100210",
-          stop_ids: stop_ids,
-          polylines: [],
-          stop_groupings: [],
-          stops: stops,
-          parent_stops: []
-        }
+        stops: stops,
+        parent_stops: []
       })
 
     :ok = StopView.apply_records(StopView, [record.value])
@@ -118,17 +108,15 @@ defmodule GobusgoWeb.VehicleLiveStopArrivalsTest do
     Map.merge(
       %{
         trip_id: @trip_id,
-        service_date_ms: 1_791_270_000_000,
+        service_day_start_ms: 1_791_270_000_000,
         stop_sequence: 5,
         route_id: "1_100210",
         route_short_name: "36",
         route_long_name: nil,
         trip_headsign: "Othello Station",
         arrival_enabled: true,
-        departure_enabled: true,
         scheduled_arrival_time_ms: predicted_ms - 120_000,
         scheduled_departure_time_ms: predicted_ms - 120_000,
-        predicted: true,
         predicted_arrival_time_ms: predicted_ms,
         predicted_departure_time_ms: predicted_ms,
         vehicle_id: @vehicle_id,
@@ -142,12 +130,10 @@ defmodule GobusgoWeb.VehicleLiveStopArrivalsTest do
   # fetches of a test, as the request identifier and as seconds after `now`.
   defp apply_arrivals(arrivals, %{stop_id: stop_id, now: now, sequence: sequence}) do
     record =
-      ArrivalBatch.Records.build(%{
+      ArrivalRecords.build(%{
         stop_id: stop_id,
-        destination:
-          "raw/oba/arrivals-and-departures-for-stop/dt=2026-10-07/stop=#{stop_id}/file.json.gz",
+        source: "/gobusgo/processor/test/arrivals",
         fetched_at: DateTime.add(now, sequence, :second),
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(sequence),
         arrivals: arrivals
       })
@@ -166,24 +152,21 @@ defmodule GobusgoWeb.VehicleLiveStopArrivalsTest do
       route_long_name: nil,
       trip_headsign: "Othello Station",
       position: %{lat: 47.6, lon: -122.3},
-      orientation: nil,
+      heading_degrees: nil,
       last_known_location: nil,
-      last_known_orientation: nil,
-      last_update_time_ms: nil,
       last_location_update_time_ms: DateTime.to_unix(now, :millisecond),
       predicted: true,
       schedule_deviation_seconds: deviation_seconds,
       next_stop_id: nil,
       next_stop_time_offset_seconds: nil,
-      service_date_ms: nil
+      service_day_start_ms: nil
     }
 
     %{vehicles: records, manifest: manifest} =
-      VehicleBatch.Records.build(%{
+      VehicleRecords.build(%{
         agency_id: "1",
-        destination: "raw/oba/vehicles-for-agency/dt=2026-10-07/agency=1/file.json.gz",
+        source: "/gobusgo/processor/test/vehicles",
         fetched_at: DateTime.add(now, sequence, :second),
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(sequence),
         vehicles: [vehicle]
       })
@@ -273,7 +256,6 @@ defmodule GobusgoWeb.VehicleLiveStopArrivalsTest do
 
     test "names no vehicle for an arrival that holds only its schedule", %{now: now} do
       scheduled = %{
-        predicted: false,
         predicted_arrival_time_ms: nil,
         predicted_departure_time_ms: nil
       }

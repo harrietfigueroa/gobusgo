@@ -1,0 +1,126 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790985903000,
+    "data": {
+      "entry": {
+        "polylines": [
+          {
+            "length": 3,
+            "levels": "",
+            "points": "mbpaHphuiVJVbhAn|F"
+          }
+        ],
+        "routeId": "1_100210",
+        "stopGroupings": [
+          {
+            "ordered": true,
+            "stopGroups": [
+              {
+                "id": "1",
+                "name": {
+                  "name": "Downtown",
+                  "names": [
+                    "Downtown"
+                  ],
+                  "type": "destination"
+                },
+                "polylines": [
+                  {
+                    "length": 3,
+                    "levels": "",
+                    "points": "}xmaHxf}iVchAo|FKW"
+                  }
+                ],
+                "stopIds": [
+                  "1_1471",
+                  "1_29247"
+                ],
+                "subGroups": []
+              },
+              {
+                "id": "0",
+                "name": {
+                  "name": "",
+                  "names": [null],
+                  "type": "destination"
+                },
+                "polylines": [
+                  {
+                    "length": 3,
+                    "levels": "",
+                    "points": "mbpaHphuiVJVbhAn|F"
+                  }
+                ],
+                "stopIds": [
+                  "1_29247",
+                  "1_1471"
+                ],
+                "subGroups": []
+              }
+            ],
+            "type": "direction"
+          }
+        ],
+        "stopIds": [
+          "1_1471",
+          "1_29247"
+        ]
+      },
+      "references": {
+        "agencies": [],
+        "routes": [],
+        "situations": [],
+        "stopTimes": [],
+        "stops": [
+          {
+            "code": "1471",
+            "direction": "NW",
+            "id": "1_1471",
+            "lat": 47.601223,
+            "locationType": 0,
+            "lon": -122.338928,
+            "name": "Beacon Ave S & S Example St",
+            "parent": "",
+            "routeIds": [
+              "1_100210",
+              "40_100511"
+            ],
+            "staticRouteIds": [],
+            "wheelchairBoarding": "ACCESSIBLE"
+          },
+          {
+            "code": "29247",
+            "direction": "W",
+            "id": "1_29247",
+            "lat": 47.611,
+            "locationType": 0,
+            "lon": -122.3375,
+            "name": "Pine St & 3rd Ave",
+            "parent": "",
+            "routeIds": [
+              "1_100210",
+              "1_100002"
+            ],
+            "staticRouteIds": [],
+            "wheelchairBoarding": "UNKNOWN"
+          }
+        ],
+        "trips": []
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "dataSha256": "0c1ea3c47872cb5d0844ea026137451a519d29a6ee96bc0ec2427e7acb96abc9",
+    "envelopeCurrentTime": 1790985903000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-03T00:05:03Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000004",
+    "routeId": "1_100210"
+  }
+}

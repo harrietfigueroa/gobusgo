@@ -21,7 +21,7 @@ defmodule GobusgoWeb.VehicleLive.Trip do
   It is pure: what the views hold reaches it as arguments.
   """
 
-  alias Gobusgo.OneBusAway.StopView.State
+  alias Gobusgo.Transit.StopView.State
   alias GobusgoWeb.RouteLines
   alias GobusgoWeb.VehicleLive.Filter
 

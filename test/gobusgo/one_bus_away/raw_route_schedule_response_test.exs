@@ -138,6 +138,13 @@ defmodule Gobusgo.OneBusAway.RawRouteScheduleResponseTest do
       end
     end
 
+    test "rejects a route with a comma in meta" do
+      stored = build()
+      content = alter(stored.content, ["meta", "routeId"], "19_41,42")
+
+      assert parse(stored, %{content: content}) == {:error, :schema_mismatch}
+    end
+
     test "rejects content stored under another service date's destination" do
       stored = build()
       content = alter(stored.content, ["meta", "serviceDate"], "2026-11-08")
