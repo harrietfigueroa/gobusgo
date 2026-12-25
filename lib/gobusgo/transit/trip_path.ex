@@ -96,8 +96,7 @@ defmodule Gobusgo.Transit.TripPath do
 
   @typedoc """
   The paths of a route's trips, by trip identifier, and the count of
-  polylines passed over because they do not decode or hold fewer than two
-  distinct points.
+  polylines passed over because they hold fewer than two distinct points.
   """
   @type route_paths :: %{
           paths: %{String.t() => {:ok, t()} | {:error, error()}},
@@ -110,7 +109,7 @@ defmodule Gobusgo.Transit.TripPath do
   over `input.polylines`, at most #{@polyline_count_max} lines in the
   encoded polyline format, and `input.stop_positions`, each stop's
   position by stop identifier. A trip any of whose stops has no position
-  has no path.
+  has no path. A line that does not decode raises.
   """
   @spec build_route(%{
           polylines: [String.t()],
