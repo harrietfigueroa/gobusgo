@@ -78,6 +78,7 @@ const pairs = [
   {kind: PairKind.text, foreground: "--panel-sheet-badge-color", background: "--panel-sheet-alert-badge-fill"},
   {kind: PairKind.text, foreground: "--panel-sheet-filter-badge-color", background: "--surface-border-color"},
   {kind: PairKind.text, foreground: "--muted-text-color", background: "--surface-fill"},
+  {kind: PairKind.text, foreground: "--muted-text-color", background: "--panel-detail-action-fill"},
   {kind: PairKind.text, foreground: "--route-chip-count-color", background: "--route-chip-count-fill"},
   {kind: PairKind.nonText, foreground: "--surface-border-color", background: "--surface-fill"},
   {kind: PairKind.nonText, foreground: "--surface-border-color", background: "--panel-detail-action-fill"},
@@ -97,7 +98,8 @@ const targetSizes = [
   {property: "--map-control-size", pxMin: FINGER_TARGET_SIZE_PX_MIN},
   {property: "--theme-option-height", pxMin: FINGER_TARGET_SIZE_PX_MIN},
   {property: "--filter-bar-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
-  {property: "--filter-suggestion-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN}
+  {property: "--filter-suggestion-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
+  {property: "--game-row-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN}
 ]
 
 const fillNames = ["background-color", "background"]

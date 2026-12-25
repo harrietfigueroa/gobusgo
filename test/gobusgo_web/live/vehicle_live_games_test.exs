@@ -1,0 +1,193 @@
+defmodule GobusgoWeb.VehicleLiveGamesTest do
+  # Mounts the vehicle page with Phoenix.LiveViewTest with and without
+  # registered games, over a basemap manifest the test writes to its
+  # temporary directory. The games and the basemap directory are application
+  # configuration, global state, hence the non-async case. The browser opens
+  # the games, so these tests observe what the server renders: the Games tab
+  # and its rows, the window, and what a patch leaves to the browser.
+  use ExUnit.Case, async: false
+
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+
+  alias Gobusgo.Test.AppEnv
+  alias GobusgoWeb.Games
+
+  @moduletag :tmp_dir
+  @moduletag capture_log: true
+
+  @endpoint GobusgoWeb.Endpoint
+  @window "dialog#game-window"
+  @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
+  @manifest %{
+    "snapshot" => "20261004",
+    "archives" => [%{"name" => "basemap-20261004-01.pmtiles", "bounds" => @bounds}],
+    "agencies" => []
+  }
+  @games [
+    %{name: "first-game", title: "First Game", icon_path: "M3 3H21V21H3Z"},
+    %{name: "second", title: "Second", icon_path: "M3 12H21"}
+  ]
+
+  setup %{tmp_dir: tmp_dir} do
+    AppEnv.put(:basemap, dir: tmp_dir)
+  end
+
+  defp write_manifest(%{tmp_dir: tmp_dir}) do
+    File.write!(Path.join(tmp_dir, "manifest.json"), JSON.encode!(@manifest))
+  end
+
+  defp register_games(_context), do: AppEnv.put(Games, games: @games)
+
+  defp vehicle_page do
+    {:ok, view, _html} = live(build_conn(), "/vehicles")
+    view
+  end
+
+  defp query(view, selector) do
+    view |> render() |> LazyHTML.from_fragment() |> LazyHTML.query(selector)
+  end
+
+  defp attribute(view, selector, name) do
+    [value] = view |> query(selector) |> LazyHTML.attribute(name)
+    value
+  end
+
+  defp texts(view, selector) do
+    view |> query(selector) |> Enum.map(&LazyHTML.text/1)
+  end
+
+  defp refute_games(view) do
+    refute has_element?(view, "#panel-tab-games")
+    refute has_element?(view, "#panel-games")
+    refute has_element?(view, "dialog")
+  end
+
+  test "a page with no registered game holds no tab, no panel, and no window", context do
+    write_manifest(context)
+    AppEnv.put(Games, games: [])
+
+    refute_games(vehicle_page())
+  end
+
+  test "a page with no basemap holds no tab, no panel, and no window" do
+    AppEnv.put(Games, games: @games)
+
+    refute_games(vehicle_page())
+  end
+
+  describe "with registered games" do
+    setup [:write_manifest, :register_games]
+
+    test "the Games tab stands between Alerts and Settings" do
+      labels = texts(vehicle_page(), "[role=tab] [data-tab-label]")
+
+      assert Enum.take(labels, -3) == ["Alerts", "Games", "Settings"]
+    end
+
+    test "the Games tab draws an icon hidden from assistive technology" do
+      assert has_element?(vehicle_page(), "#panel-tab-games svg[aria-hidden=true]")
+    end
+
+    test "the list of games has the hook that opens the window" do
+      assert attribute(vehicle_page(), "#games", "phx-hook") == "GameWindow"
+    end
+
+    test "the panel lists the games' titles in the registered order" do
+      titles = texts(vehicle_page(), "#panel-games #games button [data-game-title]")
+
+      assert titles == ["First Game", "Second"]
+    end
+
+    test "each game's button names its game" do
+      view = vehicle_page()
+
+      for %{name: name, title: title} <- @games do
+        button = "#game-row-#{name} button#game-open-#{name}[type=button][data-game='#{name}']"
+        assert has_element?(view, button, title)
+      end
+    end
+
+    test "each game's button draws its game's icon hidden from assistive technology" do
+      view = vehicle_page()
+
+      for %{name: name, icon_path: icon_path} <- @games do
+        icon = "#game-open-#{name} svg.game-row-icon[aria-hidden=true] path"
+        assert attribute(view, icon, "d") == icon_path
+      end
+    end
+
+    test "each game's status line starts empty and is left to the browser" do
+      view = vehicle_page()
+
+      for %{name: name} <- @games do
+        status = "#game-open-#{name} span#game-status-#{name}[phx-update=ignore]"
+        assert texts(view, status) == [""]
+      end
+    end
+
+    test "whether a game's row is hidden is left to the browser across patches" do
+      view = vehicle_page()
+
+      for %{name: name} <- @games do
+        commands = view |> attribute("#game-row-#{name}", "phx-mounted") |> JSON.decode!()
+        assert [["ignore_attrs", %{"attrs" => ["hidden"]}]] = commands
+      end
+    end
+
+    test "the window is a named dialog that starts closed" do
+      view = vehicle_page()
+
+      assert attribute(view, @window, "aria-label") == "Game"
+      refute has_element?(view, @window <> "[open]")
+    end
+
+    test "the list ends with a hidden line that asks for a reload, left to the browser" do
+      view = vehicle_page()
+
+      assert [text] = texts(view, "#panel-games #games-reload[hidden]")
+      assert String.trim(text) == "Reload the page to play the games."
+
+      commands = view |> attribute("#games-reload", "phx-mounted") |> JSON.decode!()
+      assert [["ignore_attrs", %{"attrs" => ["hidden"]}]] = commands
+    end
+
+    # The map's first element has an identifier of its basemap, and LiveView
+    # moves the elements after one whose identifier changes.
+    test "the window stands before the map's elements" do
+      ids =
+        vehicle_page() |> query("main > *") |> Enum.flat_map(&LazyHTML.attribute(&1, "id"))
+
+      window_index = Enum.find_index(ids, &(&1 == "game-window"))
+      map_index = Enum.find_index(ids, &String.starts_with?(&1, "basemap-"))
+      assert window_index < map_index
+    end
+
+    test "the window stands outside the sheet" do
+      view = vehicle_page()
+
+      assert has_element?(view, "main > " <> @window)
+      refute has_element?(view, "#panel-sheet dialog")
+    end
+
+    test "the window is left to the browser across patches" do
+      assert has_element?(vehicle_page(), @window <> "[phx-update=ignore]")
+    end
+
+    test "the window holds a close button and an empty element for the games" do
+      view = vehicle_page()
+
+      close = @window <> " > button#game-window-close[type=button]"
+      assert attribute(view, close, "aria-label") == "Close the game"
+      assert texts(view, @window <> " > #game-window-sessions") == [""]
+    end
+
+    test "no part of the games sends the server an event" do
+      view = vehicle_page()
+
+      refute has_element?(view, "#panel-tab-games[phx-click]")
+      refute has_element?(view, "#games [phx-click]")
+      refute has_element?(view, @window <> " [phx-click]")
+    end
+  end
+end

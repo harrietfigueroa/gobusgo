@@ -9,6 +9,7 @@ import {coreVersion} from "./core.js"
 import {FavoriteStop} from "./favorite_stop"
 import {FilterBar} from "./filter_bar"
 import {FollowLocation} from "./follow_location"
+import {GameWindow} from "./game_window"
 import {InstallApp} from "./install_app"
 import {MapDescription} from "./map_description"
 import {MapItemList} from "./map_item_list"
@@ -54,6 +55,7 @@ const hooks = {
   FavoriteStop,
   FilterBar,
   FollowLocation,
+  GameWindow,
   InstallApp,
   LocalTime,
   MapDescription,

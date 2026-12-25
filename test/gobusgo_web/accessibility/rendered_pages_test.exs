@@ -5,11 +5,15 @@ defmodule GobusgoWeb.RenderedPagesTest do
   # vehicle page with a basemap reads a manifest the test writes to its
   # temporary directory and names as the basemap directory, hence the
   # non-async case. What the browser builds after it connects is not here.
+  # The Games tab and its window are rendered with sample games, the window
+  # once with the `open` attribute the browser sets.
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
 
   alias Gobusgo.Test.Accessibility
+  alias Gobusgo.Test.AppEnv
+  alias GobusgoWeb.Games
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
@@ -27,6 +31,11 @@ defmodule GobusgoWeb.RenderedPagesTest do
   # A page links the donation address where one is set, so the pages are
   # rendered with one.
   @donation_url "https://ko-fi.com/example"
+
+  @games [
+    %{name: "first-game", title: "First Game", icon_path: "M3 3H21V21H3Z"},
+    %{name: "second", title: "Second", icon_path: "M3 12H21"}
+  ]
 
   # The rules each page still breaks, each with the issue that fixes it. A
   # page must still break every rule it lists, so the fix removes its entry.
@@ -117,6 +126,23 @@ defmodule GobusgoWeb.RenderedPagesTest do
 
     test "with a refused filter" do
       check("vehicles-refused-filter", page("/vehicles?agency[x]=1"))
+    end
+
+    test "with games" do
+      AppEnv.put(Games, games: @games)
+
+      check("vehicles-games", page("/vehicles"))
+    end
+
+    test "with the window of the games open" do
+      AppEnv.put(Games, games: @games)
+      closed = page("/vehicles")
+
+      open =
+        String.replace(closed, ~s(<dialog id="game-window"), ~s(<dialog open id="game-window"))
+
+      assert open != closed
+      check("vehicles-game-window", open)
     end
   end
 
