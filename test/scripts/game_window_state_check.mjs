@@ -1,13 +1,13 @@
 // Checks the rules of the game window against cases written out by hand:
 // the state and the ordered effects of each event in each state, a run of
 // events a rider makes from the first open on, which rows are shown, and
-// the states and events the rules refuse. Run it with
-// `node test/scripts/game_window_state_check.mjs`; it exits non-zero on the
-// first case that differs.
+// when a reload is asked for, and the states and events the rules refuse.
+// Run it with `node test/scripts/game_window_state_check.mjs`; it exits
+// non-zero on the first case that differs.
 
 import {deepStrictEqual, throws} from "node:assert/strict"
 import {AssertionError} from "../../assets/js/core/assert.js"
-import {EffectKind, WindowEventKind, WindowKind, closedWindow, isRowShown, transition} from "../../assets/js/game_window_state.js"
+import {EffectKind, WindowEventKind, WindowKind, closedWindow, isReloadShown, isRowShown, transition} from "../../assets/js/game_window_state.js"
 
 const CHESS = "chess"
 const CHECKERS = "checkers"
@@ -126,6 +126,17 @@ for (const {name, row, names, isShown} of rowCases) {
   deepStrictEqual(isRowShown({name: row, gameNames: names}), isShown, name)
 }
 
+const reloadCases = [
+  {name: "a list of registered games asks for no reload", rows: [CHESS, CHECKERS], names: gameNames, isShown: false},
+  {name: "a list with one registered game asks for no reload", rows: [UNKNOWN, CHESS], names: gameNames, isShown: false},
+  {name: "a list of games the script lacks asks for a reload", rows: [UNKNOWN], names: gameNames, isShown: true},
+  {name: "a script with no game asks for a reload", rows: [CHESS, CHECKERS], names: [], isShown: true}
+]
+
+for (const {name, rows, names, isShown} of reloadCases) {
+  deepStrictEqual(isReloadShown({rowNames: rows, gameNames: names}), isShown, name)
+}
+
 const refusedCases = [
   {name: "an open of a game that is not registered", state: closedNew, event: {kind: WindowEventKind.open, name: UNKNOWN}},
   {name: "an open that names no game", state: closedNew, event: {kind: WindowEventKind.open}},
@@ -142,5 +153,5 @@ for (const {name, state, event} of refusedCases) {
 }
 
 const START_CASE_COUNT = 2
-const caseCount = START_CASE_COUNT + transitionCases.length + run.length + rowCases.length + refusedCases.length
+const caseCount = START_CASE_COUNT + transitionCases.length + run.length + rowCases.length + reloadCases.length + refusedCases.length
 console.log(`game window state: ${caseCount} cases pass`)

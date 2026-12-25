@@ -4,6 +4,9 @@
 
 import {assertCondition} from "#core/assert.js"
 
+/** Where focus goes after a patch: nowhere, back to the element that had it, or to the tab the Tab key reaches. */
+export const FocusMove = Object.freeze({none: "none", back: "back", tab: "tab"})
+
 function isSelectedReading(tab) {
   return tab.isSelected
 }
@@ -35,6 +38,29 @@ export function settledTabs(tabs) {
   } else {
     return {openIndex, reachableIndex: openIndex}
   }
+}
+
+/**
+ * Where focus that was in the sheet goes after a patch. A patch that adds
+ * or removes a tab moves the tabs and panels after it, and an element that
+ * is moved loses focus while it stays shown. `isLost` says that no element
+ * has focus now, `isShown` that the element that had it still stands and
+ * is shown, and `isPanelRemoved` that its tab or panel is gone.
+ */
+export function focusMove({isLost, isShown, isPanelRemoved}) {
+  if (!isLost) {
+    return FocusMove.none
+  }
+
+  if (isShown) {
+    return FocusMove.back
+  }
+
+  if (isPanelRemoved) {
+    return FocusMove.tab
+  }
+
+  return FocusMove.none
 }
 
 /**

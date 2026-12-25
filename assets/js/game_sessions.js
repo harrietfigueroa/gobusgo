@@ -12,6 +12,7 @@ export const SessionKind = Object.freeze({started: "started", failed: "failed"})
 const GameCall = Object.freeze({status: "status", start: "start", pause: "pause", resume: "resume", destroy: "destroy"})
 const SESSION_CALLS = Object.freeze([GameCall.pause, GameCall.resume, GameCall.destroy])
 const NO_STATUS_TEXT = ""
+const NO_STACK_TEXT = ""
 
 function gamesByNameOf(games) {
   const gamesByName = new Map()
@@ -30,9 +31,27 @@ function assertSession({name, session}) {
   }
 }
 
+// The message and the stack of `thrown`, which is any value a game threw.
+// An object that is no error can have no text of its own, so it is named by
+// its kind.
+function readingOf(thrown) {
+  if (thrown instanceof Error) {
+    return {message: thrown.message, stack: thrown.stack}
+  }
+
+  const isObject = Object(thrown) === thrown
+
+  if (isObject) {
+    return {message: Object.prototype.toString.call(thrown), stack: NO_STACK_TEXT}
+  }
+
+  return {message: String(thrown), stack: NO_STACK_TEXT}
+}
+
 /**
  * The sessions of `games`, none started. `reportFailure` is given the
- * game's `name`, the `call` that failed, and the `error`. A session is
+ * game's `name`, the `call` that failed, and the `message` and `stack` of
+ * what was thrown, the stack "" where a game threw no error. A session is
  * started once, and then resumed and paused until all are destroyed.
  *
  * A game is `{name, status, start}`. Its status call returns the text of
@@ -41,11 +60,16 @@ function assertSession({name, session}) {
  * returns a session at once, `{pause, resume, destroy}`; a game whose rules
  * run elsewhere draws a state of its own first and the game later. A pause
  * can reach a paused session, a resume moves focus into the game, and a
- * destroy ends all the session started.
+ * destroy, which a pause always comes before, ends all the session started.
  */
 export function createGameSessions({games, reportFailure}) {
   const gamesByName = gamesByNameOf(games)
   const entries = new Map()
+
+  function report({name, call, thrown}) {
+    const {message, stack} = readingOf(thrown)
+    reportFailure({name, call, message, stack})
+  }
 
   function gameOf(name) {
     assertCondition(gamesByName.has(name), `game sessions: the game ${name} is not registered`)
@@ -67,7 +91,7 @@ export function createGameSessions({games, reportFailure}) {
       entries.set(name, {kind: SessionKind.started, container, session})
     } catch (error) {
       entries.set(name, {kind: SessionKind.failed, container})
-      reportFailure({name, call: GameCall.start, error})
+      report({name, call: GameCall.start, thrown: error})
     }
 
     return entries.get(name).kind
@@ -83,7 +107,7 @@ export function createGameSessions({games, reportFailure}) {
     try {
       entry.session[call]()
     } catch (error) {
-      reportFailure({name, call, error})
+      report({name, call, thrown: error})
     }
   }
 
@@ -97,7 +121,7 @@ export function createGameSessions({games, reportFailure}) {
         assertCondition(typeof text === "string", `game sessions: the status of the game ${name} is no text: ${String(text)}`)
         return text
       } catch (error) {
-        reportFailure({name, call: GameCall.status, error})
+        report({name, call: GameCall.status, thrown: error})
         return NO_STATUS_TEXT
       }
     },
@@ -124,8 +148,10 @@ export function createGameSessions({games, reportFailure}) {
       callSession({name, call: GameCall.pause})
     },
 
+    /** Pauses and then destroys every session, so no game is started. */
     destroyAll() {
       for (const name of entries.keys()) {
+        callSession({name, call: GameCall.pause})
         callSession({name, call: GameCall.destroy})
       }
 

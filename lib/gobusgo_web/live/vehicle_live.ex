@@ -628,6 +628,12 @@ defmodule GobusgoWeb.VehicleLive do
         </:tab>
       </PanelSheet.sheet>
 
+      <%!-- The window stands before the map's elements: the first of them is
+      identified by its basemap, which a filter or a release can change, and
+      LiveView then moves every element after it. A dialog that is moved is
+      no longer modal. --%>
+      <GamesPanel.window :if={@basemap != nil and @games != []} />
+
       <.map_elements
         :if={@basemap != nil}
         basemap={@basemap}
@@ -639,8 +645,6 @@ defmodule GobusgoWeb.VehicleLive do
           MapDescription.filter_sentence(%{filter: @filter, tokens: @filter_bar.tokens, trip: @trip})
         }
       />
-
-      <GamesPanel.window :if={@basemap != nil and @games != []} />
     </main>
     """
   end

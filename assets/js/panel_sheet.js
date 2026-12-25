@@ -19,8 +19,9 @@ import {
   showParentDetail
 } from "./panel_detail"
 import {keyboardInset} from "./keyboard_inset"
-import {movedIndex, settledTabs} from "./panel_tabs"
+import {FocusMove, focusMove, movedIndex, settledTabs} from "./panel_tabs"
 import {revealOffset} from "./reveal_offset"
+import {unreachable} from "#core/assert.js"
 
 const SHEET_ID = "panel-sheet"
 const TAB_SELECTOR = "[role=tab]"
@@ -137,6 +138,12 @@ function settledTabsOf(tabs) {
   return settledTabs(readings)
 }
 
+// Whether no element has focus: the document's body stands for none.
+function isFocusLost() {
+  const focused = document.activeElement
+  return focused === null || focused === document.body
+}
+
 // Whether `element` has been removed or hidden, which leaves focus that was
 // on it on the document's body.
 function isGone(element) {
@@ -152,7 +159,9 @@ export const PanelSheet = {
     this.handle = this.el.querySelector("#panel-sheet-handle")
     this.drag = null
     this.dragged = false
-    // The tab or panel that held focus when a patch began, or null.
+    // The element of the sheet that had focus when a patch began, and the
+    // tab or panel that held it, each null for none.
+    this.focused = null
     this.focusHolder = null
     // Another instance of the hook can mount on the same elements after this
     // one is destroyed, so every listener ends with its instance.
@@ -207,24 +216,49 @@ export const PanelSheet = {
     const isFocusInSheet = focused !== null && this.el.contains(focused)
 
     if (isFocusInSheet) {
+      this.focused = focused
       this.focusHolder = focused.closest(TAB_OR_PANEL_SELECTOR)
     } else {
+      this.focused = null
       this.focusHolder = null
     }
   },
 
-  // Focus that a patch removed with its tab or panel moves to the tab the
-  // keyboard reaches, so a keyboard keeps its place.
+  // Focus that a patch took goes back to the element that had it, or, with
+  // its tab or panel removed, to the tab the keyboard reaches, so a
+  // keyboard keeps its place.
   updated() {
     this.settleTabs()
-    const isFocusDropped = this.focusHolder !== null && !this.focusHolder.isConnected
+    const {focused, focusHolder} = this
+    this.focused = null
     this.focusHolder = null
 
-    if (isFocusDropped) {
-      const tabs = this.tabs()
-      const {reachableIndex} = settledTabsOf(tabs)
-      tabs[reachableIndex].focus()
+    if (focused === null) {
+      return
     }
+
+    const isPanelRemoved = focusHolder !== null && !focusHolder.isConnected
+    const move = focusMove({isLost: isFocusLost(), isShown: !isGone(focused), isPanelRemoved})
+
+    switch (move) {
+      case FocusMove.none:
+        break
+      case FocusMove.back:
+        focused.focus({preventScroll: true})
+        break
+      case FocusMove.tab:
+        this.reachableTab().focus()
+        break
+      default:
+        unreachable(move, "panel sheet: a focus move of unknown kind")
+    }
+  },
+
+  // The tab the Tab key reaches.
+  reachableTab() {
+    const tabs = this.tabs()
+    const {reachableIndex} = settledTabsOf(tabs)
+    return tabs[reachableIndex]
   },
 
   // The sheet's tabs, in the order they stand on the page now.

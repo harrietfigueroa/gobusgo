@@ -142,6 +142,27 @@ defmodule GobusgoWeb.VehicleLiveGamesTest do
       refute has_element?(view, @window <> "[open]")
     end
 
+    test "the list ends with a hidden line that asks for a reload, left to the browser" do
+      view = vehicle_page()
+
+      assert [text] = texts(view, "#panel-games #games-reload[hidden]")
+      assert String.trim(text) == "Reload the page to play the games."
+
+      commands = view |> attribute("#games-reload", "phx-mounted") |> JSON.decode!()
+      assert [["ignore_attrs", %{"attrs" => ["hidden"]}]] = commands
+    end
+
+    # The map's first element has an identifier of its basemap, and LiveView
+    # moves the elements after one whose identifier changes.
+    test "the window stands before the map's elements" do
+      ids =
+        vehicle_page() |> query("main > *") |> Enum.flat_map(&LazyHTML.attribute(&1, "id"))
+
+      window_index = Enum.find_index(ids, &(&1 == "game-window"))
+      map_index = Enum.find_index(ids, &String.starts_with?(&1, "basemap-"))
+      assert window_index < map_index
+    end
+
     test "the window stands outside the sheet" do
       view = vehicle_page()
 

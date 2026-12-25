@@ -9,7 +9,7 @@
 // so a game in play goes on.
 
 import {SessionKind, createGameSessions} from "./game_sessions"
-import {EffectKind, WindowEventKind, WindowKind, closedWindow, isRowShown, transition} from "./game_window_state"
+import {EffectKind, WindowEventKind, WindowKind, closedWindow, isReloadShown, isRowShown, transition} from "./game_window_state"
 import {games} from "./games"
 import {HandoffKind, NO_HANDOFF, takeHandoffState} from "./hook_handoff"
 import {writeMessage} from "./message"
@@ -18,6 +18,7 @@ import {unreachable} from "#core/assert.js"
 const WINDOW_ID = "game-window"
 const CLOSE_BUTTON_ID = "game-window-close"
 const SESSIONS_ID = "game-window-sessions"
+const RELOAD_LINE_ID = "games-reload"
 const ROW_ID_PREFIX = "game-row-"
 const OPEN_BUTTON_ID_PREFIX = "game-open-"
 const STATUS_ID_PREFIX = "game-status-"
@@ -33,8 +34,8 @@ function nameOf(game) {
   return game.name
 }
 
-function reportFailure({name, call, error}) {
-  console.error("Game call failed", {game: name, call, err: {message: error.message, stack: error.stack}})
+function reportFailure({name, call, message, stack}) {
+  console.error("Game call failed", {game: name, call, err: {message, stack}})
 }
 
 function isPageVisible() {
@@ -47,6 +48,8 @@ export const GameWindow = {
     this.closeButton = document.getElementById(CLOSE_BUTTON_ID)
     this.sessionsElement = document.getElementById(SESSIONS_ID)
     this.isHandedOver = false
+    // The element with focus when a patch began, or null.
+    this.focused = null
     // Another instance can mount on the same elements after this one is
     // destroyed, so every listener ends with its instance.
     this.listening = new AbortController()
@@ -69,30 +72,44 @@ export const GameWindow = {
     this.settleRows()
   },
 
-  // A patch can add a row, as a page left open across a release gets one.
+  beforeUpdate() {
+    this.focused = document.activeElement
+  },
+
+  // A patch can add a row, as a page left open across a release gets one,
+  // and can move the dialog.
   updated() {
+    const {focused} = this
+    this.focused = null
     this.settleRows()
+    this.repairWindow(focused)
   },
 
   // Goes on with the window and the sessions of the instance before this
-  // one. A dialog that was moved in the page is still marked open and is no
-  // longer modal, and showing it again takes focus, which goes back to the
-  // element that had it.
+  // one.
   takeOver({windowState, sessions, focused}) {
     this.state = windowState
     this.sessions = sessions
-    const isLeftOpen = windowState.kind === WindowKind.open && !this.dialog.matches(":modal")
+    this.repairWindow(focused)
+    this.followPage()
+  },
 
-    if (isLeftOpen) {
-      this.dialog.removeAttribute("open")
-      this.dialog.showModal()
+  // A dialog that was moved in the page is still marked open and is no
+  // longer modal. Showing it again takes focus, which goes back to
+  // `focused`, the element that had it.
+  repairWindow(focused) {
+    const isLeftOpen = this.dialog.open && !this.dialog.matches(":modal")
 
-      if (this.dialog.contains(focused)) {
-        focused.focus()
-      }
+    if (!isLeftOpen) {
+      return
     }
 
-    this.followPage()
+    this.dialog.removeAttribute("open")
+    this.dialog.showModal()
+
+    if (this.dialog.contains(focused)) {
+      focused.focus()
+    }
   },
 
   // The window's state, its live sessions, and the element with focus, for
@@ -108,16 +125,27 @@ export const GameWindow = {
     return {kind: HandoffKind.found, state: {windowState: this.state, sessions: this.sessions, focused: document.activeElement}}
   },
 
-  // Shows the rows of the games this script holds, each with its status.
+  // Shows the rows of the games this script holds, each with its status,
+  // or the line that asks for a reload where it holds none of them.
   settleRows() {
+    const rowNames = []
+
     for (const button of this.el.querySelectorAll(OPEN_BUTTON_SELECTOR)) {
       const {game: name} = button.dataset
+      rowNames.push(name)
       const isShown = isRowShown({name, gameNames})
       document.getElementById(ROW_ID_PREFIX + name).hidden = !isShown
 
       if (isShown) {
         this.writeStatus(name)
       }
+    }
+
+    const line = document.getElementById(RELOAD_LINE_ID)
+
+    // A patch from a release with no such line removes it.
+    if (line !== null) {
+      line.hidden = !isReloadShown({rowNames, gameNames})
     }
   },
 
@@ -251,9 +279,24 @@ export const GameWindow = {
     this.listening.abort()
 
     if (this.isHandedOver) {
-      return
+      queueMicrotask(() => { this.endUntaken() })
+    } else {
+      this.endSessions()
     }
+  },
 
+  // LiveView mounts the next instance in the same run of the event loop, so
+  // a state still kept once that run ends has no one to take it: the page
+  // it was handed to offers no game.
+  endUntaken() {
+    const handoff = takeHandoffState(this.el.id)
+
+    if (handoff.kind === HandoffKind.found) {
+      this.endSessions()
+    }
+  },
+
+  endSessions() {
     this.sessions.destroyAll()
     this.sessionsElement.replaceChildren()
     this.dialog.close()

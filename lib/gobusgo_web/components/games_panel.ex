@@ -7,9 +7,10 @@ defmodule GobusgoWeb.GamesPanel do
 
   Which games there are is the server's, from the games the list is given.
   The rest is the browser's, across patches: whether a game's row is hidden,
-  the text of its status line, whether the window is open, its name, and
-  what it holds. The list's `GameWindow` hook does all of it, and neither part
-  sends the server an event.
+  whether the line that asks for a reload is, the text of a game's status
+  line, whether the window is open, its name, and what it holds. The list's
+  `GameWindow` hook does all of it, and neither part sends the server an
+  event.
   """
 
   use Phoenix.Component
@@ -21,6 +22,10 @@ defmodule GobusgoWeb.GamesPanel do
   game named `name` has the row `game-row-<name>`, the button
   `game-open-<name>`, whose `data-game` is the name, and in it the empty
   status line `game-status-<name>`.
+
+  The line `games-reload` under the list is hidden. The browser shows it on a
+  page whose script holds none of the games, as one left open across a
+  release can be.
   """
   attr :games, :list, required: true
 
@@ -51,6 +56,9 @@ defmodule GobusgoWeb.GamesPanel do
         </button>
       </li>
     </ul>
+    <p id="games-reload" hidden phx-mounted={JS.ignore_attributes(["hidden"])}>
+      Reload the page to play the games.
+    </p>
     """
   end
 
