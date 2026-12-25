@@ -161,6 +161,14 @@ defmodule Gobusgo.Transit.CompactScheduleTest do
                {:error, {:stop_time_count_exceeded, trip_id}}
     end
 
+    test "packs as many stops as a 16-bit index reaches" do
+      listed = CompactSchedule.list(schedule())
+      stop_ids = for index <- 0..0xFFFF, do: "stop-#{index}"
+
+      assert {:ok, packed} = CompactSchedule.pack(%{listed | stop_ids: stop_ids})
+      assert tuple_size(packed.stop_ids) == CompactSchedule.stop_count_max()
+    end
+
     test "refuses more stops than a 16-bit index reaches" do
       listed = CompactSchedule.list(schedule())
       stop_ids = for index <- 0..0xFFFF, do: "stop-#{index}"

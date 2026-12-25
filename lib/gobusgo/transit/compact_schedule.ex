@@ -26,6 +26,7 @@ defmodule Gobusgo.Transit.CompactSchedule do
   """
 
   @index_max 0xFFFF
+  @stop_count_max @index_max + 1
   @time_s_max 0xFFFFFFFF
   @arrival_enabled_bit 1
   @departure_enabled_bit 2
@@ -133,6 +134,10 @@ defmodule Gobusgo.Transit.CompactSchedule do
           | {:stop_time_count_exceeded, String.t()}
           | {:unordered_times, String.t()}
 
+  @doc "The most distinct stops `pack/1` takes a schedule with."
+  @spec stop_count_max() :: pos_integer()
+  def stop_count_max, do: @stop_count_max
+
   @doc """
   Returns `schedule` as lists: the stops of every trip once, in the order
   the trips first serve them, and each trip's stop times as indexes into
@@ -197,7 +202,7 @@ defmodule Gobusgo.Transit.CompactSchedule do
     distinct_ids = Enum.uniq(trip_ids)
 
     cond do
-      stop_count > @index_max + 1 ->
+      stop_count > @stop_count_max ->
         :stop_count_exceeded
 
       length(distinct_ids) != length(trip_ids) ->

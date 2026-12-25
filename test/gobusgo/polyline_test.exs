@@ -47,6 +47,38 @@ defmodule Gobusgo.PolylineTest do
     test "returns :invalid_character for a character outside the format" do
       assert Polyline.decode("_p~iF ps|U") == {:error, :invalid_character}
     end
+
+    test "returns the widest step two points can be apart" do
+      points = [[-180.0, -90.0], [180.0, 90.0], [-180.0, -90.0]]
+      assert points |> Polyline.encode() |> Polyline.decode() == {:ok, points}
+    end
+  end
+
+  describe "decode/1 and valid?/1 of a number's length" do
+    # A step between two coordinates takes at most six characters. A number
+    # of 206 is past what a float holds. Each number is written with every
+    # bit of its chunks set but the last's, which ends it.
+    for {coordinate, before, rest} <- [{"latitude", "", "?"}, {"longitude", "?", ""}],
+        count <- [5, 6] do
+      test "accept a #{coordinate} of #{count} characters" do
+        text = unquote(before) <> number(unquote(count)) <> unquote(rest)
+
+        assert {:ok, [_point]} = Polyline.decode(text)
+        assert Polyline.valid?(text)
+      end
+    end
+
+    for {coordinate, before, rest} <- [{"latitude", "", "?"}, {"longitude", "?", ""}],
+        count <- [7, 206, 1_000] do
+      test "refuse a #{coordinate} of #{count} characters" do
+        text = unquote(before) <> number(unquote(count)) <> unquote(rest)
+
+        assert Polyline.decode(text) == {:error, :number_too_long}
+        refute Polyline.valid?(text)
+      end
+    end
+
+    defp number(character_count), do: String.duplicate("~", character_count - 1) <> "@"
   end
 
   describe "valid?/1" do
@@ -76,6 +108,13 @@ defmodule Gobusgo.PolylineTest do
 
     test "read back the integers they wrote" do
       integers = [0, 1, -1, 31, 32, -32, 86_400, 2_147_483_647, -2_147_483_648]
+
+      assert integers |> Polyline.encode_integers() |> Polyline.decode_integers() ==
+               {:ok, integers}
+    end
+
+    test "read back integers longer than a coordinate's step" do
+      integers = [4_294_967_295, -4_294_967_295, 2 ** 64]
 
       assert integers |> Polyline.encode_integers() |> Polyline.decode_integers() ==
                {:ok, integers}

@@ -5,6 +5,12 @@ defmodule Gobusgo.Polyline do
   @chunk_bits 5
   @chunk_mask 0x1F
   @chunk_continues 0x20
+  # The widest step between two coordinates, from -180 to 180 degrees of
+  # longitude, doubled for the sign bit, in the chunks that hold it.
+  @step_degrees_max 360
+  @coordinate_chunk_count_max (2 * @step_degrees_max * @coordinate_precision)
+                              |> Integer.digits(2 ** @chunk_bits)
+                              |> length()
 
   @moduledoc """
   Encodes and decodes the encoded polyline format: each point is the
@@ -13,6 +19,10 @@ defmodule Gobusgo.Polyline do
   chunks of #{@chunk_bits} bits, lowest first, each chunk but a
   number's last marked as continued and every chunk offset by
   #{@character_offset} into printable ASCII. Everything here is pure.
+
+  A coordinate's number is read up to #{@coordinate_chunk_count_max}
+  characters, which hold any step between two coordinates of the Earth, and
+  a longer one is refused.
 
   https://developers.google.com/maps/documentation/utilities/polylinealgorithm — checked 2026-10-14
   """
@@ -26,8 +36,10 @@ defmodule Gobusgo.Polyline do
     * `:truncated`: the string ends inside a number, or after a latitude
       with no longitude.
     * `:invalid_character`: a character lies outside the format's range.
+    * `:number_too_long`: a coordinate's number is longer than
+      #{@coordinate_chunk_count_max} characters.
   """
-  @type error :: :truncated | :invalid_character
+  @type error :: :truncated | :invalid_character | :number_too_long
 
   @doc """
   Whether `points` decodes, that is, whether `decode/1` returns its points.
@@ -35,25 +47,28 @@ defmodule Gobusgo.Polyline do
   decoding.
   """
   @spec valid?(String.t()) :: boolean()
-  def valid?(points) when is_binary(points), do: whole_points?(points, :latitude)
+  def valid?(points) when is_binary(points), do: whole_points?(points, :latitude, 0)
 
-  # `expected` is the number the next character belongs to, so a text ends
-  # well only where a latitude would start. Each step consumes a character.
-  defp whole_points?("", expected), do: expected == :latitude
+  # `coordinate` is the one the next character belongs to, and `chunk_count`
+  # the characters of it already read, so a text ends well only where a
+  # latitude would start. Each step consumes a character.
+  defp whole_points?("", coordinate, chunk_count),
+    do: coordinate == :latitude and chunk_count == 0
 
-  defp whole_points?(<<character, rest::binary>>, expected)
-       when character >= @character_offset and character <= @character_max do
-    whole_points?(rest, expected_after(expected, character - @character_offset))
+  defp whole_points?(<<character, rest::binary>>, coordinate, chunk_count)
+       when character >= @character_offset and character <= @character_max and
+              chunk_count < @coordinate_chunk_count_max do
+    if character - @character_offset >= @chunk_continues do
+      whole_points?(rest, coordinate, chunk_count + 1)
+    else
+      whole_points?(rest, coordinate_after(coordinate), 0)
+    end
   end
 
-  defp whole_points?(_points, _expected), do: false
+  defp whole_points?(_points, _coordinate, _chunk_count), do: false
 
-  defp expected_after(:latitude, chunk) when chunk >= @chunk_continues, do: :latitude_rest
-  defp expected_after(:latitude, _chunk), do: :longitude
-  defp expected_after(:latitude_rest, chunk) when chunk >= @chunk_continues, do: :latitude_rest
-  defp expected_after(:latitude_rest, _chunk), do: :longitude
-  defp expected_after(:longitude, chunk) when chunk >= @chunk_continues, do: :longitude
-  defp expected_after(:longitude, _chunk), do: :latitude
+  defp coordinate_after(:latitude), do: :longitude
+  defp coordinate_after(:longitude), do: :latitude
 
   @doc "Returns the points `points` encodes, in order, longitude first."
   @spec decode(String.t()) :: {:ok, [point()]} | {:error, error()}
@@ -62,7 +77,7 @@ defmodule Gobusgo.Polyline do
   @doc """
   Returns the encoded text of `points`, in order, longitude first, each
   coordinate rounded to five decimal places. `decode/1` of the result
-  returns the rounded points.
+  returns the rounded points where each coordinate is one of the Earth's.
   """
   @spec encode([point()]) :: String.t()
   def encode(points) when is_list(points) do
@@ -84,14 +99,17 @@ defmodule Gobusgo.Polyline do
     |> IO.iodata_to_binary()
   end
 
-  @doc "Returns the integers `encoded` holds, as `encode_integers/1` writes them."
+  @doc """
+  Returns the integers `encoded` holds, as `encode_integers/1` writes them,
+  each of any length.
+  """
   @spec decode_integers(String.t()) :: {:ok, [integer()]} | {:error, error()}
   def decode_integers(encoded) when is_binary(encoded), do: decode_integers(encoded, [])
 
   defp decode_integers("", decoded), do: {:ok, Enum.reverse(decoded)}
 
   defp decode_integers(encoded, decoded) do
-    case decode_number(encoded, 0, 0) do
+    case decode_number(encoded, byte_size(encoded)) do
       {:ok, integer, rest} -> decode_integers(rest, [integer | decoded])
       {:error, reason} -> {:error, reason}
     end
@@ -133,8 +151,8 @@ defmodule Gobusgo.Polyline do
   defp decode_points("", _position, decoded), do: {:ok, Enum.reverse(decoded)}
 
   defp decode_points(points, {latitude, longitude}, decoded) do
-    with {:ok, latitude_step, rest} <- decode_number(points, 0, 0),
-         {:ok, longitude_step, rest} <- decode_number(rest, 0, 0) do
+    with {:ok, latitude_step, rest} <- decode_number(points, @coordinate_chunk_count_max),
+         {:ok, longitude_step, rest} <- decode_number(rest, @coordinate_chunk_count_max) do
       latitude = latitude + latitude_step
       longitude = longitude + longitude_step
       point = [longitude / @coordinate_precision, latitude / @coordinate_precision]
@@ -146,16 +164,26 @@ defmodule Gobusgo.Polyline do
     end
   end
 
-  defp decode_number("", 0, 0), do: {:error, :empty}
-  defp decode_number("", _result, _shift), do: {:error, :truncated}
+  # The number `encoded` starts with, of at most `chunk_count_max` chunks,
+  # and the text after it.
+  defp decode_number("", _chunk_count_max), do: {:error, :empty}
 
-  defp decode_number(<<character, rest::binary>>, result, shift) do
+  defp decode_number(encoded, chunk_count_max),
+    do: decode_chunks(encoded, 0, 0, chunk_count_max * @chunk_bits)
+
+  # `shift` is the bits already read into `result`, under `shift_max`.
+  defp decode_chunks("", _result, _shift, _shift_max), do: {:error, :truncated}
+
+  defp decode_chunks(_encoded, _result, shift, shift_max) when shift >= shift_max,
+    do: {:error, :number_too_long}
+
+  defp decode_chunks(<<character, rest::binary>>, result, shift, shift_max) do
     if character >= @character_offset and character <= @character_max do
       chunk = character - @character_offset
       result = Bitwise.bor(result, Bitwise.bsl(Bitwise.band(chunk, @chunk_mask), shift))
 
       if chunk >= @chunk_continues do
-        decode_number(rest, result, shift + @chunk_bits)
+        decode_chunks(rest, result, shift + @chunk_bits, shift_max)
       else
         {:ok, signed(result), rest}
       end

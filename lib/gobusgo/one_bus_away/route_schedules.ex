@@ -120,6 +120,7 @@ defmodule Gobusgo.OneBusAway.RouteSchedules do
           | {:time_out_of_range, String.t()}
           | {:arrival_after_departure, String.t()}
           | {:unordered_stop_times, String.t()}
+          | {:stop_count_exceeded, pos_integer()}
 
   @stop_time_schema {:map,
                      %{
@@ -250,7 +251,8 @@ defmodule Gobusgo.OneBusAway.RouteSchedules do
             do: trip
 
       with :ok <- check_trips(listed, references),
-           :ok <- check_stop_times(listed) do
+           :ok <- check_stop_times(listed),
+           :ok <- check_stops(listed) do
         {:ok, schedule(entry, listed, references)}
       end
     else
@@ -303,6 +305,18 @@ defmodule Gobusgo.OneBusAway.RouteSchedules do
         reason -> {:error, {reason, trip_id}}
       end
     end)
+  end
+
+  # The stops the trips serve, each counted once, are within the bound.
+  defp check_stops(listed) do
+    stop_ids = for trip <- listed, stop_time <- trip["stopTimes"], do: stop_time["stopId"]
+    stop_count = stop_ids |> MapSet.new() |> MapSet.size()
+
+    if stop_count <= CompactSchedule.stop_count_max() do
+      :ok
+    else
+      {:error, {:stop_count_exceeded, stop_count}}
+    end
   end
 
   # The rules the schema cannot express, in the order they are checked: a
@@ -415,4 +429,7 @@ defmodule Gobusgo.OneBusAway.RouteSchedules do
 
   defp parse_error_message({:unordered_stop_times, id}),
     do: "trip #{inspect(id)} goes back in time between its stops"
+
+  defp parse_error_message({:stop_count_exceeded, count}),
+    do: "stop count #{count} exceeds #{CompactSchedule.stop_count_max()}"
 end
