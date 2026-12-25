@@ -1,0 +1,6 @@
+//! The rules of the games. Everything here is pure: a game's state is a value,
+//! and the time, the date, and any random number are arguments.
+
+mod random;
+pub mod sudoku_puzzle;
+mod sudoku_solver;

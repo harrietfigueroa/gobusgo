@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "attemptCountMax": 60,
+  "puzzles": [
+    {
+      "date": "2026-12-25", "level": "easy", "attempts": 1, "technique": "single",
+      "givens": [
+        "080560290",
+        "065910807",
+        "007438005",
+        "801006030",
+        "000381560",
+        "040005000",
+        "008003009",
+        "030024170",
+        "420170050"
+      ]
+    },
+    {
+      "date": "2026-12-25", "level": "medium", "attempts": 1, "technique": "single",
+      "givens": [
+        "908570020",
+        "030000006",
+        "000002018",
+        "000040500",
+        "020780000",
+        "000015030",
+        "060001005",
+        "750060801",
+        "380950000"
+      ]
+    },
+    {
+      "date": "2026-12-25", "level": "hard", "attempts": 1, "technique": "pair",
+      "givens": [
+        "003405006",
+        "000000001",
+        "800060000",
+        "618000059",
+        "020000000",
+        "090800003",
+        "006310400",
+        "000080000",
+        "204600100"
+      ]
+    },
+    {
+      "date": "2026-12-28", "level": "hard", "attempts": 7, "technique": "pair",
+      "givens": [
+        "002430700",
+        "700000840",
+        "003000000",
+        "000270609",
+        "050080000",
+        "300000000",
+        "400810020",
+        "560000410",
+        "000000006"
+      ]
+    },
+    {
+      "date": "2027-06-21", "level": "easy", "attempts": 1, "technique": "single",
+      "givens": [
+        "300004070",
+        "400090103",
+        "560700400",
+        "094300761",
+        "036000590",
+        "800009040",
+        "903005007",
+        "750960284",
+        "082040905"
+      ]
+    },
+    {
+      "date": "2027-06-21", "level": "medium", "attempts": 1, "technique": "single",
+      "givens": [
+        "800029003",
+        "700400802",
+        "190070000",
+        "370204080",
+        "040000000",
+        "000007604",
+        "000036210",
+        "080100740",
+        "020000006"
+      ]
+    },
+    {
+      "date": "2027-06-21", "level": "hard", "attempts": 1, "technique": "pair",
+      "givens": [
+        "008004050",
+        "900600037",
+        "006300000",
+        "200000500",
+        "001008070",
+        "000006908",
+        "005001300",
+        "000050201",
+        "040900000"
+      ]
+    },
+    {
+      "date": "2028-02-29", "level": "easy", "attempts": 1, "technique": "single",
+      "givens": [
+        "057080000",
+        "108004700",
+        "420019060",
+        "702040100",
+        "580007020",
+        "001502006",
+        "870063402",
+        "609020087",
+        "004871050"
+      ]
+    },
+    {
+      "date": "2028-02-29", "level": "medium", "attempts": 1, "technique": "single",
+      "givens": [
+        "900008060",
+        "502064001",
+        "000700003",
+        "080340200",
+        "450800600",
+        "061500004",
+        "000080006",
+        "020003000",
+        "046001070"
+      ]
+    },
+    {
+      "date": "2028-02-29", "level": "hard", "attempts": 2, "technique": "triple",
+      "givens": [
+        "300000080",
+        "048000607",
+        "002008900",
+        "907005300",
+        "000000000",
+        "000920500",
+        "000073000",
+        "000100040",
+        "080409053"
+      ]
+    }
+  ],
+  "levels": [
+    {"level": "easy", "clueCountMin": 40, "clueCountMax": 40, "techniques": ["single"]},
+    {"level": "medium", "clueCountMin": 30, "clueCountMax": 30, "techniques": ["single"]},
+    {"level": "hard", "clueCountMin": 24, "clueCountMax": 29, "techniques": ["pair", "triple"]}
+  ],
+  "calendarDates": [
+    {"name": "a leap day", "date": "2028-02-29"},
+    {"name": "a leap day of a century that is a leap year", "date": "2400-02-29"},
+    {"name": "the last day of a year", "date": "2026-12-31"}
+  ],
+  "refusedDates": [
+    {"name": "an empty date", "date": "", "failure": "sudoku puzzle: the date  is not written YYYY-MM-DD"},
+    {"name": "a date with one-digit parts", "date": "2026-1-5", "failure": "sudoku puzzle: the date 2026-1-5 is not written YYYY-MM-DD"},
+    {"name": "a date with a time", "date": "2026-12-25T00:00", "failure": "sudoku puzzle: the date 2026-12-25T00:00 is not written YYYY-MM-DD"},
+    {"name": "a date with a sign", "date": "+026-12-25", "failure": "sudoku puzzle: the date +026-12-25 is not written YYYY-MM-DD"},
+    {"name": "a date of two parts", "date": "2026-12", "failure": "sudoku puzzle: the date 2026-12 is not written YYYY-MM-DD"},
+    {"name": "a date in digits beyond ASCII", "date": "２０２６-12-25", "failure": "sudoku puzzle: the date ２０２６-12-25 is not written YYYY-MM-DD"},
+    {"name": "a month past the year's end", "date": "2026-13-01", "failure": "sudoku puzzle: the date 2026-13-01 is not in the calendar"},
+    {"name": "a month of zero", "date": "2026-00-10", "failure": "sudoku puzzle: the date 2026-00-10 is not in the calendar"},
+    {"name": "a day of zero", "date": "2026-12-00", "failure": "sudoku puzzle: the date 2026-12-00 is not in the calendar"},
+    {"name": "a day past the month's end", "date": "2026-04-31", "failure": "sudoku puzzle: the date 2026-04-31 is not in the calendar"},
+    {"name": "a leap day of a common year", "date": "2026-02-29", "failure": "sudoku puzzle: the date 2026-02-29 is not in the calendar"},
+    {"name": "a leap day of a century that is no leap year", "date": "2100-02-29", "failure": "sudoku puzzle: the date 2100-02-29 is not in the calendar"}
+  ],
+  "refusedLevels": [
+    {"name": "no level", "level": "", "failure": "sudoku puzzle: an unknown level: "},
+    {"name": "an unknown level", "level": "expert", "failure": "sudoku puzzle: an unknown level: expert"},
+    {"name": "a level in capitals", "level": "Easy", "failure": "sudoku puzzle: an unknown level: Easy"}
+  ]
+}
