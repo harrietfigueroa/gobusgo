@@ -1,12 +1,12 @@
-defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
+defmodule Gobusgo.Transit.VehicleRecords do
   alias Gobusgo.CloudEvent
 
-  @topic "oba.vehicles-for-agency.state"
-  @source "/gobusgo/processor/oba/vehicles-for-agency"
+  @topic "transit.vehicles.state"
   @vehicle_key_prefix "vehicle/"
   @manifest_key_prefix "manifest/"
-  @vehicle_type CloudEvent.type(%{name: "vehicle.processed", version: 1})
-  @manifest_type CloudEvent.type(%{name: "vehicle.fetch.completed", version: 1})
+  @vehicle_type CloudEvent.type(%{name: "vehicle.processed", version: 2})
+  @manifest_type CloudEvent.type(%{name: "vehicle.fetch.completed", version: 2})
+  @degrees_per_turn 360
 
   @moduledoc """
   The published form of one agency's vehicle fetch: one record per vehicle
@@ -14,9 +14,12 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
   so the records are a function of the fetch alone and a repeated build
   yields the same bytes.
 
+  A vehicle identifier is opaque and unique within an instance, across
+  agencies.
+
   Every record goes to the topic `#{@topic}` and holds one
-  `Gobusgo.CloudEvent` whose `source` is `#{@source}` and whose `time` is
-  the fetch time.
+  `Gobusgo.CloudEvent` whose `source` is the one `build/1` is given and
+  whose `time` is the fetch time.
 
   ## Vehicle record
 
@@ -35,31 +38,29 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
   supply it.
 
     * `id`: the vehicle identifier.
-    * `agencyId`: the agency the fetch asked for.
+    * `agencyId`: the agency the fetch is of.
     * `activeTripId`: the trip the vehicle serves.
     * `routeId`: the route of that trip.
     * `routeShortName`: the short name of that route, such as a route
       number.
     * `routeLongName`: the long name of that route.
     * `tripHeadsign`: the destination the trip shows to riders.
-    * `position`: `lat` and `lon` of where the source places the vehicle
-      now. The source extrapolates it or takes it from the schedule when it
-      has no fresh report, so it is an estimate and never a report.
-    * `orientation`: the direction that goes with `position`, in degrees.
+    * `position`: `lat` and `lon` of where the source places the vehicle: an
+      estimate where the source makes one, extrapolated or taken from the
+      schedule, and otherwise the vehicle's last report.
+    * `headingDegrees`: the way the vehicle is heading at `position`, in
+      whole degrees clockwise from north, at least 0 and below
+      #{@degrees_per_turn}: `0` is north and `90` is east.
     * `lastKnownLocation`: `lat` and `lon` of the last location the vehicle
       reported.
-    * `lastKnownOrientation`: the last direction the vehicle reported, in
-      degrees. The source sends `0` for a vehicle that has reported no
-      location as well, so `0` does not always mean due north.
-    * `lastUpdateTimeMs`: when the source last heard from the vehicle, in
-      milliseconds since the Unix epoch. `0` is the source's value for
-      "never".
     * `lastLocationUpdateTimeMs`: when the vehicle last reported a location,
-      in milliseconds since the Unix epoch. `0` is the source's value for
-      "never", and is kept apart from `null`.
-    * `predicted`: whether the source has real-time data for the vehicle's
-      trip. It is `true` for a vehicle that has reported no location too,
-      so it says nothing about `lastKnownLocation`.
+      in milliseconds since the Unix epoch. `0` is a vehicle the source says
+      has never reported one, and `null` one whose report time the source
+      does not supply.
+    * `predicted`: whether real-time data backs the vehicle's trip, as the
+      source says or as the processor derives it. It can be `true` for a
+      vehicle that has reported no location, so it says nothing about
+      `lastKnownLocation`.
     * `scheduleDeviationSeconds`: how far the vehicle is from its trip's
       schedule, in whole seconds. A positive value is late and a negative
       one early.
@@ -67,9 +68,10 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
     * `nextStopTimeOffsetSeconds`: the time from the vehicle's position to
       that stop among the trip's stop times, in whole seconds, as of the
       fetch.
-    * `serviceDateMs`: the start of the service date of the vehicle's trip,
-      in milliseconds since the Unix epoch, as the source gives it: the
-      local midnight that the trip's scheduled times count from.
+    * `serviceDayStartMs`: the instant the scheduled times of the vehicle's
+      trip count from, in milliseconds since the Unix epoch. It is the same
+      instant as `serviceDayStartMs` in the schedule record of the trip's
+      service date (`Gobusgo.Transit.RouteScheduleRecords`).
 
   ## Manifest record
 
@@ -78,11 +80,9 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
     * Key: `#{@manifest_key_prefix}<agency id>`.
     * `type`: `#{@manifest_type}`.
     * `id`: `<requestId>/#{@manifest_key_prefix}<agency id>`.
-    * `subject`: the destination of the stored response.
-    * `data.agencyId`: the agency the fetch asked for.
+    * `subject`: the agency identifier.
+    * `data.agencyId`: the agency the fetch is of.
     * `data.vehicleIds`: the identifier of every vehicle in the fetch, sorted.
-    * `data.dataSha256`: the data hash of the stored response.
-    * `data.destination`: the destination of the stored response.
     * `data.fetchedAt` and `data.requestId`: as in a vehicle record.
 
   ## Tombstone record
@@ -109,24 +109,22 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
           route_long_name: String.t() | nil,
           trip_headsign: String.t() | nil,
           position: coordinates() | nil,
-          orientation: number() | nil,
+          heading_degrees: 0..359 | nil,
           last_known_location: coordinates() | nil,
-          last_known_orientation: number() | nil,
-          last_update_time_ms: non_neg_integer() | nil,
           last_location_update_time_ms: non_neg_integer() | nil,
           predicted: boolean() | nil,
           schedule_deviation_seconds: integer() | nil,
           next_stop_id: String.t() | nil,
           next_stop_time_offset_seconds: integer() | nil,
-          service_date_ms: non_neg_integer() | nil
+          service_day_start_ms: non_neg_integer() | nil
         }
 
+  @typedoc "One fetch of an agency's vehicles, and the CloudEvent `source` its records name."
   @type fetch :: %{
           agency_id: String.t(),
-          destination: String.t(),
-          fetched_at: DateTime.t(),
-          data_sha256: String.t(),
+          source: String.t(),
           request_id: RequestId.t(),
+          fetched_at: DateTime.t(),
           vehicles: [vehicle()]
         }
 
@@ -147,9 +145,7 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
                request_id: RequestId.t(),
                fetched_at: DateTime.t(),
                agency_id: String.t(),
-               vehicle_ids: [String.t()],
-               data_sha256: String.t(),
-               destination: String.t()
+               vehicle_ids: [String.t()]
              }}
 
   @typedoc """
@@ -161,15 +157,7 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
 
   @coordinate_fields ["lat", "lon"]
   @coordinates_fields ["position", "lastKnownLocation"]
-  @time_fields ["lastUpdateTimeMs", "lastLocationUpdateTimeMs", "serviceDateMs"]
-  @route_fields ["routeId", "routeShortName", "routeLongName", "tripHeadsign"]
-  @trip_time_fields [
-    "scheduleDeviationSeconds",
-    "nextStopId",
-    "nextStopTimeOffsetSeconds",
-    "serviceDateMs"
-  ]
-  @optional_fields @route_fields ++ @trip_time_fields
+  @time_fields ["lastLocationUpdateTimeMs", "serviceDayStartMs"]
 
   @coordinates_schema {:nullable, {:map, %{"lat" => :number, "lon" => :number}}}
 
@@ -178,21 +166,19 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
                      "id" => :string,
                      "agencyId" => :string,
                      "activeTripId" => {:nullable, :string},
-                     "routeId" => {:optional, {:nullable, :string}},
-                     "routeShortName" => {:optional, {:nullable, :string}},
-                     "routeLongName" => {:optional, {:nullable, :string}},
-                     "tripHeadsign" => {:optional, {:nullable, :string}},
+                     "routeId" => {:nullable, :string},
+                     "routeShortName" => {:nullable, :string},
+                     "routeLongName" => {:nullable, :string},
+                     "tripHeadsign" => {:nullable, :string},
                      "position" => @coordinates_schema,
-                     "orientation" => {:nullable, :number},
+                     "headingDegrees" => {:nullable, :integer},
                      "lastKnownLocation" => @coordinates_schema,
-                     "lastKnownOrientation" => {:nullable, :number},
-                     "lastUpdateTimeMs" => {:nullable, :integer},
                      "lastLocationUpdateTimeMs" => {:nullable, :integer},
                      "predicted" => {:nullable, :boolean},
-                     "scheduleDeviationSeconds" => {:optional, {:nullable, :integer}},
-                     "nextStopId" => {:optional, {:nullable, :string}},
-                     "nextStopTimeOffsetSeconds" => {:optional, {:nullable, :integer}},
-                     "serviceDateMs" => {:optional, {:nullable, :integer}}
+                     "scheduleDeviationSeconds" => {:nullable, :integer},
+                     "nextStopId" => {:nullable, :string},
+                     "nextStopTimeOffsetSeconds" => {:nullable, :integer},
+                     "serviceDayStartMs" => {:nullable, :integer}
                    }}
 
   @vehicle_fields @vehicle_schema |> elem(1) |> Map.keys()
@@ -208,8 +194,6 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
                          %{
                            "agencyId" => :string,
                            "vehicleIds" => {:list, :string},
-                           "dataSha256" => :string,
-                           "destination" => :string,
                            "fetchedAt" => :string,
                            "requestId" => :string
                          }}
@@ -219,14 +203,14 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
   def topic, do: @topic
 
   @doc """
-  Returns the records that publish `fetch`, the vehicles one request for one
-  agency returned. Raises `Gobusgo.Assert.AssertionError` when the request
+  Returns the records that publish `fetch`. Raises
+  `Gobusgo.Assert.AssertionError` when the request
   identifier is not a UUID version 7, the agency identifier is empty, a
   vehicle identifier repeats, or a vehicle is not a `t:vehicle/0`.
   """
   @spec build(fetch()) :: t()
   def build(%{request_id: request_id, fetched_at: %DateTime{} = fetched_at} = fetch) do
-    %{agency_id: agency_id, destination: destination, data_sha256: data_sha256} = fetch
+    %{agency_id: agency_id, source: source} = fetch
     Assert.condition(RequestId.valid?(request_id), "request identifier must be a UUID version 7")
     Assert.condition(is_binary(agency_id), "agency identifier must be a string")
     Assert.condition(agency_id != "", "agency identifier must be non-empty")
@@ -243,13 +227,12 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
     manifest_data =
       Map.merge(fetch_data, %{
         "agencyId" => agency_id,
-        "vehicleIds" => vehicle_ids,
-        "dataSha256" => data_sha256,
-        "destination" => destination
+        "vehicleIds" => vehicle_ids
       })
 
     context = %{
       agency_id: agency_id,
+      source: source,
       request_id: request_id,
       fetched_at: fetched_at,
       fetch_data: fetch_data
@@ -261,7 +244,7 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
         record(context, %{
           key: @manifest_key_prefix <> agency_id,
           type: @manifest_type,
-          subject: destination,
+          subject: agency_id,
           data: manifest_data
         })
     }
@@ -306,7 +289,7 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
          {:ok, fetch} <- decode_fetch(data),
          vehicle = data["vehicle"],
          true <- valid_vehicle?(vehicle) do
-      %{"agencyId" => agency_id} = vehicle = known_fields(vehicle)
+      %{"agencyId" => agency_id} = vehicle = documented_fields(vehicle)
       {:ok, {:vehicle, Map.merge(fetch, %{agency_id: agency_id, vehicle: vehicle})}}
     else
       _mismatch -> {:error, :schema_mismatch}
@@ -322,9 +305,7 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
        {:manifest,
         Map.merge(fetch, %{
           agency_id: agency_id,
-          vehicle_ids: data["vehicleIds"],
-          data_sha256: data["dataSha256"],
-          destination: data["destination"]
+          vehicle_ids: data["vehicleIds"]
         })}}
     else
       _mismatch -> {:error, :schema_mismatch}
@@ -341,32 +322,32 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
   end
 
   # The rules the schema cannot express: the identifiers are non-empty, a
-  # supplied time or service date is zero or later, and a supplied next stop
-  # is non-empty.
+  # supplied next stop is non-empty, a supplied heading is within a turn, and
+  # a supplied time is zero or later.
   defp valid_vehicle?(%{"id" => id, "agencyId" => agency_id} = vehicle) do
     if id != "" and agency_id != "" and vehicle["nextStopId"] != "" do
-      Enum.all?(@time_fields, &time?(vehicle[&1]))
+      heading?(vehicle["headingDegrees"]) and Enum.all?(@time_fields, &time?(vehicle[&1]))
     else
       false
     end
   end
 
+  defp heading?(nil), do: true
+  defp heading?(degrees) when is_integer(degrees), do: degrees in 0..(@degrees_per_turn - 1)
+
   defp time?(nil), do: true
   defp time?(time_ms) when is_integer(time_ms), do: time_ms >= 0
 
-  # A record that lacks the route keys or the trip time keys decodes with
-  # each of them `nil`, so a decoded vehicle holds every field whatever the
-  # record holds.
-  defp known_fields(vehicle) do
-    vehicle = Map.merge(Map.from_keys(@optional_fields, nil), Map.take(vehicle, @vehicle_fields))
+  defp documented_fields(vehicle) do
+    vehicle = Map.take(vehicle, @vehicle_fields)
 
     Enum.reduce(@coordinates_fields, vehicle, fn field, vehicle ->
-      Map.update!(vehicle, field, &known_coordinates/1)
+      Map.update!(vehicle, field, &documented_coordinates/1)
     end)
   end
 
-  defp known_coordinates(nil), do: nil
-  defp known_coordinates(coordinates), do: Map.take(coordinates, @coordinate_fields)
+  defp documented_coordinates(nil), do: nil
+  defp documented_coordinates(coordinates), do: Map.take(coordinates, @coordinate_fields)
 
   defp vehicle_record(%{id: id} = vehicle, %{agency_id: agency_id} = context) do
     vehicle_data = %{
@@ -378,23 +359,22 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
       "routeLongName" => vehicle.route_long_name,
       "tripHeadsign" => vehicle.trip_headsign,
       "position" => coordinates(vehicle.position),
-      "orientation" => vehicle.orientation,
+      "headingDegrees" => vehicle.heading_degrees,
       "lastKnownLocation" => coordinates(vehicle.last_known_location),
-      "lastKnownOrientation" => vehicle.last_known_orientation,
-      "lastUpdateTimeMs" => vehicle.last_update_time_ms,
       "lastLocationUpdateTimeMs" => vehicle.last_location_update_time_ms,
       "predicted" => vehicle.predicted,
       "scheduleDeviationSeconds" => vehicle.schedule_deviation_seconds,
       "nextStopId" => vehicle.next_stop_id,
       "nextStopTimeOffsetSeconds" => vehicle.next_stop_time_offset_seconds,
-      "serviceDateMs" => vehicle.service_date_ms
+      "serviceDayStartMs" => vehicle.service_day_start_ms
     }
 
     Assert.schema(vehicle_data, @vehicle_schema)
 
     Assert.condition(
       valid_vehicle?(vehicle_data),
-      "vehicle must hold an identifier, no time before zero, and no empty next stop"
+      "vehicle must hold an identifier, a heading within a turn, no time before zero," <>
+        " and no empty next stop"
     )
 
     record(context, %{
@@ -408,10 +388,12 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.Records do
   defp coordinates(nil), do: nil
   defp coordinates(%{lat: lat, lon: lon}), do: %{"lat" => lat, "lon" => lon}
 
-  defp record(%{request_id: request_id, fetched_at: fetched_at}, %{key: key} = event) do
+  defp record(context, %{key: key} = event) do
+    %{source: source, request_id: request_id, fetched_at: fetched_at} = context
+
     CloudEvent.record(@topic, %{
       id: request_id <> "/" <> key,
-      source: @source,
+      source: source,
       type: event.type,
       time: fetched_at,
       subject: event.subject,

@@ -5,7 +5,7 @@ defmodule Gobusgo.Test.VehiclePageMemoryTest do
   # non-async case.
   use ExUnit.Case, async: false
 
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Publisher
   alias Gobusgo.Test.VehiclePageMemory
 

@@ -10,12 +10,12 @@ defmodule Gobusgo.ApplicationTest do
   alias Gobusgo.OneBusAway.RawRouteScheduleResponse
   alias Gobusgo.OneBusAway.RawVehicleResponse
   alias Gobusgo.OneBusAway.RouteDatasets
-  alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.Transit.RouteScheduleRecords
   alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.VehicleRecords
 
   defp subscribers do
     :gobusgo
@@ -31,7 +31,7 @@ defmodule Gobusgo.ApplicationTest do
         RawArrivalResponse.StoredEvent,
         RawRouteScheduleResponse.StoredEvent,
         AgencyRecords,
-        VehicleBatch.Records,
+        VehicleRecords,
         RouteRecords,
         RoutePathRecords,
         StopRecords,
@@ -63,6 +63,11 @@ defmodule Gobusgo.ApplicationTest do
              {Gobusgo.Transit.StopView, :apply_records, [Gobusgo.Transit.StopView]}
   end
 
+  test "the vehicle state topic hands its records to the vehicle view" do
+    assert subscribers()["transit.vehicles.state"] ==
+             {Gobusgo.Transit.VehicleView, :apply_records, [Gobusgo.Transit.VehicleView]}
+  end
+
   test "the arrivals state topic hands its records to the arrivals view" do
     assert subscribers()["oba.arrivals.state"] ==
              {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.OneBusAway.ArrivalView]}
@@ -85,7 +90,7 @@ defmodule Gobusgo.ApplicationTest do
     assert Enum.reverse(for {id, pid, _type, _modules} <- children, is_pid(pid), do: id) == [
              Phoenix.PubSub.Supervisor,
              Gobusgo.Transit.AgencyView,
-             Gobusgo.OneBusAway.VehicleView,
+             Gobusgo.Transit.VehicleView,
              Gobusgo.Transit.RouteView,
              Gobusgo.Transit.RoutePathView,
              Gobusgo.Transit.StopView,

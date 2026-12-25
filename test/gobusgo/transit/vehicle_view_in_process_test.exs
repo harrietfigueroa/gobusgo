@@ -1,11 +1,11 @@
-defmodule Gobusgo.OneBusAway.VehicleViewInProcessTest do
+defmodule Gobusgo.Transit.VehicleViewInProcessTest do
   # Publishes the records of one fetch through the publisher the application
   # configures and reads the application's vehicle view back. Each test
   # restarts that view, which is global state, hence the non-async case.
   use ExUnit.Case, async: false
 
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Publisher
 
   @moduletag capture_log: true
@@ -22,11 +22,10 @@ defmodule Gobusgo.OneBusAway.VehicleViewInProcessTest do
 
   test "records published to the vehicle state topic become the view's current fetch" do
     %{vehicles: vehicles, manifest: manifest} =
-      Records.build(%{
+      VehicleRecords.build(%{
         agency_id: "1",
-        destination: "raw/oba/vehicles-for-agency/agency=1/dt=2026-10-02/file.json",
+        source: "/gobusgo/processor/test/vehicles",
         fetched_at: ~U[2026-10-02 03:15:00Z],
-        data_sha256: String.duplicate("ab", 32),
         request_id: "0199c4a2-7e1b-7a3f-9d20-000000000001",
         vehicles: [
           %{
@@ -37,16 +36,14 @@ defmodule Gobusgo.OneBusAway.VehicleViewInProcessTest do
             route_long_name: nil,
             trip_headsign: nil,
             position: nil,
-            orientation: nil,
+            heading_degrees: nil,
             last_known_location: nil,
-            last_known_orientation: nil,
-            last_update_time_ms: nil,
             last_location_update_time_ms: nil,
             predicted: nil,
             schedule_deviation_seconds: nil,
             next_stop_id: nil,
             next_stop_time_offset_seconds: nil,
-            service_date_ms: nil
+            service_day_start_ms: nil
           }
         ]
       })

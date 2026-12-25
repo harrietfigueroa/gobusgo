@@ -12,7 +12,6 @@ defmodule Gobusgo.Test.TransitSeeds do
 
   alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.VehicleBatch
-  alias Gobusgo.OneBusAway.VehicleView
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
@@ -20,6 +19,8 @@ defmodule Gobusgo.Test.TransitSeeds do
   alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.Transit.StopRecords
   alias Gobusgo.Transit.StopView
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
 
   @arrival_view Gobusgo.OneBusAway.ArrivalView
   @route_view Gobusgo.Transit.RouteView
@@ -191,11 +192,10 @@ defmodule Gobusgo.Test.TransitSeeds do
     fetched_at = now()
 
     %{vehicles: records, manifest: manifest} =
-      VehicleBatch.Records.build(%{
+      VehicleRecords.build(%{
         agency_id: agency_id,
-        destination: "raw/oba/vehicles-for-agency/dt=2026-10-02/agency=#{agency_id}/file.json",
+        source: "/gobusgo/processor/test/vehicles",
         fetched_at: fetched_at,
-        data_sha256: @sha,
         request_id: request_id(),
         vehicles:
           for {id, route_id} <- vehicles do
@@ -207,16 +207,14 @@ defmodule Gobusgo.Test.TransitSeeds do
               route_long_name: nil,
               trip_headsign: nil,
               position: %{lat: 47.66, lon: -122.34},
-              orientation: nil,
+              heading_degrees: nil,
               last_known_location: nil,
-              last_known_orientation: nil,
-              last_update_time_ms: nil,
               last_location_update_time_ms: DateTime.to_unix(fetched_at, :millisecond),
               predicted: true,
               schedule_deviation_seconds: nil,
               next_stop_id: nil,
               next_stop_time_offset_seconds: nil,
-              service_date_ms: nil
+              service_day_start_ms: nil
             }
           end
       })

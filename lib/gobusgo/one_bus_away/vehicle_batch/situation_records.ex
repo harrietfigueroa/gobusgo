@@ -17,13 +17,13 @@ defmodule Gobusgo.OneBusAway.VehicleBatch.SituationRecords do
   with the agency in `data.#{@source.id_field}`. Everything here is pure.
   """
 
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
+  alias Gobusgo.OneBusAway.RawVehicleResponse
   alias Gobusgo.Publisher
 
-  @doc "Returns the record that publishes the situations of `fetch`."
-  @spec build(Records.fetch()) :: Publisher.topic_record()
-  def build(%{agency_id: agency_id} = fetch) do
-    SituationRecords.build(@source, Map.put(fetch, :id, agency_id))
+  @doc "Returns the record that publishes the situations of `parsed`."
+  @spec build(RawVehicleResponse.parsed()) :: Publisher.topic_record()
+  def build(%{agency_id: agency_id} = parsed) do
+    SituationRecords.build(@source, Map.put(parsed, :id, agency_id))
   end
 
   @doc "Returns the fetch `value`, a record `build/1` produces, holds; see `Gobusgo.OneBusAway.SituationRecords.decode/2`."

@@ -27,16 +27,14 @@ defmodule Gobusgo.OneBusAway.RawVehicleResponse do
   alias Gobusgo.Assert
   alias Gobusgo.OneBusAway.RawResponse
   alias Gobusgo.OneBusAway.Situations
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
   alias Gobusgo.OneBusAway.Vehicles
   alias Gobusgo.RequestId
 
   @type t :: RawResponse.t()
 
   @typedoc """
-  One stored fetch, in the form `Gobusgo.OneBusAway.VehicleBatch.Records.build/1`
-  takes, with the situations its response references and the count of
-  those `Gobusgo.OneBusAway.Situations.parse/1` rejects.
+  One stored fetch: its vehicles, the situations its response references,
+  and the count of those `Gobusgo.OneBusAway.Situations.parse/1` rejects.
   """
   @type parsed :: %{
           agency_id: String.t(),
@@ -44,7 +42,7 @@ defmodule Gobusgo.OneBusAway.RawVehicleResponse do
           fetched_at: DateTime.t(),
           data_sha256: String.t(),
           request_id: RequestId.t(),
-          vehicles: [Records.vehicle()],
+          vehicles: [Vehicles.vehicle()],
           situations: [Situations.t()],
           situation_rejected_count: non_neg_integer()
         }
@@ -85,10 +83,10 @@ defmodule Gobusgo.OneBusAway.RawVehicleResponse do
   end
 
   @doc """
-  Returns the fetch that `content`, read back from `destination`, stored, in
-  the form `Gobusgo.OneBusAway.VehicleBatch.Records.build/1` takes. The first
-  rule the content breaks returns as a value. A situation that breaks a rule
-  of `Gobusgo.OneBusAway.Situations` is counted and fails nothing.
+  Returns the fetch that `content`, read back from `destination`, stored.
+  The first rule the content breaks returns as a value. A situation that
+  breaks a rule of `Gobusgo.OneBusAway.Situations` is counted and fails
+  nothing.
   """
   @spec parse(%{destination: String.t(), content: binary()}) ::
           {:ok, parsed()} | {:error, parse_error()}

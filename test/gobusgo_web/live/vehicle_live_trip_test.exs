@@ -16,8 +16,8 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
   alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.Transit.StopRecords
   alias Gobusgo.Transit.StopView
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
   alias GobusgoWeb.VehicleLive.Trip
 
   @moduletag :tmp_dir
@@ -133,27 +133,24 @@ defmodule GobusgoWeb.VehicleLiveTripTest do
       route_long_name: nil,
       trip_headsign: nil,
       position: %{lat: 47.66, lon: -122.34},
-      orientation: nil,
+      heading_degrees: nil,
       last_known_location: nil,
-      last_known_orientation: nil,
-      last_update_time_ms: nil,
       last_location_update_time_ms: DateTime.to_unix(@fetched_at, :millisecond),
       predicted: true,
       schedule_deviation_seconds: nil,
       next_stop_id: nil,
       next_stop_time_offset_seconds: nil,
-      service_date_ms: nil
+      service_day_start_ms: nil
     }
   end
 
   # Agency "1" with one vehicle on each of E, 36, and 7.
   defp apply_vehicles do
     %{vehicles: records, manifest: manifest} =
-      Records.build(%{
+      VehicleRecords.build(%{
         agency_id: "1",
-        destination: "raw/oba/vehicles-for-agency/dt=2026-11-08/agency=1/file.json",
+        source: "/gobusgo/processor/test/vehicles",
         fetched_at: @fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(1),
         vehicles:
           Enum.map(

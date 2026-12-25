@@ -2,7 +2,7 @@ defmodule GobusgoWeb.VehicleLiveFilterTest do
   # Mounts the vehicle page with Phoenix.LiveViewTest at addresses that
   # carry a filter, over a basemap manifest the test writes to its temporary
   # directory and the application's vehicle view, filled with the record
-  # values VehicleBatch.Records builds. Both are global state, hence the
+  # values VehicleRecords builds. Both are global state, hence the
   # non-async case. The browser draws the markers, so these tests observe
   # the events that carry each agency's markers, the bounds the map is
   # handed, the notice of a refused filter, the controls, and the events the
@@ -19,8 +19,8 @@ defmodule GobusgoWeb.VehicleLiveFilterTest do
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
@@ -79,16 +79,14 @@ defmodule GobusgoWeb.VehicleLiveFilterTest do
       route_long_name: nil,
       trip_headsign: nil,
       position: %{lat: 47.66, lon: -122.34},
-      orientation: nil,
+      heading_degrees: nil,
       last_known_location: nil,
-      last_known_orientation: nil,
-      last_update_time_ms: nil,
       last_location_update_time_ms: DateTime.to_unix(@fetched_at, :millisecond),
       predicted: true,
       schedule_deviation_seconds: nil,
       next_stop_id: nil,
       next_stop_time_offset_seconds: nil,
-      service_date_ms: nil
+      service_day_start_ms: nil
     }
   end
 
@@ -96,11 +94,10 @@ defmodule GobusgoWeb.VehicleLiveFilterTest do
   # test, as the request identifier and as seconds after the first fetch.
   defp apply_fetch(vehicles, %{agency_id: agency_id, sequence: sequence}) do
     %{vehicles: records, manifest: manifest} =
-      Records.build(%{
+      VehicleRecords.build(%{
         agency_id: agency_id,
-        destination: "raw/oba/vehicles-for-agency/dt=2026-10-02/agency=#{agency_id}/file.json",
+        source: "/gobusgo/processor/test/vehicles",
         fetched_at: DateTime.add(@fetched_at, sequence, :second),
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(sequence),
         vehicles: Enum.map(vehicles, &vehicle/1)
       })

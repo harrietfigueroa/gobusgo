@@ -10,10 +10,11 @@ defmodule Gobusgo.OneBusAway.VehicleBatchTest do
 
   alias Gobusgo.OneBusAway.RawVehicleResponse
   alias Gobusgo.OneBusAway.VehicleBatch
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
   alias Gobusgo.OneBusAway.VehicleBatch.SituationRecords
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.OneBusAway.VehicleTranslation
   alias Gobusgo.Publisher
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
 
   @moduletag capture_log: true
 
@@ -107,12 +108,13 @@ defmodule Gobusgo.OneBusAway.VehicleBatchTest do
 
   # Makes `view` hold the fetch of `raw` the way the state topic would.
   defp apply_to_view(raw, view) do
-    {:ok, fetch} = RawVehicleResponse.parse(Map.take(raw, [:destination, :content]))
-    %{vehicles: vehicles, manifest: manifest} = Records.build(fetch)
+    {:ok, parsed} = RawVehicleResponse.parse(Map.take(raw, [:destination, :content]))
+    fetch = VehicleTranslation.record_fetch(parsed)
+    %{vehicles: vehicles, manifest: manifest} = VehicleRecords.build(fetch)
     :ok = VehicleView.apply_records(view, Enum.map(vehicles ++ [manifest], & &1.value))
   end
 
-  defp decoded(records), do: Enum.map(records, &elem(Records.decode(&1.value), 1))
+  defp decoded(records), do: Enum.map(records, &elem(VehicleRecords.decode(&1.value), 1))
 
   defp source_situations do
     @situations_path |> File.read!() |> JSON.decode!() |> get_in(["references", "situations"])
@@ -140,10 +142,8 @@ defmodule Gobusgo.OneBusAway.VehicleBatchTest do
       assert manifest.key == "manifest/40"
       assert %{topic: "oba.situations.state", key: "vehicles/40"} = situations
 
-      assert [{:manifest, %{vehicle_ids: ["40_a", "40_b"], destination: destination}}] =
+      assert [{:manifest, %{agency_id: "40", vehicle_ids: ["40_a", "40_b"]}}] =
                decoded([manifest])
-
-      assert destination == raw.destination
     end
 
     test "publishes the manifest and the situations alone for a fetch without vehicles",
@@ -218,7 +218,7 @@ defmodule Gobusgo.OneBusAway.VehicleBatchTest do
                published_calls()
 
       assert tombstone == %{
-               topic: "oba.vehicles-for-agency.state",
+               topic: "transit.vehicles.state",
                key: "vehicle/40/40_gone",
                value: "",
                headers: []

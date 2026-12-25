@@ -12,7 +12,7 @@ defmodule GobusgoWeb.VehicleLive.AgencyMarkers do
   alias Gobusgo.Assert
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.VehicleFilter
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Transit.StopView
   alias GobusgoWeb.RouteLines
   alias GobusgoWeb.VehicleLive.Filter

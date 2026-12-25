@@ -18,8 +18,8 @@ defmodule Gobusgo.OneBusAway.Vehicles do
   ## Results
 
   `{:ok, response}`, where `response` holds the `:agency_id` asked for, the
-  `:vehicles` as `t:Gobusgo.OneBusAway.VehicleBatch.Records.vehicle/0`
-  values in response order, the whole decoded `:envelope`, the
+  `:vehicles` as `t:vehicle/0` values in response order, the whole decoded
+  `:envelope`, the
   `:http_status`, the `:method` and `:host` of the request, and
   `:fetched_at`, the UTC time the response arrived. The API key is replaced
   wherever the server echoes it, and the host carries no credentials.
@@ -34,7 +34,6 @@ defmodule Gobusgo.OneBusAway.Vehicles do
   alias Gobusgo.Assert
   alias Gobusgo.OneBusAway.Client
   alias Gobusgo.OneBusAway.Envelope
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
   alias Gobusgo.Schema
 
   # https://developer.onebusaway.org/api/where/methods/vehicles-for-agency — checked 2026-10-02
@@ -43,9 +42,36 @@ defmodule Gobusgo.OneBusAway.Vehicles do
   @method "GET"
   @vehicle_count_max 5_000
 
+  @type coordinates :: %{lat: number(), lon: number()}
+
+  @typedoc """
+  One vehicle of a response. A field the source did not supply is `nil`, and
+  either update time is `0` where the source says "never". `orientation` and
+  `last_known_orientation` are in degrees counterclockwise from east.
+  """
+  @type vehicle :: %{
+          id: String.t(),
+          active_trip_id: String.t() | nil,
+          route_id: String.t() | nil,
+          route_short_name: String.t() | nil,
+          route_long_name: String.t() | nil,
+          trip_headsign: String.t() | nil,
+          position: coordinates() | nil,
+          orientation: number() | nil,
+          last_known_location: coordinates() | nil,
+          last_known_orientation: number() | nil,
+          last_update_time_ms: non_neg_integer(),
+          last_location_update_time_ms: non_neg_integer(),
+          predicted: boolean() | nil,
+          schedule_deviation_seconds: integer() | nil,
+          next_stop_id: String.t() | nil,
+          next_stop_time_offset_seconds: integer() | nil,
+          service_date_ms: non_neg_integer() | nil
+        }
+
   @type response :: %{
           agency_id: String.t(),
-          vehicles: [Records.vehicle()],
+          vehicles: [vehicle()],
           envelope: %{String.t() => term()},
           fetched_at: DateTime.t(),
           host: String.t(),
@@ -172,7 +198,7 @@ defmodule Gobusgo.OneBusAway.Vehicles do
   its active trip; one the references lack, and a name that is empty, is
   `nil`. Pure.
   """
-  @spec parse(term()) :: {:ok, [Records.vehicle()]} | {:error, parse_error()}
+  @spec parse(term()) :: {:ok, [vehicle()]} | {:error, parse_error()}
   def parse(data) do
     case Schema.mismatch(data, @data_schema) do
       nil -> parse_list(data)

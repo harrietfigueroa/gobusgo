@@ -133,7 +133,7 @@ Then read from it with a short-lived second node:
 
 ```sh
 elixir --sname probe --rpc-eval gobusgo@$(hostname -s) \
-  'IO.inspect(:ets.info(Gobusgo.OneBusAway.VehicleView, :size))'
+  'IO.inspect(:ets.info(Gobusgo.Transit.VehicleView, :size))'
 ```
 
 An expression runs with the server's full power and its API key, so keep it read-only, and ask for sizes and samples rather than whole process states.

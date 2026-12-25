@@ -4,7 +4,7 @@ defmodule Gobusgo.Test.VehiclePageMemory do
   @first_fetched_at ~U[2026-10-05 00:40:44Z]
   # The start of the service date of the trips running at the first fetch,
   # 2026-10-04 in America/Los_Angeles.
-  @service_date_ms 1_791_097_200_000
+  @service_day_start_ms 1_791_097_200_000
 
   # The vehicles each agency returned in the fetch cycle stored at
   # 2026-10-05T00:40:44Z, a Sunday evening in the service area.
@@ -68,12 +68,12 @@ defmodule Gobusgo.Test.VehiclePageMemory do
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
-  alias Gobusgo.OneBusAway.VehicleView
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
   alias Gobusgo.Transit.StopRecords
   alias Gobusgo.Transit.StopView
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
 
   @grid_column_count 40
   @grid_step_degrees 0.02
@@ -120,11 +120,10 @@ defmodule Gobusgo.Test.VehiclePageMemory do
     context = %{agency_id: agency_id, sequence: sequence, fetched_at: fetched_at}
 
     %{vehicles: records, manifest: manifest} =
-      Records.build(%{
+      VehicleRecords.build(%{
         agency_id: agency_id,
-        destination: "raw/oba/vehicles-for-agency/agency=#{agency_id}/#{sequence}.json",
+        source: "/gobusgo/processor/test/vehicles",
         fetched_at: fetched_at,
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(context),
         vehicles: for(index <- 0..(vehicle_count - 1)//1, do: vehicle(index, context))
       })
@@ -336,7 +335,6 @@ defmodule Gobusgo.Test.VehiclePageMemory do
     column_index = rem(index, @grid_column_count)
     lat = @grid_south_degrees + row_index * @grid_step_degrees
     lon = @grid_west_degrees + column_index * @grid_step_degrees
-    orientation = rem(index + sequence, @degrees_per_turn) * 1.0
     route_number = @route_number_first + rem(index, @route_count)
 
     %{
@@ -347,16 +345,14 @@ defmodule Gobusgo.Test.VehiclePageMemory do
       route_long_name: "Downtown Seattle - University District",
       trip_headsign: "University District",
       position: %{lat: lat + sequence * @sequence_step_degrees, lon: lon},
-      orientation: orientation,
+      heading_degrees: rem(index + sequence, @degrees_per_turn),
       last_known_location: %{lat: lat, lon: lon},
-      last_known_orientation: orientation,
-      last_update_time_ms: report_time_ms,
       last_location_update_time_ms: report_time_ms,
       predicted: true,
       schedule_deviation_seconds: rem(index, @deviation_seconds_span),
       next_stop_id: "#{agency_id}_0_#{rem(index, @route_stop_count)}",
       next_stop_time_offset_seconds: rem(index, @offset_seconds_span),
-      service_date_ms: @service_date_ms
+      service_day_start_ms: @service_day_start_ms
     }
   end
 end

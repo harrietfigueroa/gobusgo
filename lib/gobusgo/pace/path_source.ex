@@ -18,16 +18,17 @@ defmodule Gobusgo.Pace.PathSource do
 
   @doc """
   Reads the views for the path of `trip.trip_id` of `trip.route_id` on the
-  service date that begins at `trip.service_date_ms`, or `:unavailable` where
+  service day that starts at `trip.service_day_start_ms`, or `:unavailable` where
   a view lacks the schedule, the route's path, or a stop's position.
   """
   @spec fetch(
-          %{route_id: String.t(), trip_id: String.t(), service_date_ms: non_neg_integer()},
+          %{route_id: String.t(), trip_id: String.t(), service_day_start_ms: non_neg_integer()},
           views()
         ) ::
           {:ok, Learning.path()} | :unavailable
-  def fetch(%{route_id: route_id, trip_id: trip_id, service_date_ms: service_date_ms}, views) do
-    service_date = service_date_ms |> DateTime.from_unix!(:millisecond) |> DateTime.to_date()
+  def fetch(%{route_id: route_id, trip_id: trip_id} = trip, views) do
+    %{service_day_start_ms: start_ms} = trip
+    service_date = start_ms |> DateTime.from_unix!(:millisecond) |> DateTime.to_date()
     schedule = RouteScheduleView.schedule(views.schedule_view, route_id, service_date)
     route_path = FetchView.current_fetch(views.route_path_view, route_id)
 

@@ -1,14 +1,14 @@
-defmodule Gobusgo.OneBusAway.VehicleViewTest do
+defmodule Gobusgo.Transit.VehicleViewTest do
   # Starts a view of its own per test and feeds it the record values
-  # VehicleBatch.Records builds, then reads the view back the way a request
+  # VehicleRecords builds, then reads the view back the way a request
   # does. Announcements travel over the application's publish-subscribe
   # server, on a topic of the test's own view.
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
 
   @moduletag capture_log: true
 
@@ -31,27 +31,24 @@ defmodule Gobusgo.OneBusAway.VehicleViewTest do
       route_long_name: nil,
       trip_headsign: nil,
       position: %{lat: 47.66, lon: -122.34},
-      orientation: nil,
+      heading_degrees: nil,
       last_known_location: nil,
-      last_known_orientation: nil,
-      last_update_time_ms: nil,
       last_location_update_time_ms: 0,
       predicted: false,
       schedule_deviation_seconds: nil,
       next_stop_id: nil,
       next_stop_time_offset_seconds: nil,
-      service_date_ms: nil
+      service_day_start_ms: nil
     }
   end
 
   defp records(vehicles, overrides \\ %{}) do
-    Records.build(
+    VehicleRecords.build(
       Map.merge(
         %{
           agency_id: "1",
-          destination: "raw/oba/vehicles-for-agency/agency=1/dt=2026-10-02/file.json",
+          source: "/gobusgo/processor/test/vehicles",
           fetched_at: ~U[2026-10-02 03:15:00Z],
-          data_sha256: String.duplicate("ab", 32),
           request_id: @request_id,
           vehicles: Enum.map(vehicles, &vehicle/1)
         },
@@ -70,7 +67,7 @@ defmodule Gobusgo.OneBusAway.VehicleViewTest do
     end
 
     test "is empty for a view that is not running" do
-      assert VehicleView.current(Gobusgo.OneBusAway.VehicleViewTest.NotStarted) == []
+      assert VehicleView.current(Gobusgo.Transit.VehicleViewTest.NotStarted) == []
     end
 
     test "is the fetch whose vehicles and manifest were applied", %{view: view} do
@@ -90,24 +87,17 @@ defmodule Gobusgo.OneBusAway.VehicleViewTest do
              ] = VehicleView.current(view)
     end
 
-    test "holds a vehicle record that lacks the trip time keys beside one that has them",
+    test "holds a vehicle with no trip times supplied beside one that has them",
          %{view: view} do
       trip_time_fields = ~w(scheduleDeviationSeconds nextStopId nextStopTimeOffsetSeconds)
       late = %{vehicle("1_b") | schedule_deviation_seconds: 120, next_stop_id: "1_29247"}
-      %{vehicles: [lacking, supplied], manifest: manifest} = records(["1_a", late])
 
-      lacking_value =
-        lacking.value
-        |> JSON.decode!()
-        |> update_in(["data", "vehicle"], &Map.drop(&1, trip_time_fields))
-        |> JSON.encode!()
+      :ok = VehicleView.apply_records(view, values(records(["1_a", late])))
 
-      :ok = VehicleView.apply_records(view, [lacking_value, supplied.value, manifest.value])
-
-      assert [%{vehicles: %{"1_a" => lacking_vehicle, "1_b" => supplied_vehicle}}] =
+      assert [%{vehicles: %{"1_a" => bare_vehicle, "1_b" => supplied_vehicle}}] =
                VehicleView.current(view)
 
-      assert Map.take(lacking_vehicle, trip_time_fields) == Map.new(trip_time_fields, &{&1, nil})
+      assert Map.take(bare_vehicle, trip_time_fields) == Map.new(trip_time_fields, &{&1, nil})
 
       assert Map.take(supplied_vehicle, trip_time_fields) == %{
                "scheduleDeviationSeconds" => 120,
@@ -137,7 +127,7 @@ defmodule Gobusgo.OneBusAway.VehicleViewTest do
     end
 
     test "is absent for a view that is not running" do
-      assert VehicleView.vehicle(Gobusgo.OneBusAway.VehicleViewTest.NotStarted, "1_a") == nil
+      assert VehicleView.vehicle(Gobusgo.Transit.VehicleViewTest.NotStarted, "1_a") == nil
     end
 
     test "is the vehicle of whichever agency's current fetch holds it", %{view: view} do
@@ -167,7 +157,7 @@ defmodule Gobusgo.OneBusAway.VehicleViewTest do
     end
 
     test "is empty for a view that is not running" do
-      assert VehicleView.current_request_ids(Gobusgo.OneBusAway.VehicleViewTest.NotStarted) ==
+      assert VehicleView.current_request_ids(Gobusgo.Transit.VehicleViewTest.NotStarted) ==
                %{}
     end
 
@@ -195,7 +185,7 @@ defmodule Gobusgo.OneBusAway.VehicleViewTest do
     end
 
     test "is nothing for a view that is not running" do
-      assert VehicleView.current_fetch(Gobusgo.OneBusAway.VehicleViewTest.NotStarted, "1") ==
+      assert VehicleView.current_fetch(Gobusgo.Transit.VehicleViewTest.NotStarted, "1") ==
                nil
     end
 

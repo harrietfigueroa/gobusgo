@@ -1,4 +1,4 @@
-defmodule Gobusgo.OneBusAway.VehicleView.State do
+defmodule Gobusgo.Transit.VehicleView.State do
   @agency_count_max 64
   @held_fetch_count_max 32
   @known_vehicle_count_max 20_000
@@ -47,8 +47,8 @@ defmodule Gobusgo.OneBusAway.VehicleView.State do
   of an agency have a last-seen time; a vehicle beyond that has none.
   """
 
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.VehicleRecords
 
   @type vehicle :: %{String.t() => term()}
 
@@ -138,7 +138,7 @@ defmodule Gobusgo.OneBusAway.VehicleView.State do
   def current(%{current: current}), do: current
 
   @doc "Applies one decoded record and says what became of it."
-  @spec put(t(), Records.decoded()) :: {t(), outcome()}
+  @spec put(t(), VehicleRecords.decoded()) :: {t(), outcome()}
   def put(state, {kind, %{request_id: request_id} = record}) do
     %{agency_id: agency_id, fetched_at: fetched_at} = record
     %{current: current, held: held} = state = see(state, kind, record)

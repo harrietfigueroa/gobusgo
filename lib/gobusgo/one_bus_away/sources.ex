@@ -24,7 +24,7 @@ defmodule Gobusgo.OneBusAway.Sources do
   `Gobusgo.OneBusAway.DemandKey.vehicles/0` in the demand registry `specs/2`
   is given, and exits when that registry does not answer. The policy's
   longest interval fits #{@tombstone_grace_interval_count_min} times into
-  `Gobusgo.OneBusAway.VehicleView.State.tombstone_grace_ms/0`, which
+  `Gobusgo.Transit.VehicleView.State.tombstone_grace_ms/0`, which
   `specs/2` asserts with `assert_tombstone_grace/1`, so a vehicle is fetched
   that many times before its absence earns a tombstone.
 
@@ -60,7 +60,7 @@ defmodule Gobusgo.OneBusAway.Sources do
   alias Gobusgo.OneBusAway.RouteCycle
   alias Gobusgo.OneBusAway.RouteScheduleCycle
   alias Gobusgo.OneBusAway.VehicleCycle
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Scheduler
 
   @agency_interval_ms 60_000

@@ -19,7 +19,7 @@
 # again after a forced collection. Memory outside those heaps, such as the
 # map's tiles on the graphics side, is not read.
 defmodule Gobusgo.Test.VehiclePageBrowserMemory do
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Test.Chrome
   alias Gobusgo.Test.VehiclePageMemory
 

@@ -1,11 +1,11 @@
-defmodule Gobusgo.OneBusAway.VehicleView.StateTest do
+defmodule Gobusgo.Transit.VehicleView.StateTest do
   # Verifies the view's rules as a pure function over decoded records written
   # out by hand: when a fetch is held, when it becomes its agency's current
   # fetch, when a record is ignored, and that one agency's fetches leave
   # another agency's current fetch alone.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.VehicleView.State
+  alias Gobusgo.Transit.VehicleView.State
 
   @first %{
     request_id: "0199c4a2-7e1b-7a3f-9d20-000000000001",
@@ -25,10 +25,7 @@ defmodule Gobusgo.OneBusAway.VehicleView.StateTest do
 
   defp vehicle(id, fetch), do: {:vehicle, Map.put(fetch, :vehicle, %{"id" => id})}
 
-  defp manifest(vehicle_ids, fetch) do
-    {:manifest,
-     Map.merge(fetch, %{vehicle_ids: vehicle_ids, data_sha256: "hash", destination: "raw/file"})}
-  end
+  defp manifest(vehicle_ids, fetch), do: {:manifest, Map.put(fetch, :vehicle_ids, vehicle_ids)}
 
   # Applies the records in order. Returns the state, the name of each
   # outcome, and the fetch each agency was last switched to.

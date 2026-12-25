@@ -30,7 +30,7 @@ defmodule GobusgoWeb.StopArrivals do
   """
 
   alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleView
 
   @typedoc """
   One arrival a page shows. `route` is the route's short name, or its long

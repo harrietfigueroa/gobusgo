@@ -1,8 +1,8 @@
-defmodule Gobusgo.OneBusAway.VehicleView do
+defmodule Gobusgo.Transit.VehicleView do
   @moduledoc """
   The vehicles of each agency's latest complete fetch, held in memory for
   readers. This module owns the process and the table; the rules that decide
-  which fetch is current live in `Gobusgo.OneBusAway.VehicleView.State`.
+  which fetch is current live in `Gobusgo.Transit.VehicleView.State`.
 
   The table is the only place that holds a current fetch: the process keeps
   the vehicles of a fetch until it is complete and writes the complete fetch
@@ -10,7 +10,7 @@ defmodule Gobusgo.OneBusAway.VehicleView do
 
   A view is a process registered under a name and a table of the same name.
   `apply_records/2` hands it record values, the bytes
-  `Gobusgo.OneBusAway.VehicleBatch.Records` builds; `current/1` reads the
+  `Gobusgo.Transit.VehicleRecords` builds; `current/1` reads the
   table and never waits on the process. The table holds each agency's
   current fetch as one entry, so a reader sees a whole fetch of an agency or
   the one before it. Two agencies' fetches are independent of each other and
@@ -36,10 +36,10 @@ defmodule Gobusgo.OneBusAway.VehicleView do
   require Logger
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
-  alias Gobusgo.OneBusAway.VehicleView.State
   alias Gobusgo.Publisher
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView.State
 
   @call_timeout_ms 5_000
 
@@ -157,7 +157,7 @@ defmodule Gobusgo.OneBusAway.VehicleView do
   Returns, sorted, the vehicles of `fetch.agency_id` in `view` that have
   expired at `fetch`, a fetch made at `fetch.fetched_at` with the vehicles
   `fetch.vehicle_ids`: absent from it, and last seen more than
-  `Gobusgo.OneBusAway.VehicleView.State.tombstone_grace_ms/0` before it.
+  `Gobusgo.Transit.VehicleView.State.tombstone_grace_ms/0` before it.
   Returns `[]` for an agency the view has seen no vehicle of and while the
   view is not running.
   """
@@ -243,7 +243,7 @@ defmodule Gobusgo.OneBusAway.VehicleView do
   defp topic(view), do: "vehicle_view:" <> Atom.to_string(view)
 
   defp apply_value(value, {state, counts}) do
-    case Records.decode(value) do
+    case VehicleRecords.decode(value) do
       {:ok, {kind, %{agency_id: agency_id}} = decoded} ->
         counts = see(counts, kind, agency_id)
 

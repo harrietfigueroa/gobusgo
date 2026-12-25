@@ -18,8 +18,8 @@ defmodule GobusgoWeb.VehicleLiveStopArrivalsTest do
   alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.DemandKey
   alias Gobusgo.Transit.FetchView
-  alias Gobusgo.OneBusAway.VehicleBatch
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleRecords
+  alias Gobusgo.Transit.VehicleView
   alias GobusgoWeb.VehicleLive.OpenStops
   alias Gobusgo.Test.RouteViewSeeds
   alias Gobusgo.Transit.StopRecords
@@ -156,24 +156,21 @@ defmodule GobusgoWeb.VehicleLiveStopArrivalsTest do
       route_long_name: nil,
       trip_headsign: "Othello Station",
       position: %{lat: 47.6, lon: -122.3},
-      orientation: nil,
+      heading_degrees: nil,
       last_known_location: nil,
-      last_known_orientation: nil,
-      last_update_time_ms: nil,
       last_location_update_time_ms: DateTime.to_unix(now, :millisecond),
       predicted: true,
       schedule_deviation_seconds: deviation_seconds,
       next_stop_id: nil,
       next_stop_time_offset_seconds: nil,
-      service_date_ms: nil
+      service_day_start_ms: nil
     }
 
     %{vehicles: records, manifest: manifest} =
-      VehicleBatch.Records.build(%{
+      VehicleRecords.build(%{
         agency_id: "1",
-        destination: "raw/oba/vehicles-for-agency/dt=2026-10-07/agency=1/file.json.gz",
+        source: "/gobusgo/processor/test/vehicles",
         fetched_at: DateTime.add(now, sequence, :second),
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(sequence),
         vehicles: [vehicle]
       })

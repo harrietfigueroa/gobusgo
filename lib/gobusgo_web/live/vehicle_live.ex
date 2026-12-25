@@ -5,7 +5,7 @@ defmodule GobusgoWeb.VehicleLive do
 
   @moduledoc """
   The page at `/vehicles`: a map of the vehicles of every agency's current
-  fetch in `Gobusgo.OneBusAway.VehicleView`, over the lines and the stops of
+  fetch in `Gobusgo.Transit.VehicleView`, over the lines and the stops of
   the route and stop tile archive, with the panel sheet of
   `GobusgoWeb.PanelSheet` over it. The sheet's tabs are Trip, Favorites,
   Filter, Alerts, and Settings; a page with no basemap offers Settings alone.
@@ -172,7 +172,7 @@ defmodule GobusgoWeb.VehicleLive do
   alias Gobusgo.Demand
   alias Gobusgo.Gbfs.VehicleTiles
   alias Gobusgo.OneBusAway.DemandKey
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.StopView

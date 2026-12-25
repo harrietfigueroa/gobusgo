@@ -153,7 +153,7 @@ A new source needs no change here: its requests reach the gate through the clien
 
 `GET /api/where/vehicles-for-agency/<agency id>.json?key=<key>`. The agency identifier is the only documented parameter besides `key`, and the requester percent-encodes it into the path. The method is unpaginated and documents `data.limitExceeded` as "results were truncated", so the requester asserts it is `false`.
 
-`Gobusgo.OneBusAway.Vehicles.fetch_response/2` takes the agency in its `:agency_id` option and returns the vehicles together with the whole decoded envelope, the agency, the HTTP status, the method, the host, and the fetch time, with the same key hygiene and errors as the agency requester. `Gobusgo.OneBusAway.Vehicles.parse/1` is the pure function from `data` to the vehicles, in the form `Gobusgo.OneBusAway.VehicleBatch.Records` publishes. It returns a contract violation as a value: `{:schema_mismatch, mismatch}`, `{:vehicle_count_exceeded, count}` above 5,000, `{:invalid_vehicle, index}` for an empty identifier or for a time or service date before zero, or `{:duplicate_vehicle, id}`. The requester raises on those values.
+`Gobusgo.OneBusAway.Vehicles.fetch_response/2` takes the agency in its `:agency_id` option and returns the vehicles together with the whole decoded envelope, the agency, the HTTP status, the method, the host, and the fetch time, with the same key hygiene and errors as the agency requester. `Gobusgo.OneBusAway.Vehicles.parse/1` is the pure function from `data` to the vehicles, in the terms of the response, which `Gobusgo.OneBusAway.VehicleTranslation` turns into the published ones ("Vehicle processor"). It returns a contract violation as a value: `{:schema_mismatch, mismatch}`, `{:vehicle_count_exceeded, count}` above 5,000, `{:invalid_vehicle, index}` for an empty identifier or for a time or service date before zero, or `{:duplicate_vehicle, id}`. The requester raises on those values.
 
 Shape of the live response, observed on 2026-10-02 across all 12 agencies (3,096 vehicles, the largest fetch King County Metro's 1,885, `limitExceeded` `false` throughout):
 
@@ -165,7 +165,7 @@ Shape of the live response, observed on 2026-10-02 across all 12 agencies (3,096
 | `activeTripId`, `position`, `orientation`, `lastKnownOrientation`, `predicted`, `lastUpdateTime`, `lastLocationUpdateTime`, `serviceDate`, `scheduleDeviation`, stop and distance fields | In `tripStatus` | Always within a trip status |
 | `lastKnownLocation` | In `tripStatus` | Exactly when the vehicle carries `location`; the same value in 173,874 of 174,774 stored trip statuses of 2026-10-05 to 2026-11-09, and a newer report in the other 900, with a later `lastLocationUpdateTime` in the trip status than on the vehicle |
 
-The mapping to the published vehicle follows from that table: `lastKnownLocation` comes from the vehicle's `location`, so a vehicle without a trip keeps its last report; `position`, `orientation`, `lastKnownOrientation`, `activeTripId`, `predicted`, `scheduleDeviation`, `nextStop`, `nextStopTimeOffset`, and `serviceDate` come from `tripStatus` and are `null` without one; the two times come from the vehicle, so the last report's location and time come from one report. `predicted` was `true` for every trip status, including trips whose vehicle had reported no location, and `lastKnownOrientation` was `0` for every vehicle without a reported location. A vehicle with only schedule data carries a block-derived identifier such as `40_H:121:0:Weekday:1:26SEP:52043:12345`; identifiers are opaque and never parsed. The response's `outOfRange`, and its `references` beyond the trips, the routes, and the situations, are kept in the envelope and not read; the situations are read as the section on situations below says.
+What a parsed vehicle takes from where follows from that table: `lastKnownLocation` comes from the vehicle's `location`, so a vehicle without a trip keeps its last report; `position`, `orientation`, `lastKnownOrientation`, `activeTripId`, `predicted`, `scheduleDeviation`, `nextStop`, `nextStopTimeOffset`, and `serviceDate` come from `tripStatus` and are `null` without one; the two times come from the vehicle, so the last report's location and time come from one report. `predicted` was `true` for every trip status, including trips whose vehicle had reported no location, and `lastKnownOrientation` was `0` for every vehicle without a reported location. A vehicle with only schedule data carries a block-derived identifier such as `40_H:121:0:Weekday:1:26SEP:52043:12345`; identifiers are opaque and never parsed. The response's `outOfRange`, and its `references` beyond the trips, the routes, and the situations, are kept in the envelope and not read; the situations are read as the section on situations below says.
 
 Orientation values, observed on 2026-10-05 in the newest stored response of each of the 12 agencies (1,635 vehicles, 817 with a trip status). The documentation gives `orientation` as degrees with 0 east, 90 north, 180 west, and 270 south (trip status element, checked 2026-10-04).
 
@@ -344,7 +344,7 @@ Credentials: the URL is never stored. `RawAgencyResponse.build/1` raises when th
 raw/oba/vehicles-for-agency/dt=YYYY-MM-DD/agency=<agency>/<fetchedAt>_<requestId>_<dataHash12>.json.gz
 ```
 
-`agency` is the agency identifier with every byte outside `A-Z`, `a-z`, `0-9`, `_`, and `-` written as `.` and two uppercase hexadecimal digits. `RawVehicleResponse.parse/1` returns the fetch in the form `VehicleBatch.Records.build/1` takes, and rejects, beside the shared rules, a `meta` without an agency and data `Vehicles.parse/1` rejects.
+`agency` is the agency identifier with every byte outside `A-Z`, `a-z`, `0-9`, `_`, and `-` written as `.` and two uppercase hexadecimal digits. `RawVehicleResponse.parse/1` returns the fetch in the form `VehicleTranslation` takes, and rejects, beside the shared rules, a `meta` without an agency and data `Vehicles.parse/1` rejects.
 
 The agency recorder logs one line per call: `info` `OneBusAway agency response recorded` with `destination`, `request_id`, `data_sha256`, and `content_bytes`; or `error` `OneBusAway agency response not recorded` with `stage` (`fetch` or `write`), `reason`, and `request_id`.
 
@@ -370,7 +370,7 @@ The vehicle source's cadence follows the count of vehicle viewers, the holders o
 - The signals function calls `Gobusgo.Demand.holding/2` and returns `viewer_count` and `viewer_absence_ms`, how long ago the count was last above zero on the registry's monotonic clock, so `Gobusgo.Cadence` decides the hold with no clock. A registry that has started since the last viewer left has no absence to report, and the source runs every 60 seconds.
 - The scheduler reads the signals on every tick, once a second, so a viewer who connects while the source runs every 60 seconds gets a run within a second of the 10 seconds since the last run elapsing. Until its first read the scheduler runs every 10 seconds, and after a read that fails, a registry that is down included, it keeps the interval it had.
 - A node that fills beside the one that serves has no viewer, so its vehicle source runs every 60 seconds until a vehicle page connects to it. That is the whole of what a deploy asks of the vehicle source, and no setting turns the source off for a fill (decided in GOB-186).
-- `Sources.assert_tombstone_grace/1` asserts, when the spec is built, that `VehicleView.State.tombstone_grace_ms/0` spans at least four of the longest interval: at 60 seconds a vehicle is fetched four times inside the five minutes after which its absence earns a tombstone. A longer idle interval has to keep that relation or move the grace period with it.
+- `Sources.assert_tombstone_grace/1` asserts, when the spec is built, that `Gobusgo.Transit.VehicleView.State.tombstone_grace_ms/0` spans at least four of the longest interval: at 60 seconds a vehicle is fetched four times inside the five minutes after which its absence earns a tombstone. A longer idle interval has to keep that relation or move the grace period with it.
 
 `Gobusgo.OneBusAway.VehicleCycle.run/2` is one run of the vehicle source. It takes the agencies of OneBusAway's own feed in the agency view ("Agency processor"), at most 64, and calls `Gobusgo.OneBusAway.VehicleRecorder.record/2` for each in identifier order, one after another, each in a task under the ingestion task supervisor.
 
@@ -461,69 +461,27 @@ The configured publisher backend, `Gobusgo.Publisher.InProcess`, calls each view
 
 `AgencyRecorder.record/2` publishes one "response stored" event once the writer has stored the response, with the `source` `/gobusgo/recorder/oba/agencies-with-coverage`, a new UUID version 7 as `id`, and the fetch time as `time`. A failed publish leaves the result `{:ok, recorded}` and logs `warning` `OneBusAway agency response recorded without its event` with the `reason` in place of the `info` line.
 
-## Vehicle records and vehicle view
+## Vehicle processor
 
-`Gobusgo.OneBusAway.VehicleBatch.process/2` takes the destination of one stored vehicle response, reads it through `Gobusgo.Reader`, validates it with `RawVehicleResponse.parse/1`, and publishes through `Gobusgo.Publisher`, in this order: the vehicle records, in calls of at most `Gobusgo.Publisher.record_count_max/0` records; the tombstones, in the same way; then the manifest, once every earlier call returned `:ok`. A success is `{:ok, %{destination: ..., agency_id: ..., request_id: ..., fetched_at: ..., vehicle_count: ..., tombstone_count: ...}}`, logged at `debug` as `Vehicle batch published`. A failure is the `BatchFailure` of the agency processor, with the stages `:read`, `:parse`, `:publish_vehicles`, `:publish_tombstones`, and `:publish_manifest`, and no manifest is published for it. After the manifest, `process/2` hands the fetch's vehicles to `Gobusgo.Pace.observe/2`, a cast that returns at once and is ignored by a process that is not running, so the pace table learns from each published fetch and an ingestion run never waits on it or fails for it (`lib/gobusgo/AGENTS.md`, "Pace table"); the `:pace` option names another process.
+The published form of a vehicle fetch and the view that holds it are in `lib/gobusgo/transit/AGENTS.md` ("Vehicle records" and "Vehicle view").
 
-A tombstone is the vehicle's key with an empty value and no headers, built by `VehicleBatch.Records.tombstones/1`; the in-process publisher delivers it to nobody, and the view drops an absent vehicle with the fetch that lacks it. The processor publishes one for each vehicle `VehicleView.expired_vehicle_ids/2` names: absent from the fetch being processed, and last seen more than five minutes before it. Nothing is stored for this beside the state topic, whose vehicle records carry the fetch time the view reads as "last seen". A vehicle that returns is published again under its key, which supersedes the tombstone. The five minutes are a decision recorded in GOB-87 and are not measured against the live feed.
+`Gobusgo.OneBusAway.VehicleBatch.process/2` takes the destination of one stored vehicle response, reads it through `Gobusgo.Reader`, validates it with `RawVehicleResponse.parse/1`, and publishes through `Gobusgo.Publisher`, in this order: the vehicle records, in calls of at most `Gobusgo.Publisher.record_count_max/0` records; the tombstones, in the same way; then the manifest, once every earlier call returned `:ok`. A success is `{:ok, %{destination: ..., agency_id: ..., request_id: ..., fetched_at: ..., vehicle_count: ..., tombstone_count: ...}}`, logged at `debug` as `Vehicle batch published`. A failure is the `BatchFailure` of the agency processor, with the stages `:read`, `:parse`, `:publish_vehicles`, `:publish_tombstones`, and `:publish_manifest`, and no manifest is published for it. After the manifest, `process/2` hands the fetch, translated by `VehicleTranslation.pace_fetch/1`, to `Gobusgo.Pace.observe/2`, a cast that returns at once and is ignored by a process that is not running, so the pace table learns from each published fetch and an ingestion run never waits on it or fails for it (`lib/gobusgo/AGENTS.md`, "Pace table"); the `:pace` option names another process.
+
+The processor publishes a tombstone, built by `Gobusgo.Transit.VehicleRecords.tombstones/1`, for each vehicle `Gobusgo.Transit.VehicleView.expired_vehicle_ids/2` names: absent from the fetch being processed, and last seen more than five minutes before it. The in-process publisher delivers it to nobody, and the view drops an absent vehicle with the fetch that lacks it. Nothing is stored for this beside the state topic, whose vehicle records carry the fetch time the view reads as "last seen". A vehicle that returns is published again under its key, which supersedes the tombstone.
+
+`Gobusgo.OneBusAway.VehicleTranslation` is the pure step from a parsed fetch to what the application takes: `record_fetch/1` returns the fetch `Gobusgo.Transit.VehicleRecords.build/1` publishes, under the `source` `/gobusgo/processor/oba/vehicles-for-agency`, and `pace_fetch/1` the one `Gobusgo.Pace` learns from. The published fields come from the response as follows; every other one is the parsed vehicle's field of the same name.
+
+| Published field | From |
+| --- | --- |
+| `position` | The trip status's `position`: OneBusAway's estimate, extrapolated or taken from the schedule when no fresh report exists |
+| `headingDegrees` | The trip status's `orientation`, an angle counterclockwise from east, by `heading_degrees/1`: 90 less the angle, rounded to a whole degree from 0 to 359. `lastKnownOrientation` is not read, since it goes with the last reported location |
+| `lastLocationUpdateTimeMs` | The vehicle's `lastLocationUpdateTime`, whose `0` is OneBusAway's "never" and is published as it is |
+| `predicted` | The trip status's `predicted`, as OneBusAway gives it |
+| `serviceDayStartMs` | The trip status's `serviceDate` |
 
 The trip status element documents `position` as the real-time position when one is available and the scheduled position otherwise, `lastKnownLocation` as the last reported position, and `lastUpdateTime` and `lastLocationUpdateTime` as milliseconds since the Unix epoch with zero for "none received". Where each sits in the live response is in the table above.
 
 The trip status element documents `serviceDate` as "time, in ms since the unix epoch, of midnight for start of the service date for the trip" (<https://developer.onebusaway.org/api/where/elements/trip-status> — checked 2026-11-09). Every one of 228,621 trip statuses in the 3,480 stored responses of 2026-10-05 to 2026-11-09 held it as an integer, each a midnight in America/Los_Angeles; the requester's schema requires it in a trip status, and reads one before zero as an invalid vehicle.
-
-`Gobusgo.OneBusAway.VehicleBatch.Records.build/1` takes the vehicles one request for one agency returned and builds the records; `decode/1` reads one back and returns a rule it breaks as a value. Both are pure.
-
-| Record | Topic | Key | `type` |
-| --- | --- | --- | --- |
-| Vehicle | `oba.vehicles-for-agency.state` | `vehicle/<agency id>/<vehicle id>` | `gobusgo.vehicle.processed.v1` |
-| Manifest | `oba.vehicles-for-agency.state` | `manifest/<agency id>` | `gobusgo.vehicle.fetch.completed.v1` |
-
-| Record | `id` | `source` | `time` | `subject` | `data` |
-| --- | --- | --- | --- | --- | --- |
-| Vehicle | `<requestId>/vehicle/<agency id>/<vehicle id>` | `/gobusgo/processor/oba/vehicles-for-agency` | The fetch time | The vehicle identifier | `vehicle`, `fetchedAt`, `requestId` |
-| Manifest | `<requestId>/manifest/<agency id>` | `/gobusgo/processor/oba/vehicles-for-agency` | The fetch time | The stored destination | `agencyId`, `vehicleIds` (sorted), `dataSha256`, `destination`, `fetchedAt`, `requestId` |
-
-`data.vehicle` always holds every key below. `id` and `agencyId` are non-empty strings, and every other field is `null` when the source did not supply it, so a missing value is told apart from a supplied one.
-
-| Field | Meaning |
-| --- | --- |
-| `id` | The vehicle identifier |
-| `agencyId` | The agency the fetch asked for |
-| `activeTripId` | The trip the vehicle serves |
-| `routeId` | The route of that trip |
-| `routeShortName` | The short name of that route, such as a route number |
-| `routeLongName` | The long name of that route |
-| `tripHeadsign` | The destination the trip shows to riders |
-| `position` | `lat` and `lon` of where the source places the vehicle now: an estimate, extrapolated or taken from the schedule when no fresh report exists |
-| `orientation` | The direction that goes with `position`, in degrees |
-| `lastKnownLocation` | `lat` and `lon` of the last location the vehicle reported |
-| `lastKnownOrientation` | The last direction the vehicle reported, in degrees; also `0` for a vehicle that has reported no location |
-| `lastUpdateTimeMs` | When the source last heard from the vehicle, milliseconds since the Unix epoch; `0` is the source's "never" |
-| `lastLocationUpdateTimeMs` | When the vehicle last reported a location, milliseconds since the Unix epoch; `0` is the source's "never" and is kept apart from `null` |
-| `predicted` | Whether the source has real-time data for the vehicle's trip; `true` also when the vehicle has reported no location |
-| `scheduleDeviationSeconds` | How far the vehicle is from its trip's schedule, in whole seconds; positive is late, negative early |
-| `nextStopId` | The stop the vehicle reaches next on its trip |
-| `nextStopTimeOffsetSeconds` | The time from the vehicle's position to that stop among the trip's stop times, in whole seconds, as of the fetch |
-| `serviceDateMs` | The start of the service date of the vehicle's trip, milliseconds since the Unix epoch: the local midnight the trip's scheduled times count from |
-
-The state topic also holds vehicle records that lack the key of `serviceDateMs`, or of the last four fields, or of those and the four route fields; `Records.decode/1` returns each missing key as `null`, so a view holds every field for every vehicle.
-
-The source's update times are kept apart from `fetchedAt`, which is when Gobusgo made the request.
-
-`Gobusgo.OneBusAway.VehicleView` holds the vehicles of each agency's latest complete fetch in memory, and the vehicle page at `/vehicles` reads it. It is a process registered under a name and a table of the same name, started with the publish-subscribe server it announces on; the application starts one named `Gobusgo.OneBusAway.VehicleView` on `Gobusgo.PubSub`, and `Gobusgo.Publisher.InProcess` calls its `apply_records/2` with the record values of `oba.vehicles-for-agency.state`, tombstones left out. `Gobusgo.OneBusAway.VehicleView.State` holds the rules and is pure.
-
-- A fetch belongs to one agency. It is complete when its manifest and every vehicle the manifest names have been applied, in either order. The view switches that agency to the fetch in one step and leaves every other agency's current fetch as it is.
-- A record is ignored when its fetch is its agency's current one or is older than it, and when its fetch time or agency differs from the ones its fetch is held under. A fetch with the same fetch time and another request identifier replaces the agency's current one.
-- At most 64 agencies have a current fetch, at most 32 incomplete fetches are held, the oldest forgotten first, and a fetch holds at most 5,000 vehicles. A switch forgets every held fetch of the same agency older than the new current one.
-- An `apply_records/2` call that switches at least one agency announces once, after the table holds the new fetches, as `{:vehicle_view_switched, view}` to every process that called `subscribe/1`.
-- `current/1` reads the table without calling the process and returns the current fetch of every agency, in agency identifier order, each with its own fetch time. It returns `[]` before a fetch is complete and while the view is not running.
-- `current_request_ids/1` returns the request identifier of every agency's current fetch and reads no vehicle, and `current_fetch/2` returns one agency's current fetch or `nil`. `vehicle/2` returns one vehicle of whichever agency's current fetch holds it, and reads that vehicle alone. A reader that follows the announcements uses these two, so a switch of one agency costs it one agency's fetch.
-- The table is the only place that holds a current fetch. The process keeps a fetch's vehicles until the fetch is complete; `State.put/2` then returns the fetch as `{:switched, fetch}`, the process writes it to the table, and the state keeps the fetch's request identifier and fetch time.
-- The view keeps when each vehicle of each agency was last seen: the newest fetch time among the vehicle's records, whether or not their fetch became current, for at most 20,000 vehicles an agency. `expired_vehicle_ids/2` reads those times without calling the process. A switch forgets the vehicles that have expired at the new current fetch, so the processor names an expired vehicle for the fetches up to that switch and for none after, and a tombstone that a failed run did not publish is published by the next run.
-- A vehicle is named as expired for more than one fetch, and each publishes its tombstone again.
-- An agency that is no longer fetched keeps its last fetch. The view starts empty and holds nothing across a restart.
-
-Per `apply_records/2` call the view logs `info` `Vehicle view switched` with `agency_count` and `vehicle_count`; `warning` `Vehicle view skipped invalid records` with `invalid_count`; and `warning` `Vehicle view switch not announced` with `reason`.
 
 ## Vehicle filter
 

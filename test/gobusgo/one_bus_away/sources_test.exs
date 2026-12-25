@@ -14,7 +14,7 @@ defmodule Gobusgo.OneBusAway.SourcesTest do
   alias Gobusgo.OneBusAway.DemandKey
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.OneBusAway.Sources
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Scheduler
 
   @moduletag capture_log: true

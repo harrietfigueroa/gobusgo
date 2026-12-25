@@ -17,7 +17,7 @@ defmodule Gobusgo.OneBusAway.VehicleFilter do
 
   alias Gobusgo.Assert
   alias Gobusgo.Filter
-  alias Gobusgo.OneBusAway.VehicleView.State
+  alias Gobusgo.Transit.VehicleView.State
 
   @spec_fields %{@agency_field => :string, @route_field => :string}
 
