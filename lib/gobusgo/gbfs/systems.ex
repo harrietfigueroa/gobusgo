@@ -10,13 +10,17 @@ defmodule Gobusgo.Gbfs.Systems do
   The one system is Lime Seattle, `lime_seattle` in the MobilityData
   catalog, read through its 3.0, 2.2, and 1.0 discovery files in English.
   Each system names the operator a page credits for its data, and the
-  terms the operator publishes the feed under.
+  terms the operator publishes the feed under, both from the operator's
+  entry of `Gobusgo.Credits.Providers`.
 
   An identifier is 1 to 64 lowercase letters, digits, and underscores, so
   it is a destination segment and a record key as it is.
   """
 
   alias Gobusgo.Assert
+  alias Gobusgo.Credits.Providers
+
+  @lime Providers.entry("lime")
 
   @type system :: %{
           id: String.t(),
@@ -30,14 +34,12 @@ defmodule Gobusgo.Gbfs.Systems do
   # The discovery files of Lime Seattle, the catalog's identifier for it, and
   # the language its 1.0 and 2.2 discovery files list their feeds under.
   # https://github.com/MobilityData/gbfs/blob/master/systems.csv — checked 2026-11-08
-  # The terms are the `license_url` of Lime's 3.0 `system_information`, the
-  # terms the use settled in GOB-253 is read against.
   @systems [
     %{
       id: "lime_seattle",
-      operator_name: "Lime",
-      terms_url: "https://www.li.me/legal/public-gbfs-terms",
-      terms_name: "Public GBFS Terms",
+      operator_name: @lime.name,
+      terms_url: @lime.links.usage_agreement.url,
+      terms_name: @lime.links.usage_agreement.name,
       discovery_urls: %{
         "3.0" => @lime_origin <> "/v3/gbfs/seattle/gbfs.json",
         "2.2" => @lime_origin <> "/v2/gbfs/seattle/gbfs.json",

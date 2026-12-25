@@ -73,9 +73,9 @@ The data and the code it ships carry their own terms:
 | What | Source | Terms |
 | --- | --- | --- |
 | Transit schedules, vehicles, arrivals, and alerts | The transit agencies of the Puget Sound region, served by the [OneBusAway API](https://developer.onebusaway.org/api/where/methods) | Provided "as is" under Sound Transit's [Transit Data Terms of Use](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use) |
-| Shared bikes and scooters | Lime Seattle's public GBFS feed | Lime's Public GBFS Terms, <https://www.li.me/gbfs-terms> |
+| Shared bikes and scooters | Lime Seattle's public GBFS feed | Lime's Public GBFS Terms, <https://www.li.me/legal/public-gbfs-terms> |
 | Basemap, places, and intersections | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), basemap built by [Protomaps](https://protomaps.com) | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/); the places and intersection files are derivative databases offered to everyone under the same license |
-| Address points | King, Pierce, and Snohomish counties | [King County GIS terms](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights), [Pierce County GIS Data Terms of Use](https://matterhorn.piercecountywa.gov/Disclaimer/PierceCountyGISDataTermsofUse.pdf), and Snohomish County's layer disclaimer |
+| Address points | King, Pierce, and Snohomish counties | [King County GIS terms](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights), [Pierce County GIS Data Terms of Use](https://matterhorn.piercecountywa.gov/Disclaimer/PierceCountyGISDataTermsofUse.pdf), and Snohomish County's [layer disclaimer](https://www.arcgis.com/home/item.html?id=3c07edee19f142d2926dc1f7e4efc474) |
 | MapLibre GL JS, PMTiles, Protomaps basemap styles | Vendored front-end packages | BSD-3-Clause |
 | fflate | Vendored front-end package | MIT |
 | Noto Sans fonts and Protomaps map icons | Vendored basemap assets | SIL Open Font License 1.1 for the fonts, MIT for the icons |

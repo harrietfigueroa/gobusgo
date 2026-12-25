@@ -1,12 +1,13 @@
 defmodule Gobusgo.WalkGraph.Publication do
+  alias Gobusgo.Credits.Providers
+
   @directory "intersections"
   @manifest_prefix "intersections/walking-manifest-"
   @manifest_time_format "%Y%m%dT%H%M%SZ"
   @reader_keep_seconds 31_536_000
   @build_id_hex_digits 16
-  @license_name "Open Database License 1.0"
-  @license_url "https://opendatacommons.org/licenses/odbl/1-0/"
-  @attribution "© OpenStreetMap contributors"
+  @openstreetmap Providers.entry("openstreetmap")
+  @license hd(@openstreetmap.links.licenses)
 
   @moduledoc """
   Stores a built walk graph through `Gobusgo.Writer`, and the manifest that
@@ -212,12 +213,12 @@ defmodule Gobusgo.WalkGraph.Publication do
     sizes = Tiles.sizes()
 
     CanonicalJson.encode(%{
-      "attribution" => @attribution,
+      "attribution" => @openstreetmap.credit.text,
       "buildId" => build_id,
       "builtAt" => DateTime.to_iso8601(request.built_at),
       "index" => Packed.file_entry("/" <> index_file.destination, index_file.stored),
       "kindVersion" => Format.version(),
-      "license" => %{"name" => @license_name, "url" => @license_url},
+      "license" => %{"name" => @license.name, "url" => @license.url},
       "pieceCount" => piece_count,
       "shardCount" => shard_count,
       "sourceDate" => request.source_date,

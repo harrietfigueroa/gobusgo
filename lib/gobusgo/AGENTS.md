@@ -8,6 +8,7 @@
 - `scheduled_sources.ex`, `Gobusgo.ScheduledSources`, decides the scheduler specs from the region, whether the sources are scheduled, and the settings, and is pure; see "Region" below.
 - `config.ex` validates runtime settings as pure functions over the application environment. `config/one_bus_away.ex` is the struct of the OneBusAway settings, whose inspected form leaves the API key out.
 - `region.ex` defines the regions an instance serves, and is pure; see "Region" below.
+- `credits/` holds the providers the application credits, with their links, terms, credits, and permissions, and is pure; see "Credits" below.
 - `cadence.ex` decides how often a poller polls, and is pure; see "Cadences and schedulers" below.
 - `scheduler.ex` runs one source at its cadence, and `scheduler/state.ex` holds its cadence and backoff rules and is pure.
 - `demand.ex` is the registry of what the node's processes want kept fresh, and `demand/state.ex` holds its rules and bounds and is pure.
@@ -56,6 +57,21 @@ One image serves either of two regions, chosen per instance by `GOBUSGO_REGION` 
 `Gobusgo.Config.region/0` reads the variable's text: `puget_sound` or `washington_dc`, and Puget Sound where it is unset or blank. The start refuses any other text with `{:invalid_setting, :region_name, accepted: ["puget_sound", "washington_dc"]}`.
 
 The region decides which sources start. `Gobusgo.ScheduledSources.plan/1` returns the scheduler specs from the region, whether the sources are scheduled, the OneBusAway settings, the shared vehicle settings, and the storage, with the OneBusAway rebuilds, and the application starts a scheduler per spec and each rebuild. Wherever the sources are scheduled, the source families decide three groups: `:one_bus_away` the five OneBusAway sources, which also need the OneBusAway settings, `:lime_seattle` the three GBFS sources (vehicle types, shared vehicles, and their retention), and `:county_addresses` the address build. `:one_bus_away` also decides the rebuilds of the route views and of the route schedule view from the stored responses, which run whether or not the OneBusAway settings are present, so a Washington DC instance fills no OneBusAway view from what a Puget Sound run left in its store. The route and stop tile archive, the routing snapshots, and, with local files, the cleanup of stored content run in every region. So Puget Sound runs all twelve sources, and Washington DC runs the tile archive, the routing snapshots, and the cleanup, each over the region's own store ("Storage"), so no tile archive or snapshot a Puget Sound instance stored reaches a Washington DC page. A region that runs OneBusAway and lacks its settings starts none of its sources and logs `OneBusAway sources not scheduled` at `warning` with the missing setting; a region that runs no OneBusAway logs nothing of it. The vehicle page offers the shared vehicle layer only in a region that runs `:lime_seattle` (`lib/gobusgo_web/live/AGENTS.md`). The pages' texts follow the region (`lib/gobusgo_web/AGENTS.md`), and the browser reads the region's search center and magnetic declination from the attributes the vehicle page and the trip planner app's document write (`lib/gobusgo_web/live/AGENTS.md`, "Location" and "Trip tab").
+
+## Credits
+
+`Gobusgo.Credits.Providers` is the datastore of the providers every region shares (GOB-546): the data that comes from no transit agency (OpenStreetMap, Protomaps, the addresses of King, Pierce, and Snohomish counties, and Lime) under the kind `:data`, and the software a page ships under `:software`. It is the one owner of each provider's name, links, required credit, disclaimers, and permissions. The info panel, the MCP texts, the places notice, the published manifests, the map's attribution, and `Gobusgo.Gbfs.Systems` read it, and `test/gobusgo/credits/providers_test.exs` fails when another module under `lib/` spells an address or a credit it owns. `test/gobusgo/credits/credited_files_test.exs` fails when `README.md`, `docs/development.md`, `assets/js/where_to.js`, or `priv/openapi.json` states another name, link, credit, or license.
+
+`Gobusgo.Credits.Entry` is the struct of an entry and documents its fields. `Gobusgo.Credits.Permission` defines the three uses, `:pages`, `:published_files`, and `:interfaces`, the states a permission has, and which of them permit. An entry's permissions are a record: nothing stops a provider from being read because of them. Lime's permit the pages and the files its tiles are, as the use settled in GOB-253 (`lib/gobusgo/gbfs/AGENTS.md`, "Terms and use"), and the interfaces are `:not_requested`, so no MCP tool or REST route may serve Lime's data before the terms are read for that use.
+
+To add an entry:
+
+1. Read the provider's terms at their source on the day, and set `checked_on` to that day. Terms that cannot be read keep the date they were last read, and a comment on the entry says why.
+2. Copy a required credit and each disclaimer word for word. Text that is the application's own goes in `summary` or `used_for`.
+3. Link the provider's site, its usage agreement, and its licenses, each only where the provider publishes one: `usage_agreement` is `nil` and `licenses` is empty otherwise.
+4. State a permission for every use, with the limits the terms set in its basis. Data published openly with no license that grants a use is `:published_openly`, never `:allowed_by_terms`.
+5. Set `source_family` where only some regions read the provider, and `lock_names` for a package of `assets/vendor.lock.json`; `test/gobusgo_web/app_info_test.exs` fails for a vendored package no entry names.
+6. Add the provider to the credits table of `README.md`. The info panel lists a `:software` entry and a county of `:county_addresses` with no further code; its expected files are written anew as `lib/gobusgo_web/AGENTS.md` ("Tests") says.
 
 ## Demand registry
 

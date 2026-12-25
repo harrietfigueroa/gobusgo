@@ -70,12 +70,12 @@ defmodule GobusgoWeb.Mcp.TripAppDocument do
 
   defp credits(%Region{source_families: source_families}) do
     intersections = AppInfo.intersection_source()
-    places = AppInfo.places_license()
+    copyright = AppInfo.map_data_terms()
 
     osm_credit =
       ~s(<p>Places and street intersections © #{escape(intersections.credit)}, under the ) <>
         ~s(#{link(intersections.license.name, intersections.license.url)}. ) <>
-        ~s(#{link("OpenStreetMap copyright", copyright_url(places))}</p>)
+        ~s(#{link(copyright.name, copyright.url)}</p>)
 
     paragraphs =
       transit_credits(source_families) ++ [osm_credit] ++ address_credits(source_families)
@@ -97,11 +97,6 @@ defmodule GobusgoWeb.Mcp.TripAppDocument do
       false ->
         []
     end
-  end
-
-  defp copyright_url(%{links: links}) do
-    %{url: url} = Enum.find(links, &(&1.text == "OpenStreetMap copyright"))
-    url
   end
 
   defp address_credits(source_families) do

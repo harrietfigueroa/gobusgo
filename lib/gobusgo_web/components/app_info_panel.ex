@@ -533,9 +533,9 @@ defmodule GobusgoWeb.AppInfoPanel do
           <a href={@terms.url} class="underline" rel="noopener">{@terms.name}</a>
           {@provision.trail}
         </p>
-        <p>
-          Map data © OpenStreetMap contributors, under the Open Database License, from a
-          Protomaps build.
+        <p phx-no-format>
+          Map data {AppInfo.map_data_credit()}, under the Open Database License, from a
+          {AppInfo.basemap_builder()} build.
         </p>
         <div
           :for={source <- @address_sources}

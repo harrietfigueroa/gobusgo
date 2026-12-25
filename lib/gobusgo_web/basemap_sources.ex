@@ -13,13 +13,15 @@ defmodule GobusgoWeb.BasemapSources do
   @fonts_path "/vendor/basemaps-assets/fonts"
   @sprites_path "/vendor/basemaps-assets/sprites/v4"
 
+  alias Gobusgo.Basemap.Manifest
+  alias Gobusgo.Credits.Providers
+  alias GobusgoWeb.MapLibrary
+
   # The basemap is an Open Database License produced work, so a map that
   # shows it credits OpenStreetMap.
-  # https://docs.protomaps.com/basemaps/downloads — checked 2026-10-04
-  @attribution ~s(<a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap</a>)
-
-  alias Gobusgo.Basemap.Manifest
-  alias GobusgoWeb.MapLibrary
+  # https://docs.protomaps.com/basemaps/downloads — checked 2026-12-25
+  @openstreetmap Providers.entry("openstreetmap")
+  @attribution ~s(<a href="#{@openstreetmap.credit.url}">&copy; #{@openstreetmap.name}</a>)
 
   @type t :: %{
           library_url: String.t(),

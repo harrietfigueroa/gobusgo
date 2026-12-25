@@ -21,7 +21,7 @@
 - `service_alerts.ex` turns the two alert views into the current and upcoming alerts of the routes a filter keeps, and is pure.
 - `filter_params.ex` reads a raw filter out of query parameters, a field's values separated by commas, and writes a filter as a query string.
 - `agency_options.ex` and `route_options.ex` give the options of a filter by agency and by route, and `filter_bar.ex` the tokens and suggestions of the filter bar from them; all three are pure.
-- `app_info.ex` holds the texts of the vehicle page's info panel, the data terms, and the license of each thing a page ships, and is pure; a text that names the region, credits OneBusAway, or lists the shared scooters and bikes offline takes the region it is for.
+- `app_info.ex` holds the texts of the vehicle page's info panel and the transit data terms, reads the shared providers' credits, disclaimers, and licenses from `Gobusgo.Credits.Providers` (`lib/gobusgo/AGENTS.md`, "Credits"), and is pure; a text that names the region, credits OneBusAway, or lists the shared scooters and bikes offline takes the region it is for.
 - `web_app_manifest.ex` writes the web app manifest of a region, and is pure.
 - `route_stop_tiles.ex` and `route_stop_tiles/` are the route and stop tile archive.
 
