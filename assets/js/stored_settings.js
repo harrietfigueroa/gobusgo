@@ -78,9 +78,14 @@
 //   that is not JSON, a value of another shape, and one of another date read
 //   as no progress, and a record the rules refuse as a level not started.
 //   Losing it starts the day's puzzles over.
+// - `gobusgo:games-prompt`: the text "shown" once this browser has shown the
+//   prompt that says games are available, or opened the Games tab, so the
+//   prompt does not come again. It is stored before the prompt appears. Any
+//   other text, and no key, read as not shown, and storage that throws reads
+//   as shown. Losing it shows the prompt once more, through its last date.
 // - `gobusgo:stored-settings-version`: the schema version of the keys
 //   above, as decimal text, now "2". A key added whose absence reads as its
-//   default, as the recent trips and the last four are, leaves the stored
+//   default, as the recent trips and the last five are, leaves the stored
 //   values as they are and needs no migration, so it keeps the version.
 //
 // The retired keys, which only a migration reads, and which it removes:
@@ -101,8 +106,9 @@
 // stored by a later release, is left as it is, and each value is read with
 // the checks above.
 //
-// Storage that throws, as in a private window, reads as each key's default
-// and writes nothing, and every call that throws is logged through `warn`.
+// Storage that throws, as in a private window, reads as each key's default,
+// the games prompt's key apart, and writes nothing, and every call that
+// throws is logged through `warn`.
 
 import contract from "./stored_settings.json" with {type: "json"}
 import {assertCondition} from "#core/assert.js"
@@ -133,6 +139,7 @@ const OFFLINE_BASEMAP_ON = "on"
 const SHOW_DIRECTION_OFF = "off"
 const MOTION_PERMISSION_DENIED = "denied"
 const SHARED_VEHICLES_SHOWN = "on"
+const GAMES_PROMPT_SHOWN = "shown"
 const UNVERSIONED = 0
 
 // The kinds of a stored entry read back as a favorite, a recent trip, or an
@@ -383,6 +390,16 @@ export function openStoredSettings({storage, warn}) {
       })
     },
 
+    /** Whether this browser has shown the prompt about the games or opened their tab; storage that cannot say reads as shown. */
+    readGamesPromptShown() {
+      return guarded({description: "Games prompt not readable", fallback: true, operation: readGamesPromptShownFrom})
+    },
+
+    /** Stores that the prompt about the games was shown, and returns whether storage holds it now. */
+    storeGamesPromptShown() {
+      return guarded({description: "Games prompt not stored", fallback: false, operation: storeGamesPromptShownIn})
+    },
+
     /** What this browser keeps of the day's Sudoku, whatever it holds, or `NO_PROGRESS`. */
     readSudokuProgress,
 
@@ -568,6 +585,15 @@ function writeSharedVehiclesShownTo({reached, shown}) {
   } else {
     reached.removeItem(StorageKey.sharedVehicles)
   }
+}
+
+function readGamesPromptShownFrom(reached) {
+  return reached.getItem(StorageKey.gamesPrompt) === GAMES_PROMPT_SHOWN
+}
+
+function storeGamesPromptShownIn(reached) {
+  reached.setItem(StorageKey.gamesPrompt, GAMES_PROMPT_SHOWN)
+  return readGamesPromptShownFrom(reached)
 }
 
 function listFavoritesFrom({reached, countMax}) {

@@ -5,7 +5,9 @@
 // and their order, moved to each index and read again by a page loaded
 // anew; the recent trips' shapes, order, and limit; the day's Sudoku read,
 // and stored by two tabs, across a change of date, and over a value that is
-// damaged; and storage that is full and that throws. It also runs the theme script of the service
+// damaged; whether the prompt about the games was shown, stored and read
+// back; and storage that is full and that throws. It also runs the theme
+// script of the service
 // worker's offline screen against the same double, so the screen reads the
 // key and accepts the values the module does, and sets the theme color of
 // the theme each setting resolves to on a light and on a dark system. Run it with
@@ -34,7 +36,7 @@ const VERSION_TEXT = String(SCHEMA_VERSION)
 // Under storage that throws: one warning for the migration, one per read
 // and per write, and the adds, the remove, and the two Sudoku writes each read
 // before they write.
-const THROWING_WARNING_COUNT = 26
+const THROWING_WARNING_COUNT = 28
 
 // Every key the module reads, the retired keys its migrations read among
 // them, each held as null until it is written, since Storage's getItem
@@ -118,6 +120,13 @@ function unreachableStorage() {
 class FullStorage extends MemoryStorage {
   setItem() {
     throw new Error("quota exceeded")
+  }
+}
+
+// A storage double that takes a write and keeps what it held.
+class ForgetfulStorage extends MemoryStorage {
+  setItem(key) {
+    this.forgottenKey = key
   }
 }
 
@@ -278,6 +287,7 @@ const motionDenialCases = [
 
 deepStrictEqual(StorageKey.motionPermission, "gobusgo:motion-permission", "the motion denial's key")
 deepStrictEqual(StorageKey.sudoku, "gobusgo:sudoku", "the Sudoku progress's key")
+deepStrictEqual(StorageKey.gamesPrompt, "gobusgo:games-prompt", "the games prompt's key")
 
 for (const denialCase of motionDenialCases) {
   const {settings} = settingsOver(new MemoryStorage(denialCase.entries))
@@ -678,6 +688,40 @@ for (const {name, text, stored, warningCount} of sudokuReadCases) {
   deepStrictEqual(second.readSudokuProgress(), {date: SUDOKU_DATE, levels: {hard: sudokuRecord}}, "sudoku: a start on an earlier date saves again")
 }
 
+// The prompt about the games: its key is stored before it is shown, and by
+// an opening of the Games tab.
+const gamesPromptReadCases = [
+  {name: "shown", entries: {[StorageKey.gamesPrompt]: "shown"}, wasShown: true},
+  {name: "another text", entries: {[StorageKey.gamesPrompt]: "true"}, wasShown: false},
+  {name: "a missing key", entries: {}, wasShown: false}
+]
+
+for (const {name, entries, wasShown} of gamesPromptReadCases) {
+  const {settings} = settingsOver(new MemoryStorage(entries))
+  deepStrictEqual(settings.readGamesPromptShown(), wasShown, `games prompt read: ${name}`)
+}
+
+{
+  const storage = new MemoryStorage({})
+  const {settings: first} = settingsOver(storage)
+  const {settings: second} = settingsOver(storage)
+  deepStrictEqual(second.readGamesPromptShown(), false, "games prompt: not shown before the first tab stores it")
+  deepStrictEqual(first.storeGamesPromptShown(), true, "games prompt: a write that holds")
+  deepStrictEqual(storage.entries()[StorageKey.gamesPrompt], "shown", "games prompt: stored")
+  deepStrictEqual(second.readGamesPromptShown(), true, "games prompt: a second tab reads what the first stored")
+}
+
+const unheldGamesPromptCases = [
+  {name: "a write a full storage refuses", storage: new FullStorage({[StorageKey.schemaVersion]: VERSION_TEXT}), refusals: ["Games prompt not stored"]},
+  {name: "a write that does not hold", storage: new ForgetfulStorage({[StorageKey.schemaVersion]: VERSION_TEXT}), refusals: []}
+]
+
+for (const {name, storage, refusals} of unheldGamesPromptCases) {
+  const {settings, warnings} = settingsOver(storage)
+  deepStrictEqual(settings.storeGamesPromptShown(), false, `games prompt: ${name}`)
+  deepStrictEqual(warnings, refusals, `games prompt, warnings: ${name}`)
+}
+
 // A full storage.
 {
   const {settings, warnings} = settingsOver(new FullStorage({[StorageKey.sudoku]: JSON.stringify(sudokuStored), [StorageKey.schemaVersion]: VERSION_TEXT}))
@@ -707,6 +751,8 @@ for (const throwingCase of throwingCases) {
   const sudokuRead = settings.readSudokuProgress()
   settings.writeSudokuLevel(sudokuEasy)
   const sudokuOpened = settings.openSudokuDay(SUDOKU_DATE)
+  const wasPromptShown = settings.readGamesPromptShown()
+  const isPromptStored = settings.storeGamesPromptShown()
   const removed = settings.removeFavorite({stopId: favoriteA.stopId, countMax: COUNT_MAX})
   const recents = settings.listRecentTrips(COUNT_MAX)
   const recentAdded = settings.addRecentTrip({trip: tripA, countMax: COUNT_MAX})
@@ -715,6 +761,8 @@ for (const throwingCase of throwingCases) {
   deepStrictEqual(sudokuRead, NO_PROGRESS, `${throwingCase.name}: sudoku`)
   deepStrictEqual(sudokuOpened, {date: SUDOKU_DATE, levels: {}}, `${throwingCase.name}: sudoku opened`)
   deepStrictEqual(recentAdded, [tripA], `${throwingCase.name}: recent trip added`)
+  deepStrictEqual(wasPromptShown, true, `${throwingCase.name}: games prompt reads as shown`)
+  deepStrictEqual(isPromptStored, false, `${throwingCase.name}: games prompt not stored`)
   deepStrictEqual(theme, ThemeSetting.system, `${throwingCase.name}: theme`)
   deepStrictEqual(read, {kind: FilterKind.none}, `${throwingCase.name}: filter`)
   deepStrictEqual(followed, false, `${throwingCase.name}: location button`)
