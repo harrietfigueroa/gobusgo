@@ -89,6 +89,10 @@ defmodule GobusgoWeb.VehicleLiveGamesTest do
       assert has_element?(vehicle_page(), "#panel-tab-games svg[aria-hidden=true]")
     end
 
+    test "the list of games has the hook that opens the window" do
+      assert attribute(vehicle_page(), "#games", "phx-hook") == "GameWindow"
+    end
+
     test "the panel lists the games' titles in the registered order" do
       titles = texts(vehicle_page(), "#panel-games #games button [data-game-title]")
 

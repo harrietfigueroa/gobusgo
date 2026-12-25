@@ -8,7 +8,8 @@ defmodule GobusgoWeb.GamesPanel do
   Which games there are is the server's, from the games the list is given.
   The rest is the browser's, across patches: whether a game's row is hidden,
   the text of its status line, whether the window is open, its name, and
-  what it holds. Neither part sends the server an event.
+  what it holds. The list's `GameWindow` hook does all of it, and neither part
+  sends the server an event.
   """
 
   use Phoenix.Component
@@ -25,7 +26,7 @@ defmodule GobusgoWeb.GamesPanel do
 
   def list(assigns) do
     ~H"""
-    <ul id="games" class="game-rows">
+    <ul id="games" class="game-rows" phx-hook="GameWindow">
       <li
         :for={game <- @games}
         id={"game-row-" <> game.name}

@@ -2101,6 +2101,13 @@ a.inline-target {
   overflow-y: auto;
 }
 
+/* The message of a game that did not start leaves room beside it for the
+   close button, and is as tall as the button with its inset. */
+.game-window-failure {
+  min-height: calc(var(--close-button-hit-size) + 8px);
+  padding-right: var(--game-window-close-room);
+}
+
 /* The close button stands over the games' element, so it stays in reach
    while a game taller than the window scrolls. */
 .game-window-close {
