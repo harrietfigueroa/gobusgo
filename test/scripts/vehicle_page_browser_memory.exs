@@ -56,7 +56,10 @@ defmodule Gobusgo.Test.VehiclePageBrowserMemory do
     stop_count = VehiclePageMemory.apply_stops(Gobusgo.Transit.StopView)
 
     {:ok, %{archive_bytes: archive_bytes}} =
-      GobusgoWeb.RouteStopTiles.Build.run(server: GobusgoWeb.RouteStopTiles)
+      GobusgoWeb.RouteStopTiles.Build.run(
+        server: GobusgoWeb.RouteStopTiles,
+        providers: [Gobusgo.Credits.TransitProviders.entry("onebusaway")]
+      )
 
     profile_dir =
       Path.join(System.tmp_dir!(), "gobusgo-chrome-#{System.unique_integer([:positive])}")

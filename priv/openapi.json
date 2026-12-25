@@ -1261,6 +1261,72 @@
           }
         }
       },
+      "FileProvider": {
+        "type": "object",
+        "description": "A transit provider whose data a published file was built from. The route and stop tile archive under `/tiles/` names its providers in the same form, as the text of a JSON object with the one key `providers`, in the `description` of its PMTiles metadata.",
+        "required": [
+          "id",
+          "name",
+          "credit",
+          "terms"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "The provider's identifier, such as `onebusaway`."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "credit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The credit the provider's terms require, word for word, with the address it links to, or null where they require no wording.",
+            "required": [
+              "text",
+              "url"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          },
+          "terms": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The terms the provider's data is used under, or null for a provider that publishes none.",
+            "required": [
+              "name",
+              "url"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        }
+      },
       "RoutingSnapshot": {
         "type": "object",
         "required": [
@@ -1269,6 +1335,7 @@
           "previousServiceDateIncluded",
           "builtAt",
           "sourceFetchedAt",
+          "providers",
           "routeCount",
           "stopCount",
           "tripCount",
@@ -1314,6 +1381,14 @@
                 "type": "string",
                 "format": "date-time"
               }
+            }
+          },
+          "providers": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The transit providers whose data the snapshot's files hold, those served when the snapshot was built.",
+            "items": {
+              "$ref": "#/components/schemas/FileProvider"
             }
           },
           "routeCount": {

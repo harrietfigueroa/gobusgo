@@ -6,6 +6,7 @@ defmodule GobusgoWeb.RouteStopTiles do
   @run_deadline_ms 120_000
   @content_sha256_bytes 32
   @reader_keep_seconds 31_536_000
+  @unnamed_provider_id "onebusaway"
 
   @moduledoc """
   The tile archive of the routes and stops a map page draws, and the process
@@ -13,20 +14,27 @@ defmodule GobusgoWeb.RouteStopTiles do
 
   An archive is stored through `Gobusgo.Writer` at
   `#{@prefix}/dt=<date>/#{@name_prefix}<time>-<sha256>#{@extension}`, the UTC
-  date and time of its build and the SHA-256 of the features it was built
-  from, so destinations sort in the order of their builds. The
-  writer only creates, so each build is a destination of its own and no
-  stored name points at the current one: the process holds it, and after a
-  start finds the newest stored archive with `Gobusgo.Reader.discover/2`. A
-  process started with `:adopts_stored` false holds none until a build.
+  date and time of its build and the SHA-256 of what it was built from, its
+  features and the providers its metadata names, so destinations sort in the
+  order of their builds. The writer only creates, so each build is a
+  destination of its own and no stored name points at the current one: the
+  process holds it, and after a start finds the newest stored archive with
+  `Gobusgo.Reader.discover/2` and reads it.
 
-  The process also holds the SHA-256 of the features the current archive was
-  built from and the time it was built, so a build whose features are those
-  of a current archive younger than its renewal age is passed over, however
-  recently the data behind them was fetched. After a start the process reads
-  both from the name of the archive it discovers, so a start from the same
-  views builds nothing; an archive whose name holds no SHA-256 leaves both
-  unknown, and the first check builds.
+  That archive becomes the current one only where every provider its
+  metadata names, as `GobusgoWeb.RouteStopTiles.ArchiveProviders` reads
+  them, is one of the process's `:provider_ids`, those the region serves. An
+  archive that names none holds the data of `#{@unnamed_provider_id}` alone
+  and is judged as one that names it. A process that adopts no archive, or
+  is started with no provider, holds none until a build.
+
+  The process also holds that SHA-256 and the time the current archive was
+  built, so a build of the same features and providers as a current archive
+  younger than its renewal age is passed over, however recently the data
+  behind them was fetched. After a start the process reads both from the
+  name of the archive it adopts, so a start from the same views and
+  providers builds nothing; an archive whose name holds no SHA-256 leaves
+  both unknown, and the first check builds.
 
   `spec/1` is the spec of the scheduler that checks every
   #{@check_interval_ms} ms whether to build, with #{@run_deadline_ms} ms for
@@ -35,8 +43,10 @@ defmodule GobusgoWeb.RouteStopTiles do
   ## Logs
 
   `Route stop tiles discovery failed` at `warning`, with the `reason`, when
-  the newest stored archive cannot be found after a start; the process then
-  holds no destination until its first build.
+  the newest stored archive cannot be found or read after a start, and
+  `Route stop tiles not adopted` at `info`, with its `destination` and the
+  `unserved_ids`, when it names a provider that is not served; the process
+  then holds no destination until its first build.
   """
 
   use GenServer
@@ -46,6 +56,7 @@ defmodule GobusgoWeb.RouteStopTiles do
   alias Gobusgo.Assert
   alias Gobusgo.Reader
   alias Gobusgo.Scheduler
+  alias GobusgoWeb.RouteStopTiles.ArchiveProviders
   alias GobusgoWeb.RouteStopTiles.Build
 
   @type server :: GenServer.server()
@@ -63,7 +74,7 @@ defmodule GobusgoWeb.RouteStopTiles do
 
   @doc """
   The destination of an archive built at `archive.built_at` from the
-  features whose SHA-256 is `archive.content_sha256`. The name holds both,
+  content whose SHA-256 is `archive.content_sha256`. The name holds both,
   the time first, so names sort in the order of their builds and a process
   that discovers an archive after a start knows what it was built from.
   """
@@ -95,7 +106,7 @@ defmodule GobusgoWeb.RouteStopTiles do
   end
 
   @doc """
-  The SHA-256 of the features the archive at `destination` was built from,
+  The SHA-256 of the content the archive at `destination` was built from,
   read from its name as `destination/1` writes it, or `:unrecognized` for a
   name that holds none, such as one stored before names held it.
   """
@@ -150,26 +161,27 @@ defmodule GobusgoWeb.RouteStopTiles do
   end
 
   @doc """
-  Starts the process. `:name` registers it; `:adopts_stored` is whether it
-  makes the newest stored archive the current one, which holds the data of
-  the transit providers it was built from, so an instance that serves none
-  adopts none; `:read_options` go to `Gobusgo.Reader.discover/2`.
+  Starts the process. `:name` registers it; `:provider_ids` are the
+  identifiers of the transit providers the instance serves, by which it
+  decides whether the newest stored archive becomes the current one;
+  `:read_options` go to `Gobusgo.Reader.discover/2` and
+  `Gobusgo.Reader.read/2`.
   """
   @spec start_link(Keyword.t()) :: GenServer.on_start()
   def start_link(options) when is_list(options) do
-    options = Keyword.validate!(options, [:name, :adopts_stored, read_options: []])
+    options = Keyword.validate!(options, [:name, :provider_ids, read_options: []])
     name = Keyword.fetch!(options, :name)
     Assert.condition(is_atom(name), "name must be an atom, got: #{inspect(name)}")
-    adopts_stored = Keyword.fetch!(options, :adopts_stored)
+    provider_ids = Keyword.fetch!(options, :provider_ids)
 
     Assert.condition(
-      is_boolean(adopts_stored),
-      "adopts_stored must be a boolean, got: #{inspect(adopts_stored)}"
+      is_list(provider_ids) and Enum.all?(provider_ids, &is_binary/1),
+      "provider_ids must be a list of identifiers, got: #{inspect(provider_ids)}"
     )
 
     GenServer.start_link(
       __MODULE__,
-      %{adopts_stored: adopts_stored, read_options: Keyword.fetch!(options, :read_options)},
+      %{provider_ids: provider_ids, read_options: Keyword.fetch!(options, :read_options)},
       name: name
     )
   end
@@ -179,7 +191,7 @@ defmodule GobusgoWeb.RouteStopTiles do
   def current_destination(server), do: GenServer.call(server, :current_destination)
 
   @doc """
-  The SHA-256 of the features the current archive was built from and the
+  The SHA-256 of the content the current archive was built from and the
   time it was built, or `nil` while there is no archive or its name does not
   hold them.
   """
@@ -188,7 +200,7 @@ defmodule GobusgoWeb.RouteStopTiles do
 
   @doc """
   Makes the archive at `build.destination`, built at `build.built_at` from
-  the features whose SHA-256 is `build.content_sha256`, the current one.
+  the content whose SHA-256 is `build.content_sha256`, the current one.
   """
   @spec record(server(), %{
           destination: String.t(),
@@ -231,27 +243,59 @@ defmodule GobusgoWeb.RouteStopTiles do
   defp no_signals, do: %{}
 
   @impl GenServer
-  def init(%{adopts_stored: false}), do: {:ok, %{destination: nil, built: nil}}
+  def init(%{provider_ids: []}), do: {:ok, %{destination: nil, built: nil}}
 
-  def init(%{adopts_stored: true, read_options: read_options}) do
-    {:ok, %{destination: nil, built: nil}, {:continue, {:discover, read_options}}}
+  def init(%{provider_ids: [_id | _rest]} = source) do
+    {:ok, %{destination: nil, built: nil}, {:continue, {:discover, source}}}
   end
 
+  # The process hibernates once it has read the archive, which frees the
+  # archive's bytes.
   @impl GenServer
-  def handle_continue({:discover, read_options}, state) do
-    request = %{prefix: @prefix <> "/", limit: 1, order: :descending, cursor: nil}
+  def handle_continue({:discover, source}, state) do
+    case newest_stored(source.read_options) do
+      {:ok, %{destination: destination, provider_ids: named_ids}} ->
+        {:noreply, adopted(destination, named_ids -- source.provider_ids, state), :hibernate}
 
-    case Reader.discover(request, read_options) do
-      {:ok, %{destinations: [destination]}} ->
-        {:noreply, %{state | destination: destination, built: discovered_build(destination)}}
-
-      {:ok, %{destinations: []}} ->
+      :none ->
         {:noreply, state}
 
       {:error, reason} ->
         Logger.warning("Route stop tiles discovery failed", reason: inspect(reason))
-        {:noreply, state}
+        {:noreply, state, :hibernate}
     end
+  end
+
+  defp newest_stored(read_options) do
+    request = %{prefix: @prefix <> "/", limit: 1, order: :descending, cursor: nil}
+
+    with {:ok, %{destinations: [destination]}} <- Reader.discover(request, read_options),
+         {:ok, archive} <- Reader.read(destination, read_options),
+         {:ok, provider_ids} <- named_provider_ids(archive) do
+      {:ok, %{destination: destination, provider_ids: provider_ids}}
+    else
+      {:ok, %{destinations: []}} -> :none
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp named_provider_ids(archive) do
+    case ArchiveProviders.ids(archive) do
+      :none_named -> {:ok, [@unnamed_provider_id]}
+      ids_or_error -> ids_or_error
+    end
+  end
+
+  defp adopted(destination, [], state),
+    do: %{state | destination: destination, built: discovered_build(destination)}
+
+  defp adopted(destination, unserved_ids, state) do
+    Logger.info("Route stop tiles not adopted",
+      destination: destination,
+      unserved_ids: unserved_ids
+    )
+
+    state
   end
 
   @impl GenServer

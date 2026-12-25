@@ -1,12 +1,17 @@
 defmodule GobusgoWeb.RouteStopTilesTest do
   # Calls the pure functions that read an archive's build time from its
   # destination and judge its freshness against the renewal age, and starts
-  # a process over an archive stored in a temporary directory to show that a
-  # discovered archive is judged by the time its name holds.
+  # a process over an archive stored in a temporary directory to show which
+  # stored archive it adopts, by the providers the archive's metadata names,
+  # and that an adopted one is judged by the time its name holds.
   use ExUnit.Case, async: true
 
+  alias Gobusgo.Credits.FileProvider
+  alias Gobusgo.Credits.TransitProviders
+  alias Gobusgo.Test.TileArchive
   alias Gobusgo.Writer
   alias GobusgoWeb.RouteStopTiles
+  alias GobusgoWeb.RouteStopTiles.ArchiveProviders
   alias GobusgoWeb.RouteStopTiles.Build
 
   @moduletag :tmp_dir
@@ -89,19 +94,31 @@ defmodule GobusgoWeb.RouteStopTilesTest do
     end
   end
 
-  defp discover(tmp_dir, destination) do
+  defp store(tmp_dir, %{destination: destination, content: content}) do
     :ok =
-      Writer.write(%{destination: destination, content: "archive"},
+      Writer.write(%{destination: destination, content: content},
         backend: Gobusgo.Writer.LocalFile,
         base_dir: tmp_dir
       )
+  end
 
+  defp start(tmp_dir, provider_ids) do
     start_supervised!(
       {RouteStopTiles,
        name: :discovered,
-       adopts_stored: true,
+       provider_ids: provider_ids,
        read_options: [backend: Gobusgo.Reader.LocalFile, base_dir: tmp_dir]}
     )
+  end
+
+  defp discover(tmp_dir, destination) do
+    store(tmp_dir, %{destination: destination, content: archive(["onebusaway"])})
+    start(tmp_dir, ["onebusaway"])
+  end
+
+  defp archive(provider_ids) do
+    providers = FileProvider.list(Enum.map(provider_ids, &TransitProviders.entry/1))
+    TileArchive.bytes(%{"description" => ArchiveProviders.description(providers)})
   end
 
   test "judges a discovered archive by the build time its name holds", %{tmp_dir: tmp_dir} do
@@ -113,23 +130,55 @@ defmodule GobusgoWeb.RouteStopTilesTest do
              {:current, @age_seconds}
   end
 
-  test "adopts no stored archive where it is told to adopt none", %{tmp_dir: tmp_dir} do
-    :ok =
-      Writer.write(%{destination: destination(@built_at), content: "archive"},
-        backend: Gobusgo.Writer.LocalFile,
-        base_dir: tmp_dir
-      )
+  for {name, provider_ids} <- [
+        {"with no provider served", []},
+        {"that names a provider no longer served", ["fairfax", "art"]}
+      ] do
+    @tag capture_log: true
+    test "adopts no stored archive #{name}", %{tmp_dir: tmp_dir} do
+      content = archive(["fairfax", "art", "vre"])
+      store(tmp_dir, %{destination: destination(@built_at), content: content})
 
-    server =
-      start_supervised!(
-        {RouteStopTiles,
-         name: :unadopted,
-         adopts_stored: false,
-         read_options: [backend: Gobusgo.Reader.LocalFile, base_dir: tmp_dir]}
-      )
+      server = start(tmp_dir, unquote(provider_ids))
 
-    assert {RouteStopTiles.current_destination(server), RouteStopTiles.built(server)} ==
-             {nil, nil}
+      assert {RouteStopTiles.current_destination(server), RouteStopTiles.built(server)} ==
+               {nil, nil}
+    end
+  end
+
+  test "adopts a stored archive whose providers are all served", %{tmp_dir: tmp_dir} do
+    content = archive(["fairfax", "art"])
+    store(tmp_dir, %{destination: destination(@built_at), content: content})
+
+    server = start(tmp_dir, ["fairfax", "art", "vre"])
+
+    assert RouteStopTiles.current_destination(server) == destination(@built_at)
+  end
+
+  for {provider_ids, expected} <- [{["onebusaway"], :adopted}, {["fairfax"], :not_adopted}] do
+    @tag capture_log: true
+    test "judges an archive that names no provider as OneBusAway's: #{expected} by an instance that serves #{provider_ids}",
+         %{tmp_dir: tmp_dir} do
+      content = TileArchive.bytes(%{"description" => "/tmp/archive.pmtiles"})
+      store(tmp_dir, %{destination: destination(@built_at), content: content})
+
+      server = start(tmp_dir, unquote(provider_ids))
+
+      adopted = RouteStopTiles.current_destination(server) == destination(@built_at)
+      assert adopted == (unquote(expected) == :adopted)
+    end
+  end
+
+  test "adopts no stored file that is no archive, and logs it", %{tmp_dir: tmp_dir} do
+    store(tmp_dir, %{destination: destination(@built_at), content: "no archive"})
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        server = start(tmp_dir, ["onebusaway"])
+        assert RouteStopTiles.current_destination(server) == nil
+      end)
+
+    assert log =~ "Route stop tiles discovery failed"
   end
 
   test "holds what a discovered archive was built from, read from its name", %{tmp_dir: tmp_dir} do

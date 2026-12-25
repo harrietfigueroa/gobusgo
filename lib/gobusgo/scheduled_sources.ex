@@ -83,7 +83,7 @@ defmodule Gobusgo.ScheduledSources do
     specs =
       one_bus_away_specs ++
         gbfs_specs(shared_vehicle_use(region), input.shared_vehicles) ++
-        [tile_spec(), routing_spec()] ++
+        [tile_spec(region), routing_spec(region)] ++
         address_specs(address_sources(region)) ++ cleanup_specs(input.storage)
 
     names = Enum.map(specs, & &1.name)
@@ -177,8 +177,20 @@ defmodule Gobusgo.ScheduledSources do
     ]
   end
 
-  defp tile_spec, do: GobusgoWeb.RouteStopTiles.spec(server: GobusgoWeb.RouteStopTiles)
-  defp routing_spec, do: Gobusgo.Routing.Snapshots.spec(server: Gobusgo.Routing.Snapshots)
+  # The files built from the views name the providers the region serves.
+  defp tile_spec(region) do
+    GobusgoWeb.RouteStopTiles.spec(
+      server: GobusgoWeb.RouteStopTiles,
+      providers: Credits.served_transit(region)
+    )
+  end
+
+  defp routing_spec(region) do
+    Gobusgo.Routing.Snapshots.spec(
+      server: Gobusgo.Routing.Snapshots,
+      providers: Credits.served_transit(region)
+    )
+  end
 
   defp address_sources(region) do
     served_ids = Enum.map(Credits.served_by(region, :county_addresses), & &1.id)

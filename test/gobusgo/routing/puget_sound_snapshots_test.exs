@@ -8,9 +8,10 @@ defmodule Gobusgo.Routing.PugetSoundSnapshotsTest do
   # A gzip stream's bytes depend on the zlib that wrote it, so each file is
   # compared expanded, by its decoded records and the SHA-256 of its expanded
   # bytes, and the manifest and the trip path indexes without the `path`,
-  # `byteSize`, and `sha256` of the files they name. A file is found through
-  # the entry that names it and compared under its service date, kind, and
-  # route.
+  # `byteSize`, and `sha256` of the files they name. The providers an entry
+  # names are checked by their identifiers, apart from the expected manifest.
+  # A file is found through the entry that names it and compared under its
+  # service date, kind, and route.
   #
   # `mix test --only write_expected` writes the files from what the build
   # makes now; read their diff before committing it.
@@ -19,6 +20,7 @@ defmodule Gobusgo.Routing.PugetSoundSnapshotsTest do
   import Gobusgo.Test.PugetSound, only: [assert_same: 2, write_expected_json: 2]
 
   alias Gobusgo.Compression
+  alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.Routing.Names
   alias Gobusgo.Routing.SnapshotFormat
   alias Gobusgo.Routing.Snapshots
@@ -41,6 +43,7 @@ defmodule Gobusgo.Routing.PugetSoundSnapshotsTest do
     {:ok, _counts} =
       Build.run(
         server: server,
+        providers: [TransitProviders.entry("onebusaway")],
         clock: &PugetSound.now/0,
         walk_basis: :straight,
         write_options: [backend: Gobusgo.Writer.LocalFile, base_dir: tmp_dir]
@@ -50,7 +53,12 @@ defmodule Gobusgo.Routing.PugetSoundSnapshotsTest do
   end
 
   test "the manifest is the same", %{manifest: manifest} do
-    assert_same(without_streams(manifest), "snapshot_manifest.json")
+    assert_same(comparable(manifest), "snapshot_manifest.json")
+  end
+
+  test "each snapshot names OneBusAway as its provider", %{manifest: %{"snapshots" => entries}} do
+    named = for %{"providers" => providers} <- entries, do: Enum.map(providers, & &1["id"])
+    assert named == [["onebusaway"], ["onebusaway"]]
   end
 
   for service_date <- @service_dates do
@@ -84,7 +92,7 @@ defmodule Gobusgo.Routing.PugetSoundSnapshotsTest do
 
   @tag :write_expected
   test "writes the expected files", context do
-    write_expected_json("snapshot_manifest.json", without_streams(context.manifest))
+    write_expected_json("snapshot_manifest.json", comparable(context.manifest))
 
     for service_date <- @service_dates do
       write_expected_json(snapshot_name(service_date), snapshot(context, service_date))
@@ -171,6 +179,11 @@ defmodule Gobusgo.Routing.PugetSoundSnapshotsTest do
   end
 
   defp sha256(content), do: Base.encode16(:crypto.hash(:sha256, content), case: :lower)
+
+  defp comparable(manifest) do
+    without_providers = fn entries -> Enum.map(entries, &Map.delete(&1, "providers")) end
+    manifest |> Map.update!("snapshots", without_providers) |> without_streams()
+  end
 
   defp without_streams(value) when is_map(value) do
     for {key, held} <- value, key not in @stream_fields, into: %{} do

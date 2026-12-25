@@ -48,6 +48,7 @@ The server fetches, stores, and publishes. The browser does the thinking. Read h
 - [The GBRT format](docs/gbrt-format.md): the binary layout of the routing snapshots the trip planner reads.
 - [How the server works](docs/server.md): fetching on demand, the data flow, the endpoints, and the AI assistant tools.
 - [Development](docs/development.md): setup, configuration, tests, Docker, and building the map and search files.
+- [Withdrawing a provider](docs/withdrawing-a-provider.md): what to do, in order, when a provider ends the use of its data.
 
 ## Running locally against production
 

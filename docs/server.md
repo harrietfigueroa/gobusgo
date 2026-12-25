@@ -51,7 +51,7 @@ From its views the server builds the files the browser reads:
 - **Places, address, and intersection files**, built by hand from OpenStreetMap and county data. [How the browser searches them](algorithms.md#search).
 - **The basemap**, regional PMTiles archives cut from a Protomaps build, read by the map with HTTP range requests.
 
-A file's name carries the hash of its contents, so a browser caches it for as long as it likes, and a manifest names the current set.
+A file's name carries the hash of its contents, so a browser caches it for as long as it likes, and a manifest names the current set. A routing snapshot's entry in its manifest, and the tile archive in its own metadata, name the transit providers it was built from. [Withdrawing a provider](withdrawing-a-provider.md) says how the files made from a provider's data are deleted.
 
 ## Endpoints
 

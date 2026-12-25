@@ -20,6 +20,7 @@ defmodule Gobusgo.Test.CorePages.Network do
   compares the two cores at one instant, which that hour moves for both.
   """
 
+  alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
@@ -106,6 +107,7 @@ defmodule Gobusgo.Test.CorePages.Network do
     {:ok, %{built_count: 3}} =
       Build.run(
         server: Gobusgo.Routing.Snapshots,
+        providers: [TransitProviders.entry("onebusaway")],
         clock: fn -> now end,
         write_options: [base_dir: base_dir]
       )

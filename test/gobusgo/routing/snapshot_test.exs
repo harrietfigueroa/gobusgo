@@ -8,6 +8,8 @@ defmodule Gobusgo.Routing.SnapshotTest do
   alias Gobusgo.Routing.Snapshot
   alias Gobusgo.Routing.SnapshotFormat
 
+  @provider %{"id" => "onebusaway", "name" => "OneBusAway", "credit" => nil, "terms" => nil}
+
   defp connection(departure_s) do
     %{
       departure_s: departure_s,
@@ -53,6 +55,7 @@ defmodule Gobusgo.Routing.SnapshotTest do
           routes: %{},
           agency_names: %{}
         }),
+      providers: [@provider],
       built_at: ~U[2026-11-08 12:00:00Z],
       fetched_at_oldest: ~U[2026-11-07 01:00:00Z],
       fetched_at_newest: ~U[2026-11-08 02:00:00Z]
@@ -80,6 +83,10 @@ defmodule Gobusgo.Routing.SnapshotTest do
       assert destination =~
                ~r{^routing/snapshots/dt=2026-11-08/(stops|trips|transfers|positions|connections)-#{sha256}\.bin$}
     end
+  end
+
+  test "names the providers in the entry" do
+    assert build([connection(100)]).entry["providers"] == [@provider]
   end
 
   test "points the entry at each file it writes" do
