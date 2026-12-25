@@ -34,7 +34,7 @@
 
 ## Build and tests
 
-On a Mac with Xcode 27.3 and its iOS 27.3 simulator, from the repository's root; CI runs none of these:
+On a Mac with Xcode 27.3 and its iOS 27.3 simulator, from the repository's root:
 
 ```sh
 mix gobusgo.ios.core
@@ -49,6 +49,14 @@ xcodebuild build -scheme Gobusgo -configuration Release -destination 'generic/pl
 ```
 
 Run them after a change to `ios/`, `core/gobusgo-core-ffi/`, the core's routing snapshot reader, or the two fixture directories. `swift test` builds for the Mac, which the XCFramework holds no library for, so it cannot run the tests.
+
+## CI
+
+`.github/workflows/ios.yml` runs the commands above, except the package's own build for an iPhone, which the app's covers, on GitHub's `xcode-27` runner. It is apart from the CI workflow, whose success starts a release, so nothing here delays one.
+
+- **Xcode is pinned to 27.3 and the simulator to the iPhone 17 of iOS 27.2.** The runner's image holds Xcode 27.3 without its simulator, so the tests run on iOS 27.2 there and on 27.3 on a developer's Mac. An image that drops either fails the job, and the pins then move to versions the [image's list](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md) names (checked 2026-12-25).
+- **Erlang and Elixir come from `erlef/setup-beam` with `ImageOS` set to `macos26`**, since version 1.24.1 knows no macOS 27. The setting goes once a release of the action knows it.
+- **The workflow's `paths` list what the iOS build and its tests read.** A new fixture directory, or a module `mix gobusgo.ios.core` starts to call, is added there in the same commit.
 
 ## Measurements
 
