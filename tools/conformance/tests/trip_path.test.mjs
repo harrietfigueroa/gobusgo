@@ -7,7 +7,7 @@
 
 import {beforeAll, describe, expect, test} from "vitest"
 import {fixtureJson} from "../fixtures.mjs"
-import {implementationsWith} from "../implementations.mjs"
+import {bothImplementationsWith, implementationsWith} from "../implementations.mjs"
 
 const DISTANCE_TOLERANCE_M = 1
 
@@ -44,7 +44,7 @@ beforeAll(async () => {
   expected = fixture.expected
 })
 
-describe.each(implementationsWith("geodesy", "tripPath"))("trip path ($name)", ({AssertionError, geodesy, tripPath}) => {
+describe.for(bothImplementationsWith("geodesy", "tripPath"))("trip path ($name)", ({AssertionError, geodesy, tripPath}) => {
   const {decodeTripPath, tripPathKey, tripPathOf} = tripPath
 
   test("the point count", () => {
