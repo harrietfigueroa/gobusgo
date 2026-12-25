@@ -1,11 +1,11 @@
-defmodule Gobusgo.OneBusAway.VehicleFilterTest do
+defmodule Gobusgo.Transit.VehicleFilterTest do
   # Verifies the vehicle adapter of the filter contract as pure functions
   # over a literal fetch in the form the vehicle view holds: which raw
   # filters it accepts, and which vehicles of a fetch a filter keeps.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Filter
-  alias Gobusgo.OneBusAway.VehicleFilter
+  alias Gobusgo.Transit.VehicleFilter
 
   defp fetch(agency_id, vehicle_ids) do
     %{

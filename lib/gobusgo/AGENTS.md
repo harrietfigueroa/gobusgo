@@ -113,7 +113,7 @@ The bucket's lifecycle rule for `paces/daily/` holds S3 retention at 30 days, ma
 
 ## Filter contract
 
-`Gobusgo.Filter` normalizes a raw filter, as a transport decodes it, against the fields a kind of record names, returns every violation as a value, and decides whether a record's field values match a filter. Values of one field combine as OR and fields as AND. A kind of record takes part through an adapter, a module that names its fields and reads their values from one record: `Gobusgo.OneBusAway.VehicleFilter` is the vehicle adapter, with the agency and the route of the vehicle's trip as its fields. The vehicle page is the one caller; no REST route filters yet.
+`Gobusgo.Filter` normalizes a raw filter, as a transport decodes it, against the fields a kind of record names, returns every violation as a value, and decides whether a record's field values match a filter. Values of one field combine as OR and fields as AND. A kind of record takes part through an adapter, a module that names its fields and reads their values from one record: `Gobusgo.Transit.VehicleFilter` is the vehicle adapter, with the agency and the route of the vehicle's trip as its fields (`lib/gobusgo/transit/AGENTS.md`, "Vehicle filter"). The vehicle page is the one caller; no REST route filters yet.
 
 ## Basemap extraction
 

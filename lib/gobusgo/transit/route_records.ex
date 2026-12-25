@@ -11,7 +11,9 @@ defmodule Gobusgo.Transit.RouteRecords do
   a function of the fetch alone and a repeated build yields the same bytes.
 
   A route identifier is opaque and unique within an instance, across
-  agencies.
+  agencies. It holds no comma, which separates identifiers in a text that
+  lists several, and is at most `Gobusgo.Filter.value_bytes_max/0` bytes, so
+  a filter can name it.
 
   The record goes to the topic `#{@topic}` and holds one
   `Gobusgo.CloudEvent` whose `source` is the one `build/1` is given and

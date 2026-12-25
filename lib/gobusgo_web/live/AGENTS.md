@@ -22,7 +22,7 @@
 
 ## Filter
 
-- The `agency` and `route` query parameters hold the filter, each a list separated by commas; an address with neither shows every vehicle and line. `Gobusgo.OneBusAway.VehicleFilter` judges it through the filter contract: agencies combine with routes as AND, and values of one kind as OR.
+- The `agency` and `route` query parameters hold the filter, each a list separated by commas; an address with neither shows every vehicle and line. `Gobusgo.Transit.VehicleFilter` judges it through the filter contract: agencies combine with routes as AND, and values of one kind as OR.
 - A vehicle with no route is shown under no filter that names a route, and a route that no agency lists is a valid filter that draws nothing.
 - A filter the contract refuses shows no vehicle, no line, and a notice in the summary line that links to the page without a filter, and never falls back to every vehicle.
 - The control is one text bar, from `GobusgoWeb.FilterBar` (GOB-245): a token per agency and per route the filter names, each with a remove button, and a text box. A value the views do not hold is a token under its identifier.

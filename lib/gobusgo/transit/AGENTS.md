@@ -1,6 +1,6 @@
 # Transit
 
-`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, the agency, vehicle, route, route path, stop, and schedule records with the views that hold them, the packed form a schedule is held in, and the paths of trips. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source.
+`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, the agency, vehicle, route, route path, stop, and schedule records with the views that hold them, the vehicle filter, the packed form a schedule is held in, and the paths of trips. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source.
 
 ## Files
 
@@ -19,6 +19,7 @@
 - `stop_view.ex`, `Gobusgo.Transit.StopView`, owns the stop view's process and its table, and announces the switches.
 - `stop_view/state.ex`, `Gobusgo.Transit.StopView.State`, holds the rules that decide which stops are held and which fetch each one's values come from, and is pure.
 - `trip_path.ex`, `Gobusgo.Transit.TripPath`, builds the paths of a route's trips from its lines, its stops' positions, and the trips' stop times, and is pure.
+- `vehicle_filter.ex`, `Gobusgo.Transit.VehicleFilter`, names the fields a vehicle can be filtered by and keeps the vehicles of a fetch that match a filter; it is pure.
 - `vehicle_records.ex`, `Gobusgo.Transit.VehicleRecords`, owns the vehicle records' topic, keys, and types, and builds and decodes them and their tombstones; it is pure.
 - `vehicle_view.ex`, `Gobusgo.Transit.VehicleView`, owns the vehicle view's process and its table, and announces the switches.
 - `vehicle_view/state.ex`, `Gobusgo.Transit.VehicleView.State`, holds the rules that decide which fetch of each agency is current and when a vehicle has expired, and is pure.
@@ -50,6 +51,7 @@ A feed is one source's set of agencies, published whole by each fetch. `Gobusgo.
 - An event's `id` is `<requestId>/<key>` and its `time` the fetch time, so the records are a pure function of the fetch and a repeated run publishes the same bytes.
 - A feed identifier is a non-empty string without `/`, so two feeds never share a key. `build/1` asserts it and `decode/1` refuses a record that breaks it.
 - An agency identifier is opaque and unique within an instance, across feeds; a processor whose source scopes identifiers to a feed prefixes them.
+- An agency identifier holds no comma and is at most 128 bytes ("Vehicle filter").
 - `coverage` is required: a processor derives it where its source has none.
 - The agency records are published before the manifest. The manifest completes a fetch and is the source of its membership: an agency absent from `agencyIds` is gone from the feed.
 
@@ -118,6 +120,20 @@ The source's report time is kept apart from `fetchedAt`, which is when Gobusgo m
 
 Per `apply_records/2` call the view logs `info` `Vehicle view switched` with `agency_count` and `vehicle_count`; `warning` `Vehicle view skipped invalid records` with `invalid_count`; and `warning` `Vehicle view switch not announced` with `reason`.
 
+## Vehicle filter
+
+`Gobusgo.Transit.VehicleFilter` is the vehicle adapter of the filter contract in `Gobusgo.Filter`, and is pure. Its fields are `agency`, the identifier of the agency whose fetch holds the vehicle, and `route`, the vehicle's `routeId`, the route of its active trip. A vehicle whose `routeId` is `null` or absent has no route, so it matches no filter that names a route and still matches a filter that names its agency alone. A further field is one entry in the specification and one in `values/1`. The decisions are recorded in GOB-113, GOB-114, GOB-144, and GOB-145.
+
+- `normalize/1` judges a raw filter under those fields.
+- `keeps_agency?/1` says whether a filter can keep a vehicle of an agency, judged by the agency alone, so a caller can leave the fetch of another agency unread. A filter that names routes and no agency keeps every agency by that check, and the fetch has to be read.
+- `keeps_route?/1` says whether a filter keeps a vehicle of an agency on a route, which is how a caller decides whether to draw a route an agency lists.
+- `filter_fetch/1` returns one agency's fetch with only the vehicles a filter keeps, in the fetch's vehicle order, so a fetch none of whose vehicles match comes back with its request identifier and fetch time and no vehicle.
+
+An agency or route identifier is opaque here and matches whole. A processor guarantees two things about one, and neither `build/1` nor `decode/1` of the records checks them:
+
+- **It holds no comma.** The vehicle page's address separates a field's values with commas (`GobusgoWeb.FilterParams`), and so does the list of a stop's routes in the route and stop tiles. A filter on the route `X,Y` is accepted and written as `route=X%2CY`, which reads back as the routes `X` and `Y` with no violation, so the page keeps the vehicles of those two and none of `X,Y`.
+- **It is at most 128 bytes**, `Gobusgo.Filter.value_bytes_max/0`. A filter that names a longer one is refused as `:value_too_long`.
+
 ## Route records
 
 `Gobusgo.Transit.RouteRecords.build/1` takes one fetch of one agency's routes, with the CloudEvent `source` the processor gives, and returns one record that holds them all.
@@ -132,6 +148,7 @@ Per `apply_records/2` call the view logs `info` `Vehicle view switched` with `ag
 
 - The event's `id` is `<requestId>/<key>` and its `time` the fetch time, so the record is a pure function of the fetch and a repeated run publishes the same bytes.
 - The routes are in identifier order. A route identifier is opaque: the agency that lists a route is read from the route view, never from the identifier.
+- A route identifier holds no comma and is at most 128 bytes ("Vehicle filter").
 - `shortName`, `longName`, and `color` are `null` where the source has none.
 - A fetch is whole in its one record, so there is no manifest. An agency's newest record replaces its earlier one in the view, so a route the agency drops leaves with it.
 

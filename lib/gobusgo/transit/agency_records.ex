@@ -18,7 +18,9 @@ defmodule Gobusgo.Transit.AgencyRecords do
   every record names the feed it belongs to. A feed identifier is a
   non-empty string without `#{@key_separator}`, so the keys of two feeds
   never meet. An agency identifier is opaque and unique within an instance,
-  across feeds.
+  across feeds. It holds no comma, which separates identifiers in a text
+  that lists several, and is at most `Gobusgo.Filter.value_bytes_max/0`
+  bytes, so a filter can name it.
 
   Every record goes to the topic `#{@topic}` and holds one
   `Gobusgo.CloudEvent` whose `source` is the one `build/1` is given and

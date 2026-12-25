@@ -1,4 +1,4 @@
-defmodule Gobusgo.OneBusAway.VehicleFilter do
+defmodule Gobusgo.Transit.VehicleFilter do
   @agency_field "agency"
   @route_field "route"
 
@@ -11,6 +11,10 @@ defmodule Gobusgo.OneBusAway.VehicleFilter do
   fetch holds the vehicle, and `#{@route_field}`, the identifier of the
   route of the vehicle's trip. Every vehicle of a fetch has the agency. A
   vehicle with no route matches no filter that names a route.
+
+  An identifier is opaque and matches whole, by equality. One that a filter
+  can name is a non-empty string of at most `Gobusgo.Filter.value_bytes_max/0`
+  bytes: `Gobusgo.Filter` drops a blank value and refuses a longer one.
   """
 
   @behaviour Gobusgo.Filter

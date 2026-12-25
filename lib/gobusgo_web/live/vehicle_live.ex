@@ -17,7 +17,7 @@ defmodule GobusgoWeb.VehicleLive do
   the tabs.
 
   The page's address holds a vehicle filter, which `GobusgoWeb.FilterParams`
-  reads and `Gobusgo.OneBusAway.VehicleFilter` judges: the `agency` query
+  reads and `Gobusgo.Transit.VehicleFilter` judges: the `agency` query
   parameter names the agencies and the `route` query parameter the routes
   whose vehicles and route lines the map shows. The two apply together,
   and an address with neither shows every vehicle and line. A vehicle with
