@@ -1,0 +1,365 @@
+<div id="app-info" class="flex flex-col gap-8">
+  <section id="app-info-settings" class="flex flex-col gap-5" aria-labelledby="app-info-settings-title">
+    <h2 id="app-info-settings-title" class="text-base font-semibold">Settings</h2>
+    <section id="app-info-install" class="flex flex-col gap-2" phx-hook="InstallApp" phx-update="ignore" hidden>
+  <h3 class="message-headline">Install Gobusgo</h3>
+  <div class="flex flex-col items-start gap-2" data-install-kind="prompt" hidden>
+    <p class="message-caption">Open it from your home screen or your apps, in a window of its own</p>
+    <button type="button" class="surface px-3 py-1 font-semibold" data-install-button>
+      Install app
+    </button>
+  </div><div class="flex flex-col items-start gap-2" data-install-kind="appleHomeScreen" hidden>
+    <p class="message-caption">Tap Share, then Add to Home Screen</p>
+    
+  </div><div class="flex flex-col items-start gap-2" data-install-kind="appleDock" hidden>
+    <p class="message-caption">In Safari, choose File › Add to Dock</p>
+    
+  </div>
+</section>
+    <section id="app-info-theme" class="flex flex-col gap-2" phx-hook="ColorTheme" phx-update="ignore">
+  <h3 class="message-headline">Theme</h3>
+<p class="message-caption">Match system follows your device&#39;s light or dark setting</p>
+  <fieldset class="theme-options">
+    <legend class="sr-only">Theme</legend>
+    <label class="theme-option">
+      <input id="theme-setting-light" type="radio" name="theme" value="light">
+      Light
+    </label><label class="theme-option">
+      <input id="theme-setting-dark" type="radio" name="theme" value="dark">
+      Dark
+    </label><label class="theme-option">
+      <input id="theme-setting-system" type="radio" name="theme" value="system" checked>
+      Match system
+    </label>
+  </fieldset>
+  <p id="theme-setting-status" data-theme-status aria-live="polite"></p>
+  <details id="app-info-theme-more" class="app-info-more">
+  <summary class="inline-target cursor-pointer">How the theme is kept</summary>
+  <div class="flex flex-col gap-2 pt-2">
+    <p>Your browser remembers the theme you choose, and Match system follows the light or dark setting of your device while the page is open. Gobusgo&#39;s server never learns it.</p>
+  </div>
+</details>
+</section>
+    <section id="app-info-offline" class="flex flex-col gap-2">
+  <h3 class="message-headline">Offline</h3>
+<p class="message-caption">Favorites stay, and with Save for offline use on, the map, schedules, and trip planning keep working</p>
+  <details id="app-info-offline-more" class="app-info-more">
+  <summary class="inline-target cursor-pointer">What works and what needs a connection</summary>
+  <div class="flex flex-col gap-2 pt-2">
+    <p>Without a connection, the page shows what it already has.</p>
+    <h4 class="font-medium">What works offline</h4>
+    <ul id="app-info-offline-works" class="list-disc pl-5">
+      <li>With Save for offline use on, the map keeps its route lines and stops, and shows the vehicles where the saved schedules place them, in gray, with delays, cancellations, and detours unknown. A stop&#39;s arrivals are its scheduled times.</li><li>With Save for offline use on, the map draws its streets and places from the saved map where the page offers one, and otherwise the route lines and stops stand on an empty background. With it off, nothing is saved for the map to draw.</li><li>Your browser keeps your favorite stops, your filter, and your settings. The filter stays as it is until you are back online.</li><li>With Save for offline use on, you can still plan a trip and center the map on a favorite stop from the saved schedules, and a trip&#39;s routes are shown on the map.</li>
+    </ul>
+    <h4 class="font-medium">What needs a connection</h4>
+    <ul id="app-info-offline-needs-connection" class="list-disc pl-5">
+      <li>Live arrivals need a connection.</li><li>Service alerts need a connection.</li><li>Suggestions need a connection.</li><li>Scooters and bikes need a connection.</li>
+    </ul>
+  </div>
+</details>
+</section>
+    <section id="app-info-offline-use" class="flex flex-col gap-2" phx-hook="OfflineUse" phx-update="ignore">
+  <div class="app-info-setting">
+  <div class="flex min-w-0 flex-col">
+    <label for="offline-use-enabled" class="message-headline inline-target">Save for offline use</label>
+    <p id="offline-use-enabled-caption" class="message-caption">Plan trips and see scheduled times without signal</p>
+  </div>
+  <input id="offline-use-enabled" type="checkbox" aria-describedby="offline-use-enabled-caption">
+</div>
+  <p id="offline-use-status" data-offline-status aria-live="polite" tabindex="-1"></p>
+  <dl id="offline-use-breakdown" class="panel-detail-rows" data-offline-breakdown hidden></dl>
+  <details id="app-info-offline-use-more" class="app-info-more">
+  <summary class="inline-target cursor-pointer">What is saved for offline use</summary>
+  <div class="flex flex-col gap-2 pt-2">
+    <p>With this on, while a page is open, your browser saves the schedules of the region for today and tomorrow, with the map&#39;s stops and routes, so they stay on your device for offline use. It saves them after the page has loaded and updates them while you are online, and turning this off removes them.</p>
+  </div>
+</details>
+</section>
+    <section id="app-info-show-direction" class="flex flex-col gap-2" phx-hook="ShowDirection" phx-update="ignore">
+      <div class="app-info-setting">
+  <div class="flex min-w-0 flex-col">
+    <label for="show-direction-enabled" class="message-headline inline-target">Show my direction</label>
+    <p id="show-direction-enabled-caption" class="message-caption">Your location dot points the way you face or travel</p>
+  </div>
+  <input id="show-direction-enabled" type="checkbox" checked aria-describedby="show-direction-enabled-caption">
+</div>
+      <details id="app-info-show-direction-more" class="app-info-more">
+  <summary class="inline-target cursor-pointer">How your direction is found</summary>
+  <div class="flex flex-col gap-2 pt-2">
+        <p>With this on, the dot of your location points the way you face or travel. Safari on an iPhone asks for access to motion the first time you turn on the location button or this setting, and a refusal is not asked again.</p>
+      </div>
+</details>
+    </section>
+  </section>
+  <section id="app-info-about" class="flex flex-col gap-5" aria-labelledby="app-info-about-title">
+    <h2 id="app-info-about-title" class="text-base font-semibold">About</h2>
+    <p id="app-info-what"><span class="message-headline">A live transit map of Puget Sound<span class="sr-only">. </span></span><span class="message-caption">Where each vehicle is, the routes it runs on, and the stops it serves</span></p>
+    <section id="app-info-disclaimer" class="flex flex-col gap-2">
+      <h3 class="message-headline">An independent project</h3>
+<p class="message-caption">Check with your agency before you rely on a position or a time.</p>
+      <details id="app-info-disclaimer-more" class="app-info-more">
+  <summary class="inline-target cursor-pointer">Full disclaimer</summary>
+  <div class="flex flex-col gap-2 pt-2">
+        <p>Gobusgo is an independent project. It is not endorsed by, affiliated with, or run by any of the transit agencies whose data it shows, Sound Transit, or the OneBusAway project. Check with your agency before you rely on a position or a time.</p>
+      </div>
+</details>
+    </section>
+    
+    <section id="app-info-legend" class="flex flex-col gap-2">
+  <h3 class="font-semibold">How to read the map</h3>
+  <p>
+    Each marker is one vehicle, drawn in its route's color. How it is drawn says how far to
+    trust its position:
+  </p>
+  <ul class="flex flex-col gap-2 rounded-md border border-gray-300 bg-white p-3">
+    <li id="app-info-status-reported" class="flex items-center gap-3">
+      <span class="relative h-6 w-8 shrink-0" aria-hidden="true">
+        <svg class="status-glyph absolute top-0 left-0 h-6 w-6" viewBox="0 0 24 24">
+  <circle cx="12" cy="12" r="10.5" fill="#b91c1c" stroke="#ffffff" stroke-width="2" stroke-dasharray="none"></circle>
+  <g fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(5.5 5.5) scale(0.54)">
+    <path d="M7 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path>
+    <path d="M5 11h14M8 21v-4M16 21v-4"></path>
+  </g>
+</svg>
+        
+      </span>
+      <span class="font-medium">Live</span>
+    </li><li id="app-info-status-stale" class="flex items-center gap-3">
+      <span class="relative h-6 w-8 shrink-0" aria-hidden="true">
+        <svg class="status-glyph absolute top-0 left-0 h-6 w-6" viewBox="0 0 24 24">
+  <circle cx="12" cy="12" r="10.5" fill="#eec6c6" stroke="#334155" stroke-width="2" stroke-dasharray="none"></circle>
+  <g fill="none" stroke="#334155" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(5.5 5.5) scale(0.54)">
+    <path d="M7 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path>
+    <path d="M5 11h14M8 21v-4M16 21v-4"></path>
+  </g>
+</svg>
+        <svg class="status-badge absolute -top-1 left-4 h-3.5 w-3.5" viewBox="0 0 14 14" data-badge="clock" aria-hidden="true">
+  <circle cx="7" cy="7" r="6.5" class="status-badge-ink"></circle>
+  <g class="status-badge-stroke">
+    <circle cx="7" cy="7" r="3.6"></circle>
+    <path d="M7 7V4.6M7 7l1.8 0.8"></path>
+  </g>
+  
+  
+</svg>
+      </span>
+      <span class="font-medium">Stale · over 2 min</span>
+    </li><li id="app-info-status-scheduled" class="flex items-center gap-3">
+      <span class="relative h-6 w-8 shrink-0" aria-hidden="true">
+        <svg class="status-glyph absolute top-0 left-0 h-6 w-6" viewBox="0 0 24 24">
+  <circle cx="12" cy="12" r="10.5" fill="#ffffff" stroke="#475569" stroke-width="2" stroke-dasharray="3 2"></circle>
+  <g fill="none" stroke="#475569" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(5.5 5.5) scale(0.54)">
+    <path d="M7 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path>
+    <path d="M5 11h14M8 21v-4M16 21v-4"></path>
+  </g>
+</svg>
+        <svg class="status-badge absolute -top-1 left-4 h-3.5 w-3.5" viewBox="0 0 14 14" data-badge="timetable" aria-hidden="true">
+  <circle cx="7" cy="7" r="6.5" class="status-badge-ink"></circle>
+  
+  
+  <g class="status-badge-stroke">
+    <rect x="3.8" y="4.4" width="6.4" height="5.6"></rect>
+    <path d="M3.8 6.4h6.4M5.6 3.4V5M8.4 3.4V5"></path>
+  </g>
+</svg>
+      </span>
+      <span class="font-medium">Schedule only</span>
+    </li><li id="app-info-status-unknown" class="flex items-center gap-3">
+      <span class="relative h-6 w-8 shrink-0" aria-hidden="true">
+        <svg class="status-glyph absolute top-0 left-0 h-6 w-6" viewBox="0 0 24 24">
+  <circle cx="12" cy="12" r="10.5" fill="#eec6c6" stroke="#334155" stroke-width="2" stroke-dasharray="1 2"></circle>
+  <g fill="none" stroke="#334155" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(5.5 5.5) scale(0.54)">
+    <path d="M7 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path>
+    <path d="M5 11h14M8 21v-4M16 21v-4"></path>
+  </g>
+</svg>
+        <svg class="status-badge absolute -top-1 left-4 h-3.5 w-3.5" viewBox="0 0 14 14" data-badge="question" aria-hidden="true">
+  <circle cx="7" cy="7" r="6.5" class="status-badge-ink"></circle>
+  
+  <text x="7" y="10.5" text-anchor="middle" font-size="10" font-weight="700" class="status-badge-paper">
+    ?
+  </text>
+  
+</svg>
+      </span>
+      <span class="font-medium">No report time</span>
+    </li>
+  </ul>
+  <ul class="flex flex-col gap-2 rounded-md border border-gray-300 bg-white p-3">
+    <li id="app-info-tie-ring" class="flex items-center gap-3">
+      <span class="relative h-6 w-8 shrink-0" aria-hidden="true">
+        <svg class="report-tie absolute top-0 left-1 h-6 w-6" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="5" class="report-tie-paper"></circle>
+          <circle cx="12" cy="12" r="5" fill="none" stroke-width="5" class="report-tie-casing"></circle>
+          <circle cx="12" cy="12" r="5" fill="none" stroke-width="2" stroke="#b91c1c"></circle>
+        </svg>
+      </span>
+      <span class="font-medium">Last report</span>
+    </li>
+    <li id="app-info-tie-line" class="flex items-center gap-3">
+      <span class="relative h-6 w-8 shrink-0" aria-hidden="true">
+        <svg class="report-tie absolute top-0 left-0 h-6 w-8" viewBox="0 0 32 24">
+          <path d="M4 12h24" stroke-width="6" stroke-linecap="round" class="report-tie-casing"></path>
+          <path d="M4 12h24" stroke-width="3" stroke-dasharray="4 3" stroke="#b91c1c"></path>
+        </svg>
+      </span>
+      <span class="font-medium">Path since the last report</span>
+    </li>
+  </ul>
+  <p>
+    A live vehicle's marker is an estimate: between reports it moves along its route at the
+    schedule's pace. Zoomed in, and for the vehicle you select, a ring marks its last report
+    and a dashed line joins the ring to the marker along the route.
+  </p>
+  <p>
+    Zoomed in, a vehicle is a bus with its route's number on its shoulder and a chevron the
+    way it is heading; zoomed out, a dot.
+    Select a marker for its route, its destination, how far it is from its schedule, and
+    its next stop. Stops appear when you zoom in.
+  </p>
+</section>
+    <section id="app-info-data-use" class="flex flex-col gap-2" aria-labelledby="app-info-data-use-title">
+  <h3 id="app-info-data-use-title" class="sr-only">How OneBusAway data is used</h3>
+  <p class="app-info-fact"><span class="message-headline">Live vehicles every 10 seconds<span class="sr-only">. </span></span><span class="message-caption">From OneBusAway, while a map is open</span></p><p class="app-info-fact"><span class="message-headline">Arrivals every 30 seconds to 5 minutes<span class="sr-only">. </span></span><span class="message-caption">For the stops you open and your favorites, faster when fewer are open</span></p><p class="app-info-fact"><span class="message-headline">Routes and stops once a day<span class="sr-only">. </span></span><span class="message-caption">Each route at a minute of its own</span></p><p class="app-info-fact"><span class="message-headline">Service alerts with each read<span class="sr-only">. </span></span><span class="message-caption">For the trips running now and the stops that are open</span></p>
+  <details id="app-info-data-use-more" class="app-info-more">
+  <summary class="inline-target cursor-pointer">How OneBusAway data is used</summary>
+  <div class="flex flex-col gap-2 pt-2">
+    <p>Vehicle positions, routes, stops, and arrival times come from the OneBusAway server of the Puget Sound region, which Sound Transit provides access to.</p><p>While a map is open, vehicle positions are read every 10 seconds. Routes and stops are read once a day.</p><p>Arrivals are read only for the stop you select on the map and for your favorite stops, each every 30 seconds to 5 minutes, less often the more stops are open.</p><p>Service alerts come with the vehicle positions and the arrivals: the agencies&#39; alerts for the trips running now and for the stops that are open. An alert for a route with no vehicle running shows once one of the route&#39;s stops is open, so the alerts shown change as vehicles run and stops open.</p><p>The map shows the data as OneBusAway supplies it. A live vehicle&#39;s marker is the map&#39;s own estimate: between reports it moves along its route at the schedule&#39;s pace from the last report.</p>
+  </div>
+</details>
+</section>
+    <section id="app-info-shared-vehicles" class="flex flex-col gap-2">
+  <h3 class="message-headline">Scooters and bikes every 60 seconds</h3>
+<p class="message-caption">Only while a page shows them</p>
+  <p id="app-info-shared-vehicles-lime_seattle">
+    Shared scooter and bike data is provided by Lime, under Lime's <a href="https://www.li.me/legal/public-gbfs-terms" class="underline" rel="noopener">Public GBFS Terms</a>.
+  </p>
+  <details id="app-info-shared-vehicles-more" class="app-info-more">
+  <summary class="inline-target cursor-pointer">How scooter and bike data is used</summary>
+  <div class="flex flex-col gap-2 pt-2">
+    <p>Gobusgo requests Lime&#39;s public shared vehicle feed: the file of where each vehicle is, vehicle_status or free_bike_status, and the file of its vehicle types once a day. A request carries no key and no data about you.</p><p>It requests the vehicles only while a page shows the shared scooter and bike layer, every 60 seconds for every page that shows it together, and never while no page shows it.</p><p>A page shows each vehicle&#39;s position, its form factor, and its remaining range.</p><p>Gobusgo keeps each response it receives for at most 10 minutes, and the map tiles made from it no longer. Nothing it keeps is keyed on a vehicle&#39;s identifier, which the feed&#39;s format has an operator change after every trip.</p><p>Your browser downloads the tiles of the area in view from Gobusgo, never Lime&#39;s feed, so Lime does not learn where you look.</p>
+  </div>
+</details>
+</section>
+    <section id="app-info-location" class="flex flex-col gap-2">
+      <h3 class="message-headline">Your location stays in your browser</h3>
+<p class="message-caption">Gobusgo&#39;s server never receives it</p>
+      <details id="app-info-location-more" class="app-info-more">
+  <summary class="inline-target cursor-pointer">How your location is used</summary>
+  <div class="flex flex-col gap-2 pt-2">
+        <p>The location button shows where you are on the map and keeps the map on you as you move, until you move the map yourself. Your browser asks you first, and your position never leaves your browser: Gobusgo&#39;s server does not receive it. The browser remembers only whether you left the button on, so the map follows you again on your next visit. With Show my direction on, the dot also points the way you face or travel, from your device&#39;s compass or your movement. That never leaves your browser either.</p>
+      </div>
+</details>
+    </section>
+    <section id="app-info-favorite-stop" class="flex flex-col gap-2">
+      <h3 class="message-headline">Favorites stay in your browser</h3>
+<p class="message-caption">The server learns a stop only to fetch its arrivals</p>
+      <details id="app-info-favorite-stop-more" class="app-info-more">
+  <summary class="inline-target cursor-pointer">How favorites are kept</summary>
+  <div class="flex flex-col gap-2 pt-2">
+        <p>Your browser remembers your favorite stops. While a page is open, Gobusgo&#39;s server learns each stop only to fetch its arrivals, as for any stop you open, and no usage record holds them.</p>
+      </div>
+</details>
+    </section>
+    <section id="app-info-recorded" class="flex flex-col gap-2">
+  <h3 class="message-headline">One anonymous record per page visit</h3>
+<p class="message-caption">No address, cookie, or identifier of you, kept 3 days</p>
+  <details id="app-info-recorded-more" class="app-info-more">
+  <summary class="inline-target cursor-pointer">What a record holds, and the cookie</summary>
+  <div class="flex flex-col gap-2 pt-2">
+    <p>
+      To count visits, Gobusgo stores one record each time a page disconnects. A record holds
+      the following and nothing else:
+    </p>
+    <ul class="list-disc pl-5">
+      <li id="app-info-recorded-connectedAt">When the page connected.</li><li id="app-info-recorded-durationMs">How long the page stayed connected.</li><li id="app-info-recorded-page">Which page it was, or mcp for a request to the endpoint AI assistants read from.</li><li id="app-info-recorded-reconnect">Whether it was a page already open that connected again.</li><li id="app-info-recorded-filter">The agencies and routes of the filter the page showed last.</li><li id="app-info-recorded-filterValueOmittedCount">How many values of a long filter were left out of the record.</li><li id="app-info-recorded-deviceClass">Whether the device is a phone, a tablet, a desktop computer, or a crawler.</li><li id="app-info-recorded-browserFamily">The family of the browser, such as Firefox or Safari.</li><li id="app-info-recorded-viewportWidthBucket">Which of five ranges the window&#39;s width falls in.</li><li id="app-info-recorded-language">The browser&#39;s language, without the region.</li><li id="app-info-recorded-referrerHost">The site that linked here, without the page on it.</li>
+    </ul>
+    <p>A record holds no IP address, no cookie, no identifier of you or your device, and not the text your browser identifies itself with. Records of different visits cannot be told to be from the same visitor.</p>
+    <p id="app-info-recorded-retention">A record is kept for 3 days and deleted within a day after that.</p>
+    <p id="app-info-session-cookie">Your browser keeps one cookie, for 14 days. It holds only the security token that protects the page&#39;s forms, and Gobusgo&#39;s server records nothing about it.</p>
+  </div>
+</details>
+</section>
+    <section id="app-info-credits" class="flex flex-col gap-2">
+  <h3 class="message-headline">Data from the region&#39;s transit agencies</h3>
+<p class="message-caption">Served by OneBusAway · map data © OpenStreetMap contributors</p>
+  <details id="app-info-credits-more" class="app-info-more">
+  <summary class="inline-target cursor-pointer">Credits and data terms</summary>
+  <div class="flex flex-col gap-2 pt-2">
+    <p>
+      Transit data is provided on an &quot;as is&quot; basis by the following transit agencies: Metro Transit, Sound Transit, under the
+      <a href="https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use" class="underline" rel="noopener">Transit Data Terms of Use</a>
+      of Sound Transit&#39;s Open Transit Data program, and served by OneBusAway.
+    </p>
+    <p>
+      Map data © OpenStreetMap contributors, under the Open Database License, from a
+      Protomaps build.
+    </p>
+    <div id="app-info-address-source-king" class="flex flex-col gap-2">
+      <p>
+        Street addresses are from King County's "Addresses in King County" layer, under the <a href="https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights" class="underline" rel="noopener">King County GIS Center terms and conditions</a>. King County provides the layer as is, with no warranty. It allows copying, distributing, and using it, and allows no sale of it without a written agreement.
+      </p>
+      
+    </div><div id="app-info-address-source-pierce" class="flex flex-col gap-2">
+      <p>
+        Street addresses are from Pierce County's "Address_Points" layer, under the <a href="https://matterhorn.piercecountywa.gov/Disclaimer/PierceCountyGISDataTermsofUse.pdf" class="underline" rel="noopener">Pierce County GIS Data Terms of Use</a>. Pierce County provides the layer as is and with all faults. Pierce County does not warrant the Data in any way and makes each of the disclaimers set forth in its terms of use, which follow. The county may require that its data stop being used.
+      </p>
+      <p>
+        <span class="font-semibold">Data warranty disclaimer.</span> All Pierce County GIS data is expressly provided “AS IS” and “WITH ALL FAULTS”. The County makes no warranty of any kind, express or implied, concerning this information, including but not limited to any warranties of merchantability or fitness for any particular purpose. Pierce County assumes no responsibility or legal liability concerning the Data’s accuracy, reliability, completeness, timeliness, or usefulness. The Data is not intended to constitute advice nor is it to be used as a substitute for specific advice from a professional. Users should not act (or refrain from acting) based upon information in the Data without independently verifying the information and obtaining any necessary professional advice. Users are solely responsible for ensuring the accuracy, currency and other qualities of any products derived from or in connection with Pierce County’s Data. The Data is collected from various sources and may be modified over time without notice to improve spatial and attribute accuracy. The County disclaims responsibility for the spatial accuracy and attribution of GIS features and makes no warranty concerning same.
+      </p><p>
+        <span class="font-semibold">Liability disclaimer.</span> Pierce County disclaims any responsibility or legal liability to users for damages of any kind, including lost profits, lost savings or any other incidental or consequential damages relating to the providing of the Data or the use of it. Pierce County expressly disclaims any responsibility to defend or indemnify users against claims of others based on users’ copying, distribution, or other use of any of the Data. Users assume the risk of using this Data and shall have no remedy at law or equity against Pierce County in case the Data provided is inaccurate, incomplete or otherwise defective in any way.
+      </p><p>
+        <span class="font-semibold">No authority to act as County.</span> Users are not authorized by Pierce County to combine this Data with other data with the intent or effect of representing a County business function, such as, but not limited to, matters relating to land development, permitting, or flood hazard evaluation. When using this Data, a user has no authority to represent its products or services as though user were a County agent or office.
+      </p><p>
+        <span class="font-semibold">Termination of data availability.</span> Pierce County reserves the right to modify the Data in any way or discontinue providing any or all Data at any time without notice, and is not liable for any modification, suspension, or discontinuation of access to the Data. Additionally, Pierce County may require the termination of all display, distribution, or other use of any or all Data for any reason including, without limitation, the violation of any provision of these Terms of Use.
+      </p>
+    </div><div id="app-info-address-source-snohomish" class="flex flex-col gap-2">
+      <p>
+        Street addresses are from Snohomish County's "Building Address Points" layer, under the <a href="https://www.arcgis.com/home/item.html?id=3c07edee19f142d2926dc1f7e4efc474" class="underline" rel="noopener">Building Address Points item license</a>. Snohomish County provides the layer with no warranty, and Washington law bars commercial use of lists of individuals in it.
+      </p>
+      <p>
+        <span class="font-semibold">Disclaimer.</span> All maps, data, and information set forth herein (“Data”), are for illustrative purposes only and are not to be considered an official citation to, or representation of, the Snohomish County Code. Amendments and updates to the Data, together with other applicable County Code provisions, may apply which are not depicted herein. Snohomish County makes no representation or warranty concerning the content, accuracy, currency, completeness or quality of the Data contained herein and expressly disclaims any warranty of merchantability or fitness for any particular purpose. All persons accessing or otherwise using this Data assume all responsibility for use thereof and agree to hold Snohomish County harmless from and against any damages, loss, claim or liability arising out of any error, defect or omission contained within said Data. Washington State Law, Ch. 42.56 RCW, prohibits state and local agencies from providing access to lists of individuals intended for use for commercial purposes and, thus, no commercial use may be made of any Data comprising lists of individuals contained herein.
+      </p>
+    </div>
+    <p id="app-info-intersection-source">
+      Street intersections are © OpenStreetMap contributors, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" class="underline" rel="noopener">Open Database License 1.0</a>. The street intersections the search finds, and the streets and paths a journey&#39;s walks are drawn along, are made from the roads and paths of OpenStreetMap. The files that hold them are a derivative database, offered to anyone under the same license. The files are at /intersections/.
+    </p>
+  </div>
+</details>
+</section>
+    <section id="app-info-licenses" class="flex flex-col gap-2">
+  <h3 class="message-headline">Open source under the MIT License</h3>
+<p class="message-caption">Copyright (c) 2026 Harriet Waters</p>
+  <details id="app-info-licenses-more" class="app-info-more">
+  <summary class="inline-target cursor-pointer">Licenses</summary>
+  <div class="flex flex-col gap-2 pt-2">
+    <p>Gobusgo is offered under the MIT License. Copyright (c) 2026 Harriet Waters.</p>
+    <p id="app-info-revision">
+      This version is built from commit <span class="break-all font-mono">0123456789abcdef0123456789abcdef01234567</span>.
+    </p>
+    <p>The page also uses:</p>
+    <ul class="list-disc pl-5">
+      <li>MapLibre GL JS: BSD-3-Clause</li><li>PMTiles: BSD-3-Clause</li><li>Protomaps basemap styles: BSD-3-Clause</li><li>fflate: MIT</li><li>Noto Sans fonts and Protomaps map icons: SIL Open Font License 1.1 for the fonts, MIT for the icons</li><li>Phoenix and Phoenix LiveView: MIT</li>
+    </ul>
+    <p>The places file is offered under:</p>
+    <ul class="list-disc pl-5">
+      <li>
+        <span id="app-info-places-license">
+          Places: ODbL 1.0, © OpenStreetMap contributors
+        </span>
+        <ul id="app-info-places-license-links" class="list-disc pl-5">
+          <li>
+            <a href="https://opendatacommons.org/licenses/odbl/1-0/" class="underline" rel="noopener">Open Database License 1.0</a>
+          </li><li>
+            <a href="https://www.openstreetmap.org/copyright" class="underline" rel="noopener">OpenStreetMap copyright</a>
+          </li><li>
+            <a href="/places/manifest.json" class="underline" rel="noopener">Places file</a>
+          </li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+</details>
+</section>
+  </section>
+</div>

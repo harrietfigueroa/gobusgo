@@ -1,0 +1,11 @@
+gobusgo://api/agencies
+Every transit agency with coverage, with its identifier and its area.
+
+gobusgo://api/routing/manifest
+The snapshots of scheduled service that trip planning reads.
+
+ui://gobusgo/arrivals-board
+Shows a stop's next arrivals and keeps them current while the rider watches.
+
+ui://gobusgo/plan-trip
+Finds the places of a trip and shows its journeys for the rider to choose.
