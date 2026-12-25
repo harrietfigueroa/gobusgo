@@ -12,7 +12,7 @@ defmodule GobusgoWeb.Mcp.StopHolds.Hold do
   use GenServer, restart: :temporary
 
   alias Gobusgo.Demand
-  alias Gobusgo.OneBusAway.DemandKey
+  alias Gobusgo.Transit.DemandKey
 
   @call_timeout_ms 5_000
 

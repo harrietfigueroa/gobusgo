@@ -21,8 +21,8 @@ defmodule GobusgoWeb.VehicleLive.OpenStops do
   """
 
   alias Gobusgo.Demand
-  alias Gobusgo.OneBusAway.DemandKey
-  alias Gobusgo.OneBusAway.StopView
+  alias Gobusgo.Transit.DemandKey
+  alias Gobusgo.Transit.StopView
   alias GobusgoWeb.StopArrivals
   alias GobusgoWeb.TransitQuery
 

@@ -13,7 +13,7 @@ defmodule GobusgoWeb.VehicleLive.Filter do
   """
 
   alias Gobusgo.Filter
-  alias Gobusgo.OneBusAway.VehicleFilter
+  alias Gobusgo.Transit.VehicleFilter
   alias GobusgoWeb.FilterParams
 
   @agency_field "agency"

@@ -8,6 +8,8 @@ defmodule Gobusgo.OneBusAway.RouteSchedulesTest do
 
   alias Gobusgo.Assert.AssertionError
   alias Gobusgo.OneBusAway.RouteSchedules
+  alias Gobusgo.Transit.CompactSchedule
+  alias Gobusgo.Transit.RouteScheduleRecords
 
   @fixture_directory Path.expand("../../fixtures/one_bus_away", __DIR__)
   @stub_name RouteSchedules
@@ -58,6 +60,29 @@ defmodule Gobusgo.OneBusAway.RouteSchedulesTest do
     do: ["entry", "stopTripGroupings", Access.at(0), "tripsWithStopTimes", Access.at(0)]
 
   defp stop_time_path(index), do: first_trip_path() ++ ["stopTimes", Access.at(index)]
+
+  # The fixture's data with trips that serve `stop_count` stops between them,
+  # each stop once, and as many stops a trip as a trip holds.
+  defp data_with_stops(stop_count) do
+    reference = get_in(data(), ["references", "trips", Access.at(0)])
+    stop_time = get_in(data(), stop_time_path(0))
+
+    trips =
+      1..stop_count
+      |> Enum.chunk_every(500)
+      |> Enum.with_index(fn stops, index ->
+        trip_id = "19_trip-#{index}"
+
+        stop_times =
+          for stop <- stops, do: %{stop_time | "stopId" => "19_#{stop}", "tripId" => trip_id}
+
+        %{"tripId" => trip_id, "stopTimes" => stop_times}
+      end)
+
+    data()
+    |> put_in(["entry", "stopTripGroupings"], [%{"tripsWithStopTimes" => trips}])
+    |> put_in(["references", "trips"], Enum.map(trips, &%{reference | "id" => &1["tripId"]}))
+  end
 
   describe "fetch_response/2 schedule" do
     test "returns the route's trips for the service date, each with its stop times" do
@@ -188,6 +213,18 @@ defmodule Gobusgo.OneBusAway.RouteSchedulesTest do
       assert {:ok, %{trips: [%{route_id: nil} | _rest]}} = parse(changed)
     end
 
+    test "gives a trip no route where its reference names an empty one" do
+      changed = put_in(data(), ["references", "trips", Access.at(0), "routeId"], "")
+
+      assert {:ok, %{trips: [%{route_id: nil} | _rest]}} = parse(changed)
+    end
+
+    test "returns the trip whose reference names a route with a comma" do
+      changed = put_in(data(), ["references", "trips", Access.at(0), "routeId"], "19_1,2")
+
+      assert parse(changed) == {:error, {:invalid_trip_route, "19_t12C-b19B-sl7-v43"}}
+    end
+
     test "returns a mismatch for a response of another route" do
       assert parse(put_in(data(), ["entry", "routeId"], "19_42")) ==
                {:error, {:route_mismatch, "19_42"}}
@@ -256,6 +293,32 @@ defmodule Gobusgo.OneBusAway.RouteSchedulesTest do
       changed = put_in(data(), first_trip_path() ++ ["stopTimes"], [])
 
       assert parse(changed) == {:error, {:stop_time_count_out_of_range, "19_t12C-b19B-sl7-v43"}}
+    end
+
+    test "returns the count of more distinct stops than a schedule holds" do
+      stop_count = CompactSchedule.stop_count_max() + 1
+
+      assert parse(data_with_stops(stop_count)) == {:error, {:stop_count_exceeded, stop_count}}
+    end
+
+    test "accepts as many distinct stops as a schedule holds, and its record builds" do
+      stop_count = CompactSchedule.stop_count_max()
+
+      assert {:ok, schedule} = parse(data_with_stops(stop_count))
+
+      record =
+        RouteScheduleRecords.build(%{
+          route_id: schedule.route_id,
+          service_date: @service_date,
+          source: "/gobusgo/processor/test/schedules",
+          request_id: "0199c4a2-7e1b-7a3f-9d20-5b6c1e8f4a10",
+          fetched_at: @fetched_at,
+          service_day_start_ms: schedule.schedule_date_ms,
+          trips: schedule.trips
+        })
+
+      assert {:ok, %{schedule: packed}} = RouteScheduleRecords.decode(record.value)
+      assert tuple_size(packed.stop_ids) == stop_count
     end
   end
 end

@@ -19,23 +19,24 @@ defmodule GobusgoWeb.TransitQuery do
   #{@stop_count_max} of them with the count of the rest.
   """
 
-  alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.StopView
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Assert
+  alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Routing.Snapshots
+  alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.StopView
   alias GobusgoWeb.FilterBar
-  alias GobusgoWeb.RouteLines
   alias GobusgoWeb.ServiceAlerts
   alias GobusgoWeb.StopArrivals
+  alias GobusgoWeb.StopMarkers
   alias GobusgoWeb.VehicleLive.AgencyMarkers
   alias GobusgoWeb.VehicleLive.Filter
 
-  @arrival_view Gobusgo.OneBusAway.ArrivalView
-  @route_view Gobusgo.OneBusAway.RouteView
-  @route_path_view Gobusgo.OneBusAway.RoutePathView
-  @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
-  @arrival_situation_view Gobusgo.OneBusAway.ArrivalSituationView
+  @arrival_view Gobusgo.Transit.ArrivalView
+  @route_view Gobusgo.Transit.RouteView
+  @route_path_view Gobusgo.Transit.RoutePathView
+  @agency_alert_view Gobusgo.Transit.AgencyAlertView
+  @stop_alert_view Gobusgo.Transit.StopAlertView
 
   @typedoc "The request and the time of a fetch."
   @type fetch_header :: %{request_id: String.t(), fetched_at: DateTime.t()}
@@ -67,7 +68,7 @@ defmodule GobusgoWeb.TransitQuery do
   @type stop_answer :: %{shown: StopArrivals.t(), fetch: fetch_header() | nil}
 
   @typedoc "One direction of a route: its destination name and its stops, in the order the route serves them."
-  @type direction :: %{id: String.t(), name: String.t() | nil, stops: [stop_entry()]}
+  @type direction :: %{id: String.t() | nil, name: String.t() | nil, stops: [stop_entry()]}
 
   @typedoc "A route as the route view lists it, its directions, and the route path fetch they come from."
   @type route_answer :: %{
@@ -172,16 +173,7 @@ defmodule GobusgoWeb.TransitQuery do
   @doc "The identity of the fetches `find/1` draws on."
   @spec find_version() :: term()
   def find_version do
-    agency_request_id =
-      case AgencyView.current(AgencyView) do
-        nil -> nil
-        %{request_id: request_id} -> request_id
-      end
-
-    route_request_ids =
-      for %{id: id, request_id: request_id} <- route_fetches(), do: {id, request_id}
-
-    {agency_request_id, route_request_ids, StopView.request_ids(StopView)}
+    {AgencyView.request_ids(AgencyView), route_request_ids(), StopView.request_ids(StopView)}
   end
 
   @doc """
@@ -242,9 +234,13 @@ defmodule GobusgoWeb.TransitQuery do
   @doc """
   What a page shows for the stop `stop_id` now, from the stop's fetch in the
   arrivals view and the vehicles the vehicle view holds, with that fetch.
+  `options[:clock]`, a zero-arity function, gives the time it is and
+  defaults to `DateTime.utc_now/0`.
   """
-  @spec stop_answer(String.t()) :: stop_answer()
-  def stop_answer(stop_id) when is_binary(stop_id) do
+  @spec stop_answer(String.t(), Keyword.t()) :: stop_answer()
+  def stop_answer(stop_id, options \\ []) when is_binary(stop_id) and is_list(options) do
+    clock = clock(options)
+
     case FetchView.current_fetch(@arrival_view, stop_id) do
       nil ->
         %{shown: StopArrivals.waiting(stop_id), fetch: nil}
@@ -261,8 +257,8 @@ defmodule GobusgoWeb.TransitQuery do
           StopArrivals.arrivals(%{
             fetch: fetch,
             vehicles: vehicles,
-            route_colors: route_colors(fetch),
-            now: DateTime.utc_now()
+            route_colors: StopMarkers.route_colors(route_fetches()),
+            now: clock.()
           })
 
         %{shown: shown, fetch: %{request_id: request_id, fetched_at: fetched_at}}
@@ -279,46 +275,49 @@ defmodule GobusgoWeb.TransitQuery do
   @doc "The identity of the fetches `stop_answer/1` draws on."
   @spec arrivals_version(String.t()) :: term()
   def arrivals_version(stop_id) when is_binary(stop_id) do
-    {FetchView.request_id(@arrival_view, stop_id), vehicle_version()}
+    {FetchView.request_id(@arrival_view, stop_id), vehicle_version(), route_request_ids()}
   end
 
   @doc """
   The current and upcoming alerts that affect a route of `route_ids` or a
   stop of `stop_ids`, as `GobusgoWeb.ServiceAlerts.matching/1` reads them
-  from the fetches of the two situation views, with the oldest of those
+  from the fetches of the two alert views, with the oldest of those
   fetches, which every alert is at least as fresh as. `:unavailable` while
-  neither situation view holds a fetch.
+  neither alert view holds a fetch. `options[:clock]`, a zero-arity
+  function, gives the time it is and defaults to `DateTime.utc_now/0`.
   """
-  @spec alerts(%{route_ids: [String.t()], stop_ids: [String.t()]}) ::
+  @spec alerts(%{route_ids: [String.t()], stop_ids: [String.t()]}, Keyword.t()) ::
           {:ok, %{fetch: fetch_header(), alerts: [map()]}} | :unavailable
-  def alerts(%{route_ids: route_ids, stop_ids: stop_ids}) do
-    situation_fetches =
-      FetchView.current(@vehicle_situation_view) ++ FetchView.current(@arrival_situation_view)
+  def alerts(%{route_ids: route_ids, stop_ids: stop_ids}, options \\ []) when is_list(options) do
+    clock = clock(options)
 
-    case situation_fetches do
+    alert_fetches =
+      FetchView.current(@agency_alert_view) ++ FetchView.current(@stop_alert_view)
+
+    case alert_fetches do
       [] ->
         :unavailable
 
-      situation_fetches ->
+      alert_fetches ->
         %{request_id: request_id, fetched_at: fetched_at} =
-          Enum.min_by(situation_fetches, & &1.fetched_at, DateTime)
+          Enum.min_by(alert_fetches, & &1.fetched_at, DateTime)
 
         alerts =
           ServiceAlerts.matching(%{
-            situation_fetches: situation_fetches,
+            alert_fetches: alert_fetches,
             route_ids: route_ids,
             stop_ids: stop_ids,
-            now: DateTime.utc_now()
+            now: clock.()
           })
 
         {:ok, %{fetch: %{request_id: request_id, fetched_at: fetched_at}, alerts: alerts}}
     end
   end
 
-  @doc "The identity of the fetches `alerts/1` draws on: the request of each situation fetch."
+  @doc "The identity of the fetches `alerts/1` draws on: the request of each alert fetch."
   @spec alerts_version() :: {[String.t()], [String.t()]}
   def alerts_version do
-    {request_ids(@vehicle_situation_view), request_ids(@arrival_situation_view)}
+    {request_ids(@agency_alert_view), request_ids(@stop_alert_view)}
   end
 
   @doc """
@@ -350,10 +349,7 @@ defmodule GobusgoWeb.TransitQuery do
   @doc "The identity of the fetches `route/1` draws on."
   @spec route_version(String.t()) :: term()
   def route_version(route_id) when is_binary(route_id) do
-    route_request_ids =
-      for %{id: id, request_id: request_id} <- route_fetches(), do: {id, request_id}
-
-    {route_request_ids, FetchView.request_id(@route_path_view, route_id),
+    {route_request_ids(), FetchView.request_id(@route_path_view, route_id),
      StopView.request_ids(StopView)}
   end
 
@@ -361,32 +357,19 @@ defmodule GobusgoWeb.TransitQuery do
   @spec routing_manifest() :: binary()
   def routing_manifest, do: Gobusgo.CanonicalJson.encode(Snapshots.manifest(Snapshots))
 
-  # The CSS color of each route the route view holds for the agencies of
-  # the routes `fetch` names. OneBusAway names a route by its agency's
-  # identifier, an underscore, and the agency's own identifier for it.
-  # https://developer.onebusaway.org/api/where/elements/agency-and-id — checked 2026-11-09
-  defp route_colors(%{arrivals: arrivals}) do
-    agency_ids =
-      for %{"routeId" => route_id} <- arrivals, is_binary(route_id), uniq: true do
-        route_id |> String.split("_", parts: 2) |> hd()
-      end
-
-    for agency_id <- agency_ids,
-        %{routes: routes} <- [FetchView.current_fetch(@route_view, agency_id)],
-        {route_id, route} <- routes,
-        into: %{} do
-      {route_id, RouteLines.css_color(route["color"])}
-    end
+  defp clock(options) do
+    clock = options |> Keyword.validate!(clock: &DateTime.utc_now/0) |> Keyword.fetch!(:clock)
+    Assert.condition(is_function(clock, 0), "clock must be a zero-arity function")
+    clock
   end
 
   defp route_answer(%{path_fetch: nil}), do: :unavailable
 
   defp route_answer(%{route: route, path_fetch: path_fetch}) do
-    %{request_id: request_id, fetched_at: fetched_at, stop_groupings: stop_groupings} = path_fetch
+    %{request_id: request_id, fetched_at: fetched_at, directions: path_directions} = path_fetch
 
     directions =
-      for %{"type" => "direction", "stopGroups" => stop_groups} <- stop_groupings,
-          %{"id" => id, "name" => name, "stopIds" => stop_ids} <- stop_groups do
+      for %{"id" => id, "name" => name, "stopIds" => stop_ids} <- path_directions do
         stops =
           for stop_id <- stop_ids, %{stop: stop} <- [StopView.stop(StopView, stop_id)] do
             stop_entry(stop)
@@ -401,6 +384,11 @@ defmodule GobusgoWeb.TransitQuery do
        directions: directions,
        fetch: %{request_id: request_id, fetched_at: fetched_at}
      }}
+  end
+
+  # The request of each agency's current fetch in the route view.
+  defp route_request_ids do
+    for %{id: id, request_id: request_id} <- route_fetches(), do: {id, request_id}
   end
 
   defp request_ids(view) do

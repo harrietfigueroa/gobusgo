@@ -29,8 +29,8 @@ defmodule GobusgoWeb.StopArrivals do
   first.
   """
 
-  alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.VehicleView
+  alias Gobusgo.Transit.ArrivalRecords
+  alias Gobusgo.Transit.VehicleView
 
   @typedoc """
   One arrival a page shows. `route` is the route's short name, or its long
@@ -85,7 +85,7 @@ defmodule GobusgoWeb.StopArrivals do
   each vehicle of an arrival that holds a prediction and the vehicle's
   deviation at the fetch, once, sorted.
   """
-  @spec vehicle_ids(ArrivalBatch.Records.decoded()) :: [String.t()]
+  @spec vehicle_ids(ArrivalRecords.decoded()) :: [String.t()]
   def vehicle_ids(%{arrivals: arrivals}) when is_list(arrivals) do
     vehicle_ids =
       for %{"vehicleId" => vehicle_id} = arrival <- arrivals,
@@ -104,7 +104,7 @@ defmodule GobusgoWeb.StopArrivals do
   CSS color of each route, by identifier, that the route view gives one.
   """
   @spec arrivals(%{
-          fetch: ArrivalBatch.Records.decoded(),
+          fetch: ArrivalRecords.decoded(),
           vehicles: %{String.t() => VehicleView.State.vehicle()},
           route_colors: %{String.t() => String.t()},
           now: DateTime.t()
@@ -146,7 +146,7 @@ defmodule GobusgoWeb.StopArrivals do
       end
 
     %{
-      key: {arrival["tripId"], arrival["serviceDateMs"], arrival["stopSequence"]},
+      key: {arrival["tripId"], arrival["serviceDayStartMs"], arrival["stopSequence"]},
       trip_id: arrival["tripId"],
       vehicle_id: live_vehicle_id(arrival, predicted_ms),
       scheduled_ms: scheduled_ms,

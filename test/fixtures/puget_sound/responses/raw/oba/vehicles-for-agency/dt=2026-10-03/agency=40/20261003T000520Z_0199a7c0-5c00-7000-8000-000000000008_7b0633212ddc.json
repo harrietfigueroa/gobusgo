@@ -1,0 +1,267 @@
+{
+  "body": {
+    "code": 200,
+    "currentTime": 1790985920000,
+    "data": {
+      "limitExceeded": false,
+      "list": [
+        {
+          "lastLocationUpdateTime": 1790978400000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "40_trip_line",
+          "tripStatus": {
+            "activeTripId": "40_trip_line",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "40_990",
+            "nextStopTimeOffset": 140,
+            "orientation": 270.0,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.59827,
+              "lon": -122.32808
+            },
+            "predicted": true,
+            "scheduleDeviation": 0,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "40_7001"
+        },
+        {
+          "lastLocationUpdateTime": 1790985912000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "40_trip_542",
+          "tripStatus": {
+            "activeTripId": "40_trip_542",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "1_1471",
+            "nextStopTimeOffset": 0,
+            "orientation": 338.1999969482422,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.6097,
+              "lon": -122.3331
+            },
+            "predicted": true,
+            "scheduleDeviation": 660,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "40_7002"
+        },
+        {
+          "lastLocationUpdateTime": 1790985912000,
+          "lastUpdateTime": 1790985905000,
+          "location": {
+            "lat": 47.61,
+            "lon": -122.33
+          },
+          "occupancyCapacity": -1,
+          "occupancyCount": -1,
+          "occupancyStatus": "",
+          "phase": "in_progress",
+          "status": "SCHEDULED",
+          "tripId": "1_trip_36_g",
+          "tripStatus": {
+            "activeTripId": "1_trip_36_g",
+            "lastKnownOrientation": 12.5,
+            "nextStop": "1_29247",
+            "nextStopTimeOffset": 140,
+            "orientation": -45,
+            "phase": "in_progress",
+            "position": {
+              "lat": 47.6097,
+              "lon": -122.3331
+            },
+            "predicted": true,
+            "scheduleDeviation": 0,
+            "serviceDate": 1790924400000,
+            "situationIds": [],
+            "status": "SCHEDULED"
+          },
+          "vehicleId": "40_7003"
+        }
+      ],
+      "outOfRange": false,
+      "references": {
+        "agencies": [],
+        "routes": [
+          {
+            "agencyId": "40",
+            "color": "2B376E",
+            "description": "Redmond - University District",
+            "id": "40_100511",
+            "longName": "",
+            "nullSafeShortName": "542",
+            "shortName": "542",
+            "textColor": "FFFFFF",
+            "type": 3,
+            "url": ""
+          },
+          {
+            "agencyId": "40",
+            "color": "28813F",
+            "description": "",
+            "id": "40_100479",
+            "longName": "Lynnwood - Federal Way",
+            "nullSafeShortName": "1 Line",
+            "shortName": "1 Line",
+            "textColor": "FFFFFF",
+            "type": 0,
+            "url": ""
+          },
+          {
+            "agencyId": "1",
+            "color": "FDB71A",
+            "description": "Othello Station - Beacon Hill",
+            "id": "1_100210",
+            "longName": "",
+            "nullSafeShortName": "36",
+            "shortName": "36",
+            "textColor": "000000",
+            "type": 3,
+            "url": "https://agency-1.example.test/36"
+          }
+        ],
+        "situations": [
+          {
+            "activeWindows": [],
+            "allAffects": [
+              {
+                "agencyId": "",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "40_100511",
+                "stopId": "",
+                "tripId": ""
+              }
+            ],
+            "consequenceMessage": "",
+            "consequences": [],
+            "id": "40_plain",
+            "publicationWindows": [],
+            "reason": "UNKNOWN_CAUSE",
+            "severity": "noImpact",
+            "summary": {
+              "lang": "en",
+              "value": "No description, link, or creation time"
+            }
+          },
+          {
+            "activeWindows": [
+              {
+                "from": 0,
+                "to": 1790989500000
+              }
+            ],
+            "allAffects": [
+              {
+                "agencyId": "",
+                "applicationId": "",
+                "directionId": "",
+                "routeId": "40_100479",
+                "stopId": "",
+                "tripId": ""
+              }
+            ],
+            "consequenceMessage": "",
+            "consequences": [],
+            "creationTime": 1790905000000,
+            "description": {
+              "lang": "en",
+              "value": "Details of 40_open_start."
+            },
+            "id": "40_open_start",
+            "publicationWindows": [],
+            "reason": "UNKNOWN_CAUSE",
+            "severity": "noImpact",
+            "summary": {
+              "lang": "en",
+              "value": "A window with no start"
+            },
+            "url": {
+              "lang": "en",
+              "value": "not a link"
+            }
+          }
+        ],
+        "stopTimes": [],
+        "stops": [],
+        "trips": [
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "40_trip_line",
+            "peakOffpeak": 0,
+            "routeId": "40_100479",
+            "routeShortName": "",
+            "serviceId": "1_wk",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Federal Way",
+            "tripShortName": ""
+          },
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "40_trip_542",
+            "peakOffpeak": 0,
+            "routeId": "40_100511",
+            "routeShortName": "",
+            "serviceId": "1_wk",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "542 Redmond",
+            "tripShortName": ""
+          },
+          {
+            "blockId": "",
+            "directionId": "0",
+            "id": "1_trip_36_g",
+            "peakOffpeak": 0,
+            "routeId": "1_100210",
+            "routeShortName": "",
+            "serviceId": "1_wk",
+            "shapeId": "",
+            "timeZone": "",
+            "tripHeadsign": "Downtown",
+            "tripShortName": ""
+          }
+        ]
+      }
+    },
+    "text": "OK",
+    "version": 2
+  },
+  "meta": {
+    "agencyId": "40",
+    "dataSha256": "7b0633212ddccd9e662f9f1a1cbb2615a6c177af0db8cc8ec97d2af298ffeebc",
+    "envelopeCurrentTime": 1790985920000,
+    "envelopeVersion": 2,
+    "fetchedAt": "2026-10-03T00:05:20Z",
+    "host": "oba.example.test",
+    "httpStatus": 200,
+    "method": "GET",
+    "requestId": "0199a7c0-5c00-7000-8000-000000000008"
+  }
+}

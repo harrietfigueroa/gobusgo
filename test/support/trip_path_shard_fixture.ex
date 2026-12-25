@@ -10,11 +10,11 @@ defmodule Gobusgo.Test.TripPathShardFixture do
   hashes, since a shard's stream hash depends on the compressor.
   """
 
-  alias Gobusgo.OneBusAway.CompactSchedule
   alias Gobusgo.OneBusAway.RoutePaths
   alias Gobusgo.OneBusAway.RouteSchedules
   alias Gobusgo.Routing.TripPathIndex
   alias Gobusgo.Routing.TripPathShard
+  alias Gobusgo.Transit.CompactSchedule
 
   @directory Path.expand("../fixtures/routing/trip-paths-v1", __DIR__)
   @source_directory Path.expand("../fixtures/one_bus_away/trip_path", __DIR__)
@@ -66,7 +66,15 @@ defmodule Gobusgo.Test.TripPathShardFixture do
   @doc "The loop route's schedule, packed as the schedule view holds it."
   @spec schedule() :: CompactSchedule.t()
   def schedule do
-    {:ok, compact} = parsed_schedule() |> CompactSchedule.list() |> CompactSchedule.pack()
+    parsed = parsed_schedule()
+
+    fetched = %{
+      route_id: parsed.route_id,
+      service_day_start_ms: parsed.schedule_date_ms,
+      trips: parsed.trips
+    }
+
+    {:ok, compact} = fetched |> CompactSchedule.list() |> CompactSchedule.pack()
     compact
   end
 

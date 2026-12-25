@@ -10,8 +10,8 @@ defmodule GobusgoWeb.AgencyControllerTest do
   import Plug.Conn
 
   alias Gobusgo.OneBusAway.AgencyBatch
-  alias Gobusgo.OneBusAway.AgencyView
   alias Gobusgo.OneBusAway.RawAgencyResponse
+  alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Writer
 
   @moduletag :tmp_dir

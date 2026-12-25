@@ -11,6 +11,7 @@ defmodule Gobusgo.OneBusAway.RouteBatchTest do
 
   alias Gobusgo.OneBusAway.RouteBatch
   alias Gobusgo.OneBusAway.RawRouteResponse
+  alias Gobusgo.Transit.RouteRecords
 
   @moduletag capture_log: true
 
@@ -76,7 +77,21 @@ defmodule Gobusgo.OneBusAway.RouteBatchTest do
 
       assert {:ok, _result} = process(destination, content)
 
-      assert_received {:published, [%{topic: "oba.routes.state", key: "routes-for-agency/40"}]}
+      assert_received {:published, [%{topic: "transit.routes.state", key: "routes/40"}]}
+    end
+
+    test "publishes the routes of the stored response, naming the processor as their source" do
+      %{destination: destination, content: content} = stored()
+
+      {:ok, _result} = process(destination, content)
+
+      assert_received {:published, [%{value: value}]}
+      assert %{"source" => "/gobusgo/processor/oba/routes-for-agency"} = JSON.decode!(value)
+
+      assert {:ok, %{id: "40", request_id: @request_id, fetched_at: @fetched_at} = fetch} =
+               RouteRecords.decode(value)
+
+      assert fetch.route_ids == ["40_100479", "40_100511", "40_SNDR_EV"]
     end
 
     test "returns the fetch and what it holds" do

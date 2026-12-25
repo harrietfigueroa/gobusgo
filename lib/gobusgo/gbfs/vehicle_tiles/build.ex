@@ -42,7 +42,7 @@ defmodule Gobusgo.Gbfs.VehicleTiles.Build do
   alias Gobusgo.Gbfs.VehicleStatusView
   alias Gobusgo.Gbfs.VehicleTiles
   alias Gobusgo.Gbfs.VehicleTileSet
-  alias Gobusgo.OneBusAway.FetchView
+  alias Gobusgo.Transit.FetchView
   alias Gobusgo.Writer
 
   @type published :: %{

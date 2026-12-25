@@ -11,8 +11,8 @@ defmodule GobusgoWeb.VehicleLiveFavoriteStopTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
-  alias Gobusgo.OneBusAway.StopView
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
   alias GobusgoWeb.VehicleLive.OpenStops
 
   @moduletag :tmp_dir
@@ -55,27 +55,17 @@ defmodule GobusgoWeb.VehicleLiveFavoriteStopTest do
       lon: -122.3378,
       code: "431",
       direction: "N",
-      location_type: 0,
-      parent: nil,
-      wheelchair_boarding: "UNKNOWN",
       route_ids: ["1_100210"]
     }
 
     record =
       StopRecords.build(%{
         route_id: "1_100210",
-        destination: "raw/oba/stops-for-route/dt=2026-11-08/route=1_100210/file.json.gz",
+        source: "/gobusgo/processor/test/route-stops",
         fetched_at: ~U[2026-11-08 17:00:00Z],
-        data_sha256: String.duplicate("ab", 32),
         request_id: "0199c4a2-7e1b-7a3f-9d20-000000000000",
-        route_path: %{
-          route_id: "1_100210",
-          stop_ids: ["1_431"],
-          polylines: [],
-          stop_groupings: [],
-          stops: [stop],
-          parent_stops: []
-        }
+        stops: [stop],
+        parent_stops: []
       })
 
     :ok = StopView.apply_records(StopView, [record.value])

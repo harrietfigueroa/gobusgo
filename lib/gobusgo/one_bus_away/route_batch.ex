@@ -1,11 +1,14 @@
 defmodule Gobusgo.OneBusAway.RouteBatch do
+  @source "/gobusgo/processor/oba/routes-for-agency"
+
   @moduledoc """
   Processes one stored response of an agency's routes: the response at a
   destination, read through `Gobusgo.Reader` and published through
   `Gobusgo.Publisher` as one record that holds every route of the agency.
   This module orchestrates and logs; the stored form of the input lives in
   `Gobusgo.OneBusAway.RawRouteResponse` and the published form in
-  `Gobusgo.OneBusAway.RouteBatch.Records`.
+  `Gobusgo.Transit.RouteRecords`. The record names `#{@source}` as its
+  `source`.
 
   `process/2` runs in the calling process and starts none. It names no
   backend; application configuration selects them. It keeps nothing between
@@ -34,10 +37,10 @@ defmodule Gobusgo.OneBusAway.RouteBatch do
 
   alias Gobusgo.OneBusAway.BatchFailure
   alias Gobusgo.OneBusAway.RawRouteResponse
-  alias Gobusgo.OneBusAway.RouteBatch.Records
   alias Gobusgo.Publisher
   alias Gobusgo.Reader
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.RouteRecords
 
   @type result :: %{
           destination: String.t(),
@@ -55,7 +58,7 @@ defmodule Gobusgo.OneBusAway.RouteBatch do
     result =
       with {:ok, content} <- read(destination, Keyword.fetch!(options, :read_options)),
            {:ok, parsed} <- parse(destination, content),
-           :ok <- publish(Records.build(parsed), Keyword.fetch!(options, :publish_options)) do
+           :ok <- publish(record(parsed), Keyword.fetch!(options, :publish_options)) do
         {:ok,
          %{
            destination: destination,
@@ -90,6 +93,16 @@ defmodule Gobusgo.OneBusAway.RouteBatch do
       {:ok, parsed} -> {:ok, parsed}
       {:error, reason} -> {:error, BatchFailure.parse(reason)}
     end
+  end
+
+  defp record(%{agency_id: agency_id, request_id: request_id, fetched_at: fetched_at} = parsed) do
+    RouteRecords.build(%{
+      agency_id: agency_id,
+      source: @source,
+      request_id: request_id,
+      fetched_at: fetched_at,
+      routes: parsed.routes
+    })
   end
 
   defp publish(record, publish_options) do

@@ -11,8 +11,8 @@ defmodule GobusgoWeb.VehicleLiveRouteStopTilesTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.Test.AppEnv
   alias GobusgoWeb.RouteStopTiles
 
@@ -22,7 +22,7 @@ defmodule GobusgoWeb.VehicleLiveRouteStopTilesTest do
   @endpoint GobusgoWeb.Endpoint
   @element "#route-stop-tiles"
   @push_wait_ms 50
-  @route_view Gobusgo.OneBusAway.RouteView
+  @route_view Gobusgo.Transit.RouteView
   @fetched_at ~U[2026-10-05 01:00:00Z]
   @destination "tiles/route-stops/dt=2026-10-05/route-stops-20261005T010000000000Z.pmtiles"
   @later_destination "tiles/route-stops/dt=2026-10-05/route-stops-20261005T011000000000Z.pmtiles"
@@ -60,11 +60,10 @@ defmodule GobusgoWeb.VehicleLiveRouteStopTilesTest do
   # fetches of a test.
   defp apply_routes(route_ids, %{agency_id: agency_id, sequence: sequence}) do
     record =
-      RouteBatch.Records.build(%{
+      RouteRecords.build(%{
         agency_id: agency_id,
-        destination: "raw/oba/routes-for-agency/dt=2026-10-05/agency=#{agency_id}/file.json.gz",
+        source: "/gobusgo/processor/test/routes",
         fetched_at: DateTime.add(@fetched_at, sequence, :second),
-        data_sha256: String.duplicate("ab", 32),
         request_id: request_id(sequence),
         routes:
           for id <- route_ids do
@@ -73,11 +72,7 @@ defmodule GobusgoWeb.VehicleLiveRouteStopTilesTest do
               agency_id: agency_id,
               short_name: nil,
               long_name: nil,
-              description: nil,
-              type: 3,
-              color: nil,
-              text_color: nil,
-              url: nil
+              color: nil
             }
           end
       })

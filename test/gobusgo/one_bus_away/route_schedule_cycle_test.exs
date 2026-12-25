@@ -10,10 +10,10 @@ defmodule Gobusgo.OneBusAway.RouteScheduleCycleTest do
 
   import ExUnit.CaptureLog
 
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RouteScheduleCycle
-  alias Gobusgo.OneBusAway.RouteScheduleView
+  alias Gobusgo.Transit.RouteScheduleView
   alias Gobusgo.Test.RouteViewSeeds
 
   @moduletag capture_log: true
@@ -57,7 +57,7 @@ defmodule Gobusgo.OneBusAway.RouteScheduleCycleTest do
 
     start_supervised!(
       {FetchView,
-       name: route_view, pubsub: Gobusgo.PubSub, records: RouteBatch.Records, id_count_max: 8}
+       name: route_view, pubsub: Gobusgo.PubSub, records: RouteRecords, id_count_max: 8}
     )
 
     start_supervised!({RouteScheduleView, name: schedule_view, route_count_max: 8})

@@ -1,11 +1,12 @@
 defmodule Gobusgo.OneBusAway.SituationsTest do
   # Parses the situations of a response's references, cut from live
   # responses of 2026-10-15, and alters one field at a time to check that a
-  # situation breaking a rule is rejected alone. Then checks that the
-  # published form of a situation reads back to the same value.
+  # situation breaking a rule is rejected alone. Then checks what the alert
+  # records publish of a situation.
   use ExUnit.Case, async: true
 
   alias Gobusgo.OneBusAway.Situations
+  alias Gobusgo.Transit.AlertRecords
 
   @fixture_path Path.expand("../../fixtures/one_bus_away/situations.json", __DIR__)
 
@@ -115,6 +116,8 @@ defmodule Gobusgo.OneBusAway.SituationsTest do
            %{"activeWindows" => [%{"from" => 2_000, "to" => 1_000}]}},
           {"a window time that is no integer", %{"activeWindows" => [%{"from" => "soon"}]}},
           {"affects that are no list", %{"allAffects" => %{}}},
+          {"an affect whose agency holds a comma", %{"allAffects" => [%{"agencyId" => "1,40"}]}},
+          {"an affect whose route holds a comma", %{"allAffects" => [%{"routeId" => "40_1,2"}]}},
           {"a summary over the bound",
            %{"summary" => %{"value" => String.duplicate("a", 1_001)}}},
           {"a description over the bound",
@@ -157,20 +160,29 @@ defmodule Gobusgo.OneBusAway.SituationsTest do
     end
   end
 
-  describe "to_data/1 and from_data/1" do
-    test "read back every situation of the fixture as it was" do
-      %{situations: situations} = Situations.parse(data())
-
-      for situation <- situations do
-        assert situation |> Situations.to_data() |> Situations.from_data() == situation
-      end
-    end
-
-    test "hold a situation in the published fields" do
+  describe "alert/1" do
+    test "holds a situation in the fields the alert records publish" do
       %{situations: [situation | _rest]} = Situations.parse(data())
 
-      assert Situations.to_data(situation) |> Map.keys() |> Enum.sort() ==
-               ~w(activeWindows affects creationTimeMs description id reason summary url)
+      assert situation |> Situations.alert() |> Map.keys() |> Enum.sort() ==
+               ~w(active_windows affects creation_time_ms description id summary url)a
+    end
+
+    test "is read back whole from the alert record, for every situation of the fixture" do
+      %{situations: situations} = Situations.parse(data())
+      alerts = Enum.map(situations, &Situations.alert/1)
+
+      record =
+        AlertRecords.build(%{
+          scope: :agency,
+          id: "40",
+          source: "/gobusgo/processor/test/alerts",
+          request_id: "0199c4a2-7e1b-7a3f-9d20-000000000001",
+          fetched_at: ~U[2026-10-15 16:10:00Z],
+          alerts: alerts
+        })
+
+      assert {:ok, %{alerts: ^alerts}} = AlertRecords.decode(record.value, :agency)
     end
   end
 end

@@ -9,6 +9,7 @@ defmodule Gobusgo.Pace.SeedTest do
 
   alias Gobusgo.Math.Geodesy
   alias Gobusgo.OneBusAway.RawVehicleResponse
+  alias Gobusgo.OneBusAway.VehicleTranslation
   alias Gobusgo.Pace
   alias Gobusgo.Pace.Learning
   alias Gobusgo.Pace.Seed
@@ -253,8 +254,8 @@ defmodule Gobusgo.Pace.SeedTest do
 
       for destination <- destinations do
         {:ok, content} = Reader.read(destination, base_dir: context.tmp_dir)
-        {:ok, fetch} = RawVehicleResponse.parse(%{destination: destination, content: content})
-        :ok = Pace.observe(name, fetch)
+        {:ok, parsed} = RawVehicleResponse.parse(%{destination: destination, content: content})
+        :ok = Pace.observe(name, VehicleTranslation.pace_fetch(parsed))
         _state = :sys.get_state(name)
       end
 

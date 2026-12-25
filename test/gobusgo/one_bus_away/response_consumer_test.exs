@@ -120,7 +120,7 @@ defmodule Gobusgo.OneBusAway.ResponseConsumerTest do
   # The agency identifiers of the manifests published so far, in order.
   defp published_manifests do
     receive do
-      {:published, [%{key: "manifest", value: value}]} ->
+      {:published, [%{key: "manifest/oba", value: value}]} ->
         [JSON.decode!(value)["data"]["agencyIds"] | published_manifests()]
 
       {:published, _agency_records} ->

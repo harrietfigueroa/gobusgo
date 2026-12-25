@@ -10,7 +10,7 @@ defmodule Gobusgo.Routing.TripPathShard do
   @moduledoc """
   The trip path shard, kind #{@kind} of the packed container: every trip of
   one route on one service date that has a path, the path of
-  `Gobusgo.OneBusAway.TripPath` in a form a reader decodes a trip at a
+  `Gobusgo.Transit.TripPath` in a form a reader decodes a trip at a
   time. The shard names no route and no service date, so the same schedule
   and route path give the same bytes on any date, and the trip path index
   of `Gobusgo.Routing.TripPathIndex` names the route. Everything here is
@@ -30,14 +30,14 @@ defmodule Gobusgo.Routing.TripPathShard do
   @behaviour Gobusgo.Packed.Kind
 
   alias Gobusgo.Assert
-  alias Gobusgo.OneBusAway.TripPath
   alias Gobusgo.Packed
   alias Gobusgo.Packed.Columns
   alias Gobusgo.Packed.StringTable
   alias Gobusgo.Packed.Varint
   alias Gobusgo.Polyline
+  alias Gobusgo.Transit.TripPath
 
-  @typedoc "One stop time of a trip, as `Gobusgo.OneBusAway.CompactSchedule.stop_times/2` returns it."
+  @typedoc "One stop time of a trip, as `Gobusgo.Transit.CompactSchedule.stop_times/2` returns it."
   @type stop_time :: TripPath.stop_time()
 
   @typedoc "A trip decoded: its path in 1e-5 degrees and its stops' distances and times."

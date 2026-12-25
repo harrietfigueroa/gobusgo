@@ -425,6 +425,26 @@ defmodule Gobusgo.OneBusAway.RoutePathsTest do
       assert parse(data) == {:error, {:duplicate_stop, "1_1889"}}
     end
 
+    test "returns the index of a stop with an empty identifier" do
+      data = update_in(data(), ["entry", "stopIds"], &(&1 ++ [""]))
+
+      assert parse(data) == {:error, {:invalid_stop, 2}}
+    end
+
+    for {name, route_ids} <- [
+          {"does not name the route", ["1_100337"]},
+          {"names no route", []},
+          {"names a route twice", ["1_100336", "1_100336"]},
+          {"names a route with a comma", ["1_100336", "1_1,2"]}
+        ] do
+      test "returns a stop of the route that #{name}" do
+        path = ["references", "stops", Access.at(0), "routeIds"]
+
+        assert parse(put_in(data(), path, unquote(route_ids))) ==
+                 {:error, {:invalid_stop_routes, "1_1889"}}
+      end
+    end
+
     test "returns a group's stop that the route does not list" do
       data = update_in(data(), group_path() ++ ["stopIds"], &(&1 ++ ["1_other"]))
 
@@ -440,6 +460,7 @@ defmodule Gobusgo.OneBusAway.RoutePathsTest do
     for {name, change} <- [
           {"a character outside the encoding", quote(do: &Map.put(&1, "points", "mbpaH phuiV"))},
           {"no text", quote(do: &Map.put(&1, "points", ""))},
+          {"an end inside a number", quote(do: &Map.put(&1, "points", "mbpaH"))},
           {"no points", quote(do: &Map.put(&1, "length", 0))}
         ] do
       test "returns invalid_polyline for a route polyline with #{name}" do

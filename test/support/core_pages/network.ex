@@ -20,20 +20,19 @@ defmodule Gobusgo.Test.CorePages.Network do
   compares the two cores at one instant, which that hour moves for both.
   """
 
-  alias Gobusgo.OneBusAway.AgencyBatch
-  alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
-  alias Gobusgo.OneBusAway.RoutePathBatch.StopRecords
-  alias Gobusgo.OneBusAway.RouteScheduleBatch
+  alias Gobusgo.Transit.AgencyRecords
+  alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RouteRecords
   alias Gobusgo.OneBusAway.RouteSchedules
-  alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.StopView
   alias Gobusgo.Routing.Snapshots.Build
+  alias Gobusgo.Transit.RouteScheduleRecords
+  alias Gobusgo.Transit.RouteScheduleView
+  alias Gobusgo.Transit.StopRecords
+  alias Gobusgo.Transit.StopView
 
   @agency_id "1"
   @agency_name "Metro Transit"
-  @sha String.duplicate("ab", 32)
   @service_day_start_time ~T[08:00:00]
   @service_day_offset_s @service_day_start_time |> Time.to_seconds_after_midnight() |> elem(0)
   # The basemap's snapshot names no date the check reads: any extraction's
@@ -99,9 +98,9 @@ defmodule Gobusgo.Test.CorePages.Network do
   def seed(base_dir, %DateTime{} = now) when is_binary(base_dir) do
     today = now |> DateTime.add(-@service_day_offset_s, :second) |> DateTime.to_date()
     service_dates = Enum.map(0..2, &Date.add(today, &1))
-    :ok = seed_agency(today)
-    :ok = seed_routes(today)
-    :ok = seed_stops(today)
+    :ok = seed_agency()
+    :ok = seed_routes()
+    :ok = seed_stops()
     :ok = seed_schedules(service_dates)
 
     {:ok, %{built_count: 3}} =
@@ -157,12 +156,12 @@ defmodule Gobusgo.Test.CorePages.Network do
   defp directory(:intersections), do: "intersections"
   defp directory(:shared_vehicle_tiles), do: "shared-vehicles"
 
-  defp seed_agency(service_date) do
+  defp seed_agency do
     %{agencies: records, manifest: manifest} =
-      AgencyBatch.Records.build(%{
-        destination: "raw/oba/agencies-with-coverage/dt=#{service_date}/file.json",
+      AgencyRecords.build(%{
+        feed_id: "feed",
+        source: "/gobusgo/processor/test/agencies",
         fetched_at: DateTime.utc_now(),
-        data_sha256: @sha,
         request_id: Gobusgo.RequestId.generate(),
         agencies: [
           %{
@@ -178,14 +177,12 @@ defmodule Gobusgo.Test.CorePages.Network do
     AgencyView.apply_records(AgencyView, Enum.map(records ++ [manifest], & &1.value))
   end
 
-  defp seed_routes(service_date) do
+  defp seed_routes do
     record =
-      RouteBatch.Records.build(%{
+      RouteRecords.build(%{
         agency_id: @agency_id,
-        destination:
-          "raw/oba/routes-for-agency/dt=#{service_date}/agency=#{@agency_id}/file.json.gz",
+        source: "/gobusgo/processor/test/routes",
         fetched_at: DateTime.utc_now(),
-        data_sha256: @sha,
         request_id: Gobusgo.RequestId.generate(),
         routes:
           for route <- @routes do
@@ -194,36 +191,24 @@ defmodule Gobusgo.Test.CorePages.Network do
               agency_id: @agency_id,
               short_name: route.short_name,
               long_name: route.long_name,
-              description: nil,
-              type: 3,
-              color: route.color,
-              text_color: nil,
-              url: nil
+              color: route.color
             }
           end
       })
 
-    FetchView.apply_records(Gobusgo.OneBusAway.RouteView, [record.value])
+    FetchView.apply_records(Gobusgo.Transit.RouteView, [record.value])
   end
 
-  defp seed_stops(service_date) do
+  defp seed_stops do
     records =
       for route <- @routes do
         StopRecords.build(%{
           route_id: route.id,
-          destination:
-            "raw/oba/stops-for-route/dt=#{service_date}/route=#{route.id}/file.json.gz",
+          source: "/gobusgo/processor/test/route-stops",
           fetched_at: DateTime.utc_now(),
-          data_sha256: @sha,
           request_id: Gobusgo.RequestId.generate(),
-          route_path: %{
-            route_id: route.id,
-            stop_ids: route.stops,
-            polylines: [],
-            stop_groupings: [],
-            stops: Enum.map(route.stops, &stop_of(&1, route.id)),
-            parent_stops: []
-          }
+          stops: Enum.map(route.stops, &stop_of(&1, route.id)),
+          parent_stops: []
         }).value
       end
 
@@ -240,9 +225,6 @@ defmodule Gobusgo.Test.CorePages.Network do
       lon: stop.lon,
       code: stop.code,
       direction: "N",
-      location_type: 0,
-      parent: nil,
-      wheelchair_boarding: "UNKNOWN",
       route_ids: route_ids_at(stop_id, route_id)
     }
   end
@@ -256,14 +238,14 @@ defmodule Gobusgo.Test.CorePages.Network do
       for service_date <- service_dates, route <- @routes do
         {:ok, schedule} = RouteSchedules.parse(schedule_data(route, service_date), route.id)
 
-        RouteScheduleBatch.Records.build(%{
+        RouteScheduleRecords.build(%{
           route_id: route.id,
           service_date: service_date,
+          source: "/gobusgo/processor/test/schedules",
           request_id: Gobusgo.RequestId.generate(),
           fetched_at: DateTime.utc_now(),
-          data_sha256: @sha,
-          destination: "raw/oba/schedule-for-route/dt=#{service_date}/route=#{route.id}",
-          schedule: schedule
+          service_day_start_ms: schedule.schedule_date_ms,
+          trips: schedule.trips
         }).value
       end
 

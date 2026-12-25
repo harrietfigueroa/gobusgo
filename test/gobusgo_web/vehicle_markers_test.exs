@@ -4,8 +4,9 @@ defmodule GobusgoWeb.VehicleMarkersTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
-  alias Gobusgo.OneBusAway.VehicleBatch.Records
   alias Gobusgo.OneBusAway.Vehicles
+  alias Gobusgo.OneBusAway.VehicleTranslation
+  alias Gobusgo.Transit.VehicleRecords
   alias GobusgoWeb.RouteLines
   alias GobusgoWeb.VehicleMarkers
 
@@ -24,16 +25,14 @@ defmodule GobusgoWeb.VehicleMarkersTest do
         "routeLongName" => nil,
         "tripHeadsign" => nil,
         "position" => @position,
-        "orientation" => nil,
+        "headingDegrees" => nil,
         "lastKnownLocation" => nil,
-        "lastKnownOrientation" => nil,
-        "lastUpdateTimeMs" => nil,
         "lastLocationUpdateTimeMs" => @fetched_at_ms,
         "predicted" => true,
         "scheduleDeviationSeconds" => nil,
         "nextStopId" => nil,
         "nextStopTimeOffsetSeconds" => nil,
-        "serviceDateMs" => nil
+        "serviceDayStartMs" => nil
       },
       fields
     )
@@ -125,36 +124,23 @@ defmodule GobusgoWeb.VehicleMarkersTest do
   end
 
   describe "agency_markers/2 heading" do
-    for {name, orientation, heading} <- [
-          {"east", 0, 90},
-          {"north", 90, 0},
-          {"west", 180, 270},
-          {"south", 270, 180},
-          {"north-east as a fraction", 45.0, 45},
-          {"a fraction of a degree short of east", 359.6, 90},
-          {"a fraction of a degree west of north", 90.4, 0},
-          {"an angle of a full turn or more", 450, 0},
-          {"an angle below zero", -90, 180}
-        ] do
-      test "is #{heading} degrees clockwise from north for an orientation of #{name}" do
-        assert marker(%{"orientation" => unquote(orientation)}).heading == unquote(heading)
+    for heading_degrees <- [0, 90, 359] do
+      test "is the vehicle's heading of #{heading_degrees} degrees" do
+        assert marker(%{"headingDegrees" => unquote(heading_degrees)}).heading ==
+                 unquote(heading_degrees)
       end
     end
 
-    test "is absent for a vehicle with no orientation supplied" do
-      assert marker(%{"orientation" => nil}).heading == nil
-    end
-
-    test "comes from the orientation of the estimated position, never the last reported one" do
-      assert marker(%{"orientation" => 180, "lastKnownOrientation" => 90}).heading == 270
+    test "is absent for a vehicle with no heading supplied" do
+      assert marker(%{"headingDegrees" => nil}).heading == nil
     end
 
     for {name, fields} <- [
           {"without real-time data", %{"predicted" => false}},
           {"that has never reported a location", %{"lastLocationUpdateTimeMs" => 0}}
         ] do
-      test "is absent for a vehicle #{name}, whose orientation comes from the schedule" do
-        fields = Map.put(unquote(Macro.escape(fields)), "orientation", 90)
+      test "is absent for a vehicle #{name}, whose heading comes from the schedule" do
+        fields = Map.put(unquote(Macro.escape(fields)), "headingDegrees", 90)
 
         assert marker(fields).heading == nil
       end
@@ -448,7 +434,7 @@ defmodule GobusgoWeb.VehicleMarkersTest do
 
   describe "agency_markers/2 trip" do
     test "is the trip the vehicle serves and the start of its service date" do
-      fields = %{"activeTripId" => "1_15436438", "serviceDateMs" => 1_790_924_400_000}
+      fields = %{"activeTripId" => "1_15436438", "serviceDayStartMs" => 1_790_924_400_000}
 
       assert %{trip_id: "1_15436438", service_date_ms: 1_790_924_400_000} = marker(fields)
     end
@@ -469,19 +455,23 @@ defmodule GobusgoWeb.VehicleMarkersTest do
       data = @fixture_path |> File.read!() |> JSON.decode!() |> Map.fetch!("data")
       {:ok, parsed} = Vehicles.parse(data)
 
-      %{vehicles: records} =
-        Records.build(%{
+      fetch =
+        VehicleTranslation.record_fetch(%{
           agency_id: "40",
           destination: "raw/oba/vehicles-for-agency/agency=40/file.json",
           fetched_at: @stored_fetched_at,
           data_sha256: String.duplicate("ab", 32),
           request_id: "0199c4a2-7e1b-7a3f-9d20-5b6c1e8f4a10",
-          vehicles: parsed
+          vehicles: parsed,
+          situations: [],
+          situation_rejected_count: 0
         })
+
+      %{vehicles: records} = VehicleRecords.build(fetch)
 
       vehicles =
         for record <- records do
-          {:ok, {:vehicle, %{vehicle: vehicle}}} = Records.decode(record.value)
+          {:ok, {:vehicle, %{vehicle: vehicle}}} = VehicleRecords.decode(record.value)
           vehicle
         end
 

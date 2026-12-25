@@ -6,13 +6,13 @@ defmodule Gobusgo.Routing.Snapshots.BuildWalkTest do
   # and that the straight line reads no walk graph at all.
   use ExUnit.Case, async: true
 
-  alias Gobusgo.OneBusAway.AgencyView
-  alias Gobusgo.OneBusAway.FetchView
-  alias Gobusgo.OneBusAway.RouteBatch
-  alias Gobusgo.OneBusAway.RouteScheduleBatch.Records
   alias Gobusgo.OneBusAway.RouteSchedules
-  alias Gobusgo.OneBusAway.RouteScheduleView
-  alias Gobusgo.OneBusAway.StopView
+  alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RouteRecords
+  alias Gobusgo.Transit.RouteScheduleRecords
+  alias Gobusgo.Transit.RouteScheduleView
+  alias Gobusgo.Transit.StopView
   alias Gobusgo.Reader
   alias Gobusgo.Routing.Snapshots
   alias Gobusgo.Routing.Snapshots.Build
@@ -68,10 +68,7 @@ defmodule Gobusgo.Routing.Snapshots.BuildWalkTest do
 
     start_supervised!(
       {FetchView,
-       name: names.route_view,
-       pubsub: Gobusgo.PubSub,
-       records: RouteBatch.Records,
-       id_count_max: 8}
+       name: names.route_view, pubsub: Gobusgo.PubSub, records: RouteRecords, id_count_max: 8}
     )
 
     start_supervised!({AgencyView, name: names.agency_view, pubsub: Gobusgo.PubSub})
@@ -87,17 +84,17 @@ defmodule Gobusgo.Routing.Snapshots.BuildWalkTest do
       DateTime.to_unix(DateTime.new!(service_date, ~T[08:00:00], "Etc/UTC"), :millisecond)
 
     {:ok, schedule} =
-      RouteSchedules.parse(put_in(data, ["entry", "scheduleDate"], start_ms), "19_41")
+      RouteSchedules.parse(data, "19_41")
 
     record =
-      Records.build(%{
+      RouteScheduleRecords.build(%{
         route_id: "19_41",
         service_date: service_date,
+        source: "/gobusgo/processor/test/schedules",
         request_id: Gobusgo.RequestId.generate(),
         fetched_at: ~U[2026-11-06 23:15:00Z],
-        data_sha256: String.duplicate("0", 64),
-        destination: "raw/oba/schedule-for-route/test",
-        schedule: schedule
+        service_day_start_ms: start_ms,
+        trips: schedule.trips
       })
 
     :ok = RouteScheduleView.apply_records(names.schedule_view, [record.value])

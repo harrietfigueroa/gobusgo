@@ -76,7 +76,7 @@ config :gobusgo, Gobusgo.Publisher.InProcess,
     "gbfs.free-bike-status.state" =>
       {Gobusgo.Gbfs.VehicleStatusView, :apply_records, [Gobusgo.Gbfs.VehicleStatusView]},
     "gbfs.vehicle-types.state" =>
-      {Gobusgo.OneBusAway.FetchView, :apply_records, [Gobusgo.Gbfs.VehicleTypeView]},
+      {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Gbfs.VehicleTypeView]},
     "oba.agencies-with-coverage.response-stored" =>
       {Gobusgo.OneBusAway.ResponseConsumer, :consume,
        [
@@ -122,23 +122,23 @@ config :gobusgo, Gobusgo.Publisher.InProcess,
          },
          []
        ]},
-    "oba.agencies-with-coverage.state" =>
-      {Gobusgo.OneBusAway.AgencyView, :apply_records, [Gobusgo.OneBusAway.AgencyView]},
-    "oba.vehicles-for-agency.state" =>
-      {Gobusgo.OneBusAway.VehicleView, :apply_records, [Gobusgo.OneBusAway.VehicleView]},
-    "oba.routes.state" =>
-      {Gobusgo.OneBusAway.FetchView, :apply_records_to_each,
-       [[Gobusgo.OneBusAway.RouteView, Gobusgo.OneBusAway.RoutePathView]]},
-    "oba.stops.state" =>
-      {Gobusgo.OneBusAway.StopView, :apply_records, [Gobusgo.OneBusAway.StopView]},
-    "oba.arrivals.state" =>
-      {Gobusgo.OneBusAway.FetchView, :apply_records, [Gobusgo.OneBusAway.ArrivalView]},
-    "oba.schedules.state" =>
-      {Gobusgo.OneBusAway.RouteScheduleView, :apply_records,
-       [Gobusgo.OneBusAway.RouteScheduleView]},
-    "oba.situations.state" =>
-      {Gobusgo.OneBusAway.FetchView, :apply_records_to_each,
-       [[Gobusgo.OneBusAway.VehicleSituationView, Gobusgo.OneBusAway.ArrivalSituationView]]}
+    "transit.agencies.state" =>
+      {Gobusgo.Transit.AgencyView, :apply_records, [Gobusgo.Transit.AgencyView]},
+    "transit.alerts.state" =>
+      {Gobusgo.Transit.FetchView, :apply_records_to_each,
+       [[Gobusgo.Transit.AgencyAlertView, Gobusgo.Transit.StopAlertView]]},
+    "transit.arrivals.state" =>
+      {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Transit.ArrivalView]},
+    "transit.routes.state" =>
+      {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Transit.RouteView]},
+    "transit.route-paths.state" =>
+      {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Transit.RoutePathView]},
+    "transit.schedules.state" =>
+      {Gobusgo.Transit.RouteScheduleView, :apply_records, [Gobusgo.Transit.RouteScheduleView]},
+    "transit.stops.state" =>
+      {Gobusgo.Transit.StopView, :apply_records, [Gobusgo.Transit.StopView]},
+    "transit.vehicles.state" =>
+      {Gobusgo.Transit.VehicleView, :apply_records, [Gobusgo.Transit.VehicleView]}
   }
 
 config :gobusgo, Gobusgo.Reader, backend: Gobusgo.Reader.LocalFile

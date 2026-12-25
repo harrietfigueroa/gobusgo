@@ -17,7 +17,7 @@ defmodule Gobusgo.PaceTest do
 
   @origin_lon -122.34
   @origin_lat 47.6
-  @service_date_ms 1_700_000_000_000
+  @service_day_start_ms 1_700_000_000_000
   @start_ms 1_700_000_000_000
   @prefix "paces/daily/"
 
@@ -96,14 +96,14 @@ defmodule Gobusgo.PaceTest do
     Map.merge(
       %{
         id: "v1",
-        active_trip_id: "1_trip",
+        trip_id: "1_trip",
         route_id: "1_route",
-        service_date_ms: @service_date_ms,
-        last_known_location: %{
+        service_day_start_ms: @service_day_start_ms,
+        reported_location: %{
           lat: @origin_lat,
           lon: @origin_lon + meters / meters_per_degree_lon
         },
-        last_location_update_time_ms: @start_ms + seconds * 1000
+        reported_at_ms: @start_ms + seconds * 1000
       },
       overrides
     )
@@ -175,8 +175,8 @@ defmodule Gobusgo.PaceTest do
 
     test "add nothing where the trip has no path", context do
       pace = start(context)
-      observe(pace, [vehicle(5, 0, %{active_trip_id: "2_trip"})])
-      observe(pace, [vehicle(105, 10, %{active_trip_id: "2_trip"})])
+      observe(pace, [vehicle(5, 0, %{trip_id: "2_trip"})])
+      observe(pace, [vehicle(105, 10, %{trip_id: "2_trip"})])
 
       assert Pace.write(pace.pace) == {:ok, 0}
       assert files(context) == []

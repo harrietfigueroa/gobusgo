@@ -173,11 +173,11 @@ defmodule Gobusgo.Pace.LearningTest do
   describe "reports/1" do
     @vehicle %{
       id: "v1",
-      active_trip_id: "1_trip",
+      trip_id: "1_trip",
       route_id: "1_route",
-      service_date_ms: 1_700_000_000_000,
-      last_known_location: %{lat: 47.6, lon: -122.3},
-      last_location_update_time_ms: 1_700_000_050_000
+      service_day_start_ms: 1_700_000_000_000,
+      reported_location: %{lat: 47.6, lon: -122.3},
+      reported_at_ms: 1_700_000_050_000
     }
 
     test "reports a vehicle with a trip, a route, a service date, and a reported location" do
@@ -189,12 +189,12 @@ defmodule Gobusgo.Pace.LearningTest do
     end
 
     for {name, change} <- [
-          {"no trip", %{active_trip_id: nil}},
+          {"no trip", %{trip_id: nil}},
           {"no route", %{route_id: nil}},
-          {"no service date", %{service_date_ms: nil}},
-          {"no location", %{last_known_location: nil}},
-          {"never reported a location", %{last_location_update_time_ms: 0}},
-          {"no location time", %{last_location_update_time_ms: nil}}
+          {"no service date", %{service_day_start_ms: nil}},
+          {"no location", %{reported_location: nil}},
+          {"never reported a location", %{reported_at_ms: 0}},
+          {"no location time", %{reported_at_ms: nil}}
         ] do
       test "leaves out a vehicle with #{name}" do
         vehicle = Map.merge(@vehicle, unquote(Macro.escape(change)))
