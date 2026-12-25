@@ -49,7 +49,7 @@ extension FetchFailure {
     case .timedOut:
       "Gobusgo's server took too long to answer."
     case .unreachable:
-      "Gobusgo's server could not be reached."
+      "The connection to Gobusgo's server failed."
     case .unexpectedStatus(let status):
       "Gobusgo's server answered with an error, status \(status)."
     case .tooLarge:

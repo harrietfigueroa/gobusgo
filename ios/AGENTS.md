@@ -15,7 +15,7 @@
 
 ## Rules
 
-- **iOS 17 is the oldest version.** `Package.swift` and the deployment target of `mix gobusgo.ios.core` both state it and change together.
+- **iOS 17 is the oldest version.** `ios/GobusgoCore/Package.swift`, the deployment target of `mix gobusgo.ios.core`, and `IPHONEOS_DEPLOYMENT_TARGET` in `ios/Gobusgo/Gobusgo.xcodeproj/project.pbxproj` each state it and change together.
 - **No third-party Swift dependency**, a project generator included. The core is the only code from outside `ios/`.
 - **The generated files are never edited and never committed.** A change to the binding is made in `core/gobusgo-core-ffi/` and built again.
 - **A refusal is a value, and a failed core assertion ends the app.** A decoder returns `refused` with its reason for a damaged file, and the caller handles it. The core is built to abort on a panic, so a broken invariant stops the process, and no Swift `catch` sees it.

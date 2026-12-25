@@ -215,7 +215,7 @@ private func fetchFailure(of error: any Error) -> FetchFailure {
   }
 
   switch urlError.code {
-  case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
+  case .notConnectedToInternet, .dataNotAllowed:
     return .offline
   case .timedOut:
     return .timedOut

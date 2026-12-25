@@ -144,6 +144,11 @@ private func checkedSnapshot(
     return .failure(.invalidServiceDate)
   }
 
+  // The parser rolls February 30 over into March and ignores what follows a date.
+  guard serviceDate.formatted(calendarDateStyle) == record.serviceDate else {
+    return .failure(.invalidServiceDate)
+  }
+
   var files: [SnapshotFile] = []
   var byteCount = 0
 

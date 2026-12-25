@@ -38,6 +38,8 @@ import Testing
     RefusedManifest(ManifestText(snapshotCount: snapshotCountMax + 1), .tooManySnapshots),
     RefusedManifest(ManifestText(chunkCount: chunkCountMax + 1), .tooManyChunks),
     RefusedManifest(ManifestText(serviceDate: "2026-13-45"), .invalidServiceDate),
+    RefusedManifest(ManifestText(serviceDate: "2026-02-30"), .invalidServiceDate),
+    RefusedManifest(ManifestText(serviceDate: "2026-12-25xyz"), .invalidServiceDate),
     RefusedManifest(ManifestText(stopsByteSize: 0), .invalidFileSize),
     RefusedManifest(ManifestText(stopsByteSize: -1), .invalidFileSize),
     RefusedManifest(ManifestText(stopsByteSize: fileByteCountMax + 1), .invalidFileSize),

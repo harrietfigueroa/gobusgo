@@ -11,6 +11,9 @@ import Testing
     (nowS: 1099.0, startS: 1000.0),
     (nowS: 1100.0, startS: 1100.0),
     (nowS: 1350.0, startS: 1200.0),
+    // Elapsed time counts in whole seconds, so the last departure's second is
+    // still in the day.
+    (nowS: 1350.5, startS: 1200.0),
   ])
   func latestStartedSnapshotIsChosen(nowS: TimeInterval, startS: TimeInterval) {
     let choice = currentSnapshot(of: threeDays, at: Date(timeIntervalSince1970: nowS))
