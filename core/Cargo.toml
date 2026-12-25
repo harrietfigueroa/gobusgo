@@ -6,6 +6,7 @@ members = [
   "gobusgo-core-wasm",
   "gobusgo-games-wasm",
   "gobusgo-wasm-values",
+  "uniffi-bindgen",
 ]
 
 [workspace.package]
@@ -18,9 +19,9 @@ license = "MIT"
 publish = false
 
 # The core takes no third-party crate. Each binding takes the one crate that
-# reaches its platform. wasm-bindgen is pinned exactly because its command reads
-# only the module the same version of the crate writes, and mise.toml pins that
-# command.
+# reaches its platform, and uniffi-bindgen takes uniffi for its generator.
+# wasm-bindgen is pinned exactly because its command reads only the module the
+# same version of the crate writes, and mise.toml pins that command.
 # https://rustwasm.github.io/docs/wasm-bindgen/reference/cli.html — checked 2026-11-13
 [workspace.dependencies]
 gobusgo-core = { path = "gobusgo-core" }

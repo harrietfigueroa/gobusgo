@@ -1,0 +1,83 @@
+name: iOS
+
+on:
+  pull_request:
+    # Every file the iOS build and its tests read; a change to other files alone starts no run.
+    paths: &paths
+      - "ios/**"
+      - "core/**"
+      - "test/fixtures/routing/v2/**"
+      - "test/fixtures/routing/names-v1/**"
+      - "lib/mix/tasks/gobusgo.ios.core.ex"
+      - "lib/gobusgo/command.ex"
+      - "lib/gobusgo/assert.ex"
+      - "mix.exs"
+      - "mix.lock"
+      - ".tool-versions"
+      - "config/**"
+      - ".github/workflows/ios.yml"
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ios:
+    name: ios
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      # The image's default is Xcode 27.1. It holds Xcode 27.3 without the iOS 27.3 simulator, and 27.2 is the newest it has an iPhone 17 for.
+      # https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md — checked 2026-12-25
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      SIMULATOR: platform=iOS Simulator,name=iPhone 17,OS=27.2
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # The image sets ImageOS to macos27, which setup-beam 1.24.1 refuses. On macOS it only prints the name it maps ImageOS to, and downloads one build of Erlang for every version of macOS.
+      # https://github.com/erlef/setup-beam/blob/v1.24.1/src/setup-beam.js — checked 2026-12-25
+      - uses: erlef/setup-beam@v1.24.1
+        env:
+          ImageOS: macos26
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            deps
+            _build
+          key: mix-${{ runner.os }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            mix-${{ runner.os }}-${{ hashFiles('.tool-versions') }}-
+      - run: mix deps.get
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+          key: cargo-ios-${{ runner.os }}-${{ hashFiles('core/rust-toolchain.toml') }}-${{ hashFiles('core/Cargo.lock') }}
+          restore-keys: |
+            cargo-ios-${{ runner.os }}-${{ hashFiles('core/rust-toolchain.toml') }}-
+      # rustup on the runner installs the toolchain core/rust-toolchain.toml pins the first time cargo runs under core/.
+      - run: mix gobusgo.ios.core
+      - run: xcrun swift-format lint --strict --recursive Package.swift Sources Tests
+        working-directory: ios/GobusgoCore
+      - run: xcrun swift-format lint --strict --recursive Gobusgo Snapshot GobusgoTests
+        working-directory: ios/Gobusgo
+      # The build comes before the tests, since a booted simulator slows whatever else the runner does.
+      # https://github.com/actions/runner-images/issues/15553 — checked 2026-12-25
+      - run: xcodebuild build -scheme Gobusgo -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
+        working-directory: ios/Gobusgo
+      - run: xcodebuild test -scheme GobusgoCore -destination "$SIMULATOR"
+        working-directory: ios/GobusgoCore
+      # The scheme allows parallel testing, for which xcodebuild boots a clone of the simulator, a second one on a runner of three cores.
+      - run: xcodebuild test -scheme Gobusgo -destination "$SIMULATOR" -parallel-testing-enabled NO
+        working-directory: ios/Gobusgo
