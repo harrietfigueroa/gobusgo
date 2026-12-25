@@ -239,7 +239,7 @@ Read this file whole, then the area file of the code a change touches before cha
 - `assets/AGENTS.md`: the front end, the JavaScript modules and hooks, the stylesheet and themes, the build, the service worker, offline use, and the check each JavaScript file runs.
 - `assets/js/core/AGENTS.md`: the core, the front end's logic shared with the native apps, which does no async work, and the lint that enforces it. Read it before changing a module under `assets/js/core/`.
 - `core/AGENTS.md`: the Rust workspace the core is ported into (GOB-419), its four crates, its toolchain, its lints, and its bindings for the web and the native apps. Read it before changing anything under `core/`.
-- `ios/AGENTS.md`: the Swift package the iOS app takes the core from (GOB-526), its gzip expander, its rules, its build, and its tests. Read it before changing anything under `ios/`.
+- `ios/AGENTS.md`: the iOS app (GOB-526) and the Swift package it takes the core from, with their files, rules, build, tests, and measurements. Read it before changing anything under `ios/`.
 
 Outside the area files:
 
@@ -275,7 +275,7 @@ When a change touches `assets/js/core/`, a module that imports the core, `assets
 
 When a change touches `core/`, also run the four commands CI's `core` job runs, from `core/`: `cargo fmt --all --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`, and `cargo build --locked --release --package gobusgo-core-wasm --target wasm32-unknown-unknown`; then `mix gobusgo.assets.core` and `node test/scripts/core_binding_check.mjs`, which CI's `assets` job runs after `mix assets.build` (GOB-422).
 
-When a change touches `ios/`, `core/gobusgo-core-ffi/`, the core's routing snapshot reader, `test/fixtures/routing/v2/`, or `test/fixtures/routing/names-v1/`, also run the Swift package's checks on a Mac, as `ios/AGENTS.md` ("Build and tests") lists; CI does not run them.
+When a change touches `ios/`, `core/gobusgo-core-ffi/`, the core's routing snapshot reader, `test/fixtures/routing/v2/`, or `test/fixtures/routing/names-v1/`, also run the checks of the Swift package and the app on a Mac, as `ios/AGENTS.md` ("Build and tests") lists; CI does not run them.
 
 CI's `changes` job runs `conformance`, `core-pages`, and `core` only when a changed path matches the paths above, compared against a pull request's base or against the commit a push to `main` moved from (GOB-485). It also runs `conformance` and `core-pages` on a change to the mix project, `.tool-versions`, or `mise.toml`, which their builds read; `core-pages` on any change under `assets/js/`, since most of the front end imports the core, and on a change to `core/`, `config/`, or an asset task under `lib/mix/tasks/`; and all three on a change to `.github/workflows/ci.yml`, when the base cannot be fetched, and in the nightly run CI starts on `main` at 11:00 UTC, which publishes nothing. The patterns are the job's environment variables. `publish` runs past a skipped job and not past a failed one.
 

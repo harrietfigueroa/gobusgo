@@ -1,6 +1,6 @@
 # iOS
 
-`ios/` holds the code of the native iOS app (GOB-526). Today that is one Swift package, `ios/GobusgoCore/`, through which an app reads the Rust core of `core/`; there is no app yet.
+`ios/` holds the native iOS app (GOB-526), `ios/Gobusgo/`, and the Swift package through which it reads the Rust core of `core/`, `ios/GobusgoCore/`. The app is a proof of the core on real data and holds one screen: it fetches the routing snapshot of the current service date from the live site, decodes it with the core, and shows its counts and how long the download and the decoding took.
 
 ## Files
 
@@ -8,6 +8,10 @@
 - `ios/GobusgoCore/GobusgoCoreFFI.xcframework` and `ios/GobusgoCore/Generated/`: the core's static libraries, a binary target, and the Swift source uniffi generates, the whole of the `GobusgoCore` module. `mix gobusgo.ios.core` writes both and git ignores both (`core/AGENTS.md`, "Build").
 - `ios/GobusgoCore/Sources/GobusgoGzip/GzipExpansion.swift`: `expandGzip(_:expandedByteCountMax:)`, which expands a gzip stream in memory with the system's zlib, through the module map the iOS SDK ships for it.
 - `ios/GobusgoCore/Tests/GobusgoCoreTests/`: the tests, in Swift Testing. They read `test/fixtures/routing/v2/` and `test/fixtures/routing/names-v1/` from the repository, by a path that starts at the test's own source file, so the package copies no fixture and the tests run on a simulator, which reads the Mac's files, and not on an iPhone.
+- `ios/Gobusgo/Gobusgo.xcodeproj/`: the app's project and its shared scheme, `Gobusgo`. Its groups are synchronized with the three folders below, so a file added to one of them is built without a change to the project file.
+- `ios/Gobusgo/Snapshot/`: the pure part, with no request and no view. It reads the manifest's bytes into bounded values, chooses the snapshot of the current service date, checks each file's size and SHA-256, decodes the files into counts, and puts each failure in words.
+- `ios/Gobusgo/Gobusgo/`: the app's shell, which is the loader that fetches, the model that holds the screen's state, the screen, and the accent color.
+- `ios/Gobusgo/GobusgoTests/`: the tests of the pure part, in Swift Testing, with a manifest written by hand and the files of `test/fixtures/routing/v2/`, read as the package's tests read them.
 
 ## Rules
 
@@ -19,6 +23,14 @@
 - **Only a file whose path ends in `.gz` is expanded.** A snapshot's stops, trips, transfers, positions, and connections are stored as the decoders read them; its names and trip path files are gzip streams. The caller names the largest content it accepts, and a stream that is cut short, corrupt, or over that bound gives no content.
 - **A gzip stream holds one member.** A second member, or any byte after the first, is refused as an invalid stream, as a browser's `DecompressionStream` refuses it, so the web and iOS accept the same files.
 - **The apps carry no shared bikes or scooters and never mention their operator.**
+- **The pure part is compiled into the test bundle, which has no host app**, so the tests cannot reach the loader, and running them starts no app and makes no request.
+- **The manifest is outside data.** One of another `formatVersion`, with more than 16 snapshots or a snapshot of more than 48 chunks, with a file over 8 MiB or a snapshot over 64 MiB, or with an address off the site's origin is refused before any file is fetched.
+- **The current service date is the latest snapshot whose `serviceDayStartMs` has passed, while a connection still departs**, the rule of `serviceDateAt` in `assets/js/core/routing_journeys.js`. Where none matches, the screen says there is no schedule for right now.
+- **Every request is bounded.** At most four files are fetched at once, each with 20 seconds between bytes and 60 seconds in all, no response is read past its bound, and a redirect is refused.
+- **A known failure is a case of `LoadFailure`**, returned and never thrown, with its words beside it.
+- **Decoding runs off the main actor**, in a function marked `@concurrent`.
+- **The bundle identifier is a placeholder**, `org.example.placeholder.gobusgo`, until GOB-532 chooses the real one.
+- **No signing team is committed.** Running on an iPhone needs one, chosen in Xcode, which writes it into the project file; leave that change out of every commit.
 
 ## Build and tests
 
@@ -30,6 +42,17 @@ cd ios/GobusgoCore
 xcrun swift-format lint --strict --recursive Package.swift Sources Tests
 xcodebuild test -scheme GobusgoCore -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.3'
 xcodebuild build -scheme GobusgoCore -destination 'generic/platform=iOS'
+cd ../Gobusgo
+xcrun swift-format lint --strict --recursive Gobusgo Snapshot GobusgoTests
+xcodebuild test -scheme Gobusgo -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.3'
+xcodebuild build -scheme Gobusgo -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
 ```
 
 Run them after a change to `ios/`, `core/gobusgo-core-ffi/`, the core's routing snapshot reader, or the two fixture directories. `swift test` builds for the Mac, which the XCFramework holds no library for, so it cannot run the tests.
+
+## Measurements
+
+Measured on 2026-12-25 with Xcode 27.3, on the live snapshot of that date: 9,499 stops, 13,476 trips, and 419,313 connections in 30 chunks, 34 files and 11.3 MB in all. No iPhone has been measured.
+
+- **Size.** The app of an unsigned release archive for an iPhone is 784 KB, of which the executable is 764 KB. By the linker's map, the Rust core is 371 KB of it and the Swift code uniffi generates 103 KB.
+- **Decoding.** A release build on the iPhone 17 simulator decodes the files in 0.32 to 0.37 seconds. The core alone, called from Rust on the same Mac, decodes the connections, stops, and trips in 2.3 milliseconds, so nearly all of the time goes to the binding, which copies each column across one value at a time.

@@ -47,3 +47,6 @@ gobusgo-*.tar
 # The core built for the iOS app by mix gobusgo.ios.core
 /ios/GobusgoCore/GobusgoCoreFFI.xcframework/
 /ios/GobusgoCore/Generated/
+
+# Xcode's per-person state
+xcuserdata/
