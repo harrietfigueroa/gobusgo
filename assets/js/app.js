@@ -6,7 +6,7 @@ import {ColorTheme, followSystemTheme} from "./color_theme"
 import {ConnectionSignal} from "./connection_signal.js"
 import {ConnectionState, watchConnection} from "./connection_state.js"
 import {coreVersion} from "./core.js"
-import {CreditsDialog} from "./credits_dialog"
+import {CreditsDialog, keepCreditsFocus, returnCreditsFocus} from "./credits_dialog"
 import {FavoriteStop} from "./favorite_stop"
 import {FilterBar} from "./filter_bar"
 import {FollowLocation} from "./follow_location"
@@ -73,12 +73,18 @@ const hooks = {
   VehicleMarkers
 }
 
+// A patch's start hands a page the offline host mounted over to LiveView
+// before LiveView mounts its own hooks.
+function patchStarts() {
+  handOffOfflineHost()
+  keepCreditsFocus()
+}
+
 // The parameters are a function, so each connection sends the viewport of
-// its own moment. A patch's start hands a page the offline host mounted
-// over to LiveView before LiveView mounts its own hooks.
+// its own moment.
 const liveSocket = new LiveSocket("/live", Socket, {
   hooks,
-  dom: {onPatchStart: handOffOfflineHost},
+  dom: {onPatchStart: patchStarts, onPatchEnd: returnCreditsFocus},
   params: () => ({_csrf_token: csrfToken, client: client()})
 })
 

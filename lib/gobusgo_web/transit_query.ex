@@ -83,9 +83,10 @@ defmodule GobusgoWeb.TransitQuery do
 
   @doc """
   The agencies of the agency view's current fetch, in the view's order, each
-  with its `id` and `name`, and none before a fetch.
+  with its `id`, its `name`, and its `url`, the address its source states,
+  which can be any text, and none before a fetch.
   """
-  @spec agencies() :: [%{id: String.t(), name: String.t()}]
+  @spec agencies() :: [%{id: String.t(), name: String.t(), url: String.t()}]
   def agencies do
     case AgencyView.current(AgencyView) do
       nil ->
@@ -93,8 +94,8 @@ defmodule GobusgoWeb.TransitQuery do
 
       %{agency_ids: agency_ids, agencies: agencies} ->
         for agency_id <- agency_ids do
-          %{"id" => id, "name" => name} = Map.fetch!(agencies, agency_id)
-          %{id: id, name: name}
+          %{"id" => id, "name" => name, "url" => url} = Map.fetch!(agencies, agency_id)
+          %{id: id, name: name, url: url}
         end
     end
   end

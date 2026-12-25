@@ -45,7 +45,10 @@ defmodule GobusgoWeb.CreditedTextsTest do
   @public_host "gobusgo.example"
   @revision "0123456789abcdef0123456789abcdef01234567"
 
-  @agencies [%{name: "Metro Transit"}, %{name: "Sound Transit"}]
+  @agencies [
+    %{id: "1", name: "Metro Transit", url: "https://metro.example.test/about"},
+    %{id: "40", name: "Sound Transit", url: ""}
+  ]
   @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
   @basemap_manifest %{
     "snapshot" => "20261004",

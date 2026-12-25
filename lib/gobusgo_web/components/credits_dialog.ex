@@ -1,17 +1,19 @@
 defmodule GobusgoWeb.CreditsDialog do
   @moduledoc """
   The credits popup of a map page, "Credits and licenses": the providers the
-  region serves, the software a page ships, and the algorithms it follows,
-  as names under headings, from `GobusgoWeb.CreditedProviders`. A name is
-  the summary of a disclosure that holds the provider's details.
+  region serves and the agencies whose data they serve, the software a page
+  ships, and the algorithms it follows, as names under headings, from
+  `GobusgoWeb.CreditedProviders`. A name is the summary of a disclosure that
+  holds the details.
 
   It is a native `<dialog>` the browser opens as a modal, from the button
   `opener/1` renders and its `CreditsDialog` hook, so Escape closes it and
   the focus stays inside it. Its close button submits a form of the method
   `dialog`, which closes it with no script. The disclosures share one
   `name`, so at most one is open. Whether the popup and each disclosure is
-  open is the browser's, and a patch leaves it. The popup sends the server
-  no event.
+  open is the browser's, and a patch leaves it. An entry is keyed by its
+  identifier, so a patch that adds one keeps the elements of the others, and
+  with them the focus. The popup sends the server no event.
   """
 
   use Phoenix.Component
@@ -44,7 +46,9 @@ defmodule GobusgoWeb.CreditsDialog do
 
   @doc """
   The popup, closed. `agencies` are the agencies a provider of several
-  agencies' data is credited with, each with a `name`, in display order.
+  agencies' data is credited with, in the order its credit names them, each
+  as `t:GobusgoWeb.CreditedProviders.agency/0` holds it. Each has an entry of
+  its own.
   """
   attr :agencies, :list, required: true
   attr :region, Region, required: true
@@ -77,7 +81,11 @@ defmodule GobusgoWeb.CreditsDialog do
           aria-labelledby={"credits-#{group.kind}-title"}
         >
           <h3 id={"credits-#{group.kind}-title"} class="message-headline">{group.title}</h3>
-          <.provider :for={provider <- group.providers} provider={provider} />
+          <.provider
+            :for={provider <- group.providers}
+            :key={provider.id}
+            provider={provider}
+          />
         </section>
       </div>
     </dialog>
@@ -96,7 +104,7 @@ defmodule GobusgoWeb.CreditsDialog do
     >
       <summary class="inline-target">{@provider.name}</summary>
       <div class="credits-provider-details">
-        <p>{@provider.used_for}</p>
+        <p :if={@provider.used_for}>{@provider.used_for}</p>
         <p :if={@provider.credit}>
           <.outside_link name={@provider.credit.text} url={@provider.credit.url} />
         </p>
@@ -157,7 +165,7 @@ defmodule GobusgoWeb.CreditsDialog do
           <.outside_link name={@provider.usage_agreement.name} url={@provider.usage_agreement.url} />
         </dd>
       </div>
-      <div>
+      <div :if={@provider.licenses != [] or @provider.license_note != nil}>
         <dt>License</dt>
         <dd :for={license <- @provider.licenses}>
           <.outside_link name={license.name} url={license.url} />{covers_text(license)}

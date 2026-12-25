@@ -7,8 +7,43 @@
 // Chrome before 120, Firefox before 130, and Safari before 17.2 ignore it,
 // so an opened disclosure closes the others here as well.
 // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details#name — checked 2026-12-25
+//
+// A patch that adds or removes an entry takes the entries after it out of
+// the document and puts them back, which drops the focus of one that holds
+// it, and LiveView's `restoreFocus` puts it back in a text field alone. So
+// the element focused in the open popup is kept from a patch's start to its
+// end.
+// https://github.com/phoenixframework/phoenix_live_view/blob/v1.2.12/assets/js/phoenix_live_view/dom.ts — checked 2026-12-25
 
 import {assertCondition} from "#core/assert.js"
+
+let focusedAtPatchStart = null
+
+// For LiveView's `onPatchStart`.
+export function keepCreditsFocus() {
+  const focused = document.activeElement
+  const isInPopup = focused !== null && focused.closest("dialog.credits-dialog[open]") !== null
+  focusedAtPatchStart = null
+
+  if (isInPopup) {
+    focusedAtPatchStart = focused
+  }
+}
+
+// For LiveView's `onPatchEnd`. An element the patch removed for good is not
+// connected, and the focus stays where the browser left it.
+export function returnCreditsFocus() {
+  const focused = focusedAtPatchStart
+  focusedAtPatchStart = null
+
+  if (focused !== null) {
+    const isDropped = focused.isConnected && document.activeElement !== focused
+
+    if (isDropped) {
+      focused.focus({preventScroll: true})
+    }
+  }
+}
 
 function closeOthers({dialog, opened}) {
   for (const details of dialog.querySelectorAll("details[open]")) {

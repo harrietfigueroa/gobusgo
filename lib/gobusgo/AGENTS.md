@@ -81,7 +81,7 @@ To add an algorithm, follow the same steps with the kind `:algorithm`, once the 
 
 To add a transit provider, follow the same steps in `Gobusgo.Credits.TransitProviders`, in the list of its region, with these besides:
 
-1. Fill `provision`: how the credit names the agencies whose data the provider serves, `nil` for an agency that provides its own, and the words around the name of the usage agreement. The credits popup and every MCP text build the sentence from it, and show `credit` as a linked statement of its own, which the info panel shows as well, outside the popup.
+1. Fill `provision`: how the credit names the agencies whose data the provider serves, `nil` for an agency that provides its own, and the words around the name of the usage agreement. A region serves at most one provider that names other agencies, and the credits popup lists each agency of the agency view after it, but for one whose record has the identifier of a transit provider, which that provider's entry stands for. The credits popup and every MCP text build the sentence from it, and show `credit` as a linked statement of its own, which the info panel shows as well, outside the popup.
 2. Leave `source_family` out until a source reads the provider, and set it in the change that adds the source. A family whose feeds each belong to one provider asks `Gobusgo.Credits.served_by/2` which of them to fetch, by the entry's identifier, and its own table holds only how each feed is read.
 3. Add the provider's row to `README.md`, and its terms to `priv/openapi.json`, once its region serves it.
 

@@ -6,14 +6,23 @@ defmodule GobusgoWeb.CreditedProviders do
   terms say, its disclaimers, the papers that describe an algorithm, its
   site, its usage agreement, and its licenses. Everything here is pure.
 
-  The entries are those `Gobusgo.Credits.credited/2` gives, so a provider
+  The providers are those `Gobusgo.Credits.credited/2` gives, so a provider
   the region holds back is in no group, and a kind with no provider to
   credit has no group.
+
+  Where a transit provider serves the data of other agencies, each of the
+  agencies given has an entry of its own after the providers', in name order
+  and in identifier order within one name. It says which provider the
+  agency's data comes through and under which terms, and links those terms
+  and the agency's own website. An agency whose identifier is that of a
+  transit provider is that provider, whose entry stands for it.
   """
 
+  alias Gobusgo.Assert
   alias Gobusgo.Credits
   alias Gobusgo.Credits.Entry
   alias Gobusgo.Region
+  alias Gobusgo.Transit.AlertRecords
   alias GobusgoWeb.AppInfo
 
   @kinds [
@@ -23,16 +32,27 @@ defmodule GobusgoWeb.CreditedProviders do
     algorithm: "Algorithms"
   ]
 
+  @agency_id_prefix "agency-"
+
   @typedoc """
-  One provider. `statement` is the sentence that credits it, or `nil` for
-  one whose links say all there is. `site` is `nil` for an algorithm whose
-  papers are its only address. `license_note` says that no license is
-  published, and is `nil` beside a license.
+  An agency of the agency view. `url` is the address its source states,
+  which can be any text.
+  """
+  @type agency :: %{id: String.t(), name: String.t(), url: String.t()}
+
+  @typedoc """
+  One entry: a provider, or an agency whose data a provider serves.
+  `used_for` is `nil` for an agency, whose provider's entry says it.
+  `statement` is the sentence that credits it, or `nil` for one whose links
+  say all there is. `site` is `nil` for an algorithm whose papers are its
+  only address and for an agency that states no `http` or `https` address.
+  `license_note` says that no license is published, and is `nil` beside a
+  license and for an agency.
   """
   @type provider :: %{
           id: String.t(),
           name: String.t(),
-          used_for: String.t(),
+          used_for: String.t() | nil,
           credit: Entry.credit() | nil,
           statement: String.t() | nil,
           disclaimers: [Entry.disclaimer()],
@@ -48,15 +68,65 @@ defmodule GobusgoWeb.CreditedProviders do
   @doc """
   The groups of `region`, in display order. A provider that serves the data
   of other agencies is credited with `agencies`, as
-  `GobusgoWeb.AppInfo.transit_credits/2` takes them.
+  `GobusgoWeb.AppInfo.transit_credits/2` takes them, and is followed by an
+  entry for each. A region serves at most one such provider.
   """
-  @spec groups(Region.t(), [%{name: String.t()}]) :: [group()]
+  @spec groups(Region.t(), [agency()]) :: [group()]
   def groups(%Region{} = region, agencies) when is_list(agencies) do
     statements = statements(region, agencies)
 
     for {kind, title} <- @kinds,
         [_first | _rest] = entries <- [Credits.credited(region, kind)] do
-      %{kind: kind, title: title, providers: Enum.map(entries, &provider(&1, statements))}
+      providers = Enum.map(entries, &provider(&1, statements))
+      %{kind: kind, title: title, providers: providers ++ agency_entries(entries, agencies)}
+    end
+  end
+
+  defp agency_entries(entries, agencies) do
+    provider_ids = Enum.map(entries, & &1.id)
+    others = Enum.reject(agencies, &(&1.id in provider_ids))
+
+    case Enum.filter(entries, &serves_others?/1) do
+      [] ->
+        []
+
+      [server | rest] ->
+        Assert.condition(rest == [], "more than one provider serves other agencies' data")
+        sorted = Enum.sort_by(others, &{&1.name, &1.id})
+        Enum.map(sorted, &agency_entry(&1, server))
+    end
+  end
+
+  defp serves_others?(%Entry{provision: %{agencies: agencies}}), do: is_binary(agencies)
+  defp serves_others?(%Entry{provision: nil}), do: false
+
+  defp agency_entry(%{id: id, name: name, url: url}, %Entry{links: links} = server) do
+    %{
+      id: @agency_id_prefix <> id,
+      name: name,
+      used_for: nil,
+      credit: nil,
+      statement: agency_statement(server),
+      disclaimers: [],
+      works: [],
+      site: agency_site(url),
+      usage_agreement: links.usage_agreement,
+      licenses: [],
+      license_note: nil
+    }
+  end
+
+  defp agency_statement(%Entry{name: server_name, links: %{usage_agreement: nil}}),
+    do: "This agency's data comes through #{server_name}."
+
+  defp agency_statement(%Entry{name: server_name, links: %{usage_agreement: terms}}) do
+    "This agency's data comes through #{server_name} and is provided under the #{terms.name}."
+  end
+
+  defp agency_site(url) do
+    case AlertRecords.link?(url) do
+      true -> site_link(url)
+      false -> nil
     end
   end
 
@@ -100,12 +170,15 @@ defmodule GobusgoWeb.CreditedProviders do
   end
 
   defp site(%Entry{links: %{site: url}, works: works}) do
-    %URI{host: host} = URI.parse(url)
-
     case Enum.any?(works, &(&1.url == url)) do
       true -> nil
-      false -> %{name: host, url: url}
+      false -> site_link(url)
     end
+  end
+
+  defp site_link(url) do
+    %URI{host: host} = URI.parse(url)
+    %{name: host, url: url}
   end
 
   defp license_note(%Entry{links: %{licenses: [_first | _rest]}}), do: nil

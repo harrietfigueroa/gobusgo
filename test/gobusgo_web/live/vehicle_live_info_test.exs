@@ -936,6 +936,24 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
       assert text(view, @popup) =~ "Metro Transit"
     end
 
+    test "lists an agency that arrives after the page is open, with its links" do
+      {:ok, view, _html} = live(build_conn(), "/vehicles")
+      entry = "#credits-provider-agency-1"
+      refute has_element?(view, entry)
+
+      apply_agencies([{"1", "Metro Transit"}])
+
+      assert text(view, entry <> " > summary") == "Metro Transit"
+      %{url: terms_url} = TransitProviders.entry("onebusaway").links.usage_agreement
+
+      assert view
+             |> element(entry)
+             |> render()
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("a")
+             |> LazyHTML.attribute("href") == ["https://agency-1.example.test", terms_url]
+    end
+
     test "credits OneBusAway and OpenStreetMap" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
       text = panel_text(view)
