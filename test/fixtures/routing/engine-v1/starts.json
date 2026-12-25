@@ -65,6 +65,25 @@
       "queries": [
         {"starts": [["Z", 60], ["A", 120], ["B", 240]], "to": "C", "arriveBy": "08:20", "expected": [{"depart": "08:00", "arrive": "08:20", "changes": 0, "legs": ["walkFromPosition A 120", "ride T1 A 08:02 C 08:20"]}]}
       ]
+    },
+    {
+      "name": "a trip that calls at two start stops is boarded at the first when leaving at a time and at the last when arriving by one",
+      "trips": [{"id": "T1", "stopTimes": [["A", "08:05"], ["B", "08:10"], ["C", "08:20"]]}],
+      "queries": [
+        {"starts": [["A", 60], ["B", 120]], "to": "C", "depart": "08:00", "expected": [{"arrive": "08:20", "changes": 0, "legs": ["walkFromPosition A 60", "ride T1 A 08:05 C 08:20"]}]},
+        {"starts": [["A", 60], ["B", 120]], "to": "C", "arriveBy": "08:20", "expected": [{"depart": "08:08", "arrive": "08:20", "changes": 0, "legs": ["walkFromPosition B 120", "ride T1 B 08:10 C 08:20"]}]}
+      ]
+    },
+    {
+      "name": "a start stop is left by its own ride where a walking link would leave it later",
+      "trips": [
+        {"id": "T1", "stopTimes": [["A", "08:00"], ["C", "08:20"]]},
+        {"id": "T2", "stopTimes": [["B", "08:10"], ["C", "08:25"]]}
+      ],
+      "walks": [["A", "B", 120]],
+      "queries": [
+        {"starts": [["A", 60]], "to": "C", "arriveBy": "08:30", "expected": [{"depart": "07:59", "arrive": "08:20", "changes": 0, "legs": ["walkFromPosition A 60", "ride T1 A 08:00 C 08:20"]}]}
+      ]
     }
   ]
 }

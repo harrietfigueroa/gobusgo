@@ -4,11 +4,11 @@
 
 import {describe, expect, test} from "vitest"
 import {fixtureJson} from "../fixtures.mjs"
-import {implementationsWith} from "../implementations.mjs"
+import {bothImplementationsWith} from "../implementations.mjs"
 
 const cases = await fixtureJson("math/assert.json")
 
-describe.each(implementationsWith("assert"))("assert ($name)", ({AssertionError, assert}) => {
+describe.each(bothImplementationsWith("assert"))("assert ($name)", ({AssertionError, assert}) => {
   test.each(cases.heldConditions)("held: $name", ({message}) => {
     expect(() => assert.assertCondition(true, message)).not.toThrow()
   })

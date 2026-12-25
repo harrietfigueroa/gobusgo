@@ -6,7 +6,7 @@
 import {beforeAll, describe, expect, test} from "vitest"
 import {editedBytes} from "../bytes.mjs"
 import {fixtureBytes, fixtureJson} from "../fixtures.mjs"
-import {implementationsWith} from "../implementations.mjs"
+import {bothImplementationsWith} from "../implementations.mjs"
 
 const DIRECTORY = "routing/v2/"
 const BOOLEAN_COLUMNS = ["boarding", "alighting"]
@@ -61,7 +61,7 @@ beforeAll(async () => {
   }
 })
 
-describe.each(implementationsWith("routingSnapshot"))("routing snapshot ($name)", ({routingSnapshot}) => {
+describe.each(bothImplementationsWith("routingSnapshot"))("routing snapshot ($name)", ({routingSnapshot}) => {
   const {DecodeKind, RefusalReason} = routingSnapshot
 
   function records(result) {

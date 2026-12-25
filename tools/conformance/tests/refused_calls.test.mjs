@@ -7,7 +7,7 @@
 
 import {beforeAll, describe, expect, test} from "vitest"
 import {fixtureBytes} from "../fixtures.mjs"
-import {implementationsWith} from "../implementations.mjs"
+import {bothImplementationsWith} from "../implementations.mjs"
 import {FAILURE_BUDGET_MS} from "../repeated_failures.mjs"
 
 const REFUSED_CALL_COUNT = 1100
@@ -157,7 +157,7 @@ function refusedOnce({call, implementation}) {
   }
 }
 
-describe.for(implementationsWith("routingSnapshot", "tripPath", "routingWalk", "routingEngine"))("refused calls ($name)", (implementation) => {
+describe.for(bothImplementationsWith("routingSnapshot", "tripPath", "routingWalk", "routingEngine"))("refused calls ($name)", (implementation) => {
   const {routingSnapshot} = implementation
 
   test.each(refusedCalls)("$name, repeated, leaves the core working", ({call}) => {

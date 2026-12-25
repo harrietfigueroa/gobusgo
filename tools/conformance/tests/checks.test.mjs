@@ -5,7 +5,7 @@
 
 import {describe, expect, test} from "vitest"
 import {fixtureJson, fixtureNumber} from "../fixtures.mjs"
-import {implementationsWith} from "../implementations.mjs"
+import {bothImplementationsWith} from "../implementations.mjs"
 import {FAILURE_BUDGET_MS} from "../repeated_failures.mjs"
 
 const cases = await fixtureJson("math/checks.json")
@@ -23,7 +23,7 @@ const refusedValues = [
   {name: "undefined", value: undefined}
 ]
 
-describe.each(implementationsWith("checks"))("checks ($name)", ({AssertionError, checks}) => {
+describe.each(bothImplementationsWith("checks"))("checks ($name)", ({AssertionError, checks}) => {
   test.each(cases.finite)("finite: $name", ({value}) => {
     expect(() => checks.assertFinite(value, "a finite number")).not.toThrow()
   })

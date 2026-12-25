@@ -817,10 +817,10 @@ mod tests {
         assert_eq!(plane, gobusgo_core::math::geodesy::tangent_plane(reference));
     }
 
-    // An engine of one ride from stop 0 to stop 1, departing at 100 and
+    // An engine's input of one ride from stop 0 to stop 1, departing at 100 and
     // arriving at 200.
-    fn one_ride_engine() -> super::RoutingEngine {
-        super::RoutingEngine::new(super::EngineInput {
+    fn one_ride_input() -> super::EngineInput {
+        super::EngineInput {
             stop_count: 2,
             connections: super::Connections {
                 departure_s: vec![100],
@@ -838,7 +838,11 @@ mod tests {
                 duration_s: Vec::new(),
             },
             minimum_transfer_s: 0.0,
-        })
+        }
+    }
+
+    fn one_ride_engine() -> super::RoutingEngine {
+        super::RoutingEngine::new(one_ride_input())
     }
 
     // A journey crosses as the binding's records, its ride by its connections.
@@ -880,5 +884,96 @@ mod tests {
             legs: vec![ride],
         };
         assert_eq!(frontier, vec![journey]);
+    }
+
+    // A query from a start crosses with its walk from the position, and the
+    // walk after the ride with the stop it leaves before the one it reaches.
+    #[test]
+    fn route_crosses_a_start_and_a_walk() {
+        let mut input = one_ride_input();
+        input.stop_count = 3;
+        input.transfers = super::Transfers {
+            from_stop: vec![1],
+            to_stop: vec![2],
+            duration_s: vec![90],
+        };
+        let start = super::WalkStart {
+            stop: 0.0,
+            walk_s: 60.0,
+        };
+        let frontier = super::RoutingEngine::new(input).route(&super::Query {
+            origin: super::Origin::Starts {
+                starts: vec![start],
+            },
+            target: 2.0,
+            departure_s: 0.0,
+        });
+        let journey = super::Journey {
+            arrival_s: 290.0,
+            changes: 0,
+            legs: vec![
+                super::Leg::WalkFromPosition {
+                    to_stop: 0,
+                    duration_s: 60.0,
+                },
+                super::Leg::Ride {
+                    board_connection: 0,
+                    alight_connection: 0,
+                },
+                super::Leg::Walk {
+                    from_stop: 1,
+                    to_stop: 2,
+                    duration_s: 90.0,
+                },
+            ],
+        };
+        assert_eq!(frontier, vec![journey]);
+    }
+
+    // Each walk export answers in the binding's records. At 1 meter a second,
+    // the stop a thousandth of a degree north, 111.2 meters away, is a walk of
+    // 112 seconds; the first stop is a degree away, past the radius.
+    #[test]
+    fn the_walk_exports_answer() {
+        let rules = super::WalkRules {
+            walk_radius_m: 400.0,
+            walk_speed_m_per_s: 1.0,
+            walk_link_count_per_stop_max: 64.0,
+        };
+        let near = super::Near {
+            position: super::Position {
+                lat: 47.6,
+                lon: -122.3,
+            },
+            positions: super::SnapshotPositions {
+                lat_microdegrees: vec![48_600_000, 47_601_000, 47_600_000],
+                lon_microdegrees: vec![-122_300_000, -122_300_000, -122_300_000],
+            },
+            rules,
+        };
+        let start = |stop, walk_s| super::WalkStart { stop, walk_s };
+        let candidate = |stop, lat, lon| super::WalkCandidate { stop, lat, lon };
+        let reached = |stop, street_m| super::ReachedStop { stop, street_m };
+
+        assert_eq!(
+            super::starts_near(&near),
+            vec![start(2.0, 0.0), start(1.0, 112.0)]
+        );
+        assert_eq!(
+            super::walk_candidates_near(&near),
+            vec![candidate(2.0, 47.6, -122.3), candidate(1.0, 47.601, -122.3)]
+        );
+        assert_eq!(
+            super::starts_from_streets(&[reached(4.0, 150.0), reached(3.0, 90.0)], rules),
+            vec![start(3.0, 90.0), start(4.0, 150.0)]
+        );
+        let basis = super::walk_basis_of(Some("streets".to_owned()), Some(600.0));
+        assert_eq!(basis, super::WalkBasis::Streets);
+        assert!(super::is_street_walk(basis));
+        assert_eq!(
+            super::street_meters_max_of(Some(600.0)).to_bits(),
+            600.0_f64.to_bits()
+        );
+        assert_eq!(super::walk_candidate_count_max(), 256);
     }
 }

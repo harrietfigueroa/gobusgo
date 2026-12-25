@@ -5,11 +5,11 @@
 
 import {describe, expect, test} from "vitest"
 import {fixtureJson, fixtureNumber} from "../fixtures.mjs"
-import {implementationsWith} from "../implementations.mjs"
+import {bothImplementationsWith} from "../implementations.mjs"
 
 const cases = await fixtureJson("math/interpolation.json")
 
-describe.each(implementationsWith("interpolation"))("interpolation ($name)", ({AssertionError, interpolation}) => {
+describe.each(bothImplementationsWith("interpolation"))("interpolation ($name)", ({AssertionError, interpolation}) => {
   test.each(cases.lerps)("lerp: $name", ({from, to, fraction, value}) => {
     expect(interpolation.lerp({from, to, fraction})).toBe(value)
   })

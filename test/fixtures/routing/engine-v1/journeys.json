@@ -245,6 +245,38 @@
         {"from": "A", "to": "G", "arriveBy": "08:55", "expected": [{"depart": "08:00", "arrive": "08:55", "changes": 5, "legs": ["ride T1 A 08:00 B 08:05", "ride T2 B 08:10 C 08:15", "ride T3 C 08:20 D 08:25", "ride T4 D 08:30 E 08:35", "ride T5 E 08:40 F 08:45", "ride T6 F 08:50 G 08:55"]}]},
         {"from": "A", "to": "H", "arriveBy": "09:05", "expected": []}
       ]
+    },
+    {
+      "name": "a trip that calls at the target twice is left at the first call when leaving at a time and at the last when arriving by one",
+      "trips": [{"id": "T1", "stopTimes": [["O", "08:00"], ["T", "08:10"], ["X", "08:20"], ["T", "08:30"]]}],
+      "queries": [
+        {"from": "O", "to": "T", "depart": "07:55", "expected": [{"arrive": "08:10", "changes": 0, "legs": ["ride T1 O 08:00 T 08:10"]}]},
+        {"from": "O", "to": "T", "arriveBy": "08:40", "expected": [{"depart": "08:00", "arrive": "08:30", "changes": 0, "legs": ["ride T1 O 08:00 T 08:30"]}]}
+      ]
+    },
+    {
+      "name": "a ride is boarded after the walk that readies its stop, not after a ride that reaches it sooner inside the minimum transfer",
+      "trips": [
+        {"id": "T1", "stopTimes": [["A", "08:00"], ["S", "08:10"]]},
+        {"id": "T2", "stopTimes": [["A", "08:01"], ["P", "08:09"]]},
+        {"id": "T3", "stopTimes": [["S", "08:11"], ["C", "08:20"]]}
+      ],
+      "walks": [["P", "S", 120]],
+      "queries": [
+        {"from": "A", "to": "C", "depart": "08:00", "expected": [{"arrive": "08:20", "changes": 1, "legs": ["ride T2 A 08:01 P 08:09", "walk P S 120", "ride T3 S 08:11 C 08:20"]}]}
+      ]
+    },
+    {
+      "name": "a ride is left for the walk that still meets a ride, not for a ride from its stop inside the minimum transfer",
+      "trips": [
+        {"id": "T1", "stopTimes": [["A", "08:00"], ["B", "08:19"]]},
+        {"id": "T2", "stopTimes": [["B", "08:20"], ["C", "08:40"]]},
+        {"id": "T3", "stopTimes": [["D", "08:20"], ["C", "08:45"]]}
+      ],
+      "walks": [["B", "D", 60]],
+      "queries": [
+        {"from": "A", "to": "C", "arriveBy": "08:45", "expected": [{"depart": "08:00", "arrive": "08:45", "changes": 1, "legs": ["ride T1 A 08:00 B 08:19", "walk B D 60", "ride T3 D 08:20 C 08:45"]}]}
+      ]
     }
   ]
 }

@@ -10,7 +10,7 @@
 import {describe, expect, test} from "vitest"
 import {assertCondition} from "../../../assets/js/core/assert.js"
 import {fixtureJson, fixtureNumber} from "../fixtures.mjs"
-import {implementationsWith} from "../implementations.mjs"
+import {bothImplementationsWith} from "../implementations.mjs"
 
 const DIRECTORY = "routing/walk-v1/"
 const WALK_CANDIDATE_COUNT_MAX = 256
@@ -139,7 +139,7 @@ describe("routing walk fixture", () => {
   })
 })
 
-describe.for(implementationsWith("routingWalk"))("routing walk ($name)", ({routingWalk, AssertionError}) => {
+describe.for(bothImplementationsWith("routingWalk"))("routing walk ($name)", ({routingWalk, AssertionError}) => {
   test("WalkBasis names a straight line, the streets, and a mix", () => {
     expect(routingWalk.WalkBasis).toStrictEqual({straight: "straight", streets: "streets", mixed: "mixed"})
   })
