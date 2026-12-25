@@ -20,10 +20,14 @@ defmodule Gobusgo.Credits.Permission do
     * `{:granted, date}`: the provider allowed it when asked, on `date`.
     * `{:requested, date}`: the provider was asked on `date` and has not
       answered.
+    * `{:used_while_requested, date}`: the provider was asked on `date` and
+      has not answered, and the owner of the application uses the data until
+      it does. The provider has given no permission.
     * `:not_requested`: no terms allow it and nobody has asked.
     * `{:refused, date}`: the provider refused it on `date`.
 
-  The first three permit the use, and the others do not.
+  `permits?/1` says which states let the application make the use: every one
+  but `{:requested, date}`, `:not_requested`, and `{:refused, date}`.
   """
 
   @type use_name :: :pages | :published_files | :interfaces
@@ -33,6 +37,7 @@ defmodule Gobusgo.Credits.Permission do
           | {:published_openly, String.t()}
           | {:granted, Date.t()}
           | {:requested, Date.t()}
+          | {:used_while_requested, Date.t()}
           | :not_requested
           | {:refused, Date.t()}
 
@@ -51,11 +56,12 @@ defmodule Gobusgo.Credits.Permission do
   @spec every_use(state()) :: permissions()
   def every_use(state), do: Map.new(@uses, &{&1, state})
 
-  @doc "Whether `state` permits the use it is held for."
+  @doc "Whether the application makes the use `state` is held for."
   @spec permits?(state()) :: boolean()
   def permits?({:allowed_by_terms, basis}) when is_binary(basis), do: true
   def permits?({:published_openly, basis}) when is_binary(basis), do: true
   def permits?({:granted, %Date{}}), do: true
+  def permits?({:used_while_requested, %Date{}}), do: true
   def permits?({:requested, %Date{}}), do: false
   def permits?(:not_requested), do: false
   def permits?({:refused, %Date{}}), do: false

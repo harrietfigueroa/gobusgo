@@ -9,9 +9,9 @@ defmodule Gobusgo.Gbfs.Systems do
 
   The one system is Lime Seattle, `lime_seattle` in the MobilityData
   catalog, read through its 3.0, 2.2, and 1.0 discovery files in English.
-  Each system names the operator a page credits for its data, and the
-  terms the operator publishes the feed under, both from the operator's
-  entry of `Gobusgo.Credits.Providers`.
+  Each system names the entry of `Gobusgo.Credits.Providers` whose data it
+  is, in `provider_id`, and holds from that entry the operator a page
+  credits and the terms the operator publishes the feed under.
 
   An identifier is 1 to 64 lowercase letters, digits, and underscores, so
   it is a destination segment and a record key as it is.
@@ -24,6 +24,7 @@ defmodule Gobusgo.Gbfs.Systems do
 
   @type system :: %{
           id: String.t(),
+          provider_id: String.t(),
           operator_name: String.t(),
           terms_url: String.t(),
           terms_name: String.t(),
@@ -37,6 +38,7 @@ defmodule Gobusgo.Gbfs.Systems do
   @systems [
     %{
       id: "lime_seattle",
+      provider_id: @lime.id,
       operator_name: @lime.name,
       terms_url: @lime.links.usage_agreement.url,
       terms_name: @lime.links.usage_agreement.name,

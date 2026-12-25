@@ -1,19 +1,19 @@
 defmodule Gobusgo.RegionTest do
   # Verifies each region's definition as data: its name, search center,
-  # magnetic declination, and source families, and that a name no region
+  # magnetic declination, and providers, and that a name no region
   # holds has no definition.
   use ExUnit.Case, async: true
 
+  alias Gobusgo.Credits
   alias Gobusgo.Region
 
   test "names the two regions" do
     assert Region.names() == [:puget_sound, :washington_dc]
   end
 
-  for {name, display_name, search_center, declination_degrees, source_families} <- [
-        {:puget_sound, "Puget Sound", %{lat: 47.6062, lon: -122.3321}, 14.86,
-         [:one_bus_away, :lime_seattle, :county_addresses]},
-        {:washington_dc, "Washington DC", %{lat: 38.9072, lon: -77.0369}, -10.70, []}
+  for {name, display_name, search_center, declination_degrees} <- [
+        {:puget_sound, "Puget Sound", %{lat: 47.6062, lon: -122.3321}, 14.86},
+        {:washington_dc, "Washington DC", %{lat: 38.9072, lon: -77.0369}, -10.70}
       ] do
     describe "definition(#{inspect(name)})" do
       test "carries its name" do
@@ -34,13 +34,8 @@ defmodule Gobusgo.RegionTest do
                  unquote(declination_degrees)
       end
 
-      test "runs its source families" do
-        assert Region.definition(unquote(name)).source_families == unquote(source_families)
-      end
-
-      test "runs only known source families" do
-        families = Region.definition(unquote(name)).source_families
-        assert families -- Region.source_families() == []
+      test "holds the providers listed for it, served or not" do
+        assert Region.definition(unquote(name)).providers == Credits.listed(unquote(name))
       end
 
       test "centers its search on a position on the Earth" do

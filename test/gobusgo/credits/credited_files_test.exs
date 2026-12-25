@@ -5,7 +5,11 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
   # browser shows under its search results. Each is read as text.
   use ExUnit.Case, async: true
 
+  alias Gobusgo.Credits
   alias Gobusgo.Credits.Providers
+  alias Gobusgo.Credits.TransitProviders
+  alias Gobusgo.Region
+  alias GobusgoWeb.AppInfo
 
   @readme File.read!("README.md")
   @development_guide File.read!("docs/development.md")
@@ -34,6 +38,16 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
     test "names Lime's terms" do
       assert readme_row("Shared bikes and scooters") =~
                Providers.entry("lime").links.usage_agreement.name
+    end
+
+    test "says the shared bikes and scooters are off, as Lime's entry decides" do
+      off = readme_row("Shared bikes and scooters") =~ "switched off"
+      assert off == not Credits.servable?(Providers.entry("lime"))
+    end
+
+    test "links the terms of the Puget Sound region's transit data" do
+      %{name: name, url: url} = TransitProviders.entry("onebusaway").links.usage_agreement
+      assert readme_row("Transit schedules, vehicles") =~ "[#{name}](#{url})"
     end
 
     test "credits OpenStreetMap with its credit, linked" do
@@ -89,6 +103,25 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
   end
 
   describe "priv/openapi.json" do
+    test "states the credit of the Puget Sound region's transit data and links its terms" do
+      [credit] = AppInfo.transit_credits(Region.definition(:puget_sound), [])
+      %{lead: lead, terms: %{name: name, url: url}, trail: trail} = credit
+
+      assert @openapi["info"]["description"] =~
+               String.trim_leading(lead, "Transit data ") <> " [#{name}](#{url}) #{trail}"
+    end
+
+    for {place, path} <- [
+          {"the Agencies tag", quote(do: ["tags", Access.at(0), "externalDocs"])},
+          {"the routing manifest", ["paths", "/api/routing/manifest", "get", "externalDocs"]}
+        ] do
+      test "links the transit data terms from #{place}" do
+        %{name: name, url: url} = TransitProviders.entry("onebusaway").links.usage_agreement
+
+        assert get_in(@openapi, unquote(path)) == %{"description" => name, "url" => url}
+      end
+    end
+
     for schema <- ["IntersectionsManifest", "WalkGraphManifest"] do
       test "states the credit and the license of the #{schema}" do
         %{"attribution" => attribution, "license" => %{"properties" => stated}} =

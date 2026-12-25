@@ -17,11 +17,12 @@ defmodule GobusgoWeb.AppInfoPanel do
   `GobusgoWeb.VehicleMarkers`. It sends the server no event.
 
   The texts that name a region name the one the panel is given, and a
-  source's credit and the account of how its data is used stand only where
-  that region runs the source's family: OneBusAway and Sound Transit's
-  terms for `:one_bus_away`, the counties' address points for
-  `:county_addresses`, and Lime's shared vehicles, with the offline
-  section's line that they need a connection, for `:lime_seattle`.
+  provider's credit stands only where that region serves the provider, as
+  `Gobusgo.Credits` decides, with the statement a transit provider's terms
+  have displayed in view whether or not the disclosure under it is open. The
+  account of how OneBusAway data is used stands only where the region runs
+  `:one_bus_away`, and Lime's shared vehicles, with the offline section's
+  line that they need a connection, only where it runs `:lime_seattle`.
 
   Each setting and each fact is a bold headline over a muted caption, and
   the full sentences of a topic stand behind a disclosure under it.
@@ -29,6 +30,7 @@ defmodule GobusgoWeb.AppInfoPanel do
 
   use Phoenix.Component
 
+  alias Gobusgo.Credits
   alias Gobusgo.OneBusAway.RouteSchedule
   alias Gobusgo.Gbfs.Files
   alias Gobusgo.Gbfs.Systems
@@ -112,8 +114,8 @@ defmodule GobusgoWeb.AppInfoPanel do
         </section>
         <DonationButton.section />
         <.legend />
-        <.data_use :if={runs?(@region, :one_bus_away)} />
-        <.shared_vehicles :if={runs?(@region, :lime_seattle)} />
+        <.data_use :if={Credits.serves?(@region, :one_bus_away)} />
+        <.shared_vehicles :if={Credits.serves?(@region, :lime_seattle)} />
         <section id="app-info-location" class="flex flex-col gap-2">
           <.heading message={AppInfo.summary(:location)} />
           <.more id="app-info-location-more" summary="How your location is used">
@@ -517,21 +519,19 @@ defmodule GobusgoWeb.AppInfoPanel do
     assigns =
       assign(assigns,
         summary: AppInfo.credits_summary(assigns.region),
-        transit_terms_credited: runs?(assigns.region, :one_bus_away),
-        terms: AppInfo.terms(),
-        provision: AppInfo.provision(),
-        address_sources: credited_address_sources(assigns.region),
+        transit_credits: AppInfo.transit_credits(assigns.region, assigns.agencies),
+        address_sources: AppInfo.address_sources(assigns.region),
         intersection_source: AppInfo.intersection_source()
       )
 
     ~H"""
     <section id="app-info-credits" class="flex flex-col gap-2">
-      <.heading message={@summary} />
+      <.credits_heading message={@summary} transit_credits={@transit_credits} />
       <.more id="app-info-credits-more" summary="Credits and data terms">
-        <p :if={@transit_terms_credited}>
-          {@provision.lead}{AppInfo.agencies_credit(@agencies)}, under the
-          <a href={@terms.url} class="underline" rel="noopener">{@terms.name}</a>
-          {@provision.trail}
+        <p :for={credit <- @transit_credits}>
+          {credit.lead}
+          <a :if={credit.terms != nil} href={credit.terms.url} class="underline" rel="noopener">{credit.terms.name}</a>
+          {credit.trail}
         </p>
         <p phx-no-format>
           Map data {AppInfo.map_data_credit()}, under the Open Database License, from a
@@ -565,15 +565,18 @@ defmodule GobusgoWeb.AppInfoPanel do
     """
   end
 
-  defp credited_address_sources(region) do
-    case runs?(region, :county_addresses) do
-      true -> AppInfo.address_sources()
-      false -> []
-    end
-  end
+  attr :message, :map, required: true
+  attr :transit_credits, :list, required: true
 
-  defp runs?(%Region{source_families: source_families}, source_family),
-    do: source_family in source_families
+  defp credits_heading(assigns) do
+    ~H"""
+    <.heading message={@message} /><p
+      :for={%{id: id, required_credit: %{text: text, url: url}} <- @transit_credits}
+      id={"app-info-required-credit-#{id}"}
+      phx-no-format
+    ><a href={url} class="underline" rel="noopener">{text}</a></p>
+    """
+  end
 
   defp licenses(assigns) do
     {:ok, revision} = Gobusgo.Config.revision()

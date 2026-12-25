@@ -11,11 +11,14 @@ defmodule GobusgoWeb.ReadinessControllerTest do
   import Phoenix.ConnTest
   import Plug.Conn
 
+  alias Gobusgo.Credits.Permission
   alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.RawAgencyResponse
   alias Gobusgo.Transit.RoutePathView
   alias Gobusgo.Transit.RouteView
+  alias Gobusgo.Region
   alias Gobusgo.Test.AppEnv
+  alias Gobusgo.Test.Regions
   alias Gobusgo.Test.RouteViewSeeds
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Writer
@@ -206,6 +209,20 @@ defmodule GobusgoWeb.ReadinessControllerTest do
 
         assert conn.status == unquote(status)
       end
+    end
+
+    test "answers ready under puget_sound while OneBusAway's data is not permitted" do
+      Regions.put(
+        Regions.with_permissions(%{
+          region: Region.definition(:puget_sound),
+          id: "onebusaway",
+          permissions: Permission.every_use({:refused, ~D[2026-12-25]})
+        })
+      )
+
+      conn = get(build_conn(), "/ready")
+
+      assert json_response(conn, 200)["status"] == "ready"
     end
 
     test "answers ready under washington_dc with the tile fields beside the status" do

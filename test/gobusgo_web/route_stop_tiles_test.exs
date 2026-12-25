@@ -98,7 +98,9 @@ defmodule GobusgoWeb.RouteStopTilesTest do
 
     start_supervised!(
       {RouteStopTiles,
-       name: :discovered, read_options: [backend: Gobusgo.Reader.LocalFile, base_dir: tmp_dir]}
+       name: :discovered,
+       adopts_stored: true,
+       read_options: [backend: Gobusgo.Reader.LocalFile, base_dir: tmp_dir]}
     )
   end
 
@@ -109,6 +111,25 @@ defmodule GobusgoWeb.RouteStopTilesTest do
 
     assert RouteStopTiles.freshness(%{destination: discovered, now: now}) ==
              {:current, @age_seconds}
+  end
+
+  test "adopts no stored archive where it is told to adopt none", %{tmp_dir: tmp_dir} do
+    :ok =
+      Writer.write(%{destination: destination(@built_at), content: "archive"},
+        backend: Gobusgo.Writer.LocalFile,
+        base_dir: tmp_dir
+      )
+
+    server =
+      start_supervised!(
+        {RouteStopTiles,
+         name: :unadopted,
+         adopts_stored: false,
+         read_options: [backend: Gobusgo.Reader.LocalFile, base_dir: tmp_dir]}
+      )
+
+    assert {RouteStopTiles.current_destination(server), RouteStopTiles.built(server)} ==
+             {nil, nil}
   end
 
   test "holds what a discovered archive was built from, read from its name", %{tmp_dir: tmp_dir} do

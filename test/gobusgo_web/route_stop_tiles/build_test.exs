@@ -58,7 +58,9 @@ defmodule GobusgoWeb.RouteStopTiles.BuildTest do
     server =
       start_supervised!(
         {RouteStopTiles,
-         name: :"tiles_#{System.unique_integer([:positive])}", read_options: read_options(tmp_dir)}
+         name: :"tiles_#{System.unique_integer([:positive])}",
+         adopts_stored: true,
+         read_options: read_options(tmp_dir)}
       )
 
     %{executable: executable, server: server}
@@ -150,7 +152,8 @@ defmodule GobusgoWeb.RouteStopTiles.BuildTest do
 
     restarted =
       start_supervised!(
-        {RouteStopTiles, name: :restarted_tiles, read_options: read_options(context.tmp_dir)},
+        {RouteStopTiles,
+         name: :restarted_tiles, adopts_stored: true, read_options: read_options(context.tmp_dir)},
         id: :restarted_tiles
       )
 
@@ -235,7 +238,8 @@ defmodule GobusgoWeb.RouteStopTiles.BuildTest do
 
     restarted =
       start_supervised!(
-        {RouteStopTiles, name: :restarted, read_options: read_options(context.tmp_dir)},
+        {RouteStopTiles,
+         name: :restarted, adopts_stored: true, read_options: read_options(context.tmp_dir)},
         id: :restarted
       )
 

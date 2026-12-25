@@ -151,6 +151,24 @@ defmodule Gobusgo.Gbfs.VehicleStatusRetentionTest do
       refute Enum.any?(destinations, &stored?(tmp_dir, &1))
     end
 
+    test "are deleted with the stored file whatever their age where the deletion age is 0",
+         %{tmp_dir: tmp_dir} do
+      fetched_at = DateTime.add(@now, -1, :second)
+      destinations = [store(tmp_dir, fetched_at) | publish(tmp_dir, fetched_at)]
+
+      {:ok, %{deleted_count: deleted_count}} =
+        VehicleStatusRetention.run(
+          deletion_age_ms: 0,
+          now: fn -> @now end,
+          system_ids: ["lime_seattle"],
+          read_options: [base_dir: tmp_dir],
+          delete_options: [base_dir: tmp_dir]
+        )
+
+      assert deleted_count == length(destinations)
+      refute Enum.any?(destinations, &stored?(tmp_dir, &1))
+    end
+
     test "keeps the files of a fetch within the deletion age", %{tmp_dir: tmp_dir} do
       destinations = publish(tmp_dir, DateTime.add(@now, -60_000, :millisecond))
 
@@ -169,6 +187,12 @@ defmodule Gobusgo.Gbfs.VehicleStatusRetentionTest do
 
   test "finds nothing to delete in an empty store", %{tmp_dir: tmp_dir} do
     assert {:ok, %{deleted_count: 0, failed_count: 0, backlog: false}} = run(tmp_dir)
+  end
+
+  test "refuses a deletion age past the one that keeps a file inside ten minutes" do
+    assert_raise Gobusgo.Assert.AssertionError, fn ->
+      VehicleStatusRetention.run(deletion_age_ms: VehicleStatusRetention.deletion_age_ms() + 1)
+    end
   end
 
   test "runs every minute with a deadline under its interval" do

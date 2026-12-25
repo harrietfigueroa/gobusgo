@@ -53,7 +53,7 @@
     </ul>
     <h4 class="font-medium">What needs a connection</h4>
     <ul id="app-info-offline-needs-connection" class="list-disc pl-5">
-      <li>Live arrivals need a connection.</li><li>Service alerts need a connection.</li><li>Suggestions need a connection.</li><li>Scooters and bikes need a connection.</li>
+      <li>Live arrivals need a connection.</li><li>Service alerts need a connection.</li><li>Suggestions need a connection.</li>
     </ul>
   </div>
 </details>
@@ -228,19 +228,7 @@
   </div>
 </details>
 </section>
-    <section id="app-info-shared-vehicles" class="flex flex-col gap-2">
-  <h3 class="message-headline">Scooters and bikes every 60 seconds</h3>
-<p class="message-caption">Only while a page shows them</p>
-  <p id="app-info-shared-vehicles-lime_seattle">
-    Shared scooter and bike data is provided by Lime, under Lime's <a href="https://www.li.me/legal/public-gbfs-terms" class="underline" rel="noopener">Public GBFS Terms</a>.
-  </p>
-  <details id="app-info-shared-vehicles-more" class="app-info-more">
-  <summary class="inline-target cursor-pointer">How scooter and bike data is used</summary>
-  <div class="flex flex-col gap-2 pt-2">
-    <p>Gobusgo requests Lime&#39;s public shared vehicle feed: the file of where each vehicle is, vehicle_status or free_bike_status, and the file of its vehicle types once a day. A request carries no key and no data about you.</p><p>It requests the vehicles only while a page shows the shared scooter and bike layer, every 60 seconds for every page that shows it together, and never while no page shows it.</p><p>A page shows each vehicle&#39;s position, its form factor, and its remaining range.</p><p>Gobusgo keeps each response it receives for at most 10 minutes, and the map tiles made from it no longer. Nothing it keeps is keyed on a vehicle&#39;s identifier, which the feed&#39;s format has an operator change after every trip.</p><p>Your browser downloads the tiles of the area in view from Gobusgo, never Lime&#39;s feed, so Lime does not learn where you look.</p>
-  </div>
-</details>
-</section>
+    
     <section id="app-info-location" class="flex flex-col gap-2">
       <h3 class="message-headline">Your location stays in your browser</h3>
 <p class="message-caption">Gobusgo&#39;s server never receives it</p>

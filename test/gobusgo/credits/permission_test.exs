@@ -11,6 +11,7 @@ defmodule Gobusgo.Credits.PermissionTest do
         {{:allowed_by_terms, "The license allows it."}, true},
         {{:published_openly, "On the open data portal."}, true},
         {{:granted, @date}, true},
+        {{:used_while_requested, @date}, true},
         {{:requested, @date}, false},
         {:not_requested, false},
         {{:refused, @date}, false}
@@ -23,6 +24,7 @@ defmodule Gobusgo.Credits.PermissionTest do
   for {name, state} <- [
         {"an unknown state", :unknown},
         {"terms with no basis", {:allowed_by_terms, nil}},
+        {"a use while requested with no date", {:used_while_requested, nil}},
         {"a grant with no date", {:granted, nil}}
       ] do
     test "refuses #{name}" do

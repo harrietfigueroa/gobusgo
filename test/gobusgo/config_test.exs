@@ -605,5 +605,10 @@ defmodule Gobusgo.ConfigTest do
     test "names the text of every region as an accepted value" do
       assert Config.region_name_texts() == ["puget_sound", "washington_dc"]
     end
+
+    test "gives the region the providers it is handed in place of those listed for it" do
+      {:ok, region} = Config.fetch_region(name: "washington_dc", providers: [])
+      assert region == %{Region.definition(:washington_dc) | providers: []}
+    end
   end
 end

@@ -6,11 +6,13 @@ defmodule Gobusgo.Credits.ProvidersTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Assert.AssertionError
+  alias Gobusgo.Credits
   alias Gobusgo.Credits.Entry
   alias Gobusgo.Credits.Permission
   alias Gobusgo.Credits.Providers
   alias Gobusgo.Gbfs.Systems
   alias Gobusgo.Region
+  alias Gobusgo.ScheduledSources
 
   @datastore "lib/gobusgo/credits/"
 
@@ -23,7 +25,7 @@ defmodule Gobusgo.Credits.ProvidersTest do
 
   describe "all/0" do
     test "gives each entry an identifier of its own" do
-      ids = Enum.map(Providers.all(), & &1.id)
+      ids = Enum.map(Credits.all(), & &1.id)
       assert ids == Enum.uniq(ids)
     end
 
@@ -96,9 +98,18 @@ defmodule Gobusgo.Credits.ProvidersTest do
       assert Enum.map(Systems.all(), & &1.operator_name) == operators
     end
 
-    test "names only families a region can run" do
+    for %{id: id} <- Providers.all() do
+      test "#{id} names the region of its source family, or every region" do
+        case Providers.entry(unquote(id)) do
+          %{source_family: nil, regions: regions} -> assert regions == :every
+          %{regions: [_first | _rest] = regions} -> assert regions -- Region.names() == []
+        end
+      end
+    end
+
+    test "names only families a source of the application reads" do
       for %{source_family: family} <- Providers.all(), family != nil do
-        assert family in Region.source_families()
+        assert is_map_key(ScheduledSources.provider_ids(), family)
       end
     end
   end
@@ -110,13 +121,8 @@ defmodule Gobusgo.Credits.ProvidersTest do
   end
 
   describe "permissions" do
-    test "Lime's cover what the settled use shows and leave out the interfaces" do
-      %{permissions: permissions} = Providers.entry("lime")
-
-      assert {:allowed_by_terms, basis} = permissions.pages
-      assert basis =~ "at most 10 minutes"
-      assert {:allowed_by_terms, _basis} = permissions.published_files
-      refute Permission.permits?(permissions.interfaces)
+    test "Lime's permit no use" do
+      assert Providers.entry("lime").permissions == Permission.every_use(:not_requested)
     end
 
     for {id, kind, limit} <- [
@@ -135,7 +141,7 @@ defmodule Gobusgo.Credits.ProvidersTest do
 
   test "no other module spells an address or a credit an entry owns" do
     owned =
-      Providers.all()
+      Credits.all()
       |> Enum.flat_map(fn entry -> [entry.credit && entry.credit.text | addresses(entry)] end)
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq()

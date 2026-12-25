@@ -149,7 +149,8 @@ defmodule Gobusgo.ConfigFilesTest do
 
       server =
         start_supervised!(
-          {RouteStopTiles, name: :washington_dc_tiles, read_options: read_options}
+          {RouteStopTiles,
+           name: :washington_dc_tiles, adopts_stored: true, read_options: read_options}
         )
 
       assert RouteStopTiles.current_destination(server) == nil
@@ -170,7 +171,8 @@ defmodule Gobusgo.ConfigFilesTest do
 
       server =
         start_supervised!(
-          {RouteStopTiles, name: :washington_dc_tiles, read_options: read_options}
+          {RouteStopTiles,
+           name: :washington_dc_tiles, adopts_stored: true, read_options: read_options}
         )
 
       assert RouteStopTiles.current_destination(server) == nil
@@ -188,7 +190,10 @@ defmodule Gobusgo.ConfigFilesTest do
         [backend: Gobusgo.Reader.S3] ++ FakeS3.options(bucket, puget_sound[Gobusgo.S3][:prefix])
 
       server =
-        start_supervised!({RouteStopTiles, name: :puget_sound_tiles, read_options: read_options})
+        start_supervised!(
+          {RouteStopTiles,
+           name: :puget_sound_tiles, adopts_stored: true, read_options: read_options}
+        )
 
       assert RouteStopTiles.current_destination(server) == @tile_archive_destination
     end

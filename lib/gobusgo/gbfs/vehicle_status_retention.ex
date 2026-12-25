@@ -51,6 +51,9 @@ defmodule Gobusgo.Gbfs.VehicleStatusRetention do
 
   ## Options
 
+    * `:deletion_age_ms`: the age past which a stored file is deleted, by
+      default `deletion_age_ms/0` and at most that; 0 deletes every file, for
+      an instance that does not serve the systems' provider.
     * `:now`: a zero-arity function returning the UTC time, by default
       `DateTime.utc_now/0`.
     * `:system_ids`: the systems whose files are deleted, by default every
@@ -94,22 +97,30 @@ defmodule Gobusgo.Gbfs.VehicleStatusRetention do
     deletion_age_ms
   end
 
-  @doc "Deletes every stored file of the systems older than `deletion_age_ms/0`."
+  @doc "Deletes every stored file of the systems older than the `:deletion_age_ms` option."
   @spec run(Keyword.t()) :: {:ok, counts()} | {:error, counts()}
   def run(options) when is_list(options) do
     options =
       Keyword.validate!(options,
+        deletion_age_ms: deletion_age_ms(),
         now: &DateTime.utc_now/0,
         system_ids: nil,
         read_options: [],
         delete_options: []
       )
 
+    deletion_age_ms = Keyword.fetch!(options, :deletion_age_ms)
+
+    Assert.condition(
+      deletion_age_ms in 0..deletion_age_ms(),
+      "the deletion age is from 0 to #{deletion_age_ms()} ms, got: #{inspect(deletion_age_ms)}"
+    )
+
     now = Keyword.fetch!(options, :now).()
     Assert.condition(match?(%DateTime{time_zone: "Etc/UTC"}, now), "now must be a UTC time")
     system_ids = system_ids(Keyword.fetch!(options, :system_ids))
     Enum.each(system_ids, &Systems.assert_id/1)
-    deleted_before = DateTime.add(now, -deletion_age_ms(), :millisecond)
+    deleted_before = DateTime.add(now, -deletion_age_ms, :millisecond)
     listing = list(%{system_ids: system_ids, now: now}, Keyword.fetch!(options, :read_options))
     {expired, unrecognized_count} = expired(listing.destinations, deleted_before)
     {deleting, left} = Enum.split(expired, @deletion_count_max)

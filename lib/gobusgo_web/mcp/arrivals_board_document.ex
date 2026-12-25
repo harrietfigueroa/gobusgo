@@ -6,16 +6,15 @@ defmodule GobusgoWeb.Mcp.ArrivalsBoardDocument do
 
   The document holds no script of its own: it loads the one bundle and the
   one stylesheet from the origin, and names the origin in `data-file-origin`
-  for the routing files the bundle fetches. The credit is text the server writes, from
-  `GobusgoWeb.AppInfo`, the source the Settings tab reads it from.
+  for the routing files the bundle fetches. The credits are text the server
+  writes, from `GobusgoWeb.Mcp.TransitCredits`.
 
-  The credit is the transit data terms, which cover OneBusAway's data, so
-  the document carries it, in a footer of its own, only for a region that
-  runs OneBusAway.
+  The document credits the transit providers of its region in a footer of
+  its own, which a region that serves none does without.
   """
 
   alias Gobusgo.Region
-  alias GobusgoWeb.AppInfo
+  alias GobusgoWeb.Mcp.TransitCredits
 
   @title "Arrivals board"
 
@@ -26,7 +25,7 @@ defmodule GobusgoWeb.Mcp.ArrivalsBoardDocument do
   @doc """
   The document for `files` and `region`: `origin`, the scheme and host the
   files are served from, `script_path`, and `stylesheet_path`, each a path
-  that begins with a slash, and `region`, the region whose credit it
+  that begins with a slash, and `region`, the region whose credits it
   carries.
   """
   @spec render(%{
@@ -60,19 +59,14 @@ defmodule GobusgoWeb.Mcp.ArrivalsBoardDocument do
     """
   end
 
-  defp footer(%Region{source_families: source_families}) do
-    case :one_bus_away in source_families do
-      true -> ~s(<footer class="mcp-trip-credits">\n#{credit()}\n</footer>\n)
-      false -> ""
+  defp footer(%Region{} = region) do
+    case TransitCredits.html(region) do
+      [] ->
+        ""
+
+      paragraphs ->
+        ~s(<footer class="mcp-trip-credits">\n#{Enum.join(paragraphs, "\n")}\n</footer>\n)
     end
-  end
-
-  defp credit do
-    %{lead: lead, trail: trail} = AppInfo.provision()
-    %{name: terms_name, url: terms_url} = AppInfo.terms()
-
-    ~s(<p>#{escape(lead)}#{escape(AppInfo.agencies_credit([]))}, under the ) <>
-      ~s(<a class="inline-target" href="#{escape(terms_url)}" target="_blank" rel="noopener noreferrer">#{escape(terms_name)}</a> #{escape(trail)}</p>)
   end
 
   defp escape(text) do

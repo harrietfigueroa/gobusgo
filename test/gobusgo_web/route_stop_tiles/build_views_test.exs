@@ -45,6 +45,7 @@ defmodule GobusgoWeb.RouteStopTiles.BuildViewsTest do
       start_supervised!(
         {RouteStopTiles,
          name: :"tiles_#{System.unique_integer([:positive])}",
+         adopts_stored: true,
          read_options: [backend: Gobusgo.Reader.LocalFile, base_dir: Path.join(tmp_dir, "data")]}
       )
 

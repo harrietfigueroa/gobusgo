@@ -8,7 +8,10 @@ defmodule GobusgoWeb.AppInfoPanelTest do
 
   import Phoenix.LiveViewTest
 
+  alias Gobusgo.Credits
+  alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.Region
+  alias Gobusgo.Test.Regions
   alias GobusgoWeb.AppInfo
   alias GobusgoWeb.AppInfoPanel
 
@@ -24,7 +27,7 @@ defmodule GobusgoWeb.AppInfoPanelTest do
     html |> LazyHTML.from_fragment() |> LazyHTML.text() |> String.replace(~r/\s+/, " ")
   end
 
-  @terms_link ~s(a[href="#{AppInfo.terms().url}"])
+  @terms_link ~s(a[href="#{TransitProviders.entry("onebusaway").links.usage_agreement.url}"])
 
   # Each section or credit a source family brings, as a selector of the
   # rendered panel.
@@ -41,10 +44,31 @@ defmodule GobusgoWeb.AppInfoPanelTest do
       {family, selector} <- @family_selectors do
     test "the #{region_name} region's panel holds #{selector} only where it runs #{family}" do
       region = Region.definition(unquote(region_name))
-      expected_count = if unquote(family) in region.source_families, do: 1, else: 0
+      expected_count = if Credits.serves?(region, unquote(family)), do: 1, else: 0
 
       assert region |> render_panel() |> count(unquote(selector)) == expected_count
     end
+  end
+
+  for {region, count} <- [
+        {quote(do: Regions.puget_sound_with_lime()), 1},
+        {quote(do: Region.definition(:puget_sound)), 0}
+      ] do
+    test "holds the shared vehicles section #{count} times for #{Macro.to_string(region)}" do
+      assert unquote(region) |> render_panel() |> count("#app-info-shared-vehicles") ==
+               unquote(count)
+    end
+  end
+
+  test "the Puget Sound region's panel never names Lime while its data is not permitted" do
+    refute :puget_sound |> Region.definition() |> render_panel() |> text() =~ "Lime"
+  end
+
+  test "credits a provider that publishes no terms with a sentence and no link" do
+    html = render_panel(Regions.washington_dc_serving(["art"]))
+
+    assert text(html) =~ "Transit data is provided by Arlington Transit."
+    assert count(html, ~s(#app-info-credits-more p:first-child a)) == 0
   end
 
   for region_name <- Region.names() do

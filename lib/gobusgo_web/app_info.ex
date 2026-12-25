@@ -20,11 +20,13 @@ defmodule GobusgoWeb.AppInfo do
   Everything here is pure, so the cadences a text states are the ones it is
   given and a test reads every text. The names, links, credits, and
   disclaimers of the providers every region shares are those of
-  `Gobusgo.Credits.Providers`.
+  `Gobusgo.Credits.Providers`, and those of the transit providers are of
+  `Gobusgo.Credits.TransitProviders`.
 
   A text that names the region, or names a source the region may not run,
   takes the region it is for: it names the region by its display name,
-  credits OneBusAway and Sound Transit only where the region's source
+  credits each provider the region serves, as `Gobusgo.Credits` decides,
+  names OneBusAway and Sound Transit only where the region's source
   families hold `:one_bus_away`, and lists the shared scooters and bikes
   among what needs a connection only where they hold `:lime_seattle`.
 
@@ -39,6 +41,7 @@ defmodule GobusgoWeb.AppInfo do
   """
 
   alias Gobusgo.Assert
+  alias Gobusgo.Credits
   alias Gobusgo.Credits.Entry
   alias Gobusgo.Credits.Providers
   alias Gobusgo.Places.License
@@ -60,6 +63,20 @@ defmodule GobusgoWeb.AppInfo do
           terms: terms(),
           summary: String.t(),
           disclaimers: [Entry.disclaimer()]
+        }
+
+  @typedoc """
+  The credit of one transit provider: the sentence that credits it, which is
+  `lead`, the name of `terms` as a link to them, and `trail`, or `lead` alone
+  for a provider that publishes no terms; and `required_credit`, the
+  statement its terms have displayed with the address it links, or `nil`.
+  """
+  @type transit_credit :: %{
+          id: String.t(),
+          lead: String.t(),
+          terms: terms() | nil,
+          trail: String.t() | nil,
+          required_credit: %{text: String.t(), url: String.t()} | nil
         }
 
   @type intersection_source :: %{
@@ -128,20 +145,6 @@ defmodule GobusgoWeb.AppInfo do
                      "with, or run by any of the transit agencies whose data it shows"
 
   @disclaimer_trail "Check with your agency before you rely on a position or a time."
-
-  # Section 4 has the terms given to everyone who receives the data, and
-  # section 7 allows naming the agencies as providing it "as is".
-  # https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use — checked 2026-10-08
-  @terms %{
-    name: "Transit Data Terms of Use",
-    url:
-      "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use"
-  }
-
-  @provision %{
-    lead: ~s(Transit data is provided on an "as is" basis by ),
-    trail: "of Sound Transit's Open Transit Data program, and served by OneBusAway."
-  }
 
   @intersection_path "/intersections/"
 
@@ -278,14 +281,18 @@ defmodule GobusgoWeb.AppInfo do
 
   @doc """
   The headline and the caption of the credits of `region`: the caption
-  credits OneBusAway where the region runs it, and the map data everywhere.
+  names each transit provider the region serves, and the map data everywhere.
   """
   @spec credits_summary(Region.t()) :: message()
-  def credits_summary(%Region{source_families: source_families}) do
+  def credits_summary(%Region{} = region) do
     caption =
-      case :one_bus_away in source_families do
-        true -> "Served by OneBusAway · map data #{map_data_credit()}"
-        false -> "Map data #{map_data_credit()}"
+      case Credits.served_transit(region) do
+        [] ->
+          "Map data #{map_data_credit()}"
+
+        providers ->
+          Enum.map_join(providers, " · ", &provider_caption/1) <>
+            " · map data #{map_data_credit()}"
       end
 
     %{headline: @credits_headline, caption: caption}
@@ -399,8 +406,8 @@ defmodule GobusgoWeb.AppInfo do
   project.
   """
   @spec disclaimer(Region.t()) :: String.t()
-  def disclaimer(%Region{source_families: source_families}) do
-    case :one_bus_away in source_families do
+  def disclaimer(%Region{} = region) do
+    case Credits.serves?(region, :one_bus_away) do
       true ->
         @disclaimer_lead <> ", Sound Transit, or the OneBusAway project. " <> @disclaimer_trail
 
@@ -597,9 +604,9 @@ defmodule GobusgoWeb.AppInfo do
   Seattle, the one source of them.
   """
   @spec offline(Region.t()) :: %{works: [String.t()], needs_connection: [String.t()]}
-  def offline(%Region{source_families: source_families}) do
+  def offline(%Region{} = region) do
     parts =
-      case :lime_seattle in source_families do
+      case Credits.serves?(region, :lime_seattle) do
         true -> @needs_connection_order
         false -> List.delete(@needs_connection_order, :shared_vehicles)
       end
@@ -632,34 +639,50 @@ defmodule GobusgoWeb.AppInfo do
   @spec install_offers() :: [%{kind: String.t(), caption: String.t()}, ...]
   def install_offers, do: @install_offers
 
-  @doc "The terms the transit data is provided under, as a name and an address."
-  @spec terms() :: terms()
-  def terms, do: @terms
-
   @doc """
-  The sentence that credits the transit data, in the two parts around the
-  link to `terms/0`: `lead` ends where the agencies are named, `agencies_credit/1`,
-  and `trail` follows the terms' name.
+  The credit of each transit provider `region` serves, in display order. A
+  provider that serves the data of other agencies is credited with
+  `agencies`, each a map with a `name`, or with its own words for them where
+  the list is empty; an agency that provides its own data is named itself.
   """
-  @spec provision() :: %{lead: String.t(), trail: String.t()}
-  def provision, do: @provision
+  @spec transit_credits(Region.t(), [%{name: String.t()}]) :: [transit_credit()]
+  def transit_credits(%Region{} = region, agencies) when is_list(agencies) do
+    for %Entry{provision: provision} = entry <- Credits.served_transit(region) do
+      terms = entry.links.usage_agreement
 
-  @doc "How the sentence of `provision/0` names `agencies`, each a map with a `name`."
-  @spec agencies_credit([%{name: String.t()}]) :: String.t()
-  def agencies_credit([]), do: "the transit agencies of the Puget Sound region"
-
-  def agencies_credit(agencies) when is_list(agencies) do
-    "the following transit agencies: " <> Enum.map_join(agencies, ", ", & &1.name)
+      %{
+        id: entry.id,
+        lead: provision_lead(entry, credited_agencies(entry, agencies)),
+        terms: terms,
+        trail: provision.trail,
+        required_credit: entry.credit
+      }
+    end
   end
 
+  defp provision_lead(%Entry{links: %{usage_agreement: nil}}, credited),
+    do: "Transit data is provided by #{credited}."
+
+  defp provision_lead(%Entry{provision: %{terms_lead: terms_lead}}, credited),
+    do: ~s(Transit data is provided on an "as is" basis by #{credited}, #{terms_lead})
+
+  defp credited_agencies(%Entry{name: name, provision: %{agencies: nil}}, _agencies), do: name
+  defp credited_agencies(%Entry{provision: %{agencies: agencies}}, []), do: agencies
+
+  defp credited_agencies(%Entry{}, agencies),
+    do: "the following transit agencies: " <> Enum.map_join(agencies, ", ", & &1.name)
+
+  defp provider_caption(%Entry{name: name, provision: %{agencies: nil}}), do: name
+  defp provider_caption(%Entry{name: name}), do: "Served by #{name}"
+
   @doc """
-  The counties whose address points the street address search reads, each
-  with the layer used, a link to the terms it is provided under, and what
-  those terms say.
+  The counties whose address points the street address search of `region`
+  reads, each with the layer used, a link to the terms it is provided
+  under, and what those terms say.
   """
-  @spec address_sources() :: [address_source(), ...]
-  def address_sources do
-    for %Entry{} = entry <- Providers.of_source_family(:county_addresses) do
+  @spec address_sources(Region.t()) :: [address_source()]
+  def address_sources(%Region{} = region) do
+    for %Entry{} = entry <- Credits.served_by(region, :county_addresses) do
       %{
         id: entry.id,
         operator: entry.name,

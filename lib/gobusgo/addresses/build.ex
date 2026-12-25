@@ -143,6 +143,17 @@ defmodule Gobusgo.Addresses.Build do
     ]
   end
 
+  @doc """
+  The identifier of each county of `sources/0`, which is that of the
+  county's entry in `Gobusgo.Credits.Providers`.
+  """
+  @spec county_ids() :: [String.t(), ...]
+  def county_ids, do: Enum.map(sources(), &county_id/1)
+
+  @doc "The identifier of the county of `source`, one of `sources/0`."
+  @spec county_id({module(), keyword()}) :: String.t()
+  def county_id({source, _options}), do: Atom.to_string(source.name())
+
   defp fetch_and_build(options, now) do
     source = Keyword.fetch!(options, :source)
     county = source.name()

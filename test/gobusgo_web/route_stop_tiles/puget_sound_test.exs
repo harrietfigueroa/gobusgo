@@ -55,6 +55,7 @@ defmodule GobusgoWeb.RouteStopTiles.PugetSoundTest do
       start_supervised!(
         {RouteStopTiles,
          name: __MODULE__.Tiles,
+         adopts_stored: true,
          read_options: [backend: Gobusgo.Reader.LocalFile, base_dir: base_dir]}
       )
 

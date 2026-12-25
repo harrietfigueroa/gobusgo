@@ -17,7 +17,8 @@ defmodule GobusgoWeb.RouteStopTiles do
   from, so destinations sort in the order of their builds. The
   writer only creates, so each build is a destination of its own and no
   stored name points at the current one: the process holds it, and after a
-  start finds the newest stored archive with `Gobusgo.Reader.discover/2`.
+  start finds the newest stored archive with `Gobusgo.Reader.discover/2`. A
+  process started with `:adopts_stored` false holds none until a build.
 
   The process also holds the SHA-256 of the features the current archive was
   built from and the time it was built, so a build whose features are those
@@ -149,15 +150,28 @@ defmodule GobusgoWeb.RouteStopTiles do
   end
 
   @doc """
-  Starts the process. `:name` registers it; `:read_options` go to
-  `Gobusgo.Reader.discover/2`.
+  Starts the process. `:name` registers it; `:adopts_stored` is whether it
+  makes the newest stored archive the current one, which holds the data of
+  the transit providers it was built from, so an instance that serves none
+  adopts none; `:read_options` go to `Gobusgo.Reader.discover/2`.
   """
   @spec start_link(Keyword.t()) :: GenServer.on_start()
   def start_link(options) when is_list(options) do
-    options = Keyword.validate!(options, [:name, read_options: []])
+    options = Keyword.validate!(options, [:name, :adopts_stored, read_options: []])
     name = Keyword.fetch!(options, :name)
     Assert.condition(is_atom(name), "name must be an atom, got: #{inspect(name)}")
-    GenServer.start_link(__MODULE__, Keyword.fetch!(options, :read_options), name: name)
+    adopts_stored = Keyword.fetch!(options, :adopts_stored)
+
+    Assert.condition(
+      is_boolean(adopts_stored),
+      "adopts_stored must be a boolean, got: #{inspect(adopts_stored)}"
+    )
+
+    GenServer.start_link(
+      __MODULE__,
+      %{adopts_stored: adopts_stored, read_options: Keyword.fetch!(options, :read_options)},
+      name: name
+    )
   end
 
   @doc "The destination of the current archive, or `nil` while there is none."
@@ -217,7 +231,9 @@ defmodule GobusgoWeb.RouteStopTiles do
   defp no_signals, do: %{}
 
   @impl GenServer
-  def init(read_options) do
+  def init(%{adopts_stored: false}), do: {:ok, %{destination: nil, built: nil}}
+
+  def init(%{adopts_stored: true, read_options: read_options}) do
     {:ok, %{destination: nil, built: nil}, {:continue, {:discover, read_options}}}
   end
 

@@ -1,20 +1,17 @@
 defmodule Gobusgo.Credits.Providers do
   @moduledoc """
-  The providers every region shares: the data that comes from no transit
-  agency, and the software a page ships to the browser. Each is one entry,
+  The providers other than the transit ones: the data that comes from no
+  transit agency, and the software a page ships to the browser. Each is one entry,
   the one place its name, links, credit, disclaimers, and permissions are
   stated. Everything here is pure data.
 
-  An entry's `source_family` says which regions read it: Lime's vehicles and
-  the counties' addresses only where the region runs their family, and the
-  rest everywhere.
+  An entry's `regions` say where it is listed: Lime's vehicles and the
+  counties' addresses in Puget Sound, and the rest in every region.
   """
 
   alias Gobusgo.Assert
   alias Gobusgo.Credits.Entry
   alias Gobusgo.Credits.Permission
-  alias Gobusgo.Region
-
   # https://opendatacommons.org/licenses/odbl/1-0/ — checked 2026-12-25
   @open_database_license %{
     name: "Open Database License 1.0",
@@ -83,6 +80,7 @@ defmodule Gobusgo.Credits.Providers do
     name: "King County",
     used_for: "The street addresses the search finds in King County.",
     source_family: :county_addresses,
+    regions: [:puget_sound],
     dataset: "Addresses in King County",
     links: %{
       site: "https://kingcounty.gov",
@@ -120,6 +118,7 @@ defmodule Gobusgo.Credits.Providers do
     name: "Pierce County",
     used_for: "The street addresses the search finds in Pierce County.",
     source_family: :county_addresses,
+    regions: [:puget_sound],
     dataset: "Address_Points",
     links: %{
       site: "https://www.piercecountywa.gov",
@@ -207,6 +206,7 @@ defmodule Gobusgo.Credits.Providers do
     name: "Snohomish County",
     used_for: "The street addresses the search finds in Snohomish County.",
     source_family: :county_addresses,
+    regions: [:puget_sound],
     dataset: "Building Address Points",
     links: %{
       site: "https://snohomishcountywa.gov",
@@ -255,8 +255,7 @@ defmodule Gobusgo.Credits.Providers do
   # https://www.li.me/gbfs-terms.
   # https://data.lime.bike/api/partners/v3/gbfs/seattle/system_information.json — checked 2026-12-25
   # li.me refuses automated requests, so `checked_on` is the day a person
-  # read the terms and settled the use they are held to (GOB-253). The site
-  # is the one the GBFS catalog gives.
+  # read the terms. The site is the one the GBFS catalog gives.
   # https://github.com/MobilityData/gbfs/blob/master/systems.csv — checked 2026-12-25
   @lime %Entry{
     id: "lime",
@@ -265,6 +264,7 @@ defmodule Gobusgo.Credits.Providers do
     used_for:
       "Where shared scooters and bikes are, what kind each is, and how far each can still go.",
     source_family: :lime_seattle,
+    regions: [:puget_sound],
     links: %{
       site: "https://www.li.me",
       usage_agreement: %{
@@ -274,18 +274,7 @@ defmodule Gobusgo.Credits.Providers do
       licenses: []
     },
     checked_on: ~D[2026-11-08],
-    permissions: %{
-      pages:
-        {:allowed_by_terms,
-         "The use settled on 2026-11-08 is public display with attribution in a free, " <>
-           "non-commercial app, with responses kept for at most 10 minutes. Any other use " <>
-           "needs the terms read again first."},
-      published_files:
-        {:allowed_by_terms,
-         "The files hold what the pages of the settled use display, and none is kept for " <>
-           "more than 10 minutes."},
-      interfaces: :not_requested
-    }
+    permissions: Permission.every_use(:not_requested)
   }
 
   @bsd_name "BSD-3-Clause"
@@ -453,8 +442,8 @@ defmodule Gobusgo.Credits.Providers do
   @spec of_kind(Entry.kind()) :: [Entry.t()]
   def of_kind(kind) when is_atom(kind), do: Enum.filter(@entries, &(&1.kind == kind))
 
-  @doc "The entries only a region that runs `source_family` reads, in display order."
-  @spec of_source_family(Region.source_family()) :: [Entry.t()]
+  @doc "The entries `source_family` reads, in display order."
+  @spec of_source_family(Entry.source_family()) :: [Entry.t()]
   def of_source_family(source_family) when is_atom(source_family) and not is_nil(source_family),
     do: Enum.filter(@entries, &(&1.source_family == source_family))
 

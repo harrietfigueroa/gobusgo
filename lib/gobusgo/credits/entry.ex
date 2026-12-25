@@ -5,9 +5,11 @@ defmodule Gobusgo.Credits.Entry do
 
     * `id` is unique among the entries of its datastore: lowercase letters,
       digits, and hyphens.
-    * `kind` is `:data`, a source of data, or `:software`, code a page ships.
-    * `source_family` is the family of `Gobusgo.Region` that reads the
-      provider, or `nil` for one every region uses.
+    * `kind` is `:transit`, a transit agency or a server of agencies' data;
+      `:data`, any other source of data; or `:software`, code a page ships.
+    * `source_family` is the family of sources that reads the provider, or
+      `nil` for one that no scheduled source reads.
+    * `regions` names the regions the provider is listed for, or is `:every`.
     * `dataset` is the provider's own name for the data set that is read,
       where the credit names it.
     * `links` holds the provider's own site, its usage agreement, and its
@@ -19,6 +21,8 @@ defmodule Gobusgo.Credits.Entry do
       surface states it beside the credit.
     * `disclaimers` are the provider's own, word for word, each under its
       heading in the terms.
+    * `provision` is what the sentence that credits a `:transit` entry
+      needs, and `nil` for an entry of another kind.
     * `checked_on` is the date the terms were last read at their source.
     * `lock_names` are the entries of the vendored packages' lock file that a
       `:software` entry stands for, none for one that is not vendored.
@@ -27,7 +31,15 @@ defmodule Gobusgo.Credits.Entry do
   alias Gobusgo.Credits.Permission
   alias Gobusgo.Region
 
-  @type kind :: :data | :software
+  @type kind :: :transit | :data | :software
+
+  @typedoc """
+  A family of sources that reads providers: `:one_bus_away`, the OneBusAway
+  requests; `:lime_seattle`, the Lime Seattle GBFS system;
+  `:county_addresses`, the build of the counties' address points; and
+  `:gtfs`, the static GTFS feeds of the agencies themselves.
+  """
+  @type source_family :: :one_bus_away | :lime_seattle | :county_addresses | :gtfs
 
   @type link :: %{name: String.t(), url: String.t()}
 
@@ -48,17 +60,31 @@ defmodule Gobusgo.Credits.Entry do
 
   @type disclaimer :: %{title: String.t(), text: String.t()}
 
+  @typedoc """
+  How a sentence credits a transit provider: how it names the `agencies`
+  whose data the provider serves, `nil` for an agency that provides its own;
+  and the words around the name of the usage agreement, `terms_lead` before
+  it and `trail` after it, both `nil` for a provider that publishes none.
+  """
+  @type provision :: %{
+          agencies: String.t() | nil,
+          terms_lead: String.t() | nil,
+          trail: String.t() | nil
+        }
+
   @type t :: %__MODULE__{
           id: String.t(),
           kind: kind(),
           name: String.t(),
           used_for: String.t(),
-          source_family: Region.source_family() | nil,
+          source_family: source_family() | nil,
+          regions: [Region.name(), ...] | :every,
           dataset: String.t() | nil,
           links: links(),
           credit: credit() | nil,
           summary: String.t() | nil,
           disclaimers: [disclaimer()],
+          provision: provision() | nil,
           checked_on: Date.t(),
           permissions: Permission.permissions(),
           lock_names: [String.t()]
@@ -68,10 +94,12 @@ defmodule Gobusgo.Credits.Entry do
   defstruct @enforce_keys ++
               [
                 source_family: nil,
+                regions: :every,
                 dataset: nil,
                 credit: nil,
                 summary: nil,
                 disclaimers: [],
+                provision: nil,
                 lock_names: []
               ]
 end

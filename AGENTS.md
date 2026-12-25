@@ -214,7 +214,7 @@ The sections above are the generic engineering style guide. This section holds t
 
 ## Purpose
 
-Gobusgo is an Elixir application that reads Puget Sound transit data from the OneBusAway API and shared bike and scooter data over GBFS. It stores each response, publishes the response's records to in-memory views, and serves them on a Phoenix site whose main page, `/vehicles`, is a map of the vehicles, route lines, and stops, with arrivals, favorites, service alerts, trip planning in the browser, and offline use.
+Gobusgo is an Elixir application that reads Puget Sound transit data from the OneBusAway API, and shared bike and scooter data over GBFS once its provider permits it; that layer is off (`lib/gobusgo/AGENTS.md`, "Credits"). It stores each response, publishes the response's records to in-memory views, and serves them on a Phoenix site whose main page, `/vehicles`, is a map of the vehicles, route lines, and stops, with arrivals, favorites, service alerts, trip planning in the browser, and offline use.
 
 ## Area map
 
@@ -222,7 +222,7 @@ Read this file whole, then the area file of the code a change touches before cha
 
 `node test/scripts/agents_md_check.mjs` fails when a repository path an `AGENTS.md` names in a code span is not tracked, when an `AGENTS.md` is missing from this map, and when the map names an area file that does not exist, with the file and line of each (GOB-349). Its rule for what a path is, and its exceptions with their reasons, are at the top of the check. CI runs it in its `agents-md` job.
 
-- `lib/gobusgo/AGENTS.md`: the application core, the settings, cadences and schedulers, the demand registry, usage records, the storage contracts and retention, the publisher, the filter contract, the basemap extraction, the start-memory check, and the data flow every dataset follows. Read it before changing a module under `lib/gobusgo/` that no other area file covers, or the path from a fetch to a view.
+- `lib/gobusgo/AGENTS.md`: the application core, the settings, the providers and their permissions, cadences and schedulers, the demand registry, usage records, the storage contracts and retention, the publisher, the filter contract, the basemap extraction, the start-memory check, and the data flow every dataset follows. Read it before changing a module under `lib/gobusgo/` that no other area file covers, or the path from a fetch to a view.
 - `lib/gobusgo/one_bus_away/AGENTS.md`: the OneBusAway integration, its requests, stored responses, events, processors, scheduled sources, and rebuilds. Read it before changing anything under `lib/gobusgo/one_bus_away/`.
 - `lib/gobusgo/transit/AGENTS.md`: what the datasets share whatever their source, the record contract every processor publishes to, with the rules no code checks, the agency, route, route path, stop, schedule, vehicle, arrival, and alert records and their views, the fetch view and its rules, the vehicle filter, the demand keys, the packed form a schedule is held in, and the paths of trips. Read it before writing or changing a processor of any source.
 - `lib/gobusgo/gbfs/AGENTS.md`: the GBFS client, vehicle types, the shared vehicle source, and its files published to the browser.

@@ -266,10 +266,17 @@ defmodule Gobusgo.Config do
   @doc """
   Returns the region the instance serves, from `env`: `:name`, the text of
   one of `region_name_texts/0`. A nil or blank value is the Puget Sound
-  region.
+  region. `:providers`, when it is given, is the list of entries the region
+  holds in place of those `Gobusgo.Credits.listed/1` gives it.
   """
   @spec fetch_region(Keyword.t()) :: {:ok, region()} | {:error, region_error()}
   def fetch_region(env) when is_list(env) do
+    with {:ok, %Region{} = region} <- fetch_named_region(env) do
+      {:ok, %{region | providers: Keyword.get(env, :providers, region.providers)}}
+    end
+  end
+
+  defp fetch_named_region(env) do
     case text(env, :name) do
       nil ->
         {:ok, Region.definition(:puget_sound)}

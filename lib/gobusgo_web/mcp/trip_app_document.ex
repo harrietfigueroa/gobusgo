@@ -14,13 +14,13 @@ defmodule GobusgoWeb.Mcp.TripAppDocument do
   reads them from.
 
   The credits follow the region the document is for, as the Settings tab's
-  do: the transit data terms stand where the region runs OneBusAway, the
-  counties' address credits where it runs the county address build, and
-  the OpenStreetMap credit everywhere.
+  do: those of the transit providers and of the counties whose addresses
+  the region serves, and the OpenStreetMap credit everywhere.
   """
 
   alias Gobusgo.Region
   alias GobusgoWeb.AppInfo
+  alias GobusgoWeb.Mcp.TransitCredits
 
   @title "Trip planner"
 
@@ -68,54 +68,32 @@ defmodule GobusgoWeb.Mcp.TripAppDocument do
     """
   end
 
-  defp credits(%Region{source_families: source_families}) do
+  defp credits(%Region{} = region) do
     intersections = AppInfo.intersection_source()
     copyright = AppInfo.map_data_terms()
 
     osm_credit =
       ~s(<p>Places and street intersections © #{escape(intersections.credit)}, under the ) <>
-        ~s(#{link(intersections.license.name, intersections.license.url)}. ) <>
-        ~s(#{link(copyright.name, copyright.url)}</p>)
+        ~s(#{TransitCredits.link(intersections.license)}. ) <>
+        ~s(#{TransitCredits.link(copyright)}</p>)
 
-    paragraphs =
-      transit_credits(source_families) ++ [osm_credit] ++ address_credits(source_families)
-
+    paragraphs = TransitCredits.html(region) ++ [osm_credit] ++ address_credits(region)
     Enum.join(paragraphs, "\n")
   end
 
-  defp transit_credits(source_families) do
-    case :one_bus_away in source_families do
-      true ->
-        %{lead: lead, trail: trail} = AppInfo.provision()
-        %{name: terms_name, url: terms_url} = AppInfo.terms()
-
-        [
-          ~s(<p>#{escape(lead)}#{escape(AppInfo.agencies_credit([]))}, under the ) <>
-            ~s(#{link(terms_name, terms_url)} #{escape(trail)}</p>)
-        ]
-
-      false ->
+  defp address_credits(region) do
+    case AppInfo.address_sources(region) do
+      [] ->
         []
-    end
-  end
 
-  defp address_credits(source_families) do
-    case :county_addresses in source_families do
-      true ->
-        sources =
-          Enum.map_join(AppInfo.address_sources(), "; ", fn %{operator: operator, terms: terms} ->
-            "#{escape(operator)}, #{link(terms.name, terms.url)}"
+      sources ->
+        credits =
+          Enum.map_join(sources, "; ", fn %{operator: operator, terms: terms} ->
+            "#{escape(operator)}, #{TransitCredits.link(terms)}"
           end)
 
-        [~s(<p>Street addresses: #{sources}</p>)]
-
-      false ->
-        []
+        [~s(<p>Street addresses: #{credits}</p>)]
     end
-  end
-
-  defp link(text, url) do
-    ~s(<a class="inline-target" href="#{escape(url)}" target="_blank" rel="noopener noreferrer">#{escape(text)}</a>)
   end
 
   defp escape(text) do

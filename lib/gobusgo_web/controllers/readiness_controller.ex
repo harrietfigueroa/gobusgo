@@ -3,11 +3,11 @@ defmodule GobusgoWeb.ReadinessController do
 
   @moduledoc """
   Answers whether the views of the source families the instance's region
-  runs hold what a start fills them with. Where the region runs
-  `:one_bus_away`, that is the answer of `Gobusgo.OneBusAway.Readiness`;
-  no other source family has views a start waits for, so a region that
-  runs no OneBusAway is ready once started. It reads the views and starts
-  no fetch.
+  runs, as `Gobusgo.Credits` derives them from its providers, hold what a
+  start fills them with. Where the region runs `:one_bus_away`, that is the
+  answer of `Gobusgo.OneBusAway.Readiness`; no other source family has
+  views a start waits for, so a region that runs no OneBusAway is ready
+  once started. It reads the views and starts no fetch.
 
   The statuses, headers, and bodies are described in
   `priv/openapi.private.json`; while the views are filling the answer asks
@@ -24,6 +24,7 @@ defmodule GobusgoWeb.ReadinessController do
   use Phoenix.Controller, formats: [:json]
 
   alias Gobusgo.Config
+  alias Gobusgo.Credits
   alias Gobusgo.OneBusAway.Readiness
   alias Gobusgo.Region
   alias GobusgoWeb.ErrorJSON
@@ -52,8 +53,8 @@ defmodule GobusgoWeb.ReadinessController do
     end
   end
 
-  defp readiness(%Region{source_families: families}) do
-    if :one_bus_away in families, do: Readiness.read([]), else: :ready
+  defp readiness(%Region{} = region) do
+    if Credits.serves?(region, :one_bus_away), do: Readiness.read([]), else: :ready
   end
 
   defp tiles(:none), do: %{"tiles" => "none"}
