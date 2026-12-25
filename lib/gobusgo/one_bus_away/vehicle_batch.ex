@@ -4,13 +4,13 @@ defmodule Gobusgo.OneBusAway.VehicleBatch do
   destination, read through `Gobusgo.Reader` and published through
   `Gobusgo.Publisher` as one record per vehicle, one tombstone per vehicle
   that has expired, one manifest record, and one record that holds the
-  situations the response references. This module orchestrates and logs;
-  the stored form of the input lives in
+  situations the response references as the agency's alerts. This module
+  orchestrates and logs; the stored form of the input lives in
   `Gobusgo.OneBusAway.RawVehicleResponse`, its translation in
   `Gobusgo.OneBusAway.VehicleTranslation`, the published form in
   `Gobusgo.Transit.VehicleRecords` and
-  `Gobusgo.OneBusAway.VehicleBatch.SituationRecords`, and the rule that
-  decides which vehicles have expired in
+  `Gobusgo.Transit.AlertRecords`, and the rule that decides which vehicles
+  have expired in
   `Gobusgo.Transit.VehicleView.State`.
 
   `process/2` runs in the calling process and starts none. It names no
@@ -27,9 +27,9 @@ defmodule Gobusgo.OneBusAway.VehicleBatch do
   from it and last seen longer ago than the grace period. The manifest
   record is published after every earlier call returned `:ok`, so a manifest
   exists only for a fetch whose vehicle records and tombstones are all
-  stored. The situations record goes in the manifest's call, so a failure
+  stored. The alerts record goes in the manifest's call, so a failure
   there can leave either published. A response without vehicles publishes
-  the manifest and the situations record alone.
+  the manifest and the alerts record alone.
 
   ## Results
 
@@ -65,12 +65,12 @@ defmodule Gobusgo.OneBusAway.VehicleBatch do
   alias Gobusgo.Assert
   alias Gobusgo.OneBusAway.BatchFailure
   alias Gobusgo.OneBusAway.RawVehicleResponse
-  alias Gobusgo.OneBusAway.VehicleBatch.SituationRecords
   alias Gobusgo.OneBusAway.VehicleTranslation
   alias Gobusgo.Pace
   alias Gobusgo.Publisher
   alias Gobusgo.Reader
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.AlertRecords
   alias Gobusgo.Transit.VehicleRecords
   alias Gobusgo.Transit.VehicleView
 
@@ -111,8 +111,8 @@ defmodule Gobusgo.OneBusAway.VehicleBatch do
            tombstones = tombstones(fetch, view),
            :ok <- publish(:publish_vehicles, vehicles, publish_options),
            :ok <- publish(:publish_tombstones, tombstones, publish_options),
-           situations = SituationRecords.build(fetch),
-           :ok <- publish(:publish_manifest, [manifest, situations], publish_options) do
+           alerts = fetch |> VehicleTranslation.alert_fetch() |> AlertRecords.build(),
+           :ok <- publish(:publish_manifest, [manifest, alerts], publish_options) do
         pace_fetch = VehicleTranslation.pace_fetch(fetch)
         :ok = Pace.observe(Keyword.fetch!(options, :pace), pace_fetch)
 

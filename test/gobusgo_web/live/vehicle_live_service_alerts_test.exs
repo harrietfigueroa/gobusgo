@@ -1,9 +1,9 @@
 defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
   # Mounts the vehicle page with Phoenix.LiveViewTest over a basemap manifest
   # the test writes to its temporary directory and the application's two
-  # situation views, filled with the record values their records modules
-  # build. Both are global state, hence the non-async case. The arrivals'
-  # situation view drops a fetch by the real clock, so the fetches are made
+  # alert views, filled with the record values the alert records module
+  # builds. Both are global state, hence the non-async case. The stop alert
+  # view drops a fetch by the real clock, so the fetches are made
   # at the time the test runs, and the alerts' windows are set around it.
   # The browser opens the panel and draws the popups, so these tests observe
   # what the page renders: the Alerts tab, the panel's entries, and the routes'
@@ -13,18 +13,17 @@ defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Gobusgo.OneBusAway.ArrivalBatch
+  alias Gobusgo.Transit.AlertRecords
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RouteRecords
-  alias Gobusgo.OneBusAway.VehicleBatch
   alias GobusgoWeb.ServiceAlerts
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
 
   @endpoint GobusgoWeb.Endpoint
-  @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
-  @arrival_situation_view Gobusgo.OneBusAway.ArrivalSituationView
+  @agency_alert_view Gobusgo.Transit.AgencyAlertView
+  @stop_alert_view Gobusgo.Transit.StopAlertView
   @route_view Gobusgo.Transit.RouteView
   @day_ms 24 * 60 * 60 * 1_000
   @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
@@ -51,7 +50,7 @@ defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
   end
 
   defp restart_views do
-    for view <- [@vehicle_situation_view, @arrival_situation_view, @route_view] do
+    for view <- [@agency_alert_view, @stop_alert_view, @route_view] do
       :ok = Supervisor.terminate_child(Gobusgo.Supervisor, view)
       {:ok, _pid} = Supervisor.restart_child(Gobusgo.Supervisor, view)
     end
@@ -61,14 +60,13 @@ defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
     "0199c4a2-7e1b-7a3f-9d20-" <> String.pad_leading(Integer.to_string(sequence), 12, "0")
   end
 
-  defp situation(overrides) do
+  defp alert(overrides) do
     Map.merge(
       %{
         id: "40_21008",
         summary: "Link shuttle buses replace 2 Line trains.",
         description: "Plan ahead.\nUse the 1 Line.",
         url: "https://www.soundtransit.org/planned-service-disruptions",
-        reason: "MAINTENANCE",
         creation_time_ms: 1_792_080_593_599,
         active_windows: [],
         affects: [%{agency_id: "40", route_id: "40_2LINE", stop_id: nil}]
@@ -77,26 +75,25 @@ defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
     )
   end
 
-  defp fetch(id, situations, now, sequence) do
+  defp fetch({scope, id}, alerts, now, sequence) do
     %{
+      scope: scope,
+      id: id,
+      source: "/gobusgo/processor/test/alerts",
       request_id: request_id(sequence),
       fetched_at: now,
-      data_sha256: String.duplicate("ab", 32),
-      destination: "raw/oba/example/dt=2026-10-15/file.json.gz",
-      situations: situations
+      alerts: alerts
     }
-    |> Map.put(:agency_id, id)
-    |> Map.put(:stop_id, id)
   end
 
-  defp apply_vehicle_situations(situations, now, sequence \\ 1) do
-    record = VehicleBatch.SituationRecords.build(fetch("40", situations, now, sequence))
-    :ok = FetchView.apply_records(@vehicle_situation_view, [record.value])
+  defp apply_agency_alerts(alerts, now, sequence \\ 1) do
+    record = AlertRecords.build(fetch({:agency, "40"}, alerts, now, sequence))
+    :ok = FetchView.apply_records(@agency_alert_view, [record.value])
   end
 
-  defp apply_arrival_situations(stop_id, situations, now) do
-    record = ArrivalBatch.SituationRecords.build(fetch(stop_id, situations, now, 2))
-    :ok = FetchView.apply_records(@arrival_situation_view, [record.value])
+  defp apply_stop_alerts(stop_id, alerts, now) do
+    record = AlertRecords.build(fetch({:stop, stop_id}, alerts, now, 2))
+    :ok = FetchView.apply_records(@stop_alert_view, [record.value])
   end
 
   # Publishes the routes of agency 40: the 2 Line, named, and the 1 Line.
@@ -148,7 +145,7 @@ defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
   describe "GET /vehicles with a current alert" do
     setup %{now: now} do
       apply_routes(now)
-      apply_vehicle_situations([situation(%{})], now)
+      apply_agency_alerts([alert(%{})], now)
       :ok
     end
 
@@ -215,8 +212,8 @@ defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
     test "lists it with its start and counts no alert now", %{now: now} do
       starts_ms = DateTime.to_unix(now, :millisecond) + @day_ms
 
-      apply_vehicle_situations(
-        [situation(%{active_windows: [%{from_ms: starts_ms, to_ms: nil}]})],
+      apply_agency_alerts(
+        [alert(%{active_windows: [%{from_ms: starts_ms, to_ms: nil}]})],
         now
       )
 
@@ -232,20 +229,20 @@ defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
   end
 
   describe "a connected page" do
-    test "shows an alert that the vehicle situations bring after it mounts", %{now: now} do
+    test "shows an alert that the agency's fetch brings after it mounts", %{now: now} do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
       refute has_element?(view, "#panel-tab-alerts-badge")
 
-      apply_vehicle_situations([situation(%{})], now)
+      apply_agency_alerts([alert(%{})], now)
 
       assert has_element?(view, "#panel-tab-alerts-badge")
     end
 
-    test "drops an alert that the next vehicle fetch no longer references", %{now: now} do
-      apply_vehicle_situations([situation(%{})], now)
+    test "drops an alert that the agency's next fetch no longer holds", %{now: now} do
+      apply_agency_alerts([alert(%{})], now)
       {:ok, view, _html} = live(build_conn(), "/vehicles")
 
-      apply_vehicle_situations([], DateTime.add(now, 10), 2)
+      apply_agency_alerts([], DateTime.add(now, 10), 2)
 
       refute has_element?(view, "#panel-tab-alerts-badge")
     end
@@ -254,7 +251,7 @@ defmodule GobusgoWeb.VehicleLiveServiceAlertsTest do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
 
       affects = [%{agency_id: "40", route_id: "40_532", stop_id: "1_67655"}]
-      apply_arrival_situations("1_67655", [situation(%{id: "29_74873", affects: affects})], now)
+      apply_stop_alerts("1_67655", [alert(%{id: "29_74873", affects: affects})], now)
 
       assert %{"40_532" => [%{"id" => "29_74873", "stop_ids" => ["1_67655"]}]} = routes(view)
     end

@@ -4,7 +4,10 @@ defmodule Gobusgo.OneBusAway.ArrivalTranslation do
   @moduledoc """
   What a stored `arrivals-and-departures-for-stop` fetch says in the terms
   of the application: the fetch `Gobusgo.Transit.ArrivalRecords` publishes,
-  whose record names `#{@source}` as its `source`. Everything here is pure.
+  whose record names `#{@source}` as its `source`. The situations the
+  response references are the alerts of the stop, which
+  `Gobusgo.Transit.AlertRecords` publishes under the same `source`.
+  Everything here is pure.
 
   The start of the service day is the arrival's `serviceDate`. The
   predictions and the vehicle's deviation are those
@@ -14,6 +17,8 @@ defmodule Gobusgo.OneBusAway.ArrivalTranslation do
   """
 
   alias Gobusgo.OneBusAway.RawArrivalResponse
+  alias Gobusgo.OneBusAway.Situations
+  alias Gobusgo.Transit.AlertRecords
   alias Gobusgo.Transit.ArrivalRecords
 
   @published_fields [
@@ -54,5 +59,18 @@ defmodule Gobusgo.OneBusAway.ArrivalTranslation do
 
   defp vehicle_deviation_seconds(%{vehicle_schedule_deviation_seconds: deviation_seconds}) do
     deviation_seconds
+  end
+
+  @doc "Returns the fetch whose record publishes the situations of `parsed` as the stop's alerts."
+  @spec alert_fetch(RawArrivalResponse.parsed()) :: AlertRecords.fetch()
+  def alert_fetch(%{situations: situations} = parsed) do
+    %{
+      scope: :stop,
+      id: parsed.stop_id,
+      source: @source,
+      request_id: parsed.request_id,
+      fetched_at: parsed.fetched_at,
+      alerts: Enum.map(situations, &Situations.alert/1)
+    }
   end
 end

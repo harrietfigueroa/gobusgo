@@ -10,10 +10,9 @@ defmodule Gobusgo.Test.TransitSeeds do
   view drops a fetch by the real clock.
   """
 
-  alias Gobusgo.OneBusAway.ArrivalBatch
-  alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.AlertRecords
   alias Gobusgo.Transit.ArrivalRecords
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
@@ -26,8 +25,8 @@ defmodule Gobusgo.Test.TransitSeeds do
   @arrival_view Gobusgo.Transit.ArrivalView
   @route_view Gobusgo.Transit.RouteView
   @route_path_view Gobusgo.Transit.RoutePathView
-  @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
-  @arrival_situation_view Gobusgo.OneBusAway.ArrivalSituationView
+  @agency_alert_view Gobusgo.Transit.AgencyAlertView
+  @stop_alert_view Gobusgo.Transit.StopAlertView
   @views [
     AgencyView,
     VehicleView,
@@ -35,10 +34,9 @@ defmodule Gobusgo.Test.TransitSeeds do
     @arrival_view,
     @route_view,
     @route_path_view,
-    @vehicle_situation_view,
-    @arrival_situation_view
+    @agency_alert_view,
+    @stop_alert_view
   ]
-  @sha String.duplicate("ab", 32)
 
   @doc "Restarts every view the seeds fill, so the next test starts from none."
   @spec restart_views() :: :ok
@@ -276,42 +274,41 @@ defmodule Gobusgo.Test.TransitSeeds do
   end
 
   @doc """
-  A fetch of the situations the vehicles of `agency_id` reference, each a
-  situation map as `Gobusgo.OneBusAway.Situations` parses it, now.
+  A fetch of the alerts of the agency `agency_id`, each as
+  `Gobusgo.Transit.AlertRecords` takes it, now.
   """
-  @spec vehicle_situations(String.t(), [map()]) :: :ok
-  def vehicle_situations(agency_id, situations) do
+  @spec agency_alerts(String.t(), [AlertRecords.alert()]) :: :ok
+  def agency_alerts(agency_id, alerts) do
     record =
-      VehicleBatch.SituationRecords.build(%{
-        agency_id: agency_id,
-        destination: "raw/oba/vehicles-for-agency/dt=2026-10-02/agency=#{agency_id}/file.json",
+      AlertRecords.build(%{
+        scope: :agency,
+        id: agency_id,
+        source: "/gobusgo/processor/test/alerts",
         fetched_at: now(),
-        data_sha256: @sha,
         request_id: request_id(),
-        situations: situations
+        alerts: alerts
       })
 
-    FetchView.apply_records(@vehicle_situation_view, [record.value])
+    FetchView.apply_records(@agency_alert_view, [record.value])
   end
 
   @doc """
-  A fetch of the situations the arrivals at `stop_id` reference, each a
-  situation map as `Gobusgo.OneBusAway.Situations` parses it, now.
+  A fetch of the alerts of the stop `stop_id`, each as
+  `Gobusgo.Transit.AlertRecords` takes it, now.
   """
-  @spec arrival_situations(String.t(), [map()]) :: :ok
-  def arrival_situations(stop_id, situations) do
+  @spec stop_alerts(String.t(), [AlertRecords.alert()]) :: :ok
+  def stop_alerts(stop_id, alerts) do
     record =
-      ArrivalBatch.SituationRecords.build(%{
-        stop_id: stop_id,
-        destination:
-          "raw/oba/arrivals-and-departures-for-stop/dt=2026-10-07/stop=#{stop_id}/file.json.gz",
+      AlertRecords.build(%{
+        scope: :stop,
+        id: stop_id,
+        source: "/gobusgo/processor/test/alerts",
         fetched_at: now(),
-        data_sha256: @sha,
         request_id: request_id(),
-        situations: situations
+        alerts: alerts
       })
 
-    FetchView.apply_records(@arrival_situation_view, [record.value])
+    FetchView.apply_records(@stop_alert_view, [record.value])
   end
 
   # Each call is later than the last by at least a millisecond, which is

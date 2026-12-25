@@ -1,12 +1,13 @@
 # Transit
 
-`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, the agency, vehicle, arrival, route, route path, stop, and schedule records with the views that hold them, the vehicle filter, the keys under which arrivals and vehicles are in demand, the packed form a schedule is held in, and the paths of trips. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source.
+`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, the agency, vehicle, arrival, alert, route, route path, stop, and schedule records with the views that hold them, the vehicle filter, the keys under which arrivals and vehicles are in demand, the packed form a schedule is held in, and the paths of trips. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source.
 
 ## Files
 
 - `agency_records.ex`, `Gobusgo.Transit.AgencyRecords`, owns the agency records' topic, keys, and types, and builds and decodes them; it is pure.
 - `agency_view.ex`, `Gobusgo.Transit.AgencyView`, owns the agency view's process and its table, and announces the switches.
 - `agency_view/state.ex`, `Gobusgo.Transit.AgencyView.State`, holds the rules that decide which fetch of each feed is current and how the feeds are merged, and is pure.
+- `alert_records.ex`, `Gobusgo.Transit.AlertRecords`, owns the alert records' topic, keys, and types, and builds and decodes them, one scope at a time; it is pure.
 - `arrival_records.ex`, `Gobusgo.Transit.ArrivalRecords`, owns the arrival records' topic, key, type, and horizon, and builds and decodes them; it is pure.
 - `compact_schedule.ex`, `Gobusgo.Transit.CompactSchedule`, holds the types of a schedule and packs one into the form the route schedule view holds; it is pure.
 - `demand_key.ex`, `Gobusgo.Transit.DemandKey`, names the keys under which the arrivals at a stop and the vehicles are in demand; it is pure.
@@ -30,7 +31,7 @@
 
 A fetch view serves a dataset whose every fetch is whole in one record, so a fetch is current as soon as its record is applied and no view holds a partial fetch. A view is a process registered under a name and a table of the same name; the name belongs to no module. `Gobusgo.Application` starts the views, and the area file of a dataset holds its view's name, records module, and bounds.
 
-- **Records module.** A view takes its dataset's records module in `:records`. That module's `decode/1` returns the fetch with its `:id`, `:request_id`, and `:fetched_at` beside the dataset's own fields, and `{:error, :unsupported_type}` for the record of another dataset on the same topic, which the view passes over without counting it. Any other error is a skipped value, and is counted.
+- **Records module.** A view takes its dataset's records module in `:records`. That module's `decode/1` returns the fetch with its `:id`, `:request_id`, and `:fetched_at` beside the dataset's own fields, and `{:error, :unsupported_type}` for the record of another dataset on the same topic, which the view passes over without counting it. Any other error is a skipped value, and is counted. A module that publishes one dataset per scope is given as `{module, scope}`, and its `decode/2` takes the scope as its second argument.
 - **Current fetch.** A fetch replaces its identifier's current one unless it is the same request or older. A fetch with the same fetch time and another request identifier replaces it. The fetch of an identifier beyond the view's bound, `:id_count_max`, is ignored.
 - **Reading.** `current/1` returns every fetch in identifier order, `current_fetch/2` one identifier's, `request_id/2` the request identifier of one identifier's fetch, and `fetch_times/1` the fetch time of each identifier, the last two without reading the rest of a fetch. They read the table without calling the process, so a reader sees a whole fetch or the one before it, and return nothing while the view is not running.
 - **Attempts.** `note_attempt/2` tells the view that a fetch of an identifier was recorded, and `attempt_times/1` returns the later of each identifier's fetch time and attempt time, so a schedule that reads it waits as long after a response that does not process as after a fetch the view holds. A fetch put at or after an attempt clears it. At most as many attempts are kept as the view holds identifiers, the earliest leaving first.
@@ -185,6 +186,50 @@ The application starts one fetch view over the arrival records, registered as `G
 
 - **Expiry.** The view is started with `:fetch_age_ms_max`, 40 minutes: the records' horizon and five minutes more, after which every arrival of a fetch is at least five minutes past its schedule ("Fetch view").
 - **No tombstone.** A stop nobody opens again keeps its last fetch in the view until the view drops it at its age bound.
+
+## Alert records
+
+An alert is a service alert: a text about a disruption, with when it applies and what it affects. `Gobusgo.Transit.AlertRecords.build/1` takes one fetch of alerts, with its scope and the CloudEvent `source` the processor gives, and returns one record that holds them all; `decode/2` reads one back under a scope and returns a rule it breaks as a value. Both are pure.
+
+A fetch is scoped to an agency or to a stop, the one its alerts were asked for. The scope says nothing of what an alert affects: an alert of one agency's fetch can affect a route of another agency.
+
+| | Scope `:agency` | Scope `:stop` |
+| --- | --- | --- |
+| Topic | `transit.alerts.state` | `transit.alerts.state` |
+| Key | `agency/<agency id>` | `stop/<stop id>` |
+| `type` | `gobusgo.agency.alerts.processed.v2` | `gobusgo.stop.alerts.processed.v2` |
+| `subject` | The agency identifier | The stop identifier |
+| `data` | `agencyId`, `alerts`, `fetchedAt`, `requestId` | `stopId`, `alerts`, `fetchedAt`, `requestId` |
+
+The event's `id` and `time` follow the route record's rule, and so does the replacement of an earlier fetch. A fetch replaces its scope's alerts whole, so an alert the next fetch no longer holds is gone from the scope, and a fetch without alerts clears it. A fetch holds at most 200 alerts. An alert always holds every key below, times in milliseconds since the Unix epoch.
+
+| Field | Can be `null` | Meaning |
+| --- | --- | --- |
+| `id` | No | The alert, unique within its fetch |
+| `summary` | No | What the alert says in a line, never blank |
+| `description` | Yes | The rest of its text, line breaks included |
+| `url` | Yes | An `http` or `https` address that tells more |
+| `creationTimeMs` | Yes | When the alert was made; `null` where the source does not say. A page lists a current alert without one after the dated ones |
+| `activeWindows` | No | When the alert applies, each window a `fromMs` and a `toMs`; a `null` `fromMs` is a window that has always been open, and a `null` `toMs` one that stays open |
+| `affects` | No | What the alert applies to, each entry an `agencyId`, a `routeId`, and a `stopId`, at least one of them not `null` |
+
+- **No window means active.** An alert whose `activeWindows` is empty is active for as long as it is published.
+- **An identifier need not be stable.** A later fetch can give the same alert another identifier, so nothing is kept under one across fetches. Two fetches that hold one identifier hold the same alert, and a page reads it once, from the newest of them; a processor whose source scopes identifiers to a feed prefixes them.
+- **A route and no stop** is the route as a whole, at every stop. **A route and a stop** is that route at that stop, and neither the route elsewhere nor the stop's other routes. **A stop and no route** is the stop, for every route that serves it. **An agency alone** is the agency as a whole.
+- **A page shows an alert by its routes.** An alert none of whose entries names a route is on no page, so a processor that knows the routes at an affected stop names them.
+
+`build/1` refuses an alert identifier that repeats, a fetch over the bound, and a field of another type, and `decode/2` returns each as `:schema_mismatch`. Neither checks the other rules, which a processor guarantees.
+
+## Alert views
+
+The application starts two fetch views over the alert records, and the in-process publisher hands every record of the topic to both, each passing over the other scope's records.
+
+| View | Records | Bound | Expiry |
+| --- | --- | --- | --- |
+| `Gobusgo.Transit.AgencyAlertView` | `{AlertRecords, :agency}` | 64 agencies | None |
+| `Gobusgo.Transit.StopAlertView` | `{AlertRecords, :stop}` | 2,000 stops | 40 minutes, the age at which the arrivals view drops a fetch ("Arrivals view") |
+
+A reader that joins the two takes the agency view's fetches and then the stop view's. That order settles which text a page shows of an alert that two fetches of the same time hold: the last one, the stop's.
 
 ## Route records
 

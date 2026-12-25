@@ -35,8 +35,8 @@ defmodule GobusgoWeb.TransitQuery do
   @arrival_view Gobusgo.Transit.ArrivalView
   @route_view Gobusgo.Transit.RouteView
   @route_path_view Gobusgo.Transit.RoutePathView
-  @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
-  @arrival_situation_view Gobusgo.OneBusAway.ArrivalSituationView
+  @agency_alert_view Gobusgo.Transit.AgencyAlertView
+  @stop_alert_view Gobusgo.Transit.StopAlertView
 
   @typedoc "The request and the time of a fetch."
   @type fetch_header :: %{request_id: String.t(), fetched_at: DateTime.t()}
@@ -281,9 +281,9 @@ defmodule GobusgoWeb.TransitQuery do
   @doc """
   The current and upcoming alerts that affect a route of `route_ids` or a
   stop of `stop_ids`, as `GobusgoWeb.ServiceAlerts.matching/1` reads them
-  from the fetches of the two situation views, with the oldest of those
+  from the fetches of the two alert views, with the oldest of those
   fetches, which every alert is at least as fresh as. `:unavailable` while
-  neither situation view holds a fetch. `options[:clock]`, a zero-arity
+  neither alert view holds a fetch. `options[:clock]`, a zero-arity
   function, gives the time it is and defaults to `DateTime.utc_now/0`.
   """
   @spec alerts(%{route_ids: [String.t()], stop_ids: [String.t()]}, Keyword.t()) ::
@@ -291,20 +291,20 @@ defmodule GobusgoWeb.TransitQuery do
   def alerts(%{route_ids: route_ids, stop_ids: stop_ids}, options \\ []) when is_list(options) do
     clock = clock(options)
 
-    situation_fetches =
-      FetchView.current(@vehicle_situation_view) ++ FetchView.current(@arrival_situation_view)
+    alert_fetches =
+      FetchView.current(@agency_alert_view) ++ FetchView.current(@stop_alert_view)
 
-    case situation_fetches do
+    case alert_fetches do
       [] ->
         :unavailable
 
-      situation_fetches ->
+      alert_fetches ->
         %{request_id: request_id, fetched_at: fetched_at} =
-          Enum.min_by(situation_fetches, & &1.fetched_at, DateTime)
+          Enum.min_by(alert_fetches, & &1.fetched_at, DateTime)
 
         alerts =
           ServiceAlerts.matching(%{
-            situation_fetches: situation_fetches,
+            alert_fetches: alert_fetches,
             route_ids: route_ids,
             stop_ids: stop_ids,
             now: clock.()
@@ -314,10 +314,10 @@ defmodule GobusgoWeb.TransitQuery do
     end
   end
 
-  @doc "The identity of the fetches `alerts/1` draws on: the request of each situation fetch."
+  @doc "The identity of the fetches `alerts/1` draws on: the request of each alert fetch."
   @spec alerts_version() :: {[String.t()], [String.t()]}
   def alerts_version do
-    {request_ids(@vehicle_situation_view), request_ids(@arrival_situation_view)}
+    {request_ids(@agency_alert_view), request_ids(@stop_alert_view)}
   end
 
   @doc """

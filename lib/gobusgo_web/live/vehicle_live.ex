@@ -154,9 +154,9 @@ defmodule GobusgoWeb.VehicleLive do
 
   In the Alerts tab the page shows the service alerts
   of the routes the filter keeps with `GobusgoWeb.ServiceAlertsPanel`, from
-  `GobusgoWeb.ServiceAlerts` over the fetches of the two situation views,
-  `Gobusgo.OneBusAway.VehicleSituationView` and
-  `Gobusgo.OneBusAway.ArrivalSituationView`. A connected page subscribes to
+  `GobusgoWeb.ServiceAlerts` over the fetches of the two alert views,
+  `Gobusgo.Transit.AgencyAlertView` and
+  `Gobusgo.Transit.StopAlertView`. A connected page subscribes to
   both and reads the alerts again when either switches, when the filter
   changes, and when the route view switches, which renames routes. The
   stop and vehicle views of the sheet read the current alerts of their
@@ -205,8 +205,8 @@ defmodule GobusgoWeb.VehicleLive do
   @path "/vehicles"
   @route_view Gobusgo.Transit.RouteView
   @arrival_view Gobusgo.Transit.ArrivalView
-  @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
-  @arrival_situation_view Gobusgo.OneBusAway.ArrivalSituationView
+  @agency_alert_view Gobusgo.Transit.AgencyAlertView
+  @stop_alert_view Gobusgo.Transit.StopAlertView
   @vehicle_markers_event "vehicle-markers:agency"
   @stop_arrivals_event "stop-arrivals:arrivals"
   @trip_filter_ended_event "trip:filter-ended"
@@ -252,8 +252,8 @@ defmodule GobusgoWeb.VehicleLive do
         :ok = VehicleView.subscribe(%{view: VehicleView, pubsub: @pubsub})
         :ok = FetchView.subscribe(%{view: @route_view, pubsub: @pubsub})
         :ok = FetchView.subscribe(%{view: @arrival_view, pubsub: @pubsub})
-        :ok = FetchView.subscribe(%{view: @vehicle_situation_view, pubsub: @pubsub})
-        :ok = FetchView.subscribe(%{view: @arrival_situation_view, pubsub: @pubsub})
+        :ok = FetchView.subscribe(%{view: @agency_alert_view, pubsub: @pubsub})
+        :ok = FetchView.subscribe(%{view: @stop_alert_view, pubsub: @pubsub})
         {:ok, register_viewer(socket, 1)}
 
       false ->
@@ -341,7 +341,7 @@ defmodule GobusgoWeb.VehicleLive do
   end
 
   def handle_info({:fetch_view_switched, view}, socket)
-      when view in [@vehicle_situation_view, @arrival_situation_view] do
+      when view in [@agency_alert_view, @stop_alert_view] do
     {:noreply, assign_service_alerts(socket)}
   end
 
@@ -1174,16 +1174,16 @@ defmodule GobusgoWeb.VehicleLive do
     Enum.reduce(events, socket, &push_event(&2, name, &1))
   end
 
-  # The alerts of the routes the page's filter keeps, as the situation
-  # views hold them now.
+  # The alerts of the routes the page's filter keeps, as the alert views
+  # hold them now.
   defp assign_service_alerts(socket) do
-    situation_fetches =
-      FetchView.current(@vehicle_situation_view) ++ FetchView.current(@arrival_situation_view)
+    alert_fetches =
+      FetchView.current(@agency_alert_view) ++ FetchView.current(@stop_alert_view)
 
     assign(socket,
       service_alerts:
         ServiceAlerts.alerts(%{
-          situation_fetches: situation_fetches,
+          alert_fetches: alert_fetches,
           kept_route_ids: socket.assigns.kept_route_ids,
           route_names: ServiceAlerts.route_names(FetchView.current(@route_view)),
           now: DateTime.utc_now()

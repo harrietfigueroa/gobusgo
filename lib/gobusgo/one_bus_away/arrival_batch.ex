@@ -3,12 +3,13 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch do
   Processes one stored response of the arrivals at a stop: the response at
   a destination, read through `Gobusgo.Reader` and published through
   `Gobusgo.Publisher` as two records in one call: one that holds every
-  arrival, then one that holds the situations the response references.
+  arrival, then one that holds the situations the response references as the
+  stop's alerts.
   This module orchestrates and logs; the stored form of the input lives in
-  `Gobusgo.OneBusAway.RawArrivalResponse`, the translation of its arrivals
-  in `Gobusgo.OneBusAway.ArrivalTranslation`, and the published forms in
+  `Gobusgo.OneBusAway.RawArrivalResponse`, its translation in
+  `Gobusgo.OneBusAway.ArrivalTranslation`, and the published forms in
   `Gobusgo.Transit.ArrivalRecords` and
-  `Gobusgo.OneBusAway.ArrivalBatch.SituationRecords`.
+  `Gobusgo.Transit.AlertRecords`.
 
   `process/2` runs in the calling process and starts none. It names no
   backend; application configuration selects them. It keeps nothing between
@@ -45,10 +46,10 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch do
   alias Gobusgo.OneBusAway.ArrivalTranslation
   alias Gobusgo.OneBusAway.BatchFailure
   alias Gobusgo.OneBusAway.RawArrivalResponse
-  alias Gobusgo.OneBusAway.ArrivalBatch.SituationRecords
   alias Gobusgo.Publisher
   alias Gobusgo.Reader
   alias Gobusgo.RequestId
+  alias Gobusgo.Transit.AlertRecords
   alias Gobusgo.Transit.ArrivalRecords
 
   @type result :: %{
@@ -71,7 +72,7 @@ defmodule Gobusgo.OneBusAway.ArrivalBatch do
            {:ok, parsed} <- parse(destination, content),
            records = [
              ArrivalRecords.build(ArrivalTranslation.record_fetch(parsed)),
-             SituationRecords.build(parsed)
+             AlertRecords.build(ArrivalTranslation.alert_fetch(parsed))
            ],
            :ok <- publish(records, Keyword.fetch!(options, :publish_options)) do
         {:ok,

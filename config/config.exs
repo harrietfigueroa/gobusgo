@@ -116,11 +116,11 @@ config :gobusgo, Gobusgo.Publisher.InProcess,
          },
          []
        ]},
-    "oba.situations.state" =>
-      {Gobusgo.Transit.FetchView, :apply_records_to_each,
-       [[Gobusgo.OneBusAway.VehicleSituationView, Gobusgo.OneBusAway.ArrivalSituationView]]},
     "transit.agencies.state" =>
       {Gobusgo.Transit.AgencyView, :apply_records, [Gobusgo.Transit.AgencyView]},
+    "transit.alerts.state" =>
+      {Gobusgo.Transit.FetchView, :apply_records_to_each,
+       [[Gobusgo.Transit.AgencyAlertView, Gobusgo.Transit.StopAlertView]]},
     "transit.arrivals.state" =>
       {Gobusgo.Transit.FetchView, :apply_records, [Gobusgo.Transit.ArrivalView]},
     "transit.routes.state" =>

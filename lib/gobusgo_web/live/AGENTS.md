@@ -134,7 +134,7 @@
 
 ## Alerts tab
 
-- The Alerts tab holds the service alerts of the routes the filter keeps, from `GobusgoWeb.ServiceAlertsPanel` over `GobusgoWeb.ServiceAlerts`: the current alerts, the newest first, then those whose next window starts within a week, the soonest first, with that start in a `<time>` element the `LocalTime` hook writes in the browser's time zone. The page reads them again when either situation view, the filter, or the route view changes (GOB-224).
+- The Alerts tab holds the service alerts of the routes the filter keeps, from `GobusgoWeb.ServiceAlertsPanel` over `GobusgoWeb.ServiceAlerts`: the current alerts, the newest first, then those whose next window starts within a week, the soonest first, with that start in a `<time>` element the `LocalTime` hook writes in the browser's time zone. The page reads them again when either alert view, the filter, or the route view changes (GOB-224).
 - Each alert's summary names its article and describes its disclosure and its link (GOB-305).
 - `#service-alert-routes` carries the current alerts of each kept route as JSON, each with the stops it names, and the page patches it; no event carries alerts. The vehicle and stop views show a bounded number of alert lines, and a line opens the Alerts tab at its alert without an event to the server.
 - The alerts held are those of the running trips and the open stops, never an agency's whole set (GOB-223); whether to read the agencies' own feeds is an open decision (GOB-225).

@@ -29,6 +29,18 @@ defmodule Gobusgo.Transit.FetchViewTest do
     end
   end
 
+  # Publishes one dataset per scope, each record naming its scope.
+  defmodule ScopedLines do
+    def decode(value, scope) do
+      scope_name = Atom.to_string(scope)
+
+      case JSON.decode!(value) do
+        %{"scope" => ^scope_name} -> Lines.decode(value)
+        _other -> {:error, :unsupported_type}
+      end
+    end
+  end
+
   @first_request_id "0199c4a2-7e1b-7a3f-9d20-000000000001"
   @second_request_id "0199c4a2-7e1b-7a3f-9d20-000000000002"
 
@@ -210,6 +222,26 @@ defmodule Gobusgo.Transit.FetchViewTest do
 
       assert [%{id: "40"}] = FetchView.current(view)
       assert [%{id: "40"}] = FetchView.current(other)
+    end
+
+    test "leaves each view of a scope with the records of its own scope", context do
+      views =
+        for scope <- [:agency, :stop] do
+          view = Module.concat(__MODULE__, "Scoped#{scope}#{context.line}")
+          records = {ScopedLines, scope}
+
+          start_supervised!(
+            {FetchView, name: view, pubsub: Gobusgo.PubSub, records: records, id_count_max: 2}
+          )
+
+          view
+        end
+
+      agency_value = value(%{"scope" => "agency", "id" => "40"})
+      stop_value = value(%{"scope" => "stop", "id" => "1_67655"})
+      :ok = FetchView.apply_records_to_each(views, [agency_value, stop_value])
+
+      assert [[%{id: "40"}], [%{id: "1_67655"}]] = Enum.map(views, &FetchView.current/1)
     end
   end
 

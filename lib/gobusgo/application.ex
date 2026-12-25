@@ -10,13 +10,12 @@ defmodule Gobusgo.Application do
   alias Gobusgo.Gbfs.VehicleStatusView
   alias Gobusgo.Gbfs.VehicleTiles
   alias Gobusgo.Gbfs.VehicleTypeRecords
-  alias Gobusgo.OneBusAway.ArrivalBatch
   alias Gobusgo.OneBusAway.RequestGate
-  alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.S3.Credentials
   alias Gobusgo.ScheduledSources
   alias Gobusgo.Scheduler
   alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.AlertRecords
   alias Gobusgo.Transit.ArrivalRecords
   alias Gobusgo.Transit.DemandKey
   alias Gobusgo.Transit.FetchView
@@ -52,12 +51,12 @@ defmodule Gobusgo.Application do
   @arrival_view_stop_count_max 2_000
   @arrival_view_fetch_age_ms_max ArrivalRecords.horizon_ms() + 5 * 60 * 1_000
 
-  # The situation views are fetch views of the situations each response
-  # references: those of each agency's vehicle fetch, and those of each
-  # stop's arrivals fetch, which leave with the arrivals they came with.
-  @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
-  @vehicle_situation_view_agency_count_max 64
-  @arrival_situation_view Gobusgo.OneBusAway.ArrivalSituationView
+  # The alert views are fetch views of the alerts of each agency and of each
+  # stop. The stop view has the arrivals view's bounds, so a stop's alerts
+  # expire at the age its arrivals do.
+  @agency_alert_view Gobusgo.Transit.AgencyAlertView
+  @agency_alert_view_agency_count_max 64
+  @stop_alert_view Gobusgo.Transit.StopAlertView
 
   # The shared vehicle view holds the newest fetch of each GBFS system.
   @vehicle_status_view_system_count_max 8
@@ -132,14 +131,14 @@ defmodule Gobusgo.Application do
              id_count_max: @arrival_view_stop_count_max,
              fetch_age_ms_max: @arrival_view_fetch_age_ms_max},
             {FetchView,
-             name: @vehicle_situation_view,
+             name: @agency_alert_view,
              pubsub: Gobusgo.PubSub,
-             records: VehicleBatch.SituationRecords,
-             id_count_max: @vehicle_situation_view_agency_count_max},
+             records: {AlertRecords, :agency},
+             id_count_max: @agency_alert_view_agency_count_max},
             {FetchView,
-             name: @arrival_situation_view,
+             name: @stop_alert_view,
              pubsub: Gobusgo.PubSub,
-             records: ArrivalBatch.SituationRecords,
+             records: {AlertRecords, :stop},
              id_count_max: @arrival_view_stop_count_max,
              fetch_age_ms_max: @arrival_view_fetch_age_ms_max},
             {VehicleStatusView,

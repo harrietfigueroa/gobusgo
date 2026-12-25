@@ -123,14 +123,14 @@ defmodule GobusgoWeb.PugetSoundTest do
       )
 
     shown =
-      for %{situation: situation, status: status, starts_at: starts_at} <- alerts do
-        situation
+      for %{alert: alert, status: status, starts_at: starts_at} <- alerts do
+        alert
         |> Map.take([:id, :summary, :description, :url, :active_windows])
         |> Map.merge(%{
           status: status,
           starts_at: starts_at,
-          route_ids: affected_ids(situation, :route_id),
-          stop_ids: affected_ids(situation, :stop_id)
+          route_ids: affected_ids(alert, :route_id),
+          stop_ids: affected_ids(alert, :stop_id)
         })
       end
 

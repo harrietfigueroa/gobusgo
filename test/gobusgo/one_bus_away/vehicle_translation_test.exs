@@ -5,10 +5,12 @@ defmodule Gobusgo.OneBusAway.VehicleTranslationTest do
   # learned forms are written out by hand.
   use ExUnit.Case, async: true
 
+  alias Gobusgo.OneBusAway.Situations
   alias Gobusgo.OneBusAway.Vehicles
   alias Gobusgo.OneBusAway.VehicleTranslation
 
   @fixture_path Path.expand("../../fixtures/one_bus_away/vehicles_for_agency.json", __DIR__)
+  @situations_path Path.expand("../../fixtures/one_bus_away/situations.json", __DIR__)
   @fetched_at ~U[2026-10-02 23:25:10Z]
   @request_id "0199c4a2-7e1b-7a3f-9d20-5b6c1e8f4a10"
 
@@ -33,6 +35,25 @@ defmodule Gobusgo.OneBusAway.VehicleTranslationTest do
     vehicle = Map.merge(hd(parsed.vehicles), overrides)
     %{vehicles: [translated]} = VehicleTranslation.record_fetch(%{parsed | vehicles: [vehicle]})
     translated
+  end
+
+  describe "alert_fetch/1" do
+    test "gives the agency the situations of the response as alerts, in the response's order" do
+      %{situations: situations} =
+        @situations_path |> File.read!() |> JSON.decode!() |> Situations.parse()
+
+      fetch = VehicleTranslation.alert_fetch(%{parsed() | situations: situations})
+
+      assert Map.delete(fetch, :alerts) == %{
+               scope: :agency,
+               id: "40",
+               source: "/gobusgo/processor/oba/vehicles-for-agency",
+               request_id: @request_id,
+               fetched_at: @fetched_at
+             }
+
+      assert Enum.map(fetch.alerts, & &1.id) == Enum.map(situations, & &1.id)
+    end
   end
 
   describe "record_fetch/1" do

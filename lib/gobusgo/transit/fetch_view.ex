@@ -9,7 +9,9 @@ defmodule Gobusgo.Transit.FetchView do
   record value of the dataset, the fetch holding its `:id`, `:request_id`,
   and `:fetched_at` beside the dataset's own fields, and
   `{:error, :unsupported_type}` for a record of another dataset on the same
-  topic.
+  topic. A module that publishes one dataset per scope is given as
+  `{module, scope}` and has `decode/2`, which takes the scope as its second
+  argument and answers as `decode/1` does.
 
   A view is a process registered under a name and a table of the same name.
   `apply_records/2` hands it record values; `current/1`, `current_fetch/2`,
@@ -82,7 +84,11 @@ defmodule Gobusgo.Transit.FetchView do
     records = Keyword.fetch!(options, :records)
     Assert.condition(is_atom(name), "name must be an atom, got: #{inspect(name)}")
     Assert.condition(is_atom(pubsub), "pubsub must be an atom, got: #{inspect(pubsub)}")
-    Assert.condition(is_atom(records), "records must be a module, got: #{inspect(records)}")
+
+    Assert.condition(
+      records?(records),
+      "records must be a module or a module and a scope, got: #{inspect(records)}"
+    )
 
     server = %{
       name: name,
@@ -95,6 +101,9 @@ defmodule Gobusgo.Transit.FetchView do
 
     GenServer.start_link(__MODULE__, server, name: name)
   end
+
+  defp records?({module, scope}), do: is_atom(module) and is_atom(scope)
+  defp records?(module), do: is_atom(module)
 
   @doc "The specification of a view as a supervisor's child, with the view's name as its identifier."
   @spec child_spec(Keyword.t()) :: Supervisor.child_spec()
@@ -114,7 +123,7 @@ defmodule Gobusgo.Transit.FetchView do
 
   @doc """
   Returns the current fetch of every identifier of `view` that has one, in
-  identifier order, each as its dataset's `decode/1` returns it. Returns
+  identifier order, each as its records module decodes it. Returns
   `[]` before a fetch arrives and while the view is not running.
   """
   @spec current(atom()) :: [State.fetch()]
@@ -337,7 +346,7 @@ defmodule Gobusgo.Transit.FetchView do
   end
 
   defp apply_value(value, {state, counts}, %{records: records}) do
-    case records.decode(value) do
+    case decode(records, value) do
       {:ok, %{id: id} = fetch} ->
         case State.put(state, fetch) do
           {state, :switched} -> {state, %{counts | switched: Map.put(counts.switched, id, fetch)}}
@@ -351,4 +360,7 @@ defmodule Gobusgo.Transit.FetchView do
         {state, %{counts | invalid: counts.invalid + 1}}
     end
   end
+
+  defp decode({module, scope}, value), do: module.decode(value, scope)
+  defp decode(module, value), do: module.decode(value)
 end

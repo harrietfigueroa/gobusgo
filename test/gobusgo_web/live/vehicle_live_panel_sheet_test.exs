@@ -1,7 +1,7 @@
 defmodule GobusgoWeb.VehicleLivePanelSheetTest do
   # Mounts the vehicle page with Phoenix.LiveViewTest over a basemap manifest
   # the test writes to its temporary directory, with the agency view, the
-  # route view, and the vehicle situation view filled with the record values
+  # route view, and the agency alert view filled with the record values
   # their records modules build. All are global state, hence the non-async
   # case. The browser opens the tabs and drags the sheet, so these tests
   # observe what the server renders: the tabs, the panel each one controls,
@@ -14,9 +14,9 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
 
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
+  alias Gobusgo.Transit.AlertRecords
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RouteRecords
-  alias Gobusgo.OneBusAway.VehicleBatch
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
@@ -24,7 +24,7 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
   @endpoint GobusgoWeb.Endpoint
   @sheet "#panel-sheet"
   @route_view Gobusgo.Transit.RouteView
-  @vehicle_situation_view Gobusgo.OneBusAway.VehicleSituationView
+  @agency_alert_view Gobusgo.Transit.AgencyAlertView
   @fetched_at ~U[2026-10-02 03:15:00Z]
   @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
   @manifest %{
@@ -52,7 +52,7 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
   end
 
   defp restart_views do
-    for view <- [AgencyView, @route_view, @vehicle_situation_view] do
+    for view <- [AgencyView, @route_view, @agency_alert_view] do
       :ok = Supervisor.terminate_child(Gobusgo.Supervisor, view)
       {:ok, _pid} = Supervisor.restart_child(Gobusgo.Supervisor, view)
     end
@@ -115,14 +115,13 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
   defp apply_current_alerts(count) do
     now = DateTime.truncate(DateTime.utc_now(), :second)
 
-    situations =
+    alerts =
       for index <- 1..count//1 do
         %{
           id: "1_#{index}",
           summary: "Alert #{index}.",
           description: nil,
           url: nil,
-          reason: "MAINTENANCE",
           creation_time_ms: 1_792_080_593_599 + index,
           active_windows: [],
           affects: [%{agency_id: "1", route_id: "1_100479", stop_id: nil}]
@@ -130,16 +129,16 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
       end
 
     record =
-      VehicleBatch.SituationRecords.build(%{
-        agency_id: "1",
+      AlertRecords.build(%{
+        scope: :agency,
+        id: "1",
+        source: "/gobusgo/processor/test/alerts",
         request_id: request_id(3),
         fetched_at: now,
-        data_sha256: String.duplicate("ab", 32),
-        destination: "raw/oba/example/dt=2026-10-15/file.json.gz",
-        situations: situations
+        alerts: alerts
       })
 
-    :ok = FetchView.apply_records(@vehicle_situation_view, [record.value])
+    :ok = FetchView.apply_records(@agency_alert_view, [record.value])
   end
 
   defp fragment(view, selector) do

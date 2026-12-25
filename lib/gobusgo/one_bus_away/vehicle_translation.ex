@@ -11,7 +11,9 @@ defmodule Gobusgo.OneBusAway.VehicleTranslation do
   What a stored `vehicles-for-agency` fetch says in the terms of the
   application: the fetch `Gobusgo.Transit.VehicleRecords` publishes, whose
   records name `#{@source}` as their `source`, and the fetch
-  `Gobusgo.Pace` learns from. Everything here is pure.
+  `Gobusgo.Pace` learns from. The situations the response references are
+  the alerts of the agency, which `Gobusgo.Transit.AlertRecords` publishes
+  under the same `source`. Everything here is pure.
 
   A vehicle's `position` is the one the trip status estimates, and its
   heading comes from the `orientation` that goes with that position. The
@@ -22,7 +24,9 @@ defmodule Gobusgo.OneBusAway.VehicleTranslation do
 
   alias Gobusgo.Assert
   alias Gobusgo.OneBusAway.RawVehicleResponse
+  alias Gobusgo.OneBusAway.Situations
   alias Gobusgo.Pace.Learning
+  alias Gobusgo.Transit.AlertRecords
   alias Gobusgo.Transit.VehicleRecords
 
   @published_fields [
@@ -58,6 +62,19 @@ defmodule Gobusgo.OneBusAway.VehicleTranslation do
     |> Map.take(@published_fields)
     |> Map.put(:heading_degrees, heading_degrees(vehicle.orientation))
     |> Map.put(:service_day_start_ms, vehicle.service_date_ms)
+  end
+
+  @doc "Returns the fetch whose record publishes the situations of `parsed` as the agency's alerts."
+  @spec alert_fetch(RawVehicleResponse.parsed()) :: AlertRecords.fetch()
+  def alert_fetch(%{situations: situations} = parsed) do
+    %{
+      scope: :agency,
+      id: parsed.agency_id,
+      source: @source,
+      request_id: parsed.request_id,
+      fetched_at: parsed.fetched_at,
+      alerts: Enum.map(situations, &Situations.alert/1)
+    }
   end
 
   @doc "Returns the fetch the pace table learns from the vehicles of `parsed`."

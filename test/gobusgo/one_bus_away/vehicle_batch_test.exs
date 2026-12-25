@@ -10,9 +10,9 @@ defmodule Gobusgo.OneBusAway.VehicleBatchTest do
 
   alias Gobusgo.OneBusAway.RawVehicleResponse
   alias Gobusgo.OneBusAway.VehicleBatch
-  alias Gobusgo.OneBusAway.VehicleBatch.SituationRecords
   alias Gobusgo.OneBusAway.VehicleTranslation
   alias Gobusgo.Publisher
+  alias Gobusgo.Transit.AlertRecords
   alias Gobusgo.Transit.VehicleRecords
   alias Gobusgo.Transit.VehicleView
 
@@ -121,7 +121,7 @@ defmodule Gobusgo.OneBusAway.VehicleBatchTest do
   end
 
   describe "process/2 success" do
-    test "publishes the vehicle records, then the manifest and the situations", %{view: view} do
+    test "publishes the vehicle records, then the manifest and the alerts", %{view: view} do
       raw = raw(["40_b", "40_a"])
 
       assert process(raw, view) ==
@@ -137,33 +137,33 @@ defmodule Gobusgo.OneBusAway.VehicleBatchTest do
                   situation_rejected_count: 0
                 }}
 
-      assert [vehicles, [manifest, situations]] = published_calls()
+      assert [vehicles, [manifest, alerts]] = published_calls()
       assert Enum.map(vehicles, & &1.key) == ["vehicle/40/40_a", "vehicle/40/40_b"]
       assert manifest.key == "manifest/40"
-      assert %{topic: "oba.situations.state", key: "vehicles/40"} = situations
+      assert %{topic: "transit.alerts.state", key: "agency/40"} = alerts
 
       assert [{:manifest, %{agency_id: "40", vehicle_ids: ["40_a", "40_b"]}}] =
                decoded([manifest])
     end
 
-    test "publishes the manifest and the situations alone for a fetch without vehicles",
+    test "publishes the manifest and the alerts alone for a fetch without vehicles",
          %{view: view} do
       assert {:ok, %{vehicle_count: 0}} = process(raw([]), view)
 
-      assert [[%{key: "manifest/40"}, %{key: "vehicles/40"}]] = published_calls()
+      assert [[%{key: "manifest/40"}, %{key: "agency/40"}]] = published_calls()
     end
 
-    test "publishes the situations the response references", %{view: view} do
+    test "publishes the situations the response references as the agency's alerts", %{view: view} do
       raw = raw(["40_a"], %{situations: source_situations()})
 
       assert {:ok, %{situation_count: 4, situation_rejected_count: 0}} = process(raw, view)
 
       assert [_vehicles, [_manifest, record]] = published_calls()
 
-      assert {:ok, %{id: "40", request_id: @request_id, situations: situations}} =
-               SituationRecords.decode(record.value)
+      assert {:ok, %{id: "40", request_id: @request_id, alerts: alerts}} =
+               AlertRecords.decode(record.value, :agency)
 
-      assert Enum.map(situations, & &1.id) == Enum.map(source_situations(), & &1["id"])
+      assert Enum.map(alerts, & &1.id) == Enum.map(source_situations(), & &1["id"])
     end
 
     test "publishes the other situations and logs once at warning when one is rejected",
@@ -186,7 +186,7 @@ defmodule Gobusgo.OneBusAway.VehicleBatchTest do
 
       assert {:ok, %{vehicle_count: ^count}} = process(raw(ids), view)
 
-      assert [first, second, third, [manifest, _situations]] = published_calls()
+      assert [first, second, third, [manifest, _alerts]] = published_calls()
       assert Enum.map([first, second, third], &length/1) == [1000, 1000, 1]
 
       assert Enum.sort(Enum.map(first ++ second ++ third, & &1.key)) ==

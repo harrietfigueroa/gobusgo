@@ -7,12 +7,14 @@ defmodule Gobusgo.OneBusAway.ArrivalTranslationTest do
 
   alias Gobusgo.OneBusAway.Arrivals
   alias Gobusgo.OneBusAway.ArrivalTranslation
+  alias Gobusgo.OneBusAway.Situations
 
   @fixture_path Path.expand(
                   "../../fixtures/one_bus_away/arrivals_and_departures_for_stop.json",
                   __DIR__
                 )
   @fetched_at ~U[2026-10-07 02:19:53Z]
+  @situations_path Path.expand("../../fixtures/one_bus_away/situations.json", __DIR__)
   @request_id "0199c4a2-7e1b-7a3f-9d20-5b6c1e8f4a10"
 
   defp parsed do
@@ -35,6 +37,25 @@ defmodule Gobusgo.OneBusAway.ArrivalTranslationTest do
   defp translated(trip_id) do
     %{arrivals: arrivals} = ArrivalTranslation.record_fetch(parsed())
     Enum.find(arrivals, &(&1.trip_id == trip_id))
+  end
+
+  describe "alert_fetch/1" do
+    test "gives the stop the situations of the response as alerts, in the response's order" do
+      %{situations: situations} =
+        @situations_path |> File.read!() |> JSON.decode!() |> Situations.parse()
+
+      fetch = ArrivalTranslation.alert_fetch(%{parsed() | situations: situations})
+
+      assert Map.delete(fetch, :alerts) == %{
+               scope: :stop,
+               id: "95_7",
+               source: "/gobusgo/processor/oba/arrivals-and-departures-for-stop",
+               request_id: @request_id,
+               fetched_at: @fetched_at
+             }
+
+      assert Enum.map(fetch.alerts, & &1.id) == Enum.map(situations, & &1.id)
+    end
   end
 
   describe "record_fetch/1" do

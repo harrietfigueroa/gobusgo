@@ -549,7 +549,7 @@ The arrivals at a stop go through the flow of the other datasets, one fetch whol
 
 - **Stored form.** `Gobusgo.OneBusAway.ArrivalRecorder.record/2` stores one stop's response under `raw/oba/arrivals-and-departures-for-stop/dt=<date>/stop=<stop>/`, the stop written like a route in a route path's destination, with `stopId` in `meta`. `Gobusgo.OneBusAway.RawArrivalResponse` holds the stored form.
 - **Event.** The recorder publishes the "response stored" event to `oba.arrivals.response-stored` under the key `oba/arrivals-and-departures-for-stop/<stop id>`, with `data.stopId`. The response consumer processes it.
-- **Processor.** `Gobusgo.OneBusAway.ArrivalBatch.process/2` publishes the arrivals record and the situations record ("Situations") in one call. A failed call fails at the stage `:publish_arrivals`.
+- **Processor.** `Gobusgo.OneBusAway.ArrivalBatch.process/2` publishes the arrivals record and the stop's alert record ("Situations") in one call. A failed call fails at the stage `:publish_arrivals`.
 - **Horizon.** The default window of a response, 35 minutes after the request, is the horizon the arrival records promise, so the requester sends no `minutesAfter`. The window goes by the scheduled time: of 229 arrivals in the 11 responses stored on 2026-11-23 and 2026-11-24, the latest scheduled time was 34.8 minutes after its fetch and the latest predicted time 43.8 minutes after.
 
 `Gobusgo.OneBusAway.ArrivalTranslation.record_fetch/1` is the pure step from a parsed fetch to the fetch `Gobusgo.Transit.ArrivalRecords.build/1` publishes, under the `source` `/gobusgo/processor/oba/arrivals-and-departures-for-stop`. The published fields come from the parsed arrival as follows; every other one is its field of the same name.
@@ -598,17 +598,16 @@ What the responses carry, observed on 2026-10-15 in live responses of every agen
 - `summary`, `description`, and `url` are objects with `lang` and `value`; `url` is absent from some and padded with white space in others. `activeWindows` holds windows of `from` and `to` in milliseconds, is empty for some, and leaves out `to` for others. `allAffects` names an agency and a route, and a stop for a route at a stop, with `""` for what it does not name; `tripId` and `directionId` were always `""`.
 - `severity` was `noImpact` for most, a full 2 Line closure included, and `severe` for one, so it does not rank them; `consequences`, `consequenceMessage`, and `publicationWindows` were empty. None of the four is read.
 
-`Gobusgo.OneBusAway.Situations.parse/1` is the pure function from a response's `data` to its situations, and both raw response parsers return them beside the fetch with the count it rejected. A situation that breaks a rule is rejected alone, so a malformed situation leaves the vehicles and the arrivals of its response as they are; the rules and bounds are in its module doc. An empty `activeWindows` reads as active while published, and a missing or zero `from` or `to` as an open end, GTFS-realtime's reading of `active_period`; whether OneBusAway means the same is unverified.
+`Gobusgo.OneBusAway.Situations.parse/1` is the pure function from a response's `data` to its situations, and both raw response parsers return them beside the fetch with the count it rejected. A response holds at most as many as an alert record does, and those beyond are rejected. A situation that breaks a rule is rejected alone, so a malformed situation leaves the vehicles and the arrivals of its response as they are; the rules and bounds are in its module doc. An empty `activeWindows` reads as active while published, and a missing or zero `from` or `to` as an open end, GTFS-realtime's reading of `active_period`; whether OneBusAway means the same is unverified.
 
-| | Vehicle situations | Arrival situations |
+The application calls a situation an alert, and publishes the situations of a response as one alert record (`lib/gobusgo/transit/AGENTS.md`, "Alert records" and "Alert views"). `VehicleTranslation.alert_fetch/1` and `ArrivalTranslation.alert_fetch/1` give the fetch it is built from, under the `source` of the response's other records.
+
+| Response | Scope | Published by |
 | --- | --- | --- |
-| Records | `VehicleBatch.SituationRecords` | `ArrivalBatch.SituationRecords` |
-| Published by | `VehicleBatch.process/2`, in the manifest's call | `ArrivalBatch.process/2`, in the arrivals record's call |
-| Key | `vehicles/<agency id>` | `arrivals/<stop id>` |
-| `type` | `gobusgo.agency.situations.processed.v1` | `gobusgo.stop.situations.processed.v1` |
-| View | `Gobusgo.OneBusAway.VehicleSituationView`, at most 64 agencies | `Gobusgo.OneBusAway.ArrivalSituationView`, at most 2,000 stops, each fetch dropped at 40 minutes as the arrivals view drops one |
+| `vehicles-for-agency` | The agency | `VehicleBatch.process/2`, in the manifest's call |
+| `arrivals-and-departures-for-stop` | The stop | `ArrivalBatch.process/2`, in the arrivals record's call |
 
-Both go to `oba.situations.state`; `Gobusgo.OneBusAway.SituationRecords` holds the record they share, whose `data` holds the identifier, `situations`, `dataSha256`, `destination`, `fetchedAt`, and `requestId`. Each view is a `FetchView`, fed by the one subscriber of the topic, which passes over the other source's records. A fetch replaces its identifier's situations whole, so a situation the next fetch no longer references leaves with it. A processor that rejects a situation logs `warning` `Situations rejected` with `destination` and `rejected_count`.
+`Situations.alert/1` publishes every parsed field but `reason`, which nothing reads. A processor that rejects a situation logs `warning` `Situations rejected` with `destination` and `rejected_count`.
 
 ## Reconciliation
 
