@@ -8,14 +8,23 @@
 // A level's puzzle is made one attempt per wake, so whatever the rider does
 // between two attempts is heard, and a level left while it is made waits as it
 // is. Only the open level wakes.
+//
+// Storage can hold a later point of a level than the session does, from
+// another tab, so a level that is opened, and one whose clock is started, is
+// caught up with what storage holds at that moment. The game held here goes on
+// where storage has none of it, or one that is not ahead.
 
 import {assertCondition, unreachable} from "#core/assert.js"
 import {AnswerKind, SudokuActionKind, SudokuStateKind} from "./games_messages.js"
 import {WakeKind} from "./games_worker_sessions.js"
+import {changeCountOf, isRecordAhead} from "./sudoku_progress.js"
 
 const LevelKind = Object.freeze({searching: "searching", playing: "playing", exhausted: "exhausted"})
-const RecordKind = Object.freeze({found: "found", missing: "missing"})
+const RecordKind = Object.freeze({found: "found", missing: "missing", refused: "refused"})
 const SECOND_MS = 1000
+// The most time a running clock goes on with nothing stored, which is what a
+// page that ends without a word loses.
+const STORE_GAP_MS_MAX = 10 * 1000
 const NO_WAKE = Object.freeze({kind: WakeKind.none})
 const NO_RECORD = Object.freeze({kind: RecordKind.missing})
 
@@ -49,20 +58,6 @@ function storedRecord({stored, date, level}) {
   }
 
   return {kind: RecordKind.found, record}
-}
-
-// A game leaves the binding as typed arrays, and storage and the binding's
-// reading of a stored game take plain ones, so every game leaves the worker
-// through here.
-function recordOf({game, puzzleVersion}) {
-  return {
-    puzzleVersion,
-    givens: Array.from(game.givens),
-    digits: Array.from(game.digits),
-    notes: Array.from(game.notes),
-    history: Array.from(game.history),
-    elapsedMs: game.elapsedMs
-  }
 }
 
 function openLevelOf(session) {
@@ -99,6 +94,22 @@ export function sudokuGame(binding) {
     }
   }
 
+  // A game leaves the binding as typed arrays, and storage and the binding's
+  // reading of a stored game take plain ones, so every game leaves the worker
+  // through here.
+  function recordOf({game, puzzleVersion, changeCount}) {
+    return {
+      puzzleVersion,
+      givens: Array.from(game.givens),
+      digits: Array.from(game.digits),
+      notes: Array.from(game.notes),
+      history: Array.from(game.history),
+      changeCount,
+      elapsedMs: game.elapsedMs,
+      isSolved: binding.sudokuPhase(game) === Phase.solved
+    }
+  }
+
   function boardOf({date, level, entry}) {
     const {game} = entry
     const {givens, digits, notes, history, elapsedMs} = recordOf(entry)
@@ -122,12 +133,14 @@ export function sudokuGame(binding) {
     return {kind: AnswerKind.state, state}
   }
 
-  function storeAnswer(session) {
+  // The answer that stores the open level, and the session once it is sent.
+  function storing(session) {
     const {date, level} = session
     const entry = openLevelOf(session)
-    const isSolved = binding.sudokuPhase(entry.game) === Phase.solved
-    const record = {...recordOf(entry), isSolved}
-    return {kind: AnswerKind.store, value: {date, level, record}}
+    const {isOverwriting, game} = entry
+    const answer = {kind: AnswerKind.store, value: {date, level, record: recordOf(entry), isOverwriting}}
+    const next = withOpenLevel({session, entry: {...entry, storedMs: game.elapsedMs, isOverwriting: false}})
+    return {session: next, answer}
   }
 
   // A running game wakes at the next whole second of its time played, reckoned
@@ -162,72 +175,151 @@ export function sudokuGame(binding) {
     return {session, answers, wake}
   }
 
+  // The game stored of a level, with its clock stopped, where the rules read
+  // one, and whether what is stored is to be written over: a record the rules
+  // refuse, and one that says it is solved while its digits are not.
+  function readLevel({stored, date, level}) {
+    const read = storedRecord({stored, date, level})
+
+    if (read.kind === RecordKind.missing) {
+      return {kind: RecordKind.missing, isOverwriting: false}
+    }
+
+    const {record} = read
+    const outcome = binding.sudokuReadStored(record)
+
+    if (outcome.kind === OutcomeKind.refused) {
+      return {kind: RecordKind.refused, isOverwriting: true}
+    }
+
+    const {game} = outcome
+    const isOverwriting = record.isSolved === true && binding.sudokuPhase(game) !== Phase.solved
+    const entry = {
+      kind: LevelKind.playing,
+      game,
+      puzzleVersion: record.puzzleVersion,
+      changeCount: changeCountOf(record),
+      storedMs: game.elapsedMs,
+      isOverwriting
+    }
+    return {kind: RecordKind.found, entry, isOverwriting}
+  }
+
   // A level's stored game where the rules read one, and the search for its
   // puzzle otherwise. The search is started either way, since that is what
   // refuses a date or a level that is none.
   function firstEntryOf({date, level, stored}) {
     const search = binding.sudokuStartSearch({date, level})
-    const searching = {kind: LevelKind.searching, search}
-    const read = storedRecord({stored, date, level})
+    const read = readLevel({stored, date, level})
 
-    if (read.kind === RecordKind.missing) {
-      return searching
+    if (read.kind === RecordKind.found) {
+      return read.entry
     }
 
-    const outcome = binding.sudokuReadStored(read.record)
-
-    if (outcome.kind === OutcomeKind.refused) {
-      return searching
-    }
-
-    return {kind: LevelKind.playing, game: outcome.game, puzzleVersion: read.record.puzzleVersion}
+    return {kind: LevelKind.searching, search, isOverwriting: read.isOverwriting}
   }
 
-  function withLevelOpen({session, level}) {
+  function isEntryAhead({entry, held}) {
+    if (held.kind !== LevelKind.playing) {
+      return true
+    }
+
+    return isRecordAhead({record: recordOf(entry), other: recordOf(held)})
+  }
+
+  // The session with its open level as far as `stored` has it, where that is
+  // ahead of the game held here, and whether that game was taken. The clock
+  // goes on over a game taken as it did over the one held.
+  function caughtUp({session, stored, nowMs}) {
+    const {date, level} = session
+    const held = openLevelOf(session)
+    const read = readLevel({stored, date, level})
+    const isTaken = read.kind === RecordKind.found && isEntryAhead({entry: read.entry, held})
+
+    if (!isTaken) {
+      const kept = withOpenLevel({session, entry: {...held, isOverwriting: read.isOverwriting}})
+      return {session: kept, isTaken}
+    }
+
+    const taken = withOpenLevel({session, entry: read.entry})
+    const isRunning = held.kind === LevelKind.playing && binding.sudokuPhase(held.game) === Phase.running
+
+    if (!isRunning) {
+      return {session: taken, isTaken}
+    }
+
+    const {session: resumed} = ruled({session: taken, rule: resuming(nowMs)})
+    return {session: resumed, isTaken}
+  }
+
+  function withLevelOpen({session, level, stored, nowMs}) {
     const opened = {...session, level}
 
     if (Object.hasOwn(session.levels, level)) {
-      return opened
+      const {session: next} = caughtUp({session: opened, stored, nowMs})
+      return next
     }
 
-    const entry = firstEntryOf(opened)
+    const entry = firstEntryOf({date: session.date, level, stored})
     return withOpenLevel({session: opened, entry})
   }
 
   function start({options, nowMs}) {
     const {date, level, stored} = options
-    const session = withLevelOpen({session: {date, stored, level, levels: {}}, level})
+    const session = withLevelOpen({session: {date, level, levels: {}}, level, stored, nowMs})
     return stepOf({session, answers: [stateAnswer(session)], nowMs})
   }
 
   function reopen({session, action, nowMs}) {
     const {date, stored} = action
 
-    if (date === session.date) {
-      return stepOf({session, answers: [stateAnswer(session)], nowMs})
+    if (date !== session.date) {
+      return start({options: {date, level: session.level, stored}, nowMs})
     }
 
-    return start({options: {date, level: session.level, stored}, nowMs})
+    const {session: next} = caughtUp({session, stored, nowMs})
+    return stepOf({session: next, answers: [stateAnswer(next)], nowMs})
   }
 
-  function openLevel({session, level, nowMs}) {
+  function openLevel({session, action, nowMs}) {
+    const {level, stored} = action
+
     if (level === session.level) {
       return stepOf({session, answers: [], nowMs})
     }
 
-    const {session: left, isAccepted: isStopped} = ruled({session, rule: pausing(nowMs)})
-    const opened = withLevelOpen({session: left, level})
-    const answers = [stateAnswer(opened)]
+    const {session: stopped, isAccepted: isStopped} = ruled({session, rule: pausing(nowMs)})
 
-    if (isStopped) {
-      answers.push(storeAnswer(left))
+    if (!isStopped) {
+      const opened = withLevelOpen({session: stopped, level, stored, nowMs})
+      return stepOf({session: opened, answers: [stateAnswer(opened)], nowMs})
     }
 
-    return stepOf({session: opened, answers, nowMs})
+    const {session: left, answer} = storing(stopped)
+    const opened = withLevelOpen({session: left, level, stored, nowMs})
+    return stepOf({session: opened, answers: [stateAnswer(opened), answer], nowMs})
+  }
+
+  // A level solved in another tab is drawn, though its clock cannot start.
+  function resume({session, action, nowMs}) {
+    const {session: current, isTaken} = caughtUp({session, stored: action.stored, nowMs})
+    const {session: next, isAccepted} = ruled({session: current, rule: resuming(nowMs)})
+    const isNews = isTaken || isAccepted
+    const answers = []
+
+    if (isNews) {
+      answers.push(stateAnswer(next))
+    }
+
+    return stepOf({session: next, answers, nowMs})
   }
 
   function pausing(nowMs) {
     return (game) => binding.sudokuPause(game, nowMs)
+  }
+
+  function resuming(nowMs) {
+    return (game) => binding.sudokuResume(game, nowMs)
   }
 
   // The session after `rule` on its open game, and whether the rule was
@@ -249,26 +341,31 @@ export function sudokuGame(binding) {
     return {session: next, isAccepted: true}
   }
 
-  function drawn({session, rule, nowMs}) {
-    const {session: next, isAccepted} = ruled({session, rule})
-    const answers = []
-
-    if (isAccepted) {
-      answers.push(stateAnswer(next))
-    }
-
-    return stepOf({session: next, answers, nowMs})
+  function drawnAndStored({session, nowMs}) {
+    const {session: next, answer} = storing(session)
+    return stepOf({session: next, answers: [stateAnswer(next), answer], nowMs})
   }
 
-  function drawnAndStored({session, rule, nowMs}) {
-    const {session: next, isAccepted} = ruled({session, rule})
-    const answers = []
+  function pause({session, nowMs}) {
+    const {session: next, isAccepted} = ruled({session, rule: pausing(nowMs)})
 
-    if (isAccepted) {
-      answers.push(stateAnswer(next), storeAnswer(next))
+    if (!isAccepted) {
+      return stepOf({session: next, answers: [], nowMs})
     }
 
-    return stepOf({session: next, answers, nowMs})
+    return drawnAndStored({session: next, nowMs})
+  }
+
+  function change({session, rule, nowMs}) {
+    const {session: next, isAccepted} = ruled({session, rule})
+
+    if (!isAccepted) {
+      return stepOf({session: next, answers: [], nowMs})
+    }
+
+    const entry = openLevelOf(next)
+    const counted = withOpenLevel({session: next, entry: {...entry, changeCount: entry.changeCount + 1}})
+    return drawnAndStored({session: counted, nowMs})
   }
 
   function act({session, action, nowMs}) {
@@ -278,35 +375,36 @@ export function sudokuGame(binding) {
       case SudokuActionKind.reopen:
         return reopen({session, action, nowMs})
       case SudokuActionKind.openLevel:
-        return openLevel({session, level: action.level, nowMs})
+        return openLevel({session, action, nowMs})
       case SudokuActionKind.resume:
-        return drawn({session, rule: (game) => binding.sudokuResume(game, nowMs), nowMs})
+        return resume({session, action, nowMs})
       case SudokuActionKind.pause:
-        return drawnAndStored({session, rule: pausing(nowMs), nowMs})
+        return pause({session, nowMs})
       case SudokuActionKind.enterDigit:
-        return drawnAndStored({session, rule: (game) => binding.sudokuEnterDigit(game, {cell, digit, nowMs}), nowMs})
+        return change({session, rule: (game) => binding.sudokuEnterDigit(game, {cell, digit, nowMs}), nowMs})
       case SudokuActionKind.toggleNote:
-        return drawnAndStored({session, rule: (game) => binding.sudokuToggleNote(game, {cell, digit, nowMs}), nowMs})
+        return change({session, rule: (game) => binding.sudokuToggleNote(game, {cell, digit, nowMs}), nowMs})
       case SudokuActionKind.erase:
-        return drawnAndStored({session, rule: (game) => binding.sudokuErase(game, {cell, nowMs}), nowMs})
+        return change({session, rule: (game) => binding.sudokuErase(game, {cell, nowMs}), nowMs})
       case SudokuActionKind.undo:
-        return drawnAndStored({session, rule: (game) => binding.sudokuUndo(game, nowMs), nowMs})
+        return change({session, rule: (game) => binding.sudokuUndo(game, nowMs), nowMs})
       default:
         return unreachable(action.kind, "sudoku session: an action of unknown kind")
     }
   }
 
-  function attempted({session, search, nowMs}) {
+  function attempted({session, entry: {search, isOverwriting}, nowMs}) {
     const outcome = binding.sudokuAttemptPuzzle(search)
 
     switch (outcome.kind) {
       case AttemptKind.missed: {
-        const next = withOpenLevel({session, entry: {kind: LevelKind.searching, search: outcome.search}})
+        const next = withOpenLevel({session, entry: {kind: LevelKind.searching, search: outcome.search, isOverwriting}})
         return stepOf({session: next, answers: [], nowMs})
       }
       case AttemptKind.found: {
         const game = binding.sudokuNewGame(outcome.puzzle.givens)
-        const next = withOpenLevel({session, entry: {kind: LevelKind.playing, game, puzzleVersion: puzzleVersionNow}})
+        const entry = {kind: LevelKind.playing, game, puzzleVersion: puzzleVersionNow, changeCount: 0, storedMs: 0, isOverwriting}
+        const next = withOpenLevel({session, entry})
         return stepOf({session: next, answers: [stateAnswer(next)], nowMs})
       }
       case AttemptKind.exhausted: {
@@ -322,12 +420,18 @@ export function sudokuGame(binding) {
     const entry = openLevelOf(session)
 
     if (entry.kind === LevelKind.searching) {
-      return attempted({session, search: entry.search, nowMs})
+      return attempted({session, entry, nowMs})
     }
 
-    const step = drawn({session, rule: (game) => binding.sudokuTick(game, nowMs), nowMs})
-    assertCondition(step.answers.length === 1, "sudoku session: a wake finds a search or a running clock")
-    return step
+    const {session: next, isAccepted} = ruled({session, rule: (game) => binding.sudokuTick(game, nowMs)})
+    assertCondition(isAccepted, "sudoku session: a wake finds a search or a running clock")
+    const {game, storedMs} = openLevelOf(next)
+
+    if (game.elapsedMs - storedMs >= STORE_GAP_MS_MAX) {
+      return drawnAndStored({session: next, nowMs})
+    }
+
+    return stepOf({session: next, answers: [stateAnswer(next)], nowMs})
   }
 
   return Object.freeze({

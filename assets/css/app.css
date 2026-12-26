@@ -2156,9 +2156,11 @@ a.inline-target {
   --sudoku-gap: 16px;
   --sudoku-controls-gap: 12px;
   --sudoku-digit-height: 54px;
-  --sudoku-rest-height: 398px;
+  --sudoku-header-height: var(--game-window-close-room);
+  --sudoku-rest-height: 404px;
   --sudoku-room: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--sudoku-rest-height));
   --sudoku-board-size: min(100%, var(--sudoku-board-size-max), max(var(--sudoku-board-size-min), var(--sudoku-room)));
+  isolation: isolate;
 }
 
 .sudoku,
@@ -2169,13 +2171,24 @@ a.inline-target {
   gap: var(--sudoku-gap);
 }
 
-/* The window's close button stands at the end of this line. */
+/* The window's close button stands over the end of this line, which stays at
+   the top while the rest scrolls under it. */
 .sudoku-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-height: var(--game-window-close-room);
   padding-right: var(--game-window-close-room);
+  background-color: var(--surface-fill);
+}
+
+.sudoku-body button,
+.sudoku-cover {
+  scroll-margin-top: calc(var(--sudoku-header-height) + 4px);
 }
 
 .sudoku-titles {
@@ -2194,23 +2207,31 @@ a.inline-target {
   line-height: 1.43;
 }
 
+/* The button takes the whole of the clock, under its icon and the time. */
 .sudoku-clock {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
   min-height: var(--sudoku-control-height-min);
   padding: 0 12px;
-  border: var(--surface-border-width) solid var(--panel-sheet-rule-color);
-  border-radius: var(--surface-radius);
   font-size: 1.0625rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.sudoku-clock-button {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border: var(--surface-border-width) solid var(--panel-sheet-rule-color);
+  border-radius: var(--surface-radius);
   cursor: pointer;
 }
 
-.sudoku-clock:disabled {
-  border-color: transparent;
-  cursor: default;
+.sudoku-clock-button:not([hidden]) + .sudoku-time {
+  padding-left: 22px;
 }
 
 .sudoku-clock-icon {
@@ -2486,7 +2507,7 @@ a.inline-target {
     --sudoku-gap: 10px;
     --sudoku-controls-gap: 8px;
     --sudoku-digit-height: var(--sudoku-control-height-min);
-    --sudoku-rest-height: 346px;
+    --sudoku-rest-height: 352px;
   }
 }
 
@@ -2495,7 +2516,7 @@ a.inline-target {
     --sudoku-gap: 16px;
     --sudoku-controls-gap: 12px;
     --sudoku-digit-height: 72px;
-    --sudoku-rest-height: 222px;
+    --sudoku-rest-height: 228px;
   }
 
   .sudoku-body {
@@ -2531,9 +2552,18 @@ a.inline-target {
   .sudoku-notes {
     font-size: min(0.8125rem, 3.2cqi);
   }
+
+  @media (max-height: 540px) {
+    .sudoku {
+      --sudoku-gap: 10px;
+      --sudoku-controls-gap: 8px;
+      --sudoku-digit-height: var(--sudoku-control-height-min);
+    }
+  }
 }
 
-/* The open tab is marked where its panel shows: on a narrow viewport while   the sheet is expanded or dragged, and always on a wide one. */
+/* The open tab is marked where its panel shows: on a narrow viewport while
+   the sheet is expanded or dragged, and always on a wide one. */
 @variant max-md {
   /* While the on-screen keyboard shows, a collapsed sheet stands above it
      and takes no more than the room above it, which the hook writes. */

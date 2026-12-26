@@ -25,7 +25,10 @@ const DATE = "2026-12-25"
 const DATE_NEXT = "2026-12-26"
 const {easy, medium, hard} = SudokuLevel
 const FOCUS = {kind: ViewEffectKind.focus}
-const EMPTY_COLUMN = Array(81).fill(0)
+const CELL_COUNT = 81
+const CELL = 30
+const DIGIT = 5
+const EMPTY_COLUMN = Array(CELL_COUNT).fill(0)
 
 function acting(action) {
   return {kind: ViewEffectKind.act, action}
@@ -120,6 +123,12 @@ const solved = after({state: playing, events: [received(SOLVED)]}).state
   strictEqual(same.state.screen.kind, ScreenKind.board, "the board stands meanwhile")
   deepStrictEqual(after({state: same.state, events: [received(boardState())]}).effects, [RESUME], "the clock starts with the state")
 
+  const elsewhere = {date: DATE, levels: {hard: {isSolved: true}, easy: {isSolved: true}}}
+  const marked = after({state: solved, events: [{...reopened, stored: elsewhere}]})
+  deepStrictEqual(marked.state.solvedLevels, [easy, hard], "a level solved in another tab is known at a reopen")
+  const unstored = after({state: solved, events: [reopened]})
+  deepStrictEqual(unstored.state.solvedLevels, [easy], "a level solved with nothing stored stays solved")
+
   const stored = {date: DATE_NEXT, levels: {}}
   const onMedium = after({state: solved, events: [{kind: ViewEventKind.levelPicked, level: medium}, received(boardState({level: medium}))]}).state
   const next = after({state: onMedium, events: [{kind: ViewEventKind.reopened, date: DATE_NEXT, stored}]})
@@ -169,8 +178,8 @@ const solved = after({state: playing, events: [received(SOLVED)]}).state
     deepStrictEqual(step.effects, [FOCUS], `${key} from cell ${from} takes focus along`)
   }
 
-  const chosen = after({state: playing, events: [{kind: ViewEventKind.cellPicked, cell: 30}]})
-  strictEqual(chosen.state.cell, 30, "a cell picked is chosen")
+  const chosen = after({state: playing, events: [{kind: ViewEventKind.cellPicked, cell: CELL}]})
+  strictEqual(chosen.state.cell, CELL, "a cell picked is chosen")
   deepStrictEqual(chosen.effects, [FOCUS], "a cell picked takes focus")
 
   const noting = after({state: chosen.state, events: [{kind: ViewEventKind.entryModePicked, entryMode: EntryMode.notes}]}).state
@@ -205,7 +214,7 @@ const solved = after({state: playing, events: [received(SOLVED)]}).state
 
 // What the worker's states announce.
 {
-  const digits = [5, ...EMPTY_COLUMN.slice(1)]
+  const digits = [DIGIT, ...EMPTY_COLUMN.slice(1)]
   const entered = after({state: playing, events: [received({...RUNNING, digits})]})
   deepStrictEqual(entered.effects, [{kind: ViewEffectKind.announce, text: "Row 1, column 1, 5"}], "an entry is announced")
   deepStrictEqual(after({state: playing, events: [received({...RUNNING, elapsedMs: 1000})]}).effects, [], "a tick is not announced")
@@ -234,6 +243,7 @@ const solved = after({state: playing, events: [received(SOLVED)]}).state
   deepStrictEqual(step.effects, [{kind: ViewEffectKind.announce, text: "The game stopped"}], "a failure in play is announced")
   const start = after({state: opened.state, events: [{kind: ViewEventKind.failed}]})
   deepStrictEqual(start.effects, [{kind: ViewEffectKind.announce, text: "The game could not start"}], "a failure before any board is announced")
+  strictEqual(start.state.screen.message.caption, "Try again, or reload the page.", "a game whose files are gone needs the page anew")
   strictEqual(focusTargetOf(step.state), FocusTarget.retry, "focus belongs on the button that tries again")
   deepStrictEqual(after({state: failed, events: [{kind: ViewEventKind.paused}]}).effects, [FOCUS], "a failed game has no clock to stop")
 

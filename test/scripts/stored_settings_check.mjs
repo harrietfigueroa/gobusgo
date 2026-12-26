@@ -12,7 +12,7 @@
 // `node test/scripts/stored_settings_check.mjs`; it exits non-zero on the
 // first case that differs.
 
-import {deepStrictEqual, throws} from "node:assert/strict"
+import {deepStrictEqual, strictEqual, throws} from "node:assert/strict"
 import {AssertionError} from "../../assets/js/core/assert.js"
 import {resolveTheme, Theme, themeColor, ThemeSetting} from "../../assets/js/theme.js"
 import {
@@ -25,7 +25,7 @@ import {
   migrateValues,
   openStoredSettings
 } from "../../assets/js/stored_settings.js"
-import {NO_PROGRESS} from "../../assets/js/sudoku_progress.js"
+import {NO_PROGRESS, ProgressChangeKind} from "../../assets/js/sudoku_progress.js"
 import {OFFLINE_SCREEN} from "../../assets/js/offline_screen.js"
 
 const COUNT_MAX = 6
@@ -657,9 +657,14 @@ for (const {name, text, stored, warningCount} of sudokuReadCases) {
   const {settings: first} = settingsOver(storage)
   const {settings: second} = settingsOver(storage)
   first.writeSudokuLevel(sudokuEasy)
-  second.writeSudokuLevel(sudokuHard)
+  strictEqual(second.writeSudokuLevel(sudokuHard), ProgressChangeKind.changed, "sudoku: a level stored says so")
   first.writeSudokuLevel(sudokuEasy)
   deepStrictEqual(second.readSudokuProgress(), {date: SUDOKU_DATE, levels: {hard: sudokuRecord, easy: sudokuRecord}}, "sudoku: each tab's level is kept")
+  const solvedRecord = {...sudokuRecord, isSolved: true}
+  second.writeSudokuLevel({...sudokuEasy, record: solvedRecord})
+  strictEqual(first.writeSudokuLevel(sudokuEasy), ProgressChangeKind.behind, "sudoku: a level solved in another tab is ahead")
+  deepStrictEqual(first.readSudokuProgress().levels.easy, solvedRecord, "sudoku: and stays solved")
+  first.writeSudokuLevel({...sudokuEasy, isOverwriting: true})
   const writeCountBefore = storage.writeCounts.get(StorageKey.sudoku)
   const reopened = second.openSudokuDay(SUDOKU_DATE)
   deepStrictEqual(reopened, {date: SUDOKU_DATE, levels: {hard: sudokuRecord, easy: sudokuRecord}}, "sudoku: a day opened again is handed over as stored")
@@ -670,7 +675,7 @@ for (const {name, text, stored, warningCount} of sudokuReadCases) {
   second.writeSudokuLevel({...sudokuEasy, date: SUDOKU_DATE_NEXT})
   const nextDay = {date: SUDOKU_DATE_NEXT, levels: {easy: sudokuRecord}}
   const writeCount = storage.writeCounts.get(StorageKey.sudoku)
-  first.writeSudokuLevel(sudokuHard)
+  strictEqual(first.writeSudokuLevel(sudokuHard), ProgressChangeKind.unchanged, "sudoku: a session of another date is told apart")
   deepStrictEqual(first.readSudokuProgress(), nextDay, "sudoku: a session of another date changes nothing")
   deepStrictEqual(storage.writeCounts.get(StorageKey.sudoku), writeCount, "sudoku: a session of another date writes nothing")
   first.openSudokuDay(SUDOKU_DATE)

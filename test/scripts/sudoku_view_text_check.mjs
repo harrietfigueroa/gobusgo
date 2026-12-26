@@ -5,7 +5,7 @@
 // `node test/scripts/sudoku_view_text_check.mjs`; it exits non-zero on the
 // first case that differs.
 
-import {deepStrictEqual, strictEqual} from "node:assert/strict"
+import {strictEqual} from "node:assert/strict"
 import {SudokuPhase} from "../../assets/js/games_messages.js"
 import {NO_PROGRESS} from "../../assets/js/sudoku_progress.js"
 import {CellMark, cellLooks, changeText, dateText, notesOf, restText, rowText, timeText} from "../../assets/js/sudoku_view_text.js"
@@ -13,6 +13,12 @@ import {CellMark, cellLooks, changeText, dateText, notesOf, restText, rowText, t
 const CELL_COUNT = 81
 const DATE = "2026-12-25"
 const SECOND_MS = 1000
+const CHOSEN_CELL = 10
+const REPEATED_CELL = 13
+const ENTERED_CELL = 12
+const LAST_CELL = 80
+const LAST_BOX_CELL = 60
+const FAR_CELL = 30
 
 // A board whose cells are empty but for the ones of `givens`, `digits`, and
 // `notes`, each a cell with its number.
@@ -46,11 +52,11 @@ for (const {date, text} of dateCases) {
 const timeCases = [
   {elapsedMs: 0, text: "0:00"},
   {elapsedMs: 999, text: "0:00"},
-  {elapsedMs: 5 * SECOND_MS, text: "0:05"},
-  {elapsedMs: 338 * SECOND_MS, text: "5:38"},
-  {elapsedMs: 3599 * SECOND_MS, text: "59:59"},
-  {elapsedMs: 3600 * SECOND_MS, text: "1:00:00"},
-  {elapsedMs: 4205 * SECOND_MS, text: "1:10:05"}
+  {elapsedMs: 5000, text: "0:05"},
+  {elapsedMs: 338_000, text: "5:38"},
+  {elapsedMs: 3_599_000, text: "59:59"},
+  {elapsedMs: 3_600_000, text: "1:00:00"},
+  {elapsedMs: 4_205_000, text: "1:10:05"}
 ]
 
 for (const {elapsedMs, text} of timeCases) {
@@ -58,13 +64,13 @@ for (const {elapsedMs, text} of timeCases) {
 }
 
 const notesCases = [
-  {notes: 0, digits: []},
-  {notes: 0b1, digits: [1]},
-  {notes: 0b100000101, digits: [1, 3, 9]}
+  {notes: 0, digits: ""},
+  {notes: 0b1, digits: "1"},
+  {notes: 0b100000101, digits: "1 3 9"}
 ]
 
 for (const {notes, digits} of notesCases) {
-  deepStrictEqual(notesOf(notes), digits, `the notes ${notes}`)
+  strictEqual(notesOf(notes).join(" "), digits, `the notes ${notes}`)
 }
 
 // Cell 0 a given 4, cell 10 an entered 7, cell 13 a 7 that repeats it, cell
@@ -73,9 +79,9 @@ const board = boardOf({
   givens: {0: 4},
   digits: {10: 7, 13: 7, 40: 2},
   notes: {80: 0b110, 40: 0b1},
-  repeatedCells: [10, 13]
+  repeatedCells: [CHOSEN_CELL, REPEATED_CELL]
 })
-const looks = cellLooks({board, cell: 10})
+const looks = cellLooks({board, cell: CHOSEN_CELL})
 strictEqual(looks.length, CELL_COUNT, "a look for each cell")
 
 const nameCases = [
@@ -110,25 +116,28 @@ for (const {name, cell, mark} of markCases) {
 
 // An empty chosen cell matches no other empty one.
 {
-  const marked = cellLooks({board, cell: 80})
-  strictEqual(marked[60].mark, CellMark.peer, "an empty cell of the chosen cell's box is no match")
-  strictEqual(marked[30].mark, CellMark.none, "an empty cell elsewhere is no match")
+  const marked = cellLooks({board, cell: LAST_CELL})
+  strictEqual(marked[LAST_BOX_CELL].mark, CellMark.peer, "an empty cell of the chosen cell's box is no match")
+  strictEqual(marked[FAR_CELL].mark, CellMark.none, "an empty cell elsewhere is no match")
 }
 
 {
-  const solved = cellLooks({board: {...board, phase: SudokuPhase.solved}, cell: 10})
-  const marks = new Set(Array.from(solved, (look) => look.mark))
-  deepStrictEqual(marks, new Set([CellMark.none]), "a solved board marks no cell")
+  const solved = cellLooks({board: {...board, phase: SudokuPhase.solved}, cell: CHOSEN_CELL})
+
+  for (const {mark, name} of solved) {
+    strictEqual(mark, CellMark.none, `a solved board marks no cell: ${name}`)
+  }
 }
 
 const before = boardOf({givens: {0: 4}, digits: {10: 7}, notes: {80: 0b1}})
 const changeCases = [
   {name: "a tick", after: {...before, elapsedMs: SECOND_MS}, text: ""},
   {name: "a digit entered", after: boardOf({givens: {0: 4}, digits: {10: 7, 12: 3}, notes: {80: 0b1}}), text: "Row 2, column 4, 3"},
-  {name: "a digit that is repeated", after: boardOf({givens: {0: 4}, digits: {10: 7, 12: 7}, notes: {80: 0b1}, repeatedCells: [10, 12]}), text: "Row 2, column 4, 7, repeated"},
+  {name: "a digit that is repeated", after: boardOf({givens: {0: 4}, digits: {10: 7, 12: 7}, notes: {80: 0b1}, repeatedCells: [CHOSEN_CELL, ENTERED_CELL]}), text: "Row 2, column 4, 7, repeated"},
   {name: "a digit erased", after: boardOf({givens: {0: 4}, notes: {80: 0b1}}), text: "Row 2, column 2, empty"},
   {name: "a note added", after: boardOf({givens: {0: 4}, digits: {10: 7}, notes: {80: 0b11}}), text: "Row 9, column 9, notes 1 2"},
-  {name: "the last digit", after: boardOf({givens: {0: 4}, digits: {10: 7, 12: 3}, phase: SudokuPhase.solved, elapsedMs: 338 * SECOND_MS}), text: "Solved in 5:38"}
+  {name: "the last digit", after: boardOf({givens: {0: 4}, digits: {10: 7, 12: 3}, phase: SudokuPhase.solved, elapsedMs: 338_000}), text: "Solved in 5:38"},
+  {name: "a game played on in another tab", after: boardOf({givens: {0: 4}, digits: {10: 7, 12: 3, 14: 5}, notes: {80: 0b1}}), text: "The board shows newer progress from another tab."}
 ]
 
 for (const {name, after, text} of changeCases) {

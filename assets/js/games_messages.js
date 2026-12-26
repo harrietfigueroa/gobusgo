@@ -50,12 +50,16 @@ export const SudokuPhase = Object.freeze({running: "running", paused: "paused", 
  * `{date, level, stored}`: the rider's date, `YYYY-MM-DD`, the level to
  * open, and the value read from storage, whatever it holds.
  *
- * - `{kind: reopen, date, stored}`: the window is open again. Another date
+ * - `{kind: reopen, date, stored}`: draws the open level again. Another date
  *   than the session's starts that date's puzzles at the same level.
- * - `{kind: openLevel, level}`: leaves the open level, its clock stopped.
- * - `{kind: resume}` and `{kind: pause}`: start and stop the clock.
+ * - `{kind: openLevel, level, stored}`: leaves the open level, its clock
+ *   stopped, for another.
+ * - `{kind: resume, stored}` and `{kind: pause}`: start and stop the clock.
  * - `{kind: enterDigit, cell, digit}` and `{kind: toggleNote, cell, digit}`.
  * - `{kind: erase, cell}` and `{kind: undo}`.
+ *
+ * Each `stored` is the value storage holds at that moment. Where its record
+ * of the level is ahead of the session's game, that record is played on.
  */
 export const SudokuActionKind = Object.freeze({
   reopen: "reopen",
@@ -77,11 +81,15 @@ export const SudokuActionKind = Object.freeze({
  *   and `canUndo`. A level opens paused, and its clock starts at `resume`.
  * - `unavailable`: no puzzle was found for that date and level.
  *
- * Its value to store is `{date, level, record}`, sent after each change and
- * each pause of a running clock. A record is `{puzzleVersion, givens, digits,
- * notes, history, elapsedMs, isSolved}`, its columns plain arrays. The value a
- * start or a reopen reads back is `{date, levels}`, with the record of each
- * level under its name. Whether a game read back is solved is worked out from
- * its digits, and `isSolved` is for a reader that has no rules.
+ * Its value to store is `{date, level, record, isOverwriting}`, sent after
+ * each change, at each pause of a running clock, and each time a clock has run
+ * ten seconds since the last one sent. A record is `{puzzleVersion, givens,
+ * digits, notes, history, changeCount, elapsedMs, isSolved}`, its columns
+ * plain arrays and `changeCount` how many entries, erases, and undos made it.
+ * `isOverwriting` says that the record storage held of the level is refused by
+ * the rules, or says it is solved and is not, so it is written over whatever
+ * it says of itself. The value read back is `{date, levels}`, with the record
+ * of each level under its name. Whether a game read back is solved is worked
+ * out from its digits, and `isSolved` is for a reader that has no rules.
  */
 export const SudokuStateKind = Object.freeze({preparing: "preparing", board: "board", unavailable: "unavailable"})

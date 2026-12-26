@@ -35,7 +35,8 @@ export const EntryMode = Object.freeze({numbers: "numbers", notes: "notes"})
  * - `{kind: levelPicked, level}`, `{kind: cellPicked, cell}`,
  *   `{kind: entryModePicked, entryMode}`, `{kind: digitPicked, digit}`,
  *   `{kind: erasePicked}`, and `{kind: undoPicked}`.
- * - `{kind: keyPressed, key}`: a key pressed on the board, by its DOM name.
+ * - `{kind: keyPressed, key}`: a key by its DOM name: an arrow pressed on the
+ *   board, or any other key pressed anywhere in the game.
  */
 export const ViewEventKind = Object.freeze({
   reopened: "reopened",
@@ -76,7 +77,7 @@ const UNAVAILABLE = Object.freeze({
 })
 const FAILED_START = Object.freeze({
   kind: ScreenKind.failed,
-  message: Object.freeze({headline: "The game could not start", caption: "Try again to load it."})
+  message: Object.freeze({headline: "The game could not start", caption: "Try again, or reload the page."})
 })
 const FAILED_PLAY = Object.freeze({
   kind: ScreenKind.failed,
@@ -214,11 +215,17 @@ function started(state) {
 }
 
 // The board of the same date stands until the worker answers, so a window
-// opened again shows it at once.
+// opened again shows it at once, and a level solved on that date stays solved
+// where the browser refuses storage.
 function onReopened({state, date, stored}) {
-  const solvedLevels = solvedLevelsOn({stored, date})
+  const storedLevels = solvedLevelsOn({stored, date})
   const isSameDate = date === state.date
   const reopened = {...state, date, isClockWanted: true, isClockAsked: false}
+  let solvedLevels = storedLevels
+
+  if (isSameDate) {
+    solvedLevels = bothOf({levels: state.solvedLevels, others: storedLevels})
+  }
 
   if (state.screen.kind === ScreenKind.failed) {
     return started({...reopened, solvedLevels})
@@ -227,10 +234,16 @@ function onReopened({state, date, stored}) {
   const effects = [{kind: ViewEffectKind.reopen, date}, FOCUS_EFFECT]
 
   if (isSameDate) {
-    return {state: reopened, effects}
+    return {state: {...reopened, solvedLevels}, effects}
   }
 
   return {state: {...reopened, solvedLevels, screen: PREPARING}, effects}
+}
+
+// The levels in either list, each once.
+function bothOf({levels, others}) {
+  const both = new Set([...levels, ...others])
+  return Array.from(both)
 }
 
 // The window pauses a game on every close and each time the page is hidden.
@@ -303,10 +316,9 @@ function onBoard({state, board}) {
 
 function solvedLevelsAfter({state, board}) {
   const {level, solvedLevels} = state
-  const isNews = board.phase === SudokuPhase.solved && !solvedLevels.includes(level)
 
-  if (isNews) {
-    return [...solvedLevels, level]
+  if (board.phase === SudokuPhase.solved) {
+    return bothOf({levels: solvedLevels, others: [level]})
   }
 
   return solvedLevels

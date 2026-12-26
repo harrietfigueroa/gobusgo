@@ -65,16 +65,20 @@
 //   "levels":{"easy":{...}}}`: the rider's date by the device's calendar and
 //   the record of each level started on it, under `easy`, `medium`, or
 //   `hard`. A record is `{puzzleVersion, givens, digits, notes, history,
-//   elapsedMs, isSolved}`: the version of the puzzles that made it, a whole
-//   number; the given digit, the digit, and the notes of each of the 81
-//   cells, with 0 for none and bit n of the notes for the digit n + 1; each
-//   change that can be undone, at most 500, as three numbers, its cell and
-//   the digit and notes the cell held before; the milliseconds played; and
-//   whether it is solved, which a row reads and the rules work out anew. A
-//   start or a reopen of the game on another date than the stored one,
-//   earlier or later, stores its date with no level. A level is stored over
-//   the value read at that moment: the other levels of its date are kept, and
-//   a level of another date than the stored one is not stored. No key, text
+//   changeCount, elapsedMs, isSolved}`: the version of the puzzles that made
+//   it, a whole number; the given digit, the digit, and the notes of each of
+//   the 81 cells, with 0 for none and bit n of the notes for the digit n + 1;
+//   each change that can be undone, at most 500, as three numbers, its cell
+//   and the digit and notes the cell held before; how many changes made it,
+//   with 0 for no such number; the milliseconds played; and whether it is
+//   solved, which a row reads and the rules work out anew. A start or a
+//   reopen of the game on another date than the stored one, earlier or later,
+//   stores its date with no level. A level is stored over the value read at
+//   that moment: the other levels of its date are kept, and a level of
+//   another date than the stored one is not stored, nor one whose stored
+//   record is ahead of it: solved where it is not, or of more changes, or of
+//   as many and more time played. A stored record that the rules refuse, or
+//   that says it is solved and is not, is written over. No key, text
 //   that is not JSON, a value of another shape, and one of another date read
 //   as no progress, and a record the rules refuse as a level not started.
 //   Losing it starts the day's puzzles over.
@@ -255,10 +259,10 @@ export function openStoredSettings({storage, warn}) {
     return guarded({description: "Sudoku progress not readable", fallback: NO_PROGRESS, operation: readSudokuProgressFrom})
   }
 
-  // Stores the progress of `change` where it changed it, and returns the
-  // value the page goes on with, which is `stored` where it did not.
+  // Stores the progress of `change` where it is changed, and returns the
+  // value the page goes on with, which is `stored` where it is not.
   function storeSudokuChange({stored, change}) {
-    if (change.kind === ProgressChangeKind.unchanged) {
+    if (change.kind !== ProgressChangeKind.changed) {
       return stored
     }
 
@@ -397,14 +401,17 @@ export function openStoredSettings({storage, warn}) {
     },
 
     /**
-     * Stores the record of one level, `{date, level, record}`, beside the
-     * other levels of its date as storage holds them now. It is not stored
-     * where storage holds another date.
+     * Stores the record of one level, `{date, level, record, isOverwriting}`,
+     * beside the other levels of its date as storage holds them now, and
+     * returns the `ProgressChangeKind` of what that does. It is not stored
+     * where storage holds another date, nor, unless `isOverwriting`, where
+     * the record storage holds of that level is ahead, which is `behind`.
      */
     writeSudokuLevel(value) {
       const stored = readSudokuProgress()
       const change = progressAfter({stored, value})
       storeSudokuChange({stored, change})
+      return change.kind
     },
 
     /** The stored favorites, each once, at most `countMax` of them. */
