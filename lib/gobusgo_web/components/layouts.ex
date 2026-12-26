@@ -7,7 +7,8 @@ defmodule GobusgoWeb.Layouts do
   the browser a copy from a cache, the web app manifest, the icon a home screen
   draws, the theme color, the script that draws the page and sets that
   color in the rider's theme, and the built assets, and the page as the body
-  with the offer to reload into a new release.
+  with the offer to reload into a new release and the alert that tells the
+  rider the page's core did not load.
   """
 
   use Phoenix.Component
@@ -125,6 +126,28 @@ defmodule GobusgoWeb.Layouts do
         >
           <p data-release-message>A new version of Gobusgo is ready.</p>
           <button type="button" class="font-semibold underline" data-release-reload>Reload</button>
+        </div>
+        <%!-- The alert is rendered empty, for the browser to write into, since a screen
+          reader does not announce an alert the page loads with. It takes no space
+          while the box in it is hidden.
+          https://www.w3.org/WAI/ARIA/apg/patterns/alert/ — checked 2026-12-25 --%>
+        <div
+          id="core-failure"
+          class="fixed inset-x-4 bottom-4 z-50 mx-auto w-fit max-w-md"
+          role="alert"
+          aria-live="assertive"
+        >
+          <div class="surface flex items-center gap-3 px-4 py-2" data-core-failure-notice hidden>
+            <div data-core-failure-message></div>
+            <button
+              type="button"
+              class="font-semibold underline"
+              data-core-failure-reload
+              hidden
+            >
+              Reload
+            </button>
+          </div>
         </div>
       </body>
     </html>
