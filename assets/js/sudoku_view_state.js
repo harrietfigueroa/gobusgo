@@ -178,6 +178,17 @@ export function transition({state, event}) {
   }
 }
 
+/**
+ * Whether `key`, a DOM name, is one the view acts on: an arrow, a digit, a
+ * key that erases, or the one that switches the entry mode.
+ */
+export function isViewKey(key) {
+  const isMoving = arrowSteps.has(key)
+  const isEntering = DIGIT_KEY_PATTERN.test(key) || ERASE_KEYS.includes(key)
+  const isWriting = isEntering || key === ENTRY_MODE_KEY
+  return isMoving || isWriting
+}
+
 function hasUnsolvedBoard(state) {
   return state.screen.kind === ScreenKind.board && !isSolved(state)
 }

@@ -17,6 +17,7 @@ import {
   focusTargetOf,
   isPaused,
   isPlaying,
+  isViewKey,
   openedView,
   transition
 } from "../../assets/js/sudoku_view_state.js"
@@ -207,7 +208,12 @@ const solved = after({state: playing, events: [received(SOLVED)]}).state
   strictEqual(toggled.state.entryMode, EntryMode.notes, "n turns notes on")
   strictEqual(after({state: toggled.state, events: [{kind: ViewEventKind.keyPressed, key: "n"}]}).state.entryMode, EntryMode.numbers, "n turns notes off")
 
-  for (const key of ["0", "a", "Escape", "Tab", "Enter"]) {
+  for (const key of ["1", "9", "Backspace", "Delete", "n", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
+    ok(isViewKey(key), `${key} is a key of the view`)
+  }
+
+  for (const key of ["0", "a", "Escape", "Tab", "Enter", " "]) {
+    ok(!isViewKey(key), `${key} is left to the browser`)
     deepStrictEqual(after({state: playing, events: [{kind: ViewEventKind.keyPressed, key}]}), {state: playing, effects: []}, `${key} is no key of the board`)
   }
 }

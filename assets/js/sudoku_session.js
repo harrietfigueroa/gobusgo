@@ -22,11 +22,16 @@ import {changeCountOf, isRecordAhead} from "./sudoku_progress.js"
 const LevelKind = Object.freeze({searching: "searching", playing: "playing", exhausted: "exhausted"})
 const RecordKind = Object.freeze({found: "found", missing: "missing", refused: "refused"})
 const SECOND_MS = 1000
-// The most time a running clock goes on with nothing stored, which is what a
-// page that ends without a word loses.
-const STORE_GAP_MS_MAX = 10 * 1000
+// A running clock is stored at the tenth whole second after the one it was
+// stored in last, so a wake a few milliseconds late still stores in its
+// second.
+const STORE_GAP_SECONDS = 10
 const NO_WAKE = Object.freeze({kind: WakeKind.none})
 const NO_RECORD = Object.freeze({kind: RecordKind.missing})
+
+function wholeSecondsOf(elapsedMs) {
+  return Math.floor(elapsedMs / SECOND_MS)
+}
 
 function isObject(value) {
   return typeof value === "object" && value !== null
@@ -427,7 +432,7 @@ export function sudokuGame(binding) {
     assertCondition(isAccepted, "sudoku session: a wake finds a search or a running clock")
     const {game, storedMs} = openLevelOf(next)
 
-    if (game.elapsedMs - storedMs >= STORE_GAP_MS_MAX) {
+    if (wholeSecondsOf(game.elapsedMs) - wholeSecondsOf(storedMs) >= STORE_GAP_SECONDS) {
       return drawnAndStored({session: next, nowMs})
     }
 

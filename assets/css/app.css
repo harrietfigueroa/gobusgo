@@ -2207,7 +2207,8 @@ a.inline-target {
   line-height: 1.43;
 }
 
-/* The button takes the whole of the clock, under its icon and the time. */
+/* The button lies over the whole of the clock, the time included, which shows
+   through it. */
 .sudoku-clock {
   position: relative;
   display: flex;
@@ -2278,9 +2279,10 @@ a.inline-target {
 
 .sudoku-stage {
   width: var(--sudoku-board-size);
+  min-height: 0;
   aspect-ratio: 1;
   margin-inline: auto;
-  overflow: hidden;
+  overflow: clip;
   border: 2px solid var(--panel-sheet-text-color);
   border-radius: var(--route-chip-radius);
   container-type: inline-size;

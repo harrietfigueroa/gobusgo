@@ -82,10 +82,11 @@ export const SudokuActionKind = Object.freeze({
  * - `unavailable`: no puzzle was found for that date and level.
  *
  * Its value to store is `{date, level, record, isOverwriting}`, sent after
- * each change, at each pause of a running clock, and each time a clock has run
- * ten seconds since the last one sent. A record is `{puzzleVersion, givens,
- * digits, notes, history, changeCount, elapsedMs, isSolved}`, its columns
- * plain arrays and `changeCount` how many entries, erases, and undos made it.
+ * each change, at each pause of a running clock, and at the tenth whole second
+ * a clock shows after the one it was last sent in. A record is
+ * `{puzzleVersion, givens, digits, notes, history, changeCount, elapsedMs,
+ * isSolved}`, its columns plain arrays and `changeCount` how many entries,
+ * erases, and undos made it.
  * `isOverwriting` says that the record storage held of the level is refused by
  * the rules, or says it is solved and is not, so it is written over whatever
  * it says of itself. The value read back is `{date, levels}`, with the record

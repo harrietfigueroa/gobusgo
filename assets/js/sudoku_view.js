@@ -25,6 +25,7 @@ import {
   isPaused,
   isPlaying,
   isSolved,
+  isViewKey,
   openedView,
   transition
 } from "./sudoku_view_state.js"
@@ -213,7 +214,7 @@ function viewElements() {
   const body = element({tag: "div", className: "sudoku-body"})
   body.append(main, side)
   root.append(header.root, body, status)
-  return {root, header, levels, board, cover, solved, controls, status}
+  return {root, header, body, levels, board, cover, solved, controls, status}
 }
 
 function coverKindOf(state) {
@@ -470,13 +471,11 @@ function withStored(action) {
   return action
 }
 
-// A held key repeats, which would write a digit and take it out again, so
-// only an arrow is heard while it is held.
+// A key with Ctrl, Alt, or Meta is the browser's.
 function isGameKey(event) {
   const isWithControl = event.ctrlKey || event.metaKey
   const isShortcut = isWithControl || event.altKey
-  const isRepeatedEntry = event.repeat && !event.key.startsWith("Arrow")
-  return !(isShortcut || isRepeatedEntry)
+  return isViewKey(event.key) && !isShortcut
 }
 
 function start({container, refreshStatus}) {
@@ -607,23 +606,35 @@ function start({container, refreshStatus}) {
       return
     }
 
-    send({kind: ViewEventKind.keyPressed, key: event.key})
+    // A browser scrolls the window at an arrow, and WebKit can go back a page
+    // at Backspace, held or not.
+    event.preventDefault()
 
-    // The arrows scroll the window otherwise.
-    if (isArrow) {
-      event.preventDefault()
+    // A held key repeats, which would write a digit and take it out again, so
+    // only an arrow is heard while it is held.
+    const isRepeatedEntry = event.repeat && !isArrow
+
+    if (!isRepeatedEntry) {
+      send({kind: ViewEventKind.keyPressed, key: event.key})
     }
   }
 
-  // The header stays over what scrolls, so a control that takes focus stops
-  // below it by its height, which grows with the text.
+  // The header stays over what scrolls, so a control stops below it by its
+  // height, which grows with the text.
   const headerResizes = new ResizeObserver(() => {
     elements.root.style.setProperty("--sudoku-header-height", `${elements.header.root.offsetHeight}px`)
   })
 
+  // Firefox leaves a control that takes focus where it is while part of it
+  // shows, under the header too.
+  function showFocused(event) {
+    event.target.scrollIntoView({block: "nearest", inline: "nearest"})
+  }
+
   function listen() {
-    const {root, header, levels, board, cover, controls} = elements
+    const {root, header, body, levels, board, cover, controls} = elements
     root.addEventListener("keydown", pressKey)
+    body.addEventListener("focusin", showFocused)
     headerResizes.observe(header.root)
     hearPress(header.clockButton, turnClock)
     hearPress(cover.coverButton, goOn)

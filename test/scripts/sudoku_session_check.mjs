@@ -33,6 +33,7 @@ const NOTE_OF_THREE = 4
 const NEARLY_SOLVED_MS = 60_400
 const STORE_EVERY_MS = 10_000
 const SECOND_MS = 1000
+const WAKE_LATE_MS = 3
 
 const module = readFileSync(MODULE_URL)
 binding.initSync({module})
@@ -115,12 +116,13 @@ function storeOf(step) {
   return step.answers.find(isStoreAnswer).value
 }
 
-// The step of the wake that stores a running clock.
-function ranToStore(step) {
+// The step of the wake that stores a running clock, each wake `lateMs` after
+// the time it is due.
+function ranToStore({step, lateMs}) {
   let ran = step
 
   for (let wakeCount = 0; wakeCount < WAKE_COUNT_MAX; wakeCount += 1) {
-    ran = sudoku.wake({session: ran.session, nowMs: ran.wake.atMs})
+    ran = sudoku.wake({session: ran.session, nowMs: ran.wake.atMs + lateMs})
 
     if (ran.answers.some(isStoreAnswer)) {
       return ran
@@ -427,15 +429,21 @@ for (const {name, stored} of unreadValues) {
   }
 }
 
-// A running clock is stored each ten seconds played since the last store.
+// A running clock is stored at the tenth whole second after the one it was
+// stored in last, whether its wakes come on time or late.
 {
-  const first = ranToStore(running({nowMs: 0}))
+  const first = ranToStore({step: running({nowMs: 0}), lateMs: 0})
   strictEqual(storeOf(first).record.elapsedMs, STORE_EVERY_MS, "a clock that runs alone is stored")
   const secondLater = sudoku.wake({session: first.session, nowMs: first.wake.atMs})
   const entered = act({step: secondLater, action: {kind: SudokuActionKind.enterDigit, cell: 0, digit: 1}, nowMs: STORE_EVERY_MS + SECOND_MS})
-  const next = ranToStore(entered)
+  const next = ranToStore({step: entered, lateMs: 0})
   const aloneMs = storeOf(next).record.elapsedMs - storeOf(entered).record.elapsedMs
   strictEqual(aloneMs, STORE_EVERY_MS, "a change stored puts the next one off")
+
+  const late = ranToStore({step: running({nowMs: 0}), lateMs: WAKE_LATE_MS})
+  strictEqual(storeOf(late).record.elapsedMs, STORE_EVERY_MS + WAKE_LATE_MS, "a clock whose wakes are late is stored in its tenth second")
+  const onTime = ranToStore({step: late, lateMs: 0})
+  strictEqual(storeOf(onTime).record.elapsedMs, STORE_EVERY_MS + STORE_EVERY_MS, "a store that was late does not put the next one off")
 }
 
 // A search that ends with no puzzle, which the rules are made to answer here.
