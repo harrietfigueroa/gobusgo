@@ -7,7 +7,7 @@ The files below are named by their prefix in the region's own store, the region'
 ## 1. Change the permission and release
 
 1. In the provider's entry, in `lib/gobusgo/credits/transit_providers.ex` or `lib/gobusgo/credits/providers.ex`, set the state of every use to `{:refused, date}` with the date of the refusal. One refused use withdraws the provider from every surface.
-2. Remove the provider's row from the credits table of `README.md` and its terms from `priv/openapi.json`, each where it is there. Write the expected files anew where a text they pin moves (`lib/gobusgo_web/AGENTS.md`, "Tests").
+2. Remove the provider's row from the credits table of `README.md`, its terms from `priv/openapi.json`, and its credit from the iOS app's screen, `ios/Gobusgo/Gobusgo/SnapshotScreen.swift`, each where it is there. Write the expected files anew where a text they pin moves (`lib/gobusgo_web/AGENTS.md`, "Tests").
 3. Release the change, and wait until every instance of the earlier release has stopped. An instance that still runs fetches and stores the provider's data, and writes its learned speeds as it stops, so a deletion made before then is incomplete.
 
 From its start, the new release fetches nothing from the provider, rebuilds no view from its stored responses, and credits it nowhere. Its routing manifest starts empty and is filled by a build without the provider. A stored tile archive whose metadata names the provider is not adopted, and `Route stop tiles not adopted` is logged; the map draws no route lines or stops until the first build, which starts with the sources.

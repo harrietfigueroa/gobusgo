@@ -197,6 +197,15 @@ defmodule GobusgoWeb.PanelSheet do
     """
   end
 
+  defp icon(%{name: "games"} = assigns) do
+    ~H"""
+    <svg aria-hidden="true" class="panel-sheet-icon" viewBox="0 0 24 24">
+      <path d="M7 7 H17 A5 5 0 0 1 22 12 V15.5 A2.5 2.5 0 0 1 17.5 17 L15.5 15 H8.5 L6.5 17 A2.5 2.5 0 0 1 2 15.5 V12 A5 5 0 0 1 7 7 Z" />
+      <path d="M8 9.5 V12.5 M6.5 11 H9.5 M16 11 H16.1" />
+    </svg>
+    """
+  end
+
   defp icon(%{name: "settings"} = assigns) do
     ~H"""
     <svg aria-hidden="true" class="panel-sheet-icon" viewBox="0 0 24 24">

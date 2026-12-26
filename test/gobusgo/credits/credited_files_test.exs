@@ -1,9 +1,10 @@
 defmodule Gobusgo.Credits.CreditedFilesTest do
   # Verifies that the files outside the server's code that state a provider's
   # name, link, credit, or license state the datastore's: the README, the
-  # development guide, the public OpenAPI document, and the credit the
-  # browser shows under its search results; and that the README and the
-  # server guide say whether Lime's data is read. Each is read as text.
+  # development guide, the public OpenAPI document, the credit the browser
+  # shows under its search results, and the screen of the iOS app; and that
+  # the README and the server guide say whether Lime's data is read. Each is
+  # read as text.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Credits
@@ -16,6 +17,7 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
   @server_guide File.read!("docs/server.md")
   @development_guide File.read!("docs/development.md")
   @search_source File.read!("assets/js/where_to.js")
+  @ios_screen File.read!("ios/Gobusgo/Gobusgo/SnapshotScreen.swift")
   @openapi "priv/openapi.json" |> File.read!() |> JSON.decode!()
 
   # The one license of an entry that has one.
@@ -28,6 +30,18 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
     rows = for "|" <> _rest = line <- String.split(@readme, "\n"), line =~ text, do: line
     assert [row] = rows, "README.md must hold one table row with #{text}"
     row
+  end
+
+  # The Swift string `name` holds between its triple quotes, each line that
+  # ends in a backslash joined to the next, with the terms' name put in.
+  defp swift_text(name, terms_name) do
+    pattern = Regex.compile!("private let #{name} = \"\"\"\n(.*?)\n  \"\"\"", "s")
+    [_match, text] = Regex.run(pattern, @ios_screen)
+
+    text
+    |> String.replace(~r/\\\n\s*/, "")
+    |> String.replace("\\(termsName)", terms_name)
+    |> String.trim()
   end
 
   describe "README.md" do
@@ -116,6 +130,28 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
                )
 
       assert {link_text, href} == {name, url}
+    end
+  end
+
+  describe "ios/Gobusgo/Gobusgo/SnapshotScreen.swift" do
+    test "states the credit of the Puget Sound region's transit data" do
+      [credit] = AppInfo.transit_credits(Region.definition(:puget_sound), [])
+      %{lead: lead, terms: %{name: name}, trail: trail} = credit
+
+      assert @ios_screen =~ ~s(let termsName = "#{name}")
+      assert swift_text("provision", name) == "#{lead} #{name} #{trail}"
+    end
+
+    test "links the terms of the Puget Sound region's transit data" do
+      %{url: url} = TransitProviders.entry("onebusaway").links.usage_agreement
+
+      assert @ios_screen =~ ~s("#{url}")
+    end
+
+    test "states the application's independence as the Puget Sound page does" do
+      disclaimer = AppInfo.disclaimer(Region.definition(:puget_sound))
+
+      assert swift_text("disclaimer", "") == disclaimer
     end
   end
 

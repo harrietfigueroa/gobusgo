@@ -1,7 +1,9 @@
 // The panel sheet of a map page: which tab is open and whether the sheet is
 // expanded, held in the browser alone. The server renders the first tab
 // open and the sheet collapsed and leaves the attributes that carry the
-// state to this hook across patches. The sheet's details view stands in
+// state to this hook across patches. A patch can add and remove tabs, so
+// the hook reads them from the page when it uses them, and the first tab
+// opens when the open one is gone. The sheet's details view stands in
 // place of the tabs while it shows an item, and its back button returns to
 // the tab that was open.
 
@@ -17,11 +19,14 @@ import {
   showParentDetail
 } from "./panel_detail"
 import {keyboardInset} from "./keyboard_inset"
+import {FocusMove, focusMove, movedIndex, settledTabs} from "./panel_tabs"
 import {revealOffset} from "./reveal_offset"
+import {unreachable} from "#core/assert.js"
 
 const SHEET_ID = "panel-sheet"
 const TAB_SELECTOR = "[role=tab]"
 const PANEL_SELECTOR = "[role=tabpanel]"
+const TAB_OR_PANEL_SELECTOR = `${TAB_SELECTOR}, ${PANEL_SELECTOR}`
 const INSET_BOTTOM_PROPERTY = "--panel-sheet-inset-bottom"
 const KEYBOARD_INSET_PROPERTY = "--keyboard-inset-bottom"
 const EXPAND_LABEL = "Expand the panels"
@@ -112,23 +117,6 @@ export function revealOnMap({map, lngLat}) {
   }
 }
 
-// The index of the tab a key moves focus to from `index` among `count`
-// tabs, or the index itself for a key that moves nothing.
-function movedIndex({key, index, count}) {
-  switch (key) {
-    case "ArrowLeft":
-      return (index - 1 + count) % count
-    case "ArrowRight":
-      return (index + 1) % count
-    case "Home":
-      return 0
-    case "End":
-      return count - 1
-    default:
-      return index
-  }
-}
-
 // Whether `value` is neither null nor undefined, as `window.visualViewport`
 // is in a browser without a visual viewport.
 function isPresent(value) {
@@ -139,8 +127,21 @@ function isPresent(value) {
   return value !== undefined
 }
 
-function isSelectedTab(tab) {
-  return tab.getAttribute("aria-selected") === "true"
+function tabReading(tab) {
+  return {isSelected: tab.getAttribute("aria-selected") === "true", isReachable: tab.tabIndex === 0}
+}
+
+// Which of `tabs`, the sheet's tab elements, stands open and which one the
+// Tab key reaches.
+function settledTabsOf(tabs) {
+  const readings = Array.from(tabs, tabReading)
+  return settledTabs(readings)
+}
+
+// Whether no element has focus: the document's body stands for none.
+function isFocusLost() {
+  const focused = document.activeElement
+  return focused === null || focused === document.body
 }
 
 // Whether `element` has been removed or hidden, which leaves focus that was
@@ -156,64 +157,169 @@ function isGone(element) {
 export const PanelSheet = {
   mounted() {
     this.handle = this.el.querySelector("#panel-sheet-handle")
-    this.tabs = Array.from(this.el.querySelectorAll(TAB_SELECTOR))
     this.drag = null
     this.dragged = false
+    // The element of the sheet that had focus when a patch began, and the
+    // tab or panel that held it, each null for none.
+    this.focused = null
+    this.focusHolder = null
+    // Another instance of the hook can mount on the same elements after this
+    // one is destroyed, so every listener ends with its instance.
+    this.listening = new AbortController()
+    const {signal} = this.listening
 
-    for (const [index, tab] of this.tabs.entries()) {
-      tab.addEventListener("click", () => { this.open(index) })
-      tab.addEventListener("keydown", (event) => { this.moveFocus({key: event.key, index, event}) })
-    }
+    this.handle.addEventListener("click", () => { this.toggleCallback() }, {signal})
+    this.handle.addEventListener("pointerdown", (event) => { this.dragStart(event) }, {signal})
+    this.handle.addEventListener("pointermove", (event) => { this.dragMove(event) }, {signal})
+    this.handle.addEventListener("pointerup", (event) => { this.dragEnd(event) }, {signal})
+    this.handle.addEventListener("pointercancel", () => { this.dragCancel() }, {signal})
 
-    this.handle.addEventListener("click", () => { this.toggleCallback() })
-    this.handle.addEventListener("pointerdown", (event) => { this.dragStart(event) })
-    this.handle.addEventListener("pointermove", (event) => { this.dragMove(event) })
-    this.handle.addEventListener("pointerup", (event) => { this.dragEnd(event) })
-    this.handle.addEventListener("pointercancel", () => { this.dragCancel() })
-
-    this.el.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        this.collapseCallback()
-      }
-    })
-
-    this.el.addEventListener(OPEN_EVENT_NAME, (event) => { this.openPanelOf(event.target) })
-    this.el.addEventListener(COLLAPSE_EVENT_NAME, () => { this.collapseCallback() })
+    this.el.addEventListener("click", (event) => { this.clickCallback(event) }, {signal})
+    this.el.addEventListener("keydown", (event) => { this.keydownCallback(event) }, {signal})
+    this.el.addEventListener(OPEN_EVENT_NAME, (event) => { this.openPanelOf(event.target) }, {signal})
+    this.el.addEventListener(COLLAPSE_EVENT_NAME, () => { this.collapseCallback() }, {signal})
 
     this.detail = this.el.querySelector("#panel-detail")
     // The element that had focus when the view last opened from hidden,
     // which a deselecting tap on the map gives focus back to, or null.
     this.focusOrigin = null
-    this.onDetailChange = (event) => { this.followDetail(event.detail.shown) }
-    this.onDeselect = () => { this.deselectCallback() }
-    this.onParentClear = () => { this.writeBackLabel() }
 
     if (this.detail !== null) {
       this.back = this.detail.querySelector("#panel-detail-back")
-      this.back.addEventListener("click", () => { this.backCallback() })
-      window.addEventListener(DETAIL_CHANGE_EVENT_NAME, this.onDetailChange)
-      window.addEventListener(DESELECT_EVENT_NAME, this.onDeselect)
-      window.addEventListener(PARENT_CLEAR_EVENT_NAME, this.onParentClear)
+      this.back.addEventListener("click", () => { this.backCallback() }, {signal})
+      window.addEventListener(DETAIL_CHANGE_EVENT_NAME, (event) => { this.followDetail(event.detail.shown) }, {signal})
+      window.addEventListener(DESELECT_EVENT_NAME, () => { this.deselectCallback() }, {signal})
+      window.addEventListener(PARENT_CLEAR_EVENT_NAME, () => { this.writeBackLabel() }, {signal})
     }
 
     this.resizeObserver = new ResizeObserver(() => { this.writeInset() })
     this.resizeObserver.observe(this.el)
-    this.onResize = () => { this.writeInset() }
-    window.addEventListener("resize", this.onResize)
+    window.addEventListener("resize", () => { this.writeInset() }, {signal})
 
     // The visual viewport is absent from an old browser, which keeps the
     // sheet where it is.
     this.visualViewport = window.visualViewport
     this.hasVisualViewport = isPresent(this.visualViewport)
-    this.onKeyboard = () => { this.writeKeyboardInset() }
 
     if (this.hasVisualViewport) {
-      this.visualViewport.addEventListener("resize", this.onKeyboard)
-      this.visualViewport.addEventListener("scroll", this.onKeyboard)
+      this.visualViewport.addEventListener("resize", () => { this.writeKeyboardInset() }, {signal})
+      this.visualViewport.addEventListener("scroll", () => { this.writeKeyboardInset() }, {signal})
     }
 
+    this.settleTabs()
     this.writeKeyboardInset()
     this.writeInset()
+  },
+
+  beforeUpdate() {
+    const focused = document.activeElement
+    const isFocusInSheet = focused !== null && this.el.contains(focused)
+
+    if (isFocusInSheet) {
+      this.focused = focused
+      this.focusHolder = focused.closest(TAB_OR_PANEL_SELECTOR)
+    } else {
+      this.focused = null
+      this.focusHolder = null
+    }
+  },
+
+  // Focus that a patch took goes back to the element that had it, or, with
+  // its tab or panel removed, to the tab the keyboard reaches, so a
+  // keyboard keeps its place.
+  updated() {
+    this.settleTabs()
+    const {focused, focusHolder} = this
+    this.focused = null
+    this.focusHolder = null
+
+    if (focused === null) {
+      return
+    }
+
+    const isPanelRemoved = focusHolder !== null && !focusHolder.isConnected
+    const move = focusMove({isLost: isFocusLost(), isShown: !isGone(focused), isPanelRemoved})
+
+    switch (move) {
+      case FocusMove.none:
+        break
+      case FocusMove.back:
+        focused.focus({preventScroll: true})
+        break
+      case FocusMove.tab:
+        this.reachableTab().focus()
+        break
+      default:
+        unreachable(move, "panel sheet: a focus move of unknown kind")
+    }
+  },
+
+  // The tab the Tab key reaches.
+  reachableTab() {
+    const tabs = this.tabs()
+    const {reachableIndex} = settledTabsOf(tabs)
+    return tabs[reachableIndex]
+  },
+
+  // The sheet's tabs, in the order they stand on the page now.
+  tabs() {
+    return Array.from(this.el.querySelectorAll(TAB_SELECTOR))
+  },
+
+  // The index of the tab `element` is or stands in, or -1 for any other.
+  tabIndexOf(element) {
+    const tab = element.closest(TAB_SELECTOR)
+    return this.tabs().indexOf(tab)
+  },
+
+  clickCallback(event) {
+    const index = this.tabIndexOf(event.target)
+
+    if (index >= 0) {
+      this.open(index)
+    }
+  },
+
+  keydownCallback(event) {
+    const index = this.tabIndexOf(event.target)
+
+    if (index >= 0) {
+      this.moveFocus({key: event.key, index, event})
+    }
+
+    if (event.key === "Escape") {
+      this.collapseCallback()
+    }
+  },
+
+  // Leaves one tab open with its panel shown, and one the keyboard reaches,
+  // whatever tabs a patch added or removed. The sheet stays as expanded as
+  // it was, and an item the details view shows stays shown, its back button
+  // named for the tab that is open now.
+  settleTabs() {
+    const settled = settledTabsOf(this.tabs())
+    this.writeTabs(settled)
+    const isDetailShown = this.detail !== null && !this.detail.hidden
+
+    if (isDetailShown) {
+      this.writeBackLabel()
+    }
+  },
+
+  // Writes the tab at `openIndex` open, with its panel shown and the others
+  // hidden, and the one at `reachableIndex` as the one the Tab key reaches.
+  writeTabs({openIndex, reachableIndex}) {
+    for (const [index, tab] of this.tabs().entries()) {
+      const isOpen = index === openIndex
+      tab.setAttribute("aria-selected", String(isOpen))
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = isOpen === false
+
+      if (index === reachableIndex) {
+        tab.tabIndex = 0
+      } else {
+        tab.tabIndex = -1
+      }
+    }
   },
 
   // Opens the panel of the tab at `openIndex`, closes the others, and
@@ -226,25 +332,13 @@ export const PanelSheet = {
     const focused = document.activeElement
     const wasFocusInSheet = focused !== null && this.el.contains(focused)
     closeDetail()
-
-    for (const [index, tab] of this.tabs.entries()) {
-      const isOpen = index === openIndex
-      tab.setAttribute("aria-selected", String(isOpen))
-      document.getElementById(tab.getAttribute("aria-controls")).hidden = isOpen === false
-
-      if (isOpen) {
-        tab.tabIndex = 0
-      } else {
-        tab.tabIndex = -1
-      }
-    }
-
+    this.writeTabs({openIndex, reachableIndex: openIndex})
     this.setExpanded(true)
 
     const isFocusDropped = wasFocusInSheet && isGone(focused)
 
     if (isFocusDropped) {
-      this.tabs[openIndex].focus()
+      this.tabs()[openIndex].focus()
     }
   },
 
@@ -256,7 +350,7 @@ export const PanelSheet = {
       return
     }
 
-    const index = this.tabs.findIndex((tab) => tab.getAttribute("aria-controls") === panel.id)
+    const index = this.tabs().findIndex((tab) => tab.getAttribute("aria-controls") === panel.id)
 
     if (index >= 0) {
       this.open(index)
@@ -306,8 +400,12 @@ export const PanelSheet = {
     }
   },
 
+  // The open tab, read by the rule of `settledTabs`, so there is one even
+  // between a patch that removes it and this hook's `updated`.
   openTab() {
-    return this.tabs.find(isSelectedTab)
+    const tabs = this.tabs()
+    const {openIndex} = settledTabsOf(tabs)
+    return tabs[openIndex]
   },
 
   // Names the back button for what it returns to: the parent's title for
@@ -343,13 +441,14 @@ export const PanelSheet = {
   // The arrow keys, Home, and End move focus among the tabs from the one at
   // `index`; Enter and Space then open the focused one, as a click does.
   moveFocus({key, index, event}) {
-    const target = movedIndex({key, index, count: this.tabs.length})
+    const tabs = this.tabs()
+    const target = movedIndex({key, index, count: tabs.length})
 
     if (target !== index) {
       event.preventDefault()
-      this.tabs[index].tabIndex = -1
-      this.tabs[target].tabIndex = 0
-      this.tabs[target].focus()
+      tabs[index].tabIndex = -1
+      tabs[target].tabIndex = 0
+      tabs[target].focus()
     }
   },
 
@@ -453,17 +552,8 @@ export const PanelSheet = {
 
   destroyed() {
     this.resizeObserver.disconnect()
-    window.removeEventListener("resize", this.onResize)
-
-    if (this.hasVisualViewport) {
-      this.visualViewport.removeEventListener("resize", this.onKeyboard)
-      this.visualViewport.removeEventListener("scroll", this.onKeyboard)
-    }
-
+    this.listening.abort()
     document.documentElement.style.removeProperty(KEYBOARD_INSET_PROPERTY)
-    window.removeEventListener(DETAIL_CHANGE_EVENT_NAME, this.onDetailChange)
-    window.removeEventListener(DESELECT_EVENT_NAME, this.onDeselect)
-    window.removeEventListener(PARENT_CLEAR_EVENT_NAME, this.onParentClear)
     document.documentElement.style.removeProperty(INSET_BOTTOM_PROPERTY)
   }
 }

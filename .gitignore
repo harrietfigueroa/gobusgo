@@ -43,3 +43,10 @@ gobusgo-*.tar
 # The conformance suite's packages, and the screenshots vitest takes of a failure
 /tools/conformance/node_modules/
 /tools/conformance/.vitest/
+
+# The core built for the iOS app by mix gobusgo.ios.core
+/ios/GobusgoCore/GobusgoCoreFFI.xcframework/
+/ios/GobusgoCore/Generated/
+
+# Xcode's per-person state
+xcuserdata/

@@ -7,7 +7,7 @@
 
 import {describe, expect, test} from "vitest"
 import {fixtureJson, fixtureNumber} from "../fixtures.mjs"
-import {implementationsWith} from "../implementations.mjs"
+import {bothImplementationsWith} from "../implementations.mjs"
 import {FAILURE_BUDGET_MS} from "../repeated_failures.mjs"
 
 const cases = await fixtureJson("math/geodesy.json")
@@ -72,7 +72,7 @@ function expectedMeters({geodesy, kind}) {
   }
 }
 
-describe.each(implementationsWith("geodesy"))("geodesy ($name)", ({AssertionError, geodesy}) => {
+describe.for(bothImplementationsWith("geodesy"))("geodesy ($name)", ({AssertionError, geodesy}) => {
   test.each(cases.distances)("distance: $name", ({source, target, kind}) => {
     const meters = expectedMeters({geodesy, kind})
     const distance = geodesy.distanceMeters(place(source), place(target))

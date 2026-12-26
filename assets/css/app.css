@@ -37,6 +37,7 @@
   --panel-sheet-radius-wide: 12px;
   --panel-sheet-margin: 12px;
   --panel-sheet-width: 360px;
+  --panel-sheet-tab-width-min: 3.15rem;
   --panel-sheet-expanded-height: 60dvh;
   --panel-sheet-handle-height: 28px;
   --panel-sheet-tab-height: 52px;
@@ -76,6 +77,12 @@
   --filter-suggestion-active-fill: #dcfce7;
   --filter-kind-color: #475569;
   --filter-kind-active-color: #475569;
+  --game-row-height-min: 64px;
+  --game-window-width-max: 820px;
+  --game-window-margin: 24px;
+  --game-window-padding: 12px;
+  --game-window-close-room: calc(var(--close-button-hit-size) + 8px);
+  --game-window-backdrop: rgb(15 23 42 / 0.55);
   --trip-origin-color: #16a34a;
   --trip-destination-color: #dc2626;
   /* MapLibre's location dot is #1da1f2, which the cone repeats. */
@@ -173,11 +180,12 @@
 }
 
 /* A pinch that starts on an element over the map leaves the page at its
-   scale: the panel sheet, the boxes in the surface style, the map's
-   controls, and its popups allow one-finger panning alone, so their
-   scrolling panels still scroll. A touch takes the touch-action of the
-   elements from its target up to its nearest scroll container and no
-   further (https://w3c.github.io/pointerevents/#determining-supported-touch-behavior
+   scale: the panel sheet, the credits popup, the window of the games, the
+   boxes in the surface style, the map's controls, and its popups allow
+   one-finger panning alone, so their scrolling panels still scroll. A
+   touch takes the touch-action of the elements from its target up to its
+   nearest scroll container and no further
+   (https://w3c.github.io/pointerevents/#determining-supported-touch-behavior
    — checked 2026-11-10), so the rule names every descendant as well as
    the element. `:where` keeps it at no specificity, so a drag handle's
    `none` holds. */
@@ -186,6 +194,8 @@
   .panel-sheet *,
   .credits-dialog,
   .credits-dialog *,
+  .game-window,
+  .game-window *,
   .surface,
   .surface *,
   .maplibregl-ctrl,
@@ -921,6 +931,14 @@ a.inline-target {
   grid-auto-flow: column;
   padding: 0 8px;
   border-bottom: 1px solid var(--panel-sheet-rule-color);
+}
+
+/* Six labels fit one row of a 320px viewport at the default font size. At
+   a larger one the tabs that fit stand in each row, so no label runs into
+   the next. */
+.panel-sheet-tabs:has(> .panel-sheet-tab:nth-child(6)) {
+  grid-template-columns: repeat(auto-fit, minmax(var(--panel-sheet-tab-width-min), 1fr));
+  grid-auto-flow: row;
 }
 
 .panel-sheet-tab {
@@ -2063,12 +2081,143 @@ a.inline-target {
 .favorite-stop-name:focus-visible,
 .favorite-stop-move:focus-visible,
 .panel-sheet-tab:focus-visible,
+.game-row:focus-visible,
 .trip-strip-main:focus-visible,
 .trip-strip-end:focus-visible,
 .trip-strip-all:focus-visible,
 .panel-sheet-panel:focus-visible {
   outline: 2px solid var(--close-button-focus-color);
   outline-offset: -2px;
+}
+
+/* Each game of the Games tab is one button: its icon, its title over its
+   status line, and a chevron, since it opens a window. */
+.game-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: var(--game-row-height-min);
+  padding: 8px 12px;
+  border: var(--surface-border-width) solid var(--surface-border-color);
+  border-radius: var(--surface-radius);
+  background-color: var(--panel-detail-action-fill);
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-row-icon,
+.game-row-chevron {
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.game-row-icon {
+  width: 40px;
+  height: 40px;
+  color: var(--panel-sheet-selected-color);
+  stroke-width: 1.6;
+}
+
+.game-row-chevron {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+
+.game-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.game-row-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.game-row-status {
+  color: var(--muted-text-color);
+}
+
+.game-row-status:empty {
+  display: none;
+}
+
+/* The window a game is played in covers a narrow viewport and stands in the
+   middle of a wide one, as tall as its game up to the viewport less a
+   margin. Its display is set only while it is open, since a closed dialog
+   is hidden by the browser's own `display: none`. */
+.game-window {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: calc(env(safe-area-inset-top) + var(--game-window-padding))
+    calc(env(safe-area-inset-right) + var(--game-window-padding))
+    calc(env(safe-area-inset-bottom) + var(--game-window-padding))
+    calc(env(safe-area-inset-left) + var(--game-window-padding));
+  accent-color: var(--surface-border-color);
+  background-color: var(--surface-fill);
+  color: var(--panel-sheet-text-color);
+  font-size: 0.875rem;
+}
+
+.game-window[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.game-window::backdrop {
+  background-color: var(--game-window-backdrop);
+}
+
+.game-window-sessions {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The message of a game that did not start leaves room beside it for the
+   close button, and is as tall as the button with its inset. */
+.game-window-failure {
+  min-height: calc(var(--close-button-hit-size) + 8px);
+  padding-right: var(--game-window-close-room);
+}
+
+/* The close button stands over the games' element, so it stays in reach
+   while a game taller than the window scrolls. */
+.game-window-close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--game-window-padding) + 8px);
+  right: calc(env(safe-area-inset-right) + var(--game-window-padding) + 8px);
+  z-index: 1;
+}
+
+@variant md {
+  .game-window {
+    --game-window-padding: 24px;
+    width: min(var(--game-window-width-max), calc(100vw - 2 * var(--game-window-margin)));
+    height: fit-content;
+    max-height: calc(100dvh - 2 * var(--game-window-margin));
+    margin: auto;
+    border: var(--surface-border-width) solid var(--surface-border-color);
+    border-radius: var(--panel-sheet-radius-wide);
+  }
 }
 
 /* The open tab is marked where its panel shows: on a narrow viewport while
@@ -2212,6 +2361,12 @@ a.inline-target {
   /* Forced colors draw a transparent border, so every tab's would show. */
   .panel-sheet-tab {
     border-bottom-color: Canvas;
+  }
+
+  /* Forced colors leave an icon's own color, which its theme picks for the
+     theme's fill and not for the system's. */
+  .game-row-icon {
+    color: ButtonText;
   }
 
   .panel-sheet[data-expanded="true"] .panel-sheet-tab[aria-selected="true"] {

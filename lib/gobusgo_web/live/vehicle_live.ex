@@ -9,6 +9,11 @@ defmodule GobusgoWeb.VehicleLive do
   the route and stop tile archive, with the panel sheet of
   `GobusgoWeb.PanelSheet` over it. The sheet's tabs are Trip, Favorites,
   Filter, Alerts, and Settings; a page with no basemap offers Settings alone.
+  Where `GobusgoWeb.Games` registers a game, a page with a basemap also
+  offers a Games tab, between Alerts and Settings, with the list of games
+  and, outside the sheet, the window of `GobusgoWeb.GamesPanel` one is
+  played in. The browser opens and runs the games, and no event of this page
+  carries anything of them.
   Above the tabs a line names the filter the map shows. The Filter tab's badge counts the agencies and the
   routes the filter names and the Alerts tab's the current alerts, and the
   Favorites tab's badge is the browser's to write. A page with a basemap
@@ -183,6 +188,8 @@ defmodule GobusgoWeb.VehicleLive do
   alias GobusgoWeb.CreditsDialog
   alias GobusgoWeb.DonationButton
   alias GobusgoWeb.FilterParams
+  alias GobusgoWeb.Games
+  alias GobusgoWeb.GamesPanel
   alias GobusgoWeb.MapExtent
   alias GobusgoWeb.PanelSheet
   alias GobusgoWeb.RouteOptions
@@ -229,6 +236,7 @@ defmodule GobusgoWeb.VehicleLive do
         page_title: "Vehicle map",
         manifest: read_manifest(),
         basemap: nil,
+        games: Games.registered(),
         filter: nil,
         rider_filter: nil,
         trip: nil,
@@ -608,6 +616,10 @@ defmodule GobusgoWeb.VehicleLive do
           <ServiceAlertsPanel.content alerts={@service_alerts} />
         </:tab>
 
+        <:tab :if={@basemap != nil and @games != []} name="games" label="Games">
+          <GamesPanel.list games={@games} />
+        </:tab>
+
         <:tab name="settings" label="Settings">
           <AppInfoPanel.content
             offline_archive={@basemap && @basemap.offline_archive}
@@ -616,7 +628,13 @@ defmodule GobusgoWeb.VehicleLive do
         </:tab>
       </PanelSheet.sheet>
 
+      <%!-- Both dialogs stand before the map's elements: the first of them is
+      identified by its basemap, which a filter or a release can change, and
+      LiveView then moves every element after it. A dialog that is moved is
+      no longer modal, so the popup stands before the window of the games,
+      which a release can add. --%>
       <CreditsDialog.dialog agencies={@agencies} region={@region} />
+      <GamesPanel.window :if={@basemap != nil and @games != []} />
 
       <.map_elements
         :if={@basemap != nil}
