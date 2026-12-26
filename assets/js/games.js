@@ -3,4 +3,6 @@
 // Each is `{name, status, start}`, and its `name` is the one the server
 // registers it under.
 
-export const games = Object.freeze([])
+import {sudoku} from "./sudoku_view.js"
+
+export const games = Object.freeze([sudoku])

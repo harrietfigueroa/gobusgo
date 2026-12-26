@@ -136,6 +136,21 @@ defmodule GobusgoWeb.LayoutsTest do
     assert LazyHTML.attribute(preload, "crossorigin") == []
   end
 
+  test "names the games' worker and module" do
+    worker = head(~s(meta[name="gobusgo:games-worker"]))
+    module = head(~s(meta[name="gobusgo:games-module"]))
+
+    assert LazyHTML.attribute(worker, "content") == ["/assets/js/games_worker.js"]
+    assert LazyHTML.attribute(module, "content") == ["/assets/games/gobusgo_games_bg.wasm"]
+  end
+
+  test "has no link or script the browser would fetch the games' files for" do
+    fetched =
+      LazyHTML.attribute(head("link"), "href") ++ LazyHTML.attribute(head("script"), "src")
+
+    refute Enum.any?(fetched, &(&1 =~ "games"))
+  end
+
   test "links the web app manifest" do
     assert head(~s(link[rel="manifest"])) |> LazyHTML.attribute("href") == [
              "/manifest.webmanifest"

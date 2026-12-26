@@ -80,8 +80,21 @@ const pairs = [
   {kind: PairKind.text, foreground: "--muted-text-color", background: "--surface-fill"},
   {kind: PairKind.text, foreground: "--muted-text-color", background: "--panel-detail-action-fill"},
   {kind: PairKind.text, foreground: "--route-chip-count-color", background: "--route-chip-count-fill"},
+  {kind: PairKind.text, foreground: "--panel-sheet-text-color", background: "--panel-detail-action-pressed-fill"},
+  {kind: PairKind.text, foreground: "--panel-sheet-text-color", background: "--sudoku-peer-fill"},
+  {kind: PairKind.text, foreground: "--panel-sheet-text-color", background: "--sudoku-same-fill"},
+  {kind: PairKind.text, foreground: "--panel-sheet-selected-color", background: "--sudoku-peer-fill"},
+  {kind: PairKind.text, foreground: "--sudoku-same-entry-color", background: "--sudoku-same-fill"},
+  {kind: PairKind.text, foreground: "--sudoku-repeated-color", background: "--sudoku-repeated-fill"},
+  {kind: PairKind.text, foreground: "--sudoku-repeated-color", background: "--panel-detail-action-fill"},
+  {kind: PairKind.text, foreground: "--sudoku-repeated-color", background: "--panel-detail-action-pressed-fill"},
+  {kind: PairKind.text, foreground: "--sudoku-repeated-color", background: "--sudoku-peer-fill"},
+  {kind: PairKind.text, foreground: "--sudoku-repeated-color", background: "--sudoku-same-fill"},
+  {kind: PairKind.text, foreground: "--sudoku-primary-color", background: "--sudoku-primary-fill"},
   {kind: PairKind.nonText, foreground: "--surface-border-color", background: "--surface-fill"},
   {kind: PairKind.nonText, foreground: "--surface-border-color", background: "--panel-detail-action-fill"},
+  {kind: PairKind.nonText, foreground: "--surface-border-color", background: "--panel-detail-action-pressed-fill"},
+  {kind: PairKind.nonText, foreground: "--sudoku-primary-fill", background: "--surface-fill"},
   {kind: PairKind.nonText, foreground: "--panel-sheet-grip-color", background: "--surface-fill"},
   {kind: PairKind.nonText, foreground: "--close-button-fill", background: "--surface-fill"},
   {kind: PairKind.nonText, foreground: "--close-button-focus-color", background: "--surface-fill"},
@@ -99,7 +112,8 @@ const targetSizes = [
   {property: "--theme-option-height", pxMin: FINGER_TARGET_SIZE_PX_MIN},
   {property: "--filter-bar-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
   {property: "--filter-suggestion-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
-  {property: "--game-row-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN}
+  {property: "--game-row-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
+  {property: "--sudoku-control-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN}
 ]
 
 const fillNames = ["background-color", "background"]

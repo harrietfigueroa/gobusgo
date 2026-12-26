@@ -4,6 +4,7 @@
 
 pub mod assert;
 mod bytes;
+pub mod games;
 pub mod math;
 pub mod packed_container;
 pub mod routing_engine;

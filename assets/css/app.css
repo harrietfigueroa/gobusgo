@@ -83,6 +83,17 @@
   --game-window-padding: 12px;
   --game-window-close-room: calc(var(--close-button-hit-size) + 8px);
   --game-window-backdrop: rgb(15 23 42 / 0.55);
+  --sudoku-cell-line-color: #94a3b8;
+  --sudoku-peer-fill: #edf5fb;
+  --sudoku-same-fill: #bbf7d0;
+  --sudoku-same-entry-color: #166534;
+  --sudoku-repeated-color: #b91c1c;
+  --sudoku-repeated-fill: #fee2e2;
+  --sudoku-primary-fill: #15803d;
+  --sudoku-primary-color: #ffffff;
+  --sudoku-control-height-min: 44px;
+  --sudoku-board-size-min: 288px;
+  --sudoku-board-size-max: 486px;
   --trip-origin-color: #16a34a;
   --trip-destination-color: #dc2626;
   /* MapLibre's location dot is #1da1f2, which the cone repeats. */
@@ -143,6 +154,12 @@
   --panel-detail-action-pressed-fill: #14532d;
   --filter-kind-color: #94a3b8;
   --filter-kind-active-color: #e2e8f0;
+  --sudoku-cell-line-color: #475569;
+  --sudoku-peer-fill: #1a2836;
+  --sudoku-same-fill: #14532d;
+  --sudoku-same-entry-color: #4ade80;
+  --sudoku-repeated-color: #fca5a5;
+  --sudoku-repeated-fill: #4c1d1d;
   --trip-origin-color: #22c55e;
   --trip-destination-color: #f87171;
   --rider-heading-color: rgb(56 189 248);
@@ -1991,6 +2008,8 @@ a.inline-target {
 .favorite-stop-move:focus-visible,
 .panel-sheet-tab:focus-visible,
 .game-row:focus-visible,
+.sudoku button:focus-visible,
+.sudoku-cover:focus-visible,
 .trip-strip-main:focus-visible,
 .trip-strip-end:focus-visible,
 .trip-strip-all:focus-visible,
@@ -2129,6 +2148,422 @@ a.inline-target {
   }
 }
 
+/* The board is as wide as its window and as high as leaves the pad in view,
+   between a least and a greatest size: `--sudoku-rest-height` is all the
+   window holds above and below the board, its padding included. A window
+   shorter than the least board needs scrolls. */
+.sudoku {
+  --sudoku-gap: 16px;
+  --sudoku-controls-gap: 12px;
+  --sudoku-digit-height: 54px;
+  --sudoku-header-height: var(--game-window-close-room);
+  --sudoku-rest-height: 404px;
+  --sudoku-room: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--sudoku-rest-height));
+  --sudoku-board-size: min(100%, var(--sudoku-board-size-max), max(var(--sudoku-board-size-min), var(--sudoku-room)));
+  isolation: isolate;
+}
+
+.sudoku,
+.sudoku-body,
+.sudoku-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sudoku-gap);
+}
+
+/* The window's close button stands over the end of this line, which stays at
+   the top while the rest scrolls under it. */
+.sudoku-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--game-window-close-room);
+  padding-right: var(--game-window-close-room);
+  background-color: var(--surface-fill);
+}
+
+.sudoku-body button,
+.sudoku-cover {
+  scroll-margin-top: calc(var(--sudoku-header-height) + 4px);
+}
+
+.sudoku-titles {
+  flex: 1 1 0;
+  min-width: min-content;
+}
+
+.sudoku-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.sudoku-date {
+  color: var(--muted-text-color);
+  line-height: 1.43;
+}
+
+/* The button lies over the whole of the clock, the time included, which shows
+   through it. */
+.sudoku-clock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--sudoku-control-height-min);
+  padding: 0 12px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sudoku-clock-button {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border: var(--surface-border-width) solid var(--panel-sheet-rule-color);
+  border-radius: var(--surface-radius);
+  cursor: pointer;
+}
+
+.sudoku-clock-button:not([hidden]) + .sudoku-time {
+  padding-left: 22px;
+}
+
+.sudoku-clock-icon {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+/* Equal parts of one line, which wrap where a larger text needs it. */
+.sudoku-levels,
+.sudoku-modes {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border: var(--surface-border-width) solid var(--surface-border-color);
+  border-radius: var(--surface-radius);
+}
+
+.sudoku-level,
+.sudoku-mode {
+  flex: 1 1 0;
+  min-width: max-content;
+  min-height: var(--sudoku-control-height-min);
+  padding: 0 8px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sudoku-level[aria-pressed="true"] {
+  background-color: var(--panel-detail-action-pressed-fill);
+  font-weight: 700;
+}
+
+.sudoku-mode {
+  background-color: var(--panel-detail-action-fill);
+}
+
+.sudoku-mode[aria-pressed="true"] {
+  background-color: var(--sudoku-primary-fill);
+  color: var(--sudoku-primary-color);
+  font-weight: 700;
+}
+
+.sudoku-stage {
+  width: var(--sudoku-board-size);
+  min-height: 0;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  overflow: clip;
+  border: 2px solid var(--panel-sheet-text-color);
+  border-radius: var(--route-chip-radius);
+  container-type: inline-size;
+}
+
+.sudoku-board,
+.sudoku-row {
+  display: grid;
+  height: 100%;
+}
+
+.sudoku-board {
+  grid-template-rows: repeat(9, minmax(0, 1fr));
+}
+
+.sudoku-row {
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+
+.sudoku-grid-cell {
+  border: 0 solid var(--sudoku-cell-line-color);
+  border-width: 0 1px 1px 0;
+  background-color: var(--panel-detail-action-fill);
+}
+
+.sudoku-grid-cell:nth-child(3n) {
+  border-right: 2px solid var(--panel-sheet-text-color);
+}
+
+.sudoku-grid-cell:last-child {
+  border-right-width: 0;
+}
+
+.sudoku-row:nth-child(3n) .sudoku-grid-cell {
+  border-bottom: 2px solid var(--panel-sheet-text-color);
+}
+
+.sudoku-row:last-child .sudoku-grid-cell {
+  border-bottom-width: 0;
+}
+
+.sudoku-grid-cell[data-mark="peer"] {
+  background-color: var(--sudoku-peer-fill);
+}
+
+.sudoku-grid-cell[data-mark="same"] {
+  background-color: var(--sudoku-same-fill);
+}
+
+.sudoku-grid-cell[data-mark="chosen"] {
+  background-color: var(--panel-detail-action-pressed-fill);
+  box-shadow: inset 0 0 0 3px var(--surface-border-color);
+}
+
+.sudoku-grid-cell[data-repeated]:not([data-given]) {
+  background-color: var(--sudoku-repeated-fill);
+}
+
+/* A digit follows the text size the rider sets as far as its cell has room. */
+.sudoku-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--panel-sheet-selected-color);
+  font-size: min(1.4375rem, 8.5cqi);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sudoku-grid-cell[data-given] .sudoku-cell {
+  color: var(--panel-sheet-text-color);
+  font-weight: 700;
+}
+
+.sudoku-grid-cell[data-mark="same"]:not([data-given], [data-repeated]) .sudoku-cell {
+  color: var(--sudoku-same-entry-color);
+}
+
+.sudoku-grid-cell[data-repeated] .sudoku-cell {
+  color: var(--sudoku-repeated-color);
+  text-decoration: underline;
+}
+
+.sudoku-notes {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 3px 2px;
+  color: var(--panel-sheet-text-color);
+  font-size: min(0.6875rem, 3.2cqi);
+  font-weight: 600;
+}
+
+.sudoku-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 100%;
+  padding: 16px;
+  overflow-y: auto;
+  text-align: center;
+}
+
+.sudoku-cover[data-cover="paused"] .sudoku-message {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+/* A puzzle is most often made within a few frames, which the words sit out. */
+.sudoku-cover[data-cover="preparing"] .sudoku-message {
+  animation: sudoku-message-appear 1ms 300ms both;
+}
+
+@keyframes sudoku-message-appear {
+  from {
+    visibility: hidden;
+  }
+
+  to {
+    visibility: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sudoku-cover[data-cover="preparing"] .sudoku-message {
+    animation: none;
+  }
+}
+
+.sudoku-primary {
+  min-height: var(--sudoku-control-height-min);
+  padding: 0 24px;
+  border-radius: var(--surface-radius);
+  background-color: var(--sudoku-primary-fill);
+  color: var(--sudoku-primary-color);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sudoku-solved {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: var(--surface-border-width) solid var(--surface-border-color);
+  border-radius: var(--surface-radius);
+  background-color: var(--panel-detail-action-pressed-fill);
+}
+
+.sudoku-solved-headline {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.sudoku-solved-rest {
+  font-size: 0.9375rem;
+}
+
+.sudoku-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sudoku-controls-gap);
+}
+
+/* Under a cover nothing can be entered. */
+.sudoku-controls[inert],
+.sudoku-edit[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
+.sudoku-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sudoku-modes {
+  flex: 1 1 150px;
+}
+
+.sudoku-edit,
+.sudoku-digit {
+  border: var(--surface-border-width) solid var(--panel-sheet-rule-color);
+  border-radius: var(--surface-radius);
+  background-color: var(--panel-detail-action-fill);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sudoku-edit {
+  flex: 1 1 64px;
+  min-width: max-content;
+  min-height: var(--sudoku-control-height-min);
+  padding: 0 8px;
+  font-size: 0.9375rem;
+}
+
+.sudoku-pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sudoku-digit {
+  min-height: var(--sudoku-digit-height);
+  font-size: 1.5rem;
+}
+
+.sudoku-pad[data-notes] .sudoku-digit {
+  color: var(--panel-sheet-selected-color);
+}
+
+@media (max-height: 780px) {
+  .sudoku {
+    --sudoku-gap: 10px;
+    --sudoku-controls-gap: 8px;
+    --sudoku-digit-height: var(--sudoku-control-height-min);
+    --sudoku-rest-height: 352px;
+  }
+}
+
+@variant md {
+  .sudoku {
+    --sudoku-gap: 16px;
+    --sudoku-controls-gap: 12px;
+    --sudoku-digit-height: 72px;
+    --sudoku-rest-height: 228px;
+  }
+
+  .sudoku-body {
+    flex-direction: row;
+    gap: 28px;
+  }
+
+  .sudoku-main {
+    flex: none;
+    width: var(--sudoku-board-size);
+  }
+
+  .sudoku-stage {
+    width: 100%;
+  }
+
+  .sudoku-side {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  .sudoku-modes {
+    flex-basis: 100%;
+  }
+
+  .sudoku-cell {
+    font-size: min(1.75rem, 8.5cqi);
+  }
+
+  .sudoku-notes {
+    font-size: min(0.8125rem, 3.2cqi);
+  }
+
+  @media (max-height: 540px) {
+    .sudoku {
+      --sudoku-gap: 10px;
+      --sudoku-controls-gap: 8px;
+      --sudoku-digit-height: var(--sudoku-control-height-min);
+    }
+  }
+}
+
 /* The open tab is marked where its panel shows: on a narrow viewport while
    the sheet is expanded or dragged, and always on a wide one. */
 @variant max-md {
@@ -2255,6 +2690,8 @@ a.inline-target {
   .panel-detail-favorite[aria-pressed="true"],
   .trip-mode[aria-pressed="true"],
   .trip-sort[aria-pressed="true"],
+  .sudoku-level[aria-pressed="true"],
+  .sudoku-mode[aria-pressed="true"],
   .filter-suggestion[aria-selected="true"],
   .trip-suggestion[aria-selected="true"] {
     background-color: Highlight;
@@ -2276,6 +2713,25 @@ a.inline-target {
      theme's fill and not for the system's. */
   .game-row-icon {
     color: ButtonText;
+  }
+
+  /* The lines between boxes and between cells are one color here, so the
+     box's are wider still. */
+  .sudoku-grid-cell:nth-child(3n):not(:last-child) {
+    border-right-width: 4px;
+  }
+
+  .sudoku-row:nth-child(3n):not(:last-child) .sudoku-grid-cell {
+    border-bottom-width: 4px;
+  }
+
+  .sudoku-grid-cell[data-mark="chosen"] {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  .sudoku-primary {
+    border: 1px solid ButtonText;
   }
 
   .panel-sheet[data-expanded="true"] .panel-sheet-tab[aria-selected="true"] {

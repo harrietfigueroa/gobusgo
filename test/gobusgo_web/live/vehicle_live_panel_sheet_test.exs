@@ -37,6 +37,7 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
     {"favorites", "Favorites"},
     {"filter", "Filter"},
     {"alerts", "Alerts"},
+    {"games", "Games"},
     {"settings", "Settings"}
   ]
 
@@ -172,7 +173,7 @@ defmodule GobusgoWeb.VehicleLivePanelSheetTest do
   describe "with a basemap" do
     setup :write_manifest
 
-    test "offers the tabs Trip, Favorites, Filter, Alerts, and Settings, in that order" do
+    test "offers the tabs Trip, Favorites, Filter, Alerts, Games, and Settings, in that order" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
 
       assert tab_labels(view) == Enum.map(@tabs, &elem(&1, 1))
