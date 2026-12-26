@@ -17,7 +17,7 @@ The walk graph is the pieces of street, sidewalk, path, crossing, and steps a Tr
 
 ## Source and license
 
-The source is OpenStreetMap through Geofabrik's Washington extract, the one the places file and the intersections read (`lib/gobusgo/intersections/AGENTS.md`, "Source and license"): the date of its replication timestamp is the build's `sourceDate`. The graph is a derivative database under the ODbL, <https://opendatacommons.org/licenses/odbl/1-0/> — checked 2026-11-10: the manifest names the license and the credit "© OpenStreetMap contributors", the info panel's credit for the intersection files covers it (`GobusgoWeb.AppInfo.intersection_source/0`), and the files are served for anyone to fetch from the same directory.
+The source is OpenStreetMap through Geofabrik's Washington extract, the one the places file and the intersections read (`lib/gobusgo/intersections/AGENTS.md`, "Source and license"): the date of its replication timestamp is the build's `sourceDate`. The graph is a derivative database under the ODbL, <https://opendatacommons.org/licenses/odbl/1-0/> — checked 2026-11-10: the manifest names the license and the credit "© OpenStreetMap contributors", the credits popup's credit for the intersection files covers it (`GobusgoWeb.AppInfo.intersection_source/0`), and the files are served for anyone to fetch from the same directory.
 
 ## Walkable ways (decided in GOB-467)
 

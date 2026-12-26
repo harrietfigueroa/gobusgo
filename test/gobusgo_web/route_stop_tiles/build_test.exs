@@ -1,17 +1,23 @@
 defmodule GobusgoWeb.RouteStopTiles.BuildTest do
   # Runs builds over literal content with a stand-in for tippecanoe: a shell
-  # script that writes its two input files, one after the other, where the
-  # archive goes. The archive the local writer stores in the test's directory
-  # is therefore the features the build handed tippecanoe, and each test
-  # reads what was stored and which archive the process holds as current.
+  # script that writes an archive whose tile data is its two input files, one
+  # after the other. The tile data the local writer stores in the test's
+  # directory is therefore the features the build handed tippecanoe, and each
+  # test reads what was stored and which archive the process holds as current.
   use ExUnit.Case, async: true
 
+  alias Gobusgo.Assert.AssertionError
+  alias Gobusgo.Credits.TransitProviders
+  alias Gobusgo.Test.TileArchive
   alias GobusgoWeb.RouteStopTiles
+  alias GobusgoWeb.RouteStopTiles.ArchiveProviders
   alias GobusgoWeb.RouteStopTiles.Build
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
 
+  @onebusaway TransitProviders.entry("onebusaway")
+  @fairfax TransitProviders.entry("fairfax")
   @built_at ~U[2026-10-14 15:30:00.000000Z]
   @line %{
     id: "1_100",
@@ -38,27 +44,15 @@ defmodule GobusgoWeb.RouteStopTiles.BuildTest do
   }
   @later DateTime.add(@built_at, 60)
 
-  @stand_in """
-  #!/bin/sh
-  inputs=""
-  for argument in "$@"; do
-    case "$argument" in
-      --output=*) output="${argument#--output=}" ;;
-      --named-layer=*) inputs="$inputs ${argument#--named-layer=*:}" ;;
-    esac
-  done
-  cat $inputs > "$output"
-  """
-
   setup %{tmp_dir: tmp_dir} do
-    executable = Path.join(tmp_dir, "tippecanoe")
-    File.write!(executable, @stand_in)
-    File.chmod!(executable, 0o755)
+    executable = TileArchive.write_stand_in(tmp_dir)
 
     server =
       start_supervised!(
         {RouteStopTiles,
-         name: :"tiles_#{System.unique_integer([:positive])}", read_options: read_options(tmp_dir)}
+         name: :"tiles_#{System.unique_integer([:positive])}",
+         provider_ids: ["onebusaway"],
+         read_options: read_options(tmp_dir)}
       )
 
     %{executable: executable, server: server}
@@ -70,6 +64,7 @@ defmodule GobusgoWeb.RouteStopTiles.BuildTest do
   defp run(%{tmp_dir: tmp_dir, executable: executable, server: server}, content, overrides \\ []) do
     [
       server: server,
+      providers: [@onebusaway],
       executable: executable,
       now: fn -> @built_at end,
       gather: fn -> content end,
@@ -97,6 +92,7 @@ defmodule GobusgoWeb.RouteStopTiles.BuildTest do
     features =
       context
       |> stored(destination)
+      |> TileArchive.tile_data()
       |> String.split("\n", trim: true)
       |> Enum.map(&JSON.decode!/1)
 
@@ -118,6 +114,51 @@ defmodule GobusgoWeb.RouteStopTiles.BuildTest do
     {:ok, %{destination: destination}} = run(context, @content)
 
     assert RouteStopTiles.current_destination(context.server) == destination
+  end
+
+  test "names the providers it was built from in the archive's metadata", context do
+    {:ok, %{destination: destination}} =
+      run(context, @content, providers: [@onebusaway, @fairfax])
+
+    assert ArchiveProviders.ids(stored(context, destination)) == {:ok, ["onebusaway", "fairfax"]}
+  end
+
+  for {name, providers} <- [
+        {"a provider is added", [@onebusaway, @fairfax]},
+        {"a provider's terms change",
+         [
+           put_in(@onebusaway.links.usage_agreement, %{
+             name: "New terms",
+             url: "https://terms.example.test"
+           })
+         ]}
+      ] do
+    test "builds the same features again when #{name}", context do
+      {:ok, _build} = run(context, @content)
+      providers = unquote(Macro.escape(providers))
+
+      assert {:ok, %{destination: destination}} =
+               run(context, @content, providers: providers, now: fn -> @later end)
+
+      assert built_at(destination) == @later
+    end
+  end
+
+  test "stores no archive whose metadata does not name the providers", context do
+    nameless = Path.join(context.tmp_dir, "nameless.pmtiles")
+    File.write!(nameless, TileArchive.bytes(%{"description" => "archive.pmtiles"}))
+
+    File.write!(context.executable, """
+    #!/bin/sh
+    cp "#{nameless}" "${1#--output=}"
+    """)
+
+    assert run(context, @content) == {:error, :providers_not_named}
+    assert RouteStopTiles.current_destination(context.server) == nil
+  end
+
+  test "raises for features of no provider", context do
+    assert_raise AssertionError, fn -> run(context, @content, providers: []) end
   end
 
   test "builds nothing for the content of the current archive", context do
@@ -150,7 +191,10 @@ defmodule GobusgoWeb.RouteStopTiles.BuildTest do
 
     restarted =
       start_supervised!(
-        {RouteStopTiles, name: :restarted_tiles, read_options: read_options(context.tmp_dir)},
+        {RouteStopTiles,
+         name: :restarted_tiles,
+         provider_ids: ["onebusaway"],
+         read_options: read_options(context.tmp_dir)},
         id: :restarted_tiles
       )
 
@@ -235,7 +279,10 @@ defmodule GobusgoWeb.RouteStopTiles.BuildTest do
 
     restarted =
       start_supervised!(
-        {RouteStopTiles, name: :restarted, read_options: read_options(context.tmp_dir)},
+        {RouteStopTiles,
+         name: :restarted,
+         provider_ids: ["onebusaway"],
+         read_options: read_options(context.tmp_dir)},
         id: :restarted
       )
 

@@ -4,7 +4,7 @@
     "title": "Gobusgo API",
     "version": "1.0.0",
     "summary": "The public HTTP endpoints of Gobusgo.",
-    "description": "The JSON endpoints a client outside the application's own pages may call: the agency API, the manifests of the published routing, address, intersection, and walk graph files, this document at `/api/openapi.json`, the web app manifest at `/manifest.webmanifest`, and the MCP endpoint at `/mcp`. Every error is RFC 9457 problem details, except the JSON-RPC errors of `/mcp`. Static files, the browser pages, and the LiveView socket are not described; `GET /health` and `GET /ready` are in the operational document, `openapi.private.json`. Any method on a path under `/api` that no operation here names is answered `404` problem details, and any method but POST on `/mcp` is answered `405` (see `x-fallbacks`). This document is maintained by hand and a test checks only that its operations and catch-alls match the router, not that bodies match its schemas."
+    "description": "The JSON endpoints a client outside the application's own pages may call: the agency API, the manifests of the published routing, address, intersection, and walk graph files, this document at `/api/openapi.json`, the web app manifest at `/manifest.webmanifest`, and the MCP endpoint at `/mcp`. Every error is RFC 9457 problem details, except the JSON-RPC errors of `/mcp`. Static files, the browser pages, and the LiveView socket are not described; `GET /health` and `GET /ready` are in the operational document, `openapi.private.json`. Any method on a path under `/api` that no operation here names is answered `404` problem details, and any method but POST on `/mcp` is answered `405` (see `x-fallbacks`). This document is maintained by hand and a test checks only that its operations and catch-alls match the router, not that bodies match its schemas. On an instance of the Puget Sound region, the transit data of the agency API, of the routing files, and of `/mcp` is provided on an \"as is\" basis by the transit agencies of the Puget Sound region, under the [Transit Data Terms of Use](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use) of Sound Transit's Open Transit Data program, and served by OneBusAway. Provide these terms to anyone you give the data to."
   },
   "servers": [
     {
@@ -16,7 +16,11 @@
   "tags": [
     {
       "name": "Agencies",
-      "description": "The agencies of the current OneBusAway fetch."
+      "description": "The agencies of the current OneBusAway fetch.",
+      "externalDocs": {
+        "description": "Transit Data Terms of Use",
+        "url": "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use"
+      }
     },
     {
       "name": "Manifests",
@@ -142,6 +146,10 @@
         ],
         "summary": "Get the manifest of the routing snapshots",
         "description": "Names the snapshot files by addresses that never change content, so it is the one thing a reader revalidates. Answered `200` with an empty `snapshots` list before the first snapshot is built, never `503`.",
+        "externalDocs": {
+          "description": "Transit Data Terms of Use",
+          "url": "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use"
+        },
         "parameters": [
           {
             "$ref": "#/components/parameters/IfNoneMatch"
@@ -954,7 +962,7 @@
         }
       },
       "AgencyUnavailable": {
-        "description": "The agency view has no current fetch: until a start's first agency fetch, and always on an instance whose region runs no OneBusAway source, which fetches no agency. The `content-type` is `application/problem+json; charset=utf-8`.",
+        "description": "The agency view has no current fetch: until a start's first agency fetch, and always on an instance whose region serves no transit provider, which fetches no agency. The `content-type` is `application/problem+json; charset=utf-8`.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -1253,6 +1261,72 @@
           }
         }
       },
+      "FileProvider": {
+        "type": "object",
+        "description": "A transit provider whose data a published file was built from. The route and stop tile archive under `/tiles/` names its providers in the same form, as the text of a JSON object with the one key `providers`, in the `description` of its PMTiles metadata.",
+        "required": [
+          "id",
+          "name",
+          "credit",
+          "terms"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "The provider's identifier, such as `onebusaway`."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "credit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The credit the provider's terms require, word for word, with the address it links to, or null where they require no wording.",
+            "required": [
+              "text",
+              "url"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          },
+          "terms": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The usage agreement the provider publishes for its data, or null for a provider that publishes none. Naming it does not say that the provider has permitted a use.",
+            "required": [
+              "name",
+              "url"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        }
+      },
       "RoutingSnapshot": {
         "type": "object",
         "required": [
@@ -1261,6 +1335,7 @@
           "previousServiceDateIncluded",
           "builtAt",
           "sourceFetchedAt",
+          "providers",
           "routeCount",
           "stopCount",
           "tripCount",
@@ -1306,6 +1381,14 @@
                 "type": "string",
                 "format": "date-time"
               }
+            }
+          },
+          "providers": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The transit providers whose data the snapshot's files hold, those served when the snapshot was built.",
+            "items": {
+              "$ref": "#/components/schemas/FileProvider"
             }
           },
           "routeCount": {

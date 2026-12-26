@@ -5,7 +5,9 @@ defmodule GobusgoWeb.VehicleLiveSharedVehiclesTest do
   # count of processes that hold the shared vehicles key in the
   # application's demand registry, and the element the browser draws the
   # layer from. The indexes are recorded in the application's tile process.
-  # The registry and the process are global state, hence the non-async case.
+  # The region has Lime permitted, except where a case says otherwise. The
+  # registry, the process, and the region are global state, hence the
+  # non-async case.
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
@@ -14,6 +16,8 @@ defmodule GobusgoWeb.VehicleLiveSharedVehiclesTest do
   alias Gobusgo.Demand
   alias Gobusgo.Gbfs.DemandKey
   alias Gobusgo.Gbfs.VehicleTiles
+  alias Gobusgo.Region
+  alias Gobusgo.Test.Regions
   alias GobusgoWeb.VehicleLive.SharedVehicles
 
   @moduletag :tmp_dir
@@ -34,6 +38,7 @@ defmodule GobusgoWeb.VehicleLiveSharedVehiclesTest do
     configured = Application.fetch_env!(:gobusgo, :basemap)
     Application.put_env(:gobusgo, :basemap, dir: tmp_dir)
     File.write!(Path.join(tmp_dir, "manifest.json"), JSON.encode!(@manifest))
+    Regions.put(Regions.puget_sound_with_lime())
     restart_children()
 
     on_exit(fn ->
@@ -247,15 +252,41 @@ defmodule GobusgoWeb.VehicleLiveSharedVehiclesTest do
     end
   end
 
-  for {region_name, offered} <- [puget_sound: true, washington_dc: false] do
-    test "whether the #{region_name} region offers the layer" do
-      region = Gobusgo.Region.definition(unquote(region_name))
+  for {reason, region, offered} <- [
+        {"the Puget Sound region with Lime permitted offers",
+         quote(do: Regions.puget_sound_with_lime()), true},
+        {"the Puget Sound region with Lime not permitted does not offer",
+         quote(do: Region.definition(:puget_sound)), false},
+        {"the Washington DC region does not offer", quote(do: Region.definition(:washington_dc)),
+         false}
+      ] do
+    test "#{reason} the layer" do
+      region = unquote(region)
 
       assert SharedVehicles.offered?(region) == unquote(offered)
     end
   end
 
   describe "a region with no shared vehicle source" do
+    for region_name <- Region.names() do
+      test "hands the #{region_name} region's page no index, one recorded or asked for" do
+        Regions.put(Region.definition(unquote(region_name)))
+        record_index(DateTime.utc_now())
+        {:ok, view, _html} = live(build_conn(), @path)
+
+        show(view)
+
+        assert {indexes(view), holder_count()} == {[], 0}
+      end
+    end
+
+    test "offers the Puget Sound page no toggle while Lime's data is not permitted" do
+      Regions.put(Region.definition(:puget_sound))
+      {:ok, view, _html} = live(build_conn(), @path)
+
+      refute has_element?(view, "#shared-vehicles")
+    end
+
     setup do
       configured = Application.fetch_env(:gobusgo, :region)
       Application.put_env(:gobusgo, :region, name: "washington_dc")

@@ -6,11 +6,11 @@ defmodule GobusgoWeb.Mcp.ServerTest do
   # takes part.
   use ExUnit.Case, async: true
 
+  alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.Test.McpFakes.EchoTool
   alias Gobusgo.Test.McpFakes.NoticeResource
   alias Gobusgo.Test.McpFakes.RefusingTool
   alias Gobusgo.Test.McpFakes.UnavailableResource
-  alias GobusgoWeb.AppInfo
   alias GobusgoWeb.Mcp.Registry
   alias GobusgoWeb.Mcp.Server
 
@@ -108,7 +108,7 @@ defmodule GobusgoWeb.Mcp.ServerTest do
       %{body: %{"result" => %{"instructions" => instructions}}} =
         respond_legacy(request("initialize", @initialize_params))
 
-      assert instructions =~ AppInfo.terms().url
+      assert instructions =~ TransitProviders.entry("onebusaway").links.usage_agreement.url
       assert instructions =~ ~s("as is")
     end
 
@@ -344,7 +344,10 @@ defmodule GobusgoWeb.Mcp.ServerTest do
       assert %{status: 200, body: %{"result" => result}} = response
       assert result["supportedVersions"] == @supported
       assert result["capabilities"] == %{"tools" => %{}, "resources" => %{}}
-      assert result["instructions"] =~ AppInfo.terms().url
+
+      assert result["instructions"] =~
+               TransitProviders.entry("onebusaway").links.usage_agreement.url
+
       assert result["resultType"] == "complete"
       assert result["cacheScope"] == "public"
     end

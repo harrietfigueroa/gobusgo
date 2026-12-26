@@ -5,17 +5,21 @@ defmodule GobusgoWeb.Mcp.AnswerTest do
   # OneBusAway, whose data those terms cover.
   use ExUnit.Case, async: true
 
+  alias Gobusgo.Credits
+  alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.Region
-  alias GobusgoWeb.AppInfo
   alias GobusgoWeb.Mcp.Answer
-  alias GobusgoWeb.Mcp.ServerInfo
+  alias GobusgoWeb.Mcp.TransitCredits
 
+  @terms_url TransitProviders.entry("onebusaway").links.usage_agreement.url
   @purpose "Every transit agency with coverage, with its identifier and its area."
 
   describe "description/2" do
     test "follows the purpose with the credit and the terms on the Puget Sound region" do
-      assert Answer.description(Region.definition(:puget_sound), @purpose) ==
-               @purpose <> " " <> ServerInfo.credit()
+      region = Region.definition(:puget_sound)
+
+      assert Answer.description(region, @purpose) ==
+               @purpose <> " " <> TransitCredits.text(region)
     end
 
     test "is the purpose alone on the Washington DC region" do
@@ -27,8 +31,8 @@ defmodule GobusgoWeb.Mcp.AnswerTest do
         region = Region.definition(unquote(region_name))
         description = Answer.description(region, @purpose)
 
-        assert String.contains?(description, AppInfo.terms().url) ==
-                 :one_bus_away in region.source_families
+        assert String.contains?(description, @terms_url) ==
+                 Credits.serves?(region, :one_bus_away)
       end
     end
   end

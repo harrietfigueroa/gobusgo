@@ -16,13 +16,17 @@ defmodule GobusgoWeb.AppInfo do
   what donations fund,
   what it records of a page connection, what its session cookie holds,
   the terms that data is provided under, and
-  the licenses of the application and of what a page ships to the browser.
+  the licenses of the application and of the files it makes from map data.
   Everything here is pure, so the cadences a text states are the ones it is
-  given and a test reads every text.
+  given and a test reads every text. The names, links, credits, and
+  disclaimers of the providers every region shares are those of
+  `Gobusgo.Credits.Providers`, and those of the transit providers are of
+  `Gobusgo.Credits.TransitProviders`.
 
   A text that names the region, or names a source the region may not run,
   takes the region it is for: it names the region by its display name,
-  credits OneBusAway and Sound Transit only where the region's source
+  credits each provider the region serves, as `Gobusgo.Credits` decides,
+  names OneBusAway and Sound Transit only where the region's source
   families hold `:one_bus_away`, and lists the shared scooters and bikes
   among what needs a connection only where they hold `:lime_seattle`.
 
@@ -37,6 +41,9 @@ defmodule GobusgoWeb.AppInfo do
   """
 
   alias Gobusgo.Assert
+  alias Gobusgo.Credits
+  alias Gobusgo.Credits.Entry
+  alias Gobusgo.Credits.Providers
   alias Gobusgo.Places.License
   alias Gobusgo.Region
 
@@ -49,15 +56,31 @@ defmodule GobusgoWeb.AppInfo do
 
   @type terms :: %{name: String.t(), url: String.t()}
 
-  @type disclaimer :: %{title: String.t(), text: String.t()}
-
   @type address_source :: %{
           id: String.t(),
           operator: String.t(),
           layer: String.t(),
           terms: terms(),
           summary: String.t(),
-          disclaimers: [disclaimer()]
+          disclaimers: [Entry.disclaimer()]
+        }
+
+  @typedoc """
+  The credit of one transit provider: the sentence that credits it, which is
+  `lead`, the name of `terms` as a link to them, and `trail`, or `lead` alone
+  for a provider that publishes no terms; `required_credit`, the statement
+  its terms have displayed with the address it links, or `nil`; and
+  `unanswered`, the sentence that says the provider has still to answer
+  whether its data may be passed on, or `nil` for one that permits it.
+  """
+  @type transit_credit :: %{
+          id: String.t(),
+          name: String.t(),
+          lead: String.t(),
+          terms: terms() | nil,
+          trail: String.t() | nil,
+          required_credit: %{text: String.t(), url: String.t()} | nil,
+          unanswered: String.t() | nil
         }
 
   @type intersection_source :: %{
@@ -78,13 +101,6 @@ defmodule GobusgoWeb.AppInfo do
           license: String.t(),
           links: [%{text: String.t(), url: String.t()}]
         }
-
-  @typedoc """
-  One thing a page ships to the browser, with its license. `lock_names` are
-  the entries of the vendored packages' lock file the component stands for,
-  none for a component that is no vendored package.
-  """
-  @type component :: %{name: String.t(), license: String.t(), lock_names: [String.t()]}
 
   @about_caption "Where each vehicle is, the routes it runs on, and the stops it serves"
 
@@ -127,171 +143,15 @@ defmodule GobusgoWeb.AppInfo do
 
   @disclaimer_trail "Check with your agency before you rely on a position or a time."
 
-  # Section 4 has the terms given to everyone who receives the data, and
-  # section 7 allows naming the agencies as providing it "as is".
-  # https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use — checked 2026-10-08
-  @terms %{
-    name: "Transit Data Terms of Use",
-    url:
-      "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use"
-  }
-
-  @provision %{
-    lead: ~s(Transit data is provided on an "as is" basis by ),
-    trail: "of Sound Transit's Open Transit Data program, and served by OneBusAway."
-  }
-
-  # King County permits copying, distributing, and using the information,
-  # permits no sale of it without a written agreement, and provides it as is
-  # and states no attribution requirement.
-  # https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights — checked 2026-11-10
-  #
-  # Pierce County's GIS Data Terms of Use (29 May 2026) require a user who
-  # shows the data in a way that reveals the county as its source to tell
-  # the user the county does not warrant the data and makes each of its
-  # disclaimers, which the summary says, and bar the county's logo and text
-  # that suggests a product of the county. Each disclaimer is a section of
-  # the terms that disclaims, under its heading and in its own words; the
-  # section on acting as the county ends before its sentence on the logo,
-  # which binds the application and disclaims nothing.
-  # https://matterhorn.piercecountywa.gov/Disclaimer/PierceCountyGISDataTermsofUse.pdf — checked 2026-11-10
-  #
-  # Snohomish County's license text for the layer is a disclaimer, carried
-  # in its own words. The item is the layer's page on the county's open data
-  # portal, which states it.
-  # https://www.arcgis.com/home/item.html?id=3c07edee19f142d2926dc1f7e4efc474 — checked 2026-11-10
-  @address_sources [
-    %{
-      id: "king",
-      operator: "King County",
-      layer: "Addresses in King County",
-      terms: %{
-        name: "King County GIS Center terms and conditions",
-        url:
-          "https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights"
-      },
-      summary:
-        "King County provides the layer as is, with no warranty. It allows copying, " <>
-          "distributing, and using it, and allows no sale of it without a written agreement.",
-      disclaimers: []
-    },
-    %{
-      id: "pierce",
-      operator: "Pierce County",
-      layer: "Address_Points",
-      terms: %{
-        name: "Pierce County GIS Data Terms of Use",
-        url: "https://matterhorn.piercecountywa.gov/Disclaimer/PierceCountyGISDataTermsofUse.pdf"
-      },
-      summary:
-        "Pierce County provides the layer as is and with all faults. Pierce County does " <>
-          "not warrant the Data in any way and makes each of the disclaimers set forth in " <>
-          "its terms of use, which follow. The county may require that its data stop being used.",
-      disclaimers: [
-        %{
-          title: "Data warranty disclaimer",
-          text:
-            "All Pierce County GIS data is expressly provided “AS IS” and “WITH ALL FAULTS”. " <>
-              "The County makes no warranty of any kind, express or implied, concerning this " <>
-              "information, including but not limited to any warranties of merchantability or " <>
-              "fitness for any particular purpose. Pierce County assumes no responsibility or " <>
-              "legal liability concerning the Data’s accuracy, reliability, completeness, " <>
-              "timeliness, or usefulness. The Data is not intended to constitute advice nor is " <>
-              "it to be used as a substitute for specific advice from a professional. Users " <>
-              "should not act (or refrain from acting) based upon information in the Data " <>
-              "without independently verifying the information and obtaining any necessary " <>
-              "professional advice. Users are solely responsible for ensuring the accuracy, " <>
-              "currency and other qualities of any products derived from or in connection " <>
-              "with Pierce County’s Data. The Data is collected from various sources and may " <>
-              "be modified over time without notice to improve spatial and attribute " <>
-              "accuracy. The County disclaims responsibility for the spatial accuracy and " <>
-              "attribution of GIS features and makes no warranty concerning same."
-        },
-        %{
-          title: "Liability disclaimer",
-          text:
-            "Pierce County disclaims any responsibility or legal liability to users for " <>
-              "damages of any kind, including lost profits, lost savings or any other " <>
-              "incidental or consequential damages relating to the providing of the Data or " <>
-              "the use of it. Pierce County expressly disclaims any responsibility to defend " <>
-              "or indemnify users against claims of others based on users’ copying, " <>
-              "distribution, or other use of any of the Data. Users assume the risk of using " <>
-              "this Data and shall have no remedy at law or equity against Pierce County in " <>
-              "case the Data provided is inaccurate, incomplete or otherwise defective in any " <>
-              "way."
-        },
-        %{
-          title: "No authority to act as County",
-          text:
-            "Users are not authorized by Pierce County to combine this Data with other data " <>
-              "with the intent or effect of representing a County business function, such as, " <>
-              "but not limited to, matters relating to land development, permitting, or flood " <>
-              "hazard evaluation. When using this Data, a user has no authority to represent " <>
-              "its products or services as though user were a County agent or office."
-        },
-        %{
-          title: "Termination of data availability",
-          text:
-            "Pierce County reserves the right to modify the Data in any way or discontinue " <>
-              "providing any or all Data at any time without notice, and is not liable for any " <>
-              "modification, suspension, or discontinuation of access to the Data. " <>
-              "Additionally, Pierce County may require the termination of all display, " <>
-              "distribution, or other use of any or all Data for any reason including, without " <>
-              "limitation, the violation of any provision of these Terms of Use."
-        }
-      ]
-    },
-    %{
-      id: "snohomish",
-      operator: "Snohomish County",
-      layer: "Building Address Points",
-      terms: %{
-        name: "Building Address Points item license",
-        url: "https://www.arcgis.com/home/item.html?id=3c07edee19f142d2926dc1f7e4efc474"
-      },
-      summary:
-        "Snohomish County provides the layer with no warranty, and Washington law " <>
-          "bars commercial use of lists of individuals in it.",
-      disclaimers: [
-        %{
-          title: "Disclaimer",
-          text:
-            "All maps, data, and information set forth herein (“Data”), are for illustrative " <>
-              "purposes only and are not to be considered an official citation to, or " <>
-              "representation of, the Snohomish County Code. Amendments and updates to the " <>
-              "Data, together with other applicable County Code provisions, may apply which " <>
-              "are not depicted herein. Snohomish County makes no representation or warranty " <>
-              "concerning the content, accuracy, currency, completeness or quality of the " <>
-              "Data contained herein and expressly disclaims any warranty of merchantability " <>
-              "or fitness for any particular purpose. All persons accessing or otherwise " <>
-              "using this Data assume all responsibility for use thereof and agree to hold " <>
-              "Snohomish County harmless from and against any damages, loss, claim or " <>
-              "liability arising out of any error, defect or omission contained within said " <>
-              "Data. Washington State Law, Ch. 42.56 RCW, prohibits state and local agencies " <>
-              "from providing access to lists of individuals intended for use for commercial " <>
-              "purposes and, thus, no commercial use may be made of any Data comprising " <>
-              "lists of individuals contained herein."
-        }
-      ]
-    }
-  ]
+  @intersection_path "/intersections/"
 
   # The intersection files are a derivative database of OpenStreetMap, which
   # the ODbL requires to be offered under the same license, with credit.
-  # https://opendatacommons.org/licenses/odbl/1-0/ — checked 2026-11-10
-  @intersection_source %{
-    credit: "OpenStreetMap contributors",
-    license: %{
-      name: "Open Database License 1.0",
-      url: "https://opendatacommons.org/licenses/odbl/1-0/"
-    },
-    path: "/intersections/",
-    summary:
-      "The street intersections the search finds, and the streets and paths a journey's " <>
-        "walks are drawn along, are made from the roads and paths of OpenStreetMap. The " <>
-        "files that hold them are a derivative database, offered to anyone under the same " <>
-        "license."
-  }
+  # https://opendatacommons.org/licenses/odbl/1-0/ — checked 2026-12-25
+  @intersection_summary "The street intersections the search finds, and the streets and paths " <>
+                          "a journey's walks are drawn along, are made from the roads and " <>
+                          "paths of OpenStreetMap. The files that hold them are a derivative " <>
+                          "database, offered to anyone under the same license."
 
   @recorded [
     %{field: "connectedAt", text: "When the page connected."},
@@ -395,23 +255,6 @@ defmodule GobusgoWeb.AppInfo do
 
   @app_license %{name: "MIT License", copyright: "Copyright (c) 2026 Harriet Waters"}
 
-  @components [
-    %{name: "MapLibre GL JS", license: "BSD-3-Clause", lock_names: ["maplibre-gl"]},
-    %{name: "PMTiles", license: "BSD-3-Clause", lock_names: ["pmtiles"]},
-    %{
-      name: "Protomaps basemap styles",
-      license: "BSD-3-Clause",
-      lock_names: ["@protomaps/basemaps"]
-    },
-    %{name: "fflate", license: "MIT", lock_names: ["fflate"]},
-    %{
-      name: "Noto Sans fonts and Protomaps map icons",
-      license: "SIL Open Font License 1.1 for the fonts, MIT for the icons",
-      lock_names: ["basemaps-assets"]
-    },
-    %{name: "Phoenix and Phoenix LiveView", license: "MIT", lock_names: []}
-  ]
-
   @doc "What the application is for `region`, as a headline and a caption."
   @spec about(Region.t()) :: message()
   def about(%Region{display_name: display_name}) do
@@ -435,14 +278,18 @@ defmodule GobusgoWeb.AppInfo do
 
   @doc """
   The headline and the caption of the credits of `region`: the caption
-  credits OneBusAway where the region runs it, and the map data everywhere.
+  names each transit provider the region serves, and the map data everywhere.
   """
   @spec credits_summary(Region.t()) :: message()
-  def credits_summary(%Region{source_families: source_families}) do
+  def credits_summary(%Region{} = region) do
     caption =
-      case :one_bus_away in source_families do
-        true -> "Served by OneBusAway · map data © OpenStreetMap contributors"
-        false -> "Map data © OpenStreetMap contributors"
+      case Credits.served_transit(region) do
+        [] ->
+          "Map data #{map_data_credit()}"
+
+        providers ->
+          Enum.map_join(providers, " · ", &provider_caption/1) <>
+            " · map data #{map_data_credit()}"
       end
 
     %{headline: @credits_headline, caption: caption}
@@ -556,8 +403,8 @@ defmodule GobusgoWeb.AppInfo do
   project.
   """
   @spec disclaimer(Region.t()) :: String.t()
-  def disclaimer(%Region{source_families: source_families}) do
-    case :one_bus_away in source_families do
+  def disclaimer(%Region{} = region) do
+    case Credits.serves?(region, :one_bus_away) do
       true ->
         @disclaimer_lead <> ", Sound Transit, or the OneBusAway project. " <> @disclaimer_trail
 
@@ -754,9 +601,9 @@ defmodule GobusgoWeb.AppInfo do
   Seattle, the one source of them.
   """
   @spec offline(Region.t()) :: %{works: [String.t()], needs_connection: [String.t()]}
-  def offline(%Region{source_families: source_families}) do
+  def offline(%Region{} = region) do
     parts =
-      case :lime_seattle in source_families do
+      case Credits.serves?(region, :lime_seattle) do
         true -> @needs_connection_order
         false -> List.delete(@needs_connection_order, :shared_vehicles)
       end
@@ -789,33 +636,80 @@ defmodule GobusgoWeb.AppInfo do
   @spec install_offers() :: [%{kind: String.t(), caption: String.t()}, ...]
   def install_offers, do: @install_offers
 
-  @doc "The terms the transit data is provided under, as a name and an address."
-  @spec terms() :: terms()
-  def terms, do: @terms
-
   @doc """
-  The sentence that credits the transit data, in the two parts around the
-  link to `terms/0`: `lead` ends where the agencies are named, `agencies_credit/1`,
-  and `trail` follows the terms' name.
+  The credit of each transit provider `region` serves, in display order. A
+  provider that serves the data of other agencies is credited with
+  `agencies`, each a map with a `name`, or with its own words for them where
+  the list is empty; an agency that provides its own data is named itself.
   """
-  @spec provision() :: %{lead: String.t(), trail: String.t()}
-  def provision, do: @provision
+  @spec transit_credits(Region.t(), [%{name: String.t()}]) :: [transit_credit()]
+  def transit_credits(%Region{} = region, agencies) when is_list(agencies) do
+    for %Entry{provision: provision} = entry <- Credits.served_transit(region) do
+      terms = entry.links.usage_agreement
 
-  @doc "How the sentence of `provision/0` names `agencies`, each a map with a `name`."
-  @spec agencies_credit([%{name: String.t()}]) :: String.t()
-  def agencies_credit([]), do: "the transit agencies of the Puget Sound region"
-
-  def agencies_credit(agencies) when is_list(agencies) do
-    "the following transit agencies: " <> Enum.map_join(agencies, ", ", & &1.name)
+      %{
+        id: entry.id,
+        name: entry.name,
+        lead: provision_lead(entry, credited_agencies(entry, agencies)),
+        terms: terms,
+        trail: provision.trail,
+        required_credit: entry.credit,
+        unanswered: unanswered(entry)
+      }
+    end
   end
 
+  defp unanswered(%Entry{name: name} = entry) do
+    case Credits.unanswered?(entry) do
+      true -> "#{name} has not yet answered whether its data may be passed on."
+      false -> nil
+    end
+  end
+
+  defp provision_lead(%Entry{links: %{usage_agreement: nil}}, credited),
+    do: "Transit data is provided by #{credited}."
+
+  defp provision_lead(%Entry{provision: %{terms_lead: terms_lead}}, credited),
+    do: ~s(Transit data is provided on an "as is" basis by #{credited}, #{terms_lead})
+
+  defp credited_agencies(%Entry{name: name, provision: %{agencies: nil}}, _agencies), do: name
+  defp credited_agencies(%Entry{provision: %{agencies: agencies}}, []), do: agencies
+
+  defp credited_agencies(%Entry{}, agencies),
+    do: "the following transit agencies: " <> Enum.map_join(agencies, ", ", & &1.name)
+
+  defp provider_caption(%Entry{name: name, provision: %{agencies: nil}}), do: name
+  defp provider_caption(%Entry{name: name}), do: "Served by #{name}"
+
   @doc """
-  The counties whose address points the street address search reads, each
-  with the layer used, a link to the terms it is provided under, and what
-  those terms say.
+  The counties whose address points the street address search of `region`
+  reads, each with the layer used, a link to the terms it is provided
+  under, and what those terms say.
   """
-  @spec address_sources() :: [address_source(), ...]
-  def address_sources, do: @address_sources
+  @spec address_sources(Region.t()) :: [address_source()]
+  def address_sources(%Region{} = region) do
+    for %Entry{} = entry <- Credits.served_by(region, :county_addresses) do
+      %{
+        id: entry.id,
+        operator: entry.name,
+        layer: entry.dataset,
+        terms: entry.links.usage_agreement,
+        summary: entry.summary,
+        disclaimers: entry.disclaimers
+      }
+    end
+  end
+
+  @doc "The sentence that credits the map data and the build of it the basemap is cut from."
+  @spec map_data_source() :: String.t()
+  def map_data_source do
+    %Entry{name: builder} = Providers.entry("protomaps")
+    "Map data #{map_data_credit()}, under the Open Database License, from a #{builder} build."
+  end
+
+  @doc "The page that states how the map data may be used, as a name and an address."
+  @spec map_data_terms() :: terms()
+  def map_data_terms, do: openstreetmap().links.usage_agreement
 
   @doc """
   Where the street intersections the search finds come from: the credit, the
@@ -823,7 +717,16 @@ defmodule GobusgoWeb.AppInfo do
   are served under, and what that means.
   """
   @spec intersection_source() :: intersection_source()
-  def intersection_source, do: @intersection_source
+  def intersection_source do
+    "© " <> holder = map_data_credit()
+
+    %{
+      credit: holder,
+      license: Map.take(database_license(), [:name, :url]),
+      path: @intersection_path,
+      summary: @intersection_summary
+    }
+  end
 
   @doc "The application's own license and its copyright line."
   @spec app_license() :: app_license()
@@ -836,20 +739,31 @@ defmodule GobusgoWeb.AppInfo do
   """
   @spec places_license() :: places_license()
   def places_license do
+    license = database_license()
+    copyright = map_data_terms()
+
+    # The SPDX identifier joins a license's short name and its version with a
+    # hyphen, where prose has a space.
+    short_name = String.replace(license.identifier, "-", " ")
+
     %{
       name: "Places",
-      license: "ODbL 1.0, #{License.attribution()}",
+      license: "#{short_name}, #{map_data_credit()}",
       links: [
-        %{text: "Open Database License 1.0", url: License.uri()},
-        %{text: "OpenStreetMap copyright", url: License.attribution_uri()},
+        %{text: license.name, url: license.url},
+        %{text: copyright.name, url: copyright.url},
         %{text: "Places file", url: License.manifest_path()}
       ]
     }
   end
 
-  @doc "Everything a page ships to the browser that has a license of its own, in display order."
-  @spec components() :: [component()]
-  def components, do: @components
+  defp map_data_credit, do: openstreetmap().credit.text
+  defp openstreetmap, do: Providers.entry("openstreetmap")
+
+  defp database_license do
+    [license] = openstreetmap().links.licenses
+    license
+  end
 
   # A size in bytes as whole megabytes, rounded to the nearest.
   defp megabytes(bytes), do: div(bytes + div(@megabyte_bytes, 2), @megabyte_bytes)

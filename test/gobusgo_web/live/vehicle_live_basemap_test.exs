@@ -159,6 +159,7 @@ defmodule GobusgoWeb.VehicleLiveBasemapTest do
                "connection-signal",
                "connection-announcement",
                "panel-sheet",
+               "credits-dialog",
                "basemap-basemap-20261004-01",
                "map-items",
                "route-stop-tiles",

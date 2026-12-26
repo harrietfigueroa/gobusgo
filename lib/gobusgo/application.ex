@@ -6,11 +6,13 @@ defmodule Gobusgo.Application do
 
   alias Gobusgo.Assert
   alias Gobusgo.Config
+  alias Gobusgo.Credits
   alias Gobusgo.Demand
   alias Gobusgo.Gbfs.VehicleStatusView
   alias Gobusgo.Gbfs.VehicleTiles
   alias Gobusgo.Gbfs.VehicleTypeRecords
   alias Gobusgo.OneBusAway.RequestGate
+  alias Gobusgo.Region
   alias Gobusgo.S3.Credentials
   alias Gobusgo.ScheduledSources
   alias Gobusgo.Scheduler
@@ -94,6 +96,7 @@ defmodule Gobusgo.Application do
         })
 
       :ok = log_one_bus_away(one_bus_away)
+      :ok = log_providers(region)
 
       # A scheduler starts its runs under the task supervisor, so the task
       # supervisor starts before the schedulers and stops after them. Every
@@ -162,9 +165,13 @@ defmodule Gobusgo.Application do
             {RequestGate, name: RequestGate},
             {Task.Supervisor,
              name: Gobusgo.IngestionTaskSupervisor, max_children: @ingestion_task_count_max},
-            {GobusgoWeb.RouteStopTiles, name: GobusgoWeb.RouteStopTiles},
+            {GobusgoWeb.RouteStopTiles,
+             name: GobusgoWeb.RouteStopTiles,
+             provider_ids: Enum.map(Credits.served_transit(region), & &1.id)},
             {Gobusgo.Routing.Snapshots, name: Gobusgo.Routing.Snapshots},
-            {Gobusgo.Addresses, name: Gobusgo.Addresses},
+            {Gobusgo.Addresses,
+             name: Gobusgo.Addresses,
+             county_ids: Enum.map(Credits.served_by(region, :county_addresses), & &1.id)},
             {GobusgoWeb.Mcp.AnswerCache, name: GobusgoWeb.Mcp.AnswerCache},
             {GobusgoWeb.Mcp.StopHolds, name: GobusgoWeb.Mcp.StopHolds},
             {GobusgoWeb.Endpoint,
@@ -223,6 +230,18 @@ defmodule Gobusgo.Application do
 
   defp log_one_bus_away(:scheduled), do: :ok
   defp log_one_bus_away(:not_scheduled), do: :ok
+
+  defp log_providers(%Region{name: region_name, providers: providers} = region) do
+    served_ids = Enum.map(Credits.served(region), & &1.id)
+    transit_ids = for %{kind: :transit, id: id} <- providers, do: id
+    source_ids = for %{source_family: family, id: id} <- providers, family != nil, do: id
+
+    Logger.info("Providers decided",
+      region_name: region_name,
+      served_ids: served_ids,
+      unserved_ids: Enum.uniq(transit_ids ++ source_ids) -- served_ids
+    )
+  end
 
   defp scheduler_supervisor(specs) do
     # One run is in flight per source, so the sources fit the task supervisor.

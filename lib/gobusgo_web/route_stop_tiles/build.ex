@@ -13,24 +13,27 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
 
   The lines are those of `GobusgoWeb.RouteLines` and the stops those of
   `GobusgoWeb.StopMarkers` that a drawn route serves, encoded by
-  `GobusgoWeb.RouteStopTiles.Features`. The run hashes the encoded features
-  with SHA-256 and compares the hash with the current archive's, so data
-  fetched again unchanged builds nothing while the current archive is younger
-  than `renewal_age_seconds/0`. At that age it builds the same features again,
-  a day or more before the retention of `Gobusgo.RetentionPolicy` can delete
-  the current archive. tippecanoe reads them from two files
-  of a working directory of their own, which the run removes, and writes the
-  archive there, from zoom #{@zoom_min} to #{@zoom_max}, with its own limits
-  on features and bytes per tile turned off, so that no feature is dropped.
-  It has #{@tippecanoe_deadline_ms} ms. An archive is stored only when it
-  is at most #{@archive_bytes_max} bytes, for a reader to keep for
-  `GobusgoWeb.RouteStopTiles.reader_keep_seconds/0`.
+  `GobusgoWeb.RouteStopTiles.Features`. The archive's metadata names the
+  providers whose data it holds, as
+  `GobusgoWeb.RouteStopTiles.ArchiveProviders` writes them. The run hashes
+  the encoded features and that text with SHA-256 and compares the hash with
+  the current archive's, so data fetched again unchanged builds nothing while
+  the current archive is younger than `renewal_age_seconds/0`. At that age it
+  builds the same features again, a day or more before the retention of
+  `Gobusgo.RetentionPolicy` can delete the current archive. tippecanoe reads
+  the features from two files of a working directory of their own, which the
+  run removes, and writes the archive there, from zoom #{@zoom_min} to
+  #{@zoom_max}, with its own limits on features and bytes per tile turned
+  off, so that no feature is dropped. It has #{@tippecanoe_deadline_ms} ms.
+  An archive is stored only when it is at most #{@archive_bytes_max} bytes
+  and its metadata, read back, names the providers the run was given, for a
+  reader to keep for `GobusgoWeb.RouteStopTiles.reader_keep_seconds/0`.
 
   A run returns `{:ok, :empty}` while the views hold no line, `{:ok,
-  :unchanged}` when the features are those of a current archive younger than
-  its renewal age, `{:ok, build}` for an archive it stored and made the
-  current one, and `{:error,
-  reason}` for one it did not, which leaves the current archive as it was.
+  :unchanged}` when the features and the providers are those of a current
+  archive younger than its renewal age, `{:ok, build}` for an archive it
+  stored and made the current one, and `{:error, reason}` for one it did not,
+  which leaves the current archive as it was.
 
   ## Logs
 
@@ -42,6 +45,8 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
   ## Options
 
     * `:server`: the `GobusgoWeb.RouteStopTiles` process, required.
+    * `:providers`: the entries of the transit providers the region serves,
+      required, and at least one where there is a line to draw.
     * `:executable`: the path of tippecanoe, by default the one on the path.
     * `:now`: a zero-arity function returning the time, by default
       `DateTime.utc_now/0`.
@@ -54,6 +59,7 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
 
   alias Gobusgo.Assert
   alias Gobusgo.Command
+  alias Gobusgo.Credits.FileProvider
   alias Gobusgo.RetentionPolicy
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
@@ -61,6 +67,7 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
   alias Gobusgo.Writer
   alias GobusgoWeb.RouteLines
   alias GobusgoWeb.RouteStopTiles
+  alias GobusgoWeb.RouteStopTiles.ArchiveProviders
   alias GobusgoWeb.RouteStopTiles.Features
   alias GobusgoWeb.StopMarkers
 
@@ -88,6 +95,8 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
           :executable_missing
           | {:tippecanoe, Command.error()}
           | {:archive_too_large, pos_integer()}
+          | :archive_corrupt
+          | :providers_not_named
           | {:file, atom()}
           | {:write, Writer.error_reason()}
 
@@ -112,6 +121,7 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
   @spec run(Keyword.t()) :: {:ok, :empty | :unchanged | build()} | {:error, error()}
   def run(options) when is_list(options) do
     server = Keyword.fetch!(options, :server)
+    providers = Keyword.fetch!(options, :providers)
     gather = Keyword.get(options, :gather, &gather/0)
     now = Keyword.get(options, :now, &DateTime.utc_now/0)
     built_at = now.()
@@ -122,7 +132,8 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
         {:ok, :empty}
 
       [_line | _rest] ->
-        build_due(%{encoded: encode(content), built_at: built_at}, server, options)
+        encoded = encode(content, FileProvider.list(providers))
+        build_due(%{encoded: encoded, built_at: built_at}, server, options)
     end
   end
 
@@ -144,20 +155,24 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
   end
 
   # The text of each input file, one encoded feature per line, the counts,
-  # and the SHA-256 of the two texts, the bytes tippecanoe reads.
-  defp encode(content) do
+  # the description that names the providers, and the SHA-256 of the three
+  # texts, all of the data tippecanoe is given.
+  defp encode(content, providers) do
     %{routes: routes, skipped_count: skipped_count} = route_features(content.lines)
     stops = for stop <- content.stops, {:ok, feature} = Features.stop(stop), do: feature
     routes_text = IO.iodata_to_binary(lines(routes))
     stops_text = IO.iodata_to_binary(lines(stops))
+    description = ArchiveProviders.description(providers)
 
     %{
       routes_text: routes_text,
       stops_text: stops_text,
+      description: description,
+      provider_ids: Enum.map(providers, & &1["id"]),
       route_count: length(routes),
       route_skipped_count: skipped_count,
       stop_count: length(stops),
-      content_sha256: :crypto.hash(:sha256, [routes_text, stops_text])
+      content_sha256: :crypto.hash(:sha256, [routes_text, stops_text, description])
     }
   end
 
@@ -229,8 +244,14 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
          :ok <- file_result(File.write(paths.routes, encoded.routes_text)),
          :ok <- file_result(File.write(paths.stops, encoded.stops_text)),
          :ok <-
-           tippecanoe(%{executable: build.executable, paths: paths, work_dir: build.work_dir}),
+           tippecanoe(%{
+             executable: build.executable,
+             paths: paths,
+             work_dir: build.work_dir,
+             description: encoded.description
+           }),
          {:ok, archive} <- read_archive(paths.archive),
+         :ok <- check_providers(archive, encoded.provider_ids),
          :ok <- write(%{destination: destination, content: archive}, options) do
       {:ok,
        %{
@@ -264,9 +285,10 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
 
   # `-P` reads the input in parallel, which takes one feature per line.
   # `-t` keeps tippecanoe's temporary files in the working directory.
-  defp tippecanoe(%{executable: executable, paths: paths, work_dir: work_dir}) do
+  defp tippecanoe(%{executable: executable, paths: paths, work_dir: work_dir} = run) do
     arguments = [
       "--output=#{paths.archive}",
+      "--description=#{run.description}",
       "--minimum-zoom=#{@zoom_min}",
       "--maximum-zoom=#{@zoom_max}",
       "--read-parallel",
@@ -298,6 +320,14 @@ defmodule GobusgoWeb.RouteStopTiles.Build do
 
       {:error, reason} ->
         {:error, {:file, reason}}
+    end
+  end
+
+  defp check_providers(archive, provider_ids) do
+    case ArchiveProviders.ids(archive) do
+      {:ok, ^provider_ids} -> :ok
+      {:error, reason} -> {:error, reason}
+      _other_providers -> {:error, :providers_not_named}
     end
   end
 

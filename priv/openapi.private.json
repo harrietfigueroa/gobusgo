@@ -40,7 +40,7 @@
       "get": {
         "operationId": "getReady",
         "summary": "Check that the views are full",
-        "description": "Reads the views of the source families the instance's region runs and starts no fetch: the OneBusAway views where the region runs OneBusAway, and none where it does not, so such an instance is ready once started. It is not logged. The tile archive never changes the status.",
+        "description": "Reads the views of the source families the instance's region runs, those of the providers it may use the data of, and starts no fetch: the OneBusAway views where the region runs OneBusAway, and none where it does not, so such an instance is ready once started. It is not logged. The tile archive never changes the status.",
         "responses": {
           "200": {
             "description": "The views of the region's source families hold what a start fills them with. `application/json; charset=utf-8`.",
@@ -163,7 +163,7 @@
               "stale",
               "none"
             ],
-            "description": "The freshness of the route and stop tile archive."
+            "description": "The freshness of the route and stop tile archive; `none` also where the process that holds it does not answer within a second or is not running."
           },
           "tilesAgeSeconds": {
             "type": "integer",
@@ -191,7 +191,7 @@
                   "stale",
                   "none"
                 ],
-                "description": "The freshness of the route and stop tile archive."
+                "description": "The freshness of the route and stop tile archive; `none` also where the process that holds it does not answer within a second or is not running."
               },
               "tilesAgeSeconds": {
                 "type": "integer",

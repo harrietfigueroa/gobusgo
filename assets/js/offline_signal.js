@@ -89,6 +89,12 @@ function savedCaption({savedIndex, nowMs}) {
 
   assertCondition(savedIndex.kind === IndexKind.found, `a saved index is found or none: ${savedIndex.kind}`)
   const {index} = savedIndex
+
+  // An index of the places file alone names no date.
+  if (index.dates.length === 0) {
+    return SignalCaption.noSavedSchedules
+  }
+
   const currentDates = []
 
   for (const date of index.dates) {

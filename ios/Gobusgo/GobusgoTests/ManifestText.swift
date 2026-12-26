@@ -26,6 +26,12 @@ struct ManifestText: Sendable {
       {
         "serviceDate": "\(serviceDate)",
         "serviceDayStartMs": 1798185600000,
+        "providers": [
+          {
+            "id": "onebusaway", "name": "OneBusAway", "credit": null,
+            "terms": {"name": "Terms of Use", "url": "https://transit.example/terms"}
+          }
+        ],
         "stopCount": 3,
         "files": {
           "stops": {"path": "\(stopsPath)", "byteSize": \(stopsByteSize), "sha256": "aa"},

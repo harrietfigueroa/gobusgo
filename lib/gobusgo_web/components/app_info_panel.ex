@@ -11,17 +11,20 @@ defmodule GobusgoWeb.AppInfoPanel do
   a donation address is configured, how to read the map, how
   OneBusAway data is used, how shared scooter and bike data is used, with
   the credit its operator's terms ask for, how the rider's location is used, how favorite
-  stops are kept, what is recorded of a connection, the credits, the
-  licenses, and the commit the application was built from where the build
-  names one, from `GobusgoWeb.AppInfo` and the statuses of
-  `GobusgoWeb.VehicleMarkers`. It sends the server no event.
+  stops are kept, what is recorded of a connection, the credits, with the
+  button that opens the popup of `GobusgoWeb.CreditsDialog`, which holds
+  them in full, and the application's license with the commit it was built
+  from where the build names one, from `GobusgoWeb.AppInfo` and the statuses
+  of `GobusgoWeb.VehicleMarkers`. It sends the server no event.
 
   The texts that name a region name the one the panel is given, and a
-  source's credit and the account of how its data is used stand only where
-  that region runs the source's family: OneBusAway and Sound Transit's
-  terms for `:one_bus_away`, the counties' address points for
-  `:county_addresses`, and Lime's shared vehicles, with the offline
-  section's line that they need a connection, for `:lime_seattle`.
+  provider's credit stands only where that region serves the provider, as
+  `Gobusgo.Credits` decides. The statement a transit provider's terms have
+  displayed wherever its data is shown is in the panel itself, outside the
+  popup. The account of how OneBusAway data is used stands only where the
+  region runs `:one_bus_away`, and Lime's shared vehicles, with the offline
+  section's line that they need a connection, only where it runs
+  `:lime_seattle`.
 
   Each setting and each fact is a bold headline over a muted caption, and
   the full sentences of a topic stand behind a disclosure under it.
@@ -29,6 +32,7 @@ defmodule GobusgoWeb.AppInfoPanel do
 
   use Phoenix.Component
 
+  alias Gobusgo.Credits
   alias Gobusgo.OneBusAway.RouteSchedule
   alias Gobusgo.Gbfs.Files
   alias Gobusgo.Gbfs.Systems
@@ -38,6 +42,7 @@ defmodule GobusgoWeb.AppInfoPanel do
   alias Gobusgo.RetentionPolicy
   alias GobusgoWeb.AppInfo
   alias GobusgoWeb.ConnectionSignal
+  alias GobusgoWeb.CreditsDialog
   alias GobusgoWeb.DonationButton
   alias GobusgoWeb.Message
   alias GobusgoWeb.VehicleMarkers
@@ -60,15 +65,13 @@ defmodule GobusgoWeb.AppInfoPanel do
   ]
 
   @doc """
-  The panel's content. `agencies` are the agencies the panel credits, each
-  with a `name`, in display order. `offline_archive` is the address and size
+  The panel's content. `offline_archive` is the address and size
   of the basemap's offline extract, which the offline use setting saves with
   the schedules, or `nil` for a page whose basemap has none, whose setting
   saves the schedules alone.
   `region` is the region the page serves, whose source families decide the
   credits and the accounts of data use the panel holds.
   """
-  attr :agencies, :list, required: true
   attr :offline_archive, :map, default: nil
   attr :region, Region, required: true
 
@@ -112,8 +115,8 @@ defmodule GobusgoWeb.AppInfoPanel do
         </section>
         <DonationButton.section />
         <.legend />
-        <.data_use :if={runs?(@region, :one_bus_away)} />
-        <.shared_vehicles :if={runs?(@region, :lime_seattle)} />
+        <.data_use :if={Credits.serves?(@region, :one_bus_away)} />
+        <.shared_vehicles :if={Credits.serves?(@region, :lime_seattle)} />
         <section id="app-info-location" class="flex flex-col gap-2">
           <.heading message={AppInfo.summary(:location)} />
           <.more id="app-info-location-more" summary="How your location is used">
@@ -127,7 +130,7 @@ defmodule GobusgoWeb.AppInfoPanel do
           </.more>
         </section>
         <.recorded />
-        <.credits agencies={@agencies} region={@region} />
+        <.credits region={@region} />
         <.licenses />
       </section>
     </div>
@@ -510,70 +513,25 @@ defmodule GobusgoWeb.AppInfoPanel do
     """
   end
 
-  attr :agencies, :list, required: true
   attr :region, Region, required: true
 
   defp credits(assigns) do
+    transit = Credits.served_transit(assigns.region)
+
     assigns =
       assign(assigns,
         summary: AppInfo.credits_summary(assigns.region),
-        transit_terms_credited: runs?(assigns.region, :one_bus_away),
-        terms: AppInfo.terms(),
-        provision: AppInfo.provision(),
-        address_sources: credited_address_sources(assigns.region),
-        intersection_source: AppInfo.intersection_source()
+        required: for(%{credit: %{}} = entry <- transit, do: entry)
       )
 
     ~H"""
     <section id="app-info-credits" class="flex flex-col gap-2">
       <.heading message={@summary} />
-      <.more id="app-info-credits-more" summary="Credits and data terms">
-        <p :if={@transit_terms_credited}>
-          {@provision.lead}{AppInfo.agencies_credit(@agencies)}, under the
-          <a href={@terms.url} class="underline" rel="noopener">{@terms.name}</a>
-          {@provision.trail}
-        </p>
-        <p>
-          Map data © OpenStreetMap contributors, under the Open Database License, from a
-          Protomaps build.
-        </p>
-        <div
-          :for={source <- @address_sources}
-          id={"app-info-address-source-#{source.id}"}
-          class="flex flex-col gap-2"
-        >
-          <p>
-            Street addresses are from {source.operator}'s "{source.layer}" layer, under the <a
-              href={source.terms.url}
-              class="underline"
-              rel="noopener"
-            >{source.terms.name}</a>. {source.summary}
-          </p>
-          <p :for={disclaimer <- source.disclaimers}>
-            <span class="font-semibold">{disclaimer.title}.</span> {disclaimer.text}
-          </p>
-        </div>
-        <p id="app-info-intersection-source">
-          Street intersections are © {@intersection_source.credit}, under the <a
-            href={@intersection_source.license.url}
-            class="underline"
-            rel="noopener"
-          >{@intersection_source.license.name}</a>. {@intersection_source.summary} The files are at {@intersection_source.path}.
-        </p>
-      </.more>
+      <p :for={entry <- @required} id={"app-info-required-credit-#{entry.id}"} phx-no-format><a href={entry.credit.url} class="underline" rel="noopener">{entry.credit.text}</a></p>
+      <CreditsDialog.opener />
     </section>
     """
   end
-
-  defp credited_address_sources(region) do
-    case runs?(region, :county_addresses) do
-      true -> AppInfo.address_sources()
-      false -> []
-    end
-  end
-
-  defp runs?(%Region{source_families: source_families}, source_family),
-    do: source_family in source_families
 
   defp licenses(assigns) do
     {:ok, revision} = Gobusgo.Config.revision()
@@ -581,8 +539,6 @@ defmodule GobusgoWeb.AppInfoPanel do
     assigns =
       assign(assigns,
         app_license: AppInfo.app_license(),
-        components: AppInfo.components(),
-        places_license: AppInfo.places_license(),
         revision: revision
       )
 
@@ -594,23 +550,6 @@ defmodule GobusgoWeb.AppInfoPanel do
         <p :if={@revision} id="app-info-revision">
           This version is built from commit <span class="break-all font-mono">{@revision}</span>.
         </p>
-        <p>The page also uses:</p>
-        <ul class="list-disc pl-5">
-          <li :for={component <- @components}>{component.name}: {component.license}</li>
-        </ul>
-        <p>The places file is offered under:</p>
-        <ul class="list-disc pl-5">
-          <li>
-            <span id="app-info-places-license">
-              {@places_license.name}: {@places_license.license}
-            </span>
-            <ul id="app-info-places-license-links" class="list-disc pl-5">
-              <li :for={link <- @places_license.links}>
-                <a href={link.url} class="underline" rel="noopener">{link.text}</a>
-              </li>
-            </ul>
-          </li>
-        </ul>
       </.more>
     </section>
     """

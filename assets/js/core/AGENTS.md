@@ -22,7 +22,7 @@
 - `walk_reach.js`: the stops a walker at a position reaches along the walk graph within a street length, in one bounded search over the tiles around the position, as a value keyed by `kind`: the stops with their street meters, the tiles still to load, or why none is reached. It builds its graph and snaps with the functions of `walk_path.js`, so a length it gives is the length of the line drawn (`lib/gobusgo/walk_graph/AGENTS.md`).
 - `routing_engine.js`, `routing_walk.js`, `routing_journeys.js`, `point_journeys.js`, `ride_path.js`, and `trip_plan.js`: the router, its walks, its journey queries, journeys to a point, the line a ride is drawn along its trip's path, and the Trip tab's rules.
 - `trip_path_files.js`, `scheduled_path.js`, `scheduled_service.js`, and `offline_answers.js`: which trip path files a vehicle's path takes, the scheduled vehicles and arrivals, and the page's answers while offline.
-- `offline_bundle.js`: what the offline bundle saves and its status.
+- `offline_bundle.js`: what the offline bundle saves, its status, and what stays of one whose dates have ended.
 
 ## Checks
 

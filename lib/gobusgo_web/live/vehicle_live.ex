@@ -185,6 +185,7 @@ defmodule GobusgoWeb.VehicleLive do
   alias GobusgoWeb.AppInfoPanel
   alias GobusgoWeb.BasemapSources
   alias GobusgoWeb.ConnectionSignal
+  alias GobusgoWeb.CreditsDialog
   alias GobusgoWeb.DonationButton
   alias GobusgoWeb.FilterParams
   alias GobusgoWeb.Games
@@ -621,17 +622,18 @@ defmodule GobusgoWeb.VehicleLive do
 
         <:tab name="settings" label="Settings">
           <AppInfoPanel.content
-            agencies={@agencies}
             offline_archive={@basemap && @basemap.offline_archive}
             region={@region}
           />
         </:tab>
       </PanelSheet.sheet>
 
-      <%!-- The window stands before the map's elements: the first of them is
+      <%!-- Both dialogs stand before the map's elements: the first of them is
       identified by its basemap, which a filter or a release can change, and
       LiveView then moves every element after it. A dialog that is moved is
-      no longer modal. --%>
+      no longer modal, so the popup stands before the window of the games,
+      which a release can add. --%>
+      <CreditsDialog.dialog agencies={@agencies} region={@region} />
       <GamesPanel.window :if={@basemap != nil and @games != []} />
 
       <.map_elements

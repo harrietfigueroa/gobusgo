@@ -10,7 +10,9 @@ defmodule GobusgoWeb.RouteStopTiles.PugetSoundTest do
   # over now; read its diff before committing it.
   use ExUnit.Case, async: false
 
+  alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.Test.PugetSound
+  alias Gobusgo.Test.TileArchive
   alias GobusgoWeb.RouteStopTiles
   alias GobusgoWeb.RouteStopTiles.Build
 
@@ -18,17 +20,6 @@ defmodule GobusgoWeb.RouteStopTiles.PugetSoundTest do
   @moduletag capture_log: true
 
   @expected_name "tile_features.geojsonl"
-  @stand_in """
-  #!/bin/sh
-  inputs=""
-  for argument in "$@"; do
-    case "$argument" in
-      --output=*) output="${argument#--output=}" ;;
-      --named-layer=*) inputs="$inputs ${argument#--named-layer=*:}" ;;
-    esac
-  done
-  cat $inputs > "$output"
-  """
 
   setup do
     PugetSound.fill_timetable_views()
@@ -46,26 +37,26 @@ defmodule GobusgoWeb.RouteStopTiles.PugetSoundTest do
   defp lines(text), do: String.split(text, "\n")
 
   defp features(%{tmp_dir: tmp_dir}) do
-    executable = Path.join(tmp_dir, "tippecanoe")
-    File.write!(executable, @stand_in)
-    File.chmod!(executable, 0o755)
+    executable = TileArchive.write_stand_in(tmp_dir)
     base_dir = Path.join(tmp_dir, "data")
 
     server =
       start_supervised!(
         {RouteStopTiles,
          name: __MODULE__.Tiles,
+         provider_ids: ["onebusaway"],
          read_options: [backend: Gobusgo.Reader.LocalFile, base_dir: base_dir]}
       )
 
     {:ok, %{destination: destination}} =
       Build.run(
         server: server,
+        providers: [TransitProviders.entry("onebusaway")],
         executable: executable,
         now: &PugetSound.now/0,
         write_options: [backend: Gobusgo.Writer.LocalFile, base_dir: base_dir]
       )
 
-    File.read!(Path.join(base_dir, destination))
+    TileArchive.tile_data(File.read!(Path.join(base_dir, destination)))
   end
 end

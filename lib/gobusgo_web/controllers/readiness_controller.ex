@@ -1,13 +1,14 @@
 defmodule GobusgoWeb.ReadinessController do
   @retry_after_seconds 5
+  @tiles_timeout_ms 1_000
 
   @moduledoc """
   Answers whether the views of the source families the instance's region
-  runs hold what a start fills them with. Where the region runs
-  `:one_bus_away`, that is the answer of `Gobusgo.OneBusAway.Readiness`;
-  no other source family has views a start waits for, so a region that
-  runs no OneBusAway is ready once started. It reads the views and starts
-  no fetch.
+  runs, as `Gobusgo.Credits` derives them from its providers, hold what a
+  start fills them with. Where the region runs `:one_bus_away`, that is the
+  answer of `Gobusgo.OneBusAway.Readiness`; no other source family has
+  views a start waits for, so a region that runs no OneBusAway is ready
+  once started. It reads the views and starts no fetch.
 
   The statuses, headers, and bodies are described in
   `priv/openapi.private.json`; while the views are filling the answer asks
@@ -19,11 +20,19 @@ defmodule GobusgoWeb.ReadinessController do
   archive whose name holds no build time is `"stale"` with no age. The
   archive never changes the status or the code, so a failing tile build
   leaves the instance ready.
+
+  The tile process answers nothing while it reads the archive it adopts, so
+  the answer waits at most #{@tiles_timeout_ms} milliseconds for it. A
+  process that does not answer by then, or is not running, is reported as
+  no archive, and `Route stop tiles not answered` is logged at `warning`.
   """
 
   use Phoenix.Controller, formats: [:json]
 
+  require Logger
+
   alias Gobusgo.Config
+  alias Gobusgo.Credits
   alias Gobusgo.OneBusAway.Readiness
   alias Gobusgo.Region
   alias GobusgoWeb.ErrorJSON
@@ -32,8 +41,9 @@ defmodule GobusgoWeb.ReadinessController do
   @doc ~s(Answers that the views are full, or that they are still filling.)
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def show(conn, _params) do
-    destination = RouteStopTiles.current_destination(RouteStopTiles)
-    freshness = RouteStopTiles.freshness(%{destination: destination, now: DateTime.utc_now()})
+    freshness =
+      RouteStopTiles.freshness(%{destination: tiles_destination(), now: DateTime.utc_now()})
+
     tiles = tiles(freshness)
 
     {:ok, region} = Config.region()
@@ -52,8 +62,16 @@ defmodule GobusgoWeb.ReadinessController do
     end
   end
 
-  defp readiness(%Region{source_families: families}) do
-    if :one_bus_away in families, do: Readiness.read([]), else: :ready
+  defp readiness(%Region{} = region) do
+    if Credits.serves?(region, :one_bus_away), do: Readiness.read([]), else: :ready
+  end
+
+  defp tiles_destination do
+    RouteStopTiles.current_destination(RouteStopTiles, @tiles_timeout_ms)
+  catch
+    :exit, reason ->
+      Logger.warning("Route stop tiles not answered", reason: inspect(reason))
+      nil
   end
 
   defp tiles(:none), do: %{"tiles" => "none"}

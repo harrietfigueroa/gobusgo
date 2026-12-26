@@ -31,12 +31,12 @@ defmodule GobusgoWeb.TransitQueryTest do
       assert TransitQuery.agencies() == []
     end
 
-    test "gives each agency its identifier and name in the view's order" do
+    test "gives each agency its identifier, name, and address in the view's order" do
       seed_names()
 
       assert TransitQuery.agencies() == [
-               %{id: "1", name: "Metro Transit"},
-               %{id: "40", name: "Sound Transit"}
+               %{id: "1", name: "Metro Transit", url: "https://agency-1.example.test"},
+               %{id: "40", name: "Sound Transit", url: "https://agency-40.example.test"}
              ]
     end
   end

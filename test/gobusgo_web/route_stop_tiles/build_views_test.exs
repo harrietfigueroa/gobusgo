@@ -6,6 +6,8 @@ defmodule GobusgoWeb.RouteStopTiles.BuildViewsTest do
   # runs. The views are global state, hence the non-async case.
   use ExUnit.Case, async: false
 
+  alias Gobusgo.Credits.TransitProviders
+  alias Gobusgo.Test.TileArchive
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
@@ -21,30 +23,17 @@ defmodule GobusgoWeb.RouteStopTiles.BuildViewsTest do
   @built_at ~U[2026-10-14 15:30:00.000000Z]
   @points "_p~iF~ps|U_ulLnnqC"
 
-  @stand_in """
-  #!/bin/sh
-  inputs=""
-  for argument in "$@"; do
-    case "$argument" in
-      --output=*) output="${argument#--output=}" ;;
-      --named-layer=*) inputs="$inputs ${argument#--named-layer=*:}" ;;
-    esac
-  done
-  cat $inputs > "$output"
-  """
-
   setup %{tmp_dir: tmp_dir} do
     restart_views()
     on_exit(&restart_views/0)
 
-    executable = Path.join(tmp_dir, "tippecanoe")
-    File.write!(executable, @stand_in)
-    File.chmod!(executable, 0o755)
+    executable = TileArchive.write_stand_in(tmp_dir)
 
     server =
       start_supervised!(
         {RouteStopTiles,
          name: :"tiles_#{System.unique_integer([:positive])}",
+         provider_ids: ["onebusaway"],
          read_options: [backend: Gobusgo.Reader.LocalFile, base_dir: Path.join(tmp_dir, "data")]}
       )
 
@@ -99,6 +88,7 @@ defmodule GobusgoWeb.RouteStopTiles.BuildViewsTest do
   defp run(%{tmp_dir: tmp_dir, executable: executable, server: server}, minutes) do
     Build.run(
       server: server,
+      providers: [TransitProviders.entry("onebusaway")],
       executable: executable,
       now: fn -> DateTime.add(@built_at, minutes, :minute) end,
       write_options: [backend: Gobusgo.Writer.LocalFile, base_dir: Path.join(tmp_dir, "data")]

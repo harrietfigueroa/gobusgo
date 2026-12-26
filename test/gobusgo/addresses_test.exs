@@ -199,6 +199,21 @@ defmodule Gobusgo.AddressesTest do
       assert {:ok, %{built_on: ~D[2026-11-10]}} = Addresses.built(restarted, :test_two)
     end
 
+    test "adopts after a start the manifests of the counties it is given and of no other",
+         context do
+      Addresses.check(options(context, ~U[2026-11-10 12:00:00Z]))
+      Addresses.check(options(context, ~U[2026-11-10 12:00:00Z]))
+      restarted = Module.concat(__MODULE__, "Restarted#{context.line}")
+
+      start_supervised!(
+        {Addresses,
+         name: restarted, county_ids: ["test"], read_options: [base_dir: context.tmp_dir]},
+        id: :restarted
+      )
+
+      assert counties(restarted) == ["test"]
+    end
+
     test "builds nothing before the slot of a later day", context do
       Addresses.check(options(context, ~U[2026-11-10 12:00:00Z]))
       Addresses.check(options(context, ~U[2026-11-10 12:00:00Z]))
