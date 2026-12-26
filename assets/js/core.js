@@ -12,6 +12,7 @@
 
 import initialize, {
   positionUnknownMicrodegrees,
+  routingEngineLegKind,
   routingSnapshotDecodeKind,
   routingSnapshotFormatVersion,
   routingSnapshotRefusalReason
@@ -21,11 +22,14 @@ import {writeMessage} from "./message.js"
 
 export {
   coreVersion,
+  createEngine,
   decodeConnections,
   decodePositions,
   decodeStops,
   decodeTransfers,
-  decodeTrips
+  decodeTrips,
+  route,
+  routeArrivingBy
 } from "../../priv/static/assets/core/gobusgo_core.js"
 
 const MODULE_PRELOAD_SELECTOR = "link[rel=preload][data-core-module]"
@@ -111,10 +115,11 @@ try {
   throw error
 }
 
-// The routing snapshot reader's constants. A constant crosses the binding as
-// a function, since wasm-bindgen exports functions, so each is read once
-// here, once the core is ready.
+// The constants of the routing snapshot reader and the routing engine. A
+// constant crosses the binding as a function, since wasm-bindgen exports
+// functions, so each is read once here, once the core is ready.
 export const FORMAT_VERSION = routingSnapshotFormatVersion()
 export const POSITION_UNKNOWN_MICRODEGREES = positionUnknownMicrodegrees()
 export const DecodeKind = routingSnapshotDecodeKind()
 export const RefusalReason = routingSnapshotRefusalReason()
+export const LegKind = routingEngineLegKind()
