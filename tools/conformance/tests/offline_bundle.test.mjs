@@ -84,6 +84,7 @@ describe.each(implementationsWith("offlineBundle"))("offline bundle ($name)", ({
     BUNDLE_MANIFEST_PATH,
     INDEX_PATH,
     IndexKind,
+    KeptCopyKind,
     NO_PLACES_FILE,
     PlacesFileKind,
     PersistenceKind,
@@ -95,6 +96,7 @@ describe.each(implementationsWith("offlineBundle"))("offline bundle ($name)", ({
     TRIP_PATH_SHARD_COUNT_MAX,
     bundleStatus,
     bundleWithTripPaths,
+    keptCopy,
     keptPlacesFile,
     persistenceText,
     placesFileOf,
@@ -223,6 +225,37 @@ describe.each(implementationsWith("offlineBundle"))("offline bundle ($name)", ({
     expect(bundleStatus({savedIndex, presentPaths: evicted, nowMs: NOW_MS})).toStrictEqual({kind: StatusKind.incomplete, dates: morning.dates, missingCount: 1})
     expect(bundleStatus({savedIndex: {kind: IndexKind.none}, presentPaths: [], nowMs: NOW_MS})).toStrictEqual({kind: StatusKind.notSaved})
     expect(bundleStatus({savedIndex, presentPaths: morning.paths, nowMs: PAST_EVERY_DATE_MS})).toStrictEqual({kind: StatusKind.notSaved})
+  })
+
+  // With nothing to save, a copy stays whole until its last date has ended,
+  // and what stays of it then is the places file, under an index that names
+  // no date, no tile archive, and no other file.
+  test("a copy stays whole until its last date has ended", () => {
+    const {morning} = states
+    const index = indexOf({plan: morning, savedAtMs: SAVED_AT_MS})
+    const savedIndex = {kind: IndexKind.found, index}
+    const lastDepartureMs = morning.dates[morning.dates.length - 1].validUntilMs
+    expect(keptCopy({savedIndex, nowMs: lastDepartureMs - 1})).toStrictEqual({kind: KeptCopyKind.whole})
+    expect(keptCopy({savedIndex, nowMs: lastDepartureMs})).toStrictEqual({kind: KeptCopyKind.nothing})
+  })
+
+  test("an ended copy keeps its places file alone", () => {
+    const placesPath = "/places/places-abcd.bin.gz"
+    const placesFile = keptPlacesFile(placesPath)
+    const plan = planBundle({manifest, nowMs: NOW_MS, tileArchivePath: TILE_ARCHIVE_PATH, placesFile})
+    const index = indexOf({plan, savedAtMs: SAVED_AT_MS})
+    const kept = keptCopy({savedIndex: {kind: IndexKind.found, index}, nowMs: PAST_EVERY_DATE_MS})
+    const placesIndex = {...index, dates: [], paths: [placesPath], tileArchivePath: ""}
+    expect(kept).toStrictEqual({kind: KeptCopyKind.places, index: placesIndex})
+    const again = keptCopy({savedIndex: {kind: IndexKind.found, index: placesIndex}, nowMs: PAST_EVERY_DATE_MS})
+    expect(again).toStrictEqual(kept)
+  })
+
+  test("nothing stays of a store with no index, nor of an index with no places path", () => {
+    const {morning} = states
+    const index = {dates: morning.dates, paths: morning.paths}
+    expect(keptCopy({savedIndex: {kind: IndexKind.none}, nowMs: NOW_MS})).toStrictEqual({kind: KeptCopyKind.nothing})
+    expect(keptCopy({savedIndex: {kind: IndexKind.found, index}, nowMs: PAST_EVERY_DATE_MS})).toStrictEqual({kind: KeptCopyKind.nothing})
   })
 
   test("the stale paths are the stored ones the index lacks", () => {

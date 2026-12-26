@@ -5,7 +5,10 @@ defmodule GobusgoWeb.TransitCreditSurfacesTest do
   # of each live-data tool and resource, and the documents of its two apps.
   # The panel must hold the statement Fairfax's license has displayed, with
   # the address it links, and each of the others that statement and the
-  # terms. The region is an application setting, hence the non-async case.
+  # terms. With Virginia Railway Express served as well, which has not
+  # answered whether its data may be passed on, each surface that credits it
+  # in a sentence must say so. The region is an application setting, hence
+  # the non-async case.
   use ExUnit.Case, async: false
 
   import Phoenix.LiveViewTest
@@ -21,6 +24,7 @@ defmodule GobusgoWeb.TransitCreditSurfacesTest do
   @statement "Visit fairfaxconnector.com for more information"
   @statement_url "http://www.fairfaxconnector.com"
   @terms_url TransitProviders.entry("fairfax").links.usage_agreement.url
+  @vre_unanswered "Virginia Railway Express has not yet answered whether its data may be passed on."
 
   @live_data_modules [
     Tools.Alerts,
@@ -106,6 +110,32 @@ defmodule GobusgoWeb.TransitCreditSurfacesTest do
 
       assert linked(html, @statement_url) == @statement
       assert linked(html, @terms_url) != ""
+    end
+  end
+
+  describe "with a provider that has not answered" do
+    setup do
+      region = Regions.washington_dc_serving(["fairfax", "vre"])
+      Regions.put(region)
+      %{region: region}
+    end
+
+    test "the credits popup says so in its entry", %{region: region} do
+      entry = region |> popup() |> LazyHTML.query("#credits-provider-vre") |> LazyHTML.text()
+      assert entry =~ @vre_unanswered
+    end
+
+    for module <- @live_data_modules do
+      test "#{inspect(module)} says so in its description" do
+        assert unquote(module).definition()["description"] =~ @vre_unanswered
+      end
+    end
+
+    for module <- [Resources.TripApp, Resources.ArrivalsBoard] do
+      test "#{inspect(module)} reads a document that says so" do
+        {:ok, document} = unquote(module).read()
+        assert document |> LazyHTML.from_document() |> LazyHTML.text() =~ @vre_unanswered
+      end
     end
   end
 end

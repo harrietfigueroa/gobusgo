@@ -159,9 +159,12 @@ defmodule GobusgoWeb.CreditedProviders do
     Map.new([{"openstreetmap", AppInfo.map_data_source()} | transit ++ addresses])
   end
 
-  defp transit_statement(%{lead: lead, terms: nil}), do: lead
+  defp transit_statement(%{unanswered: nil} = credit), do: provision(credit)
+  defp transit_statement(%{unanswered: text} = credit), do: "#{provision(credit)} #{text}"
 
-  defp transit_statement(%{lead: lead, terms: %{name: terms_name}, trail: trail}),
+  defp provision(%{lead: lead, terms: nil}), do: lead
+
+  defp provision(%{lead: lead, terms: %{name: terms_name}, trail: trail}),
     do: "#{lead} #{terms_name} #{trail}"
 
   defp address_statement(%{operator: operator, layer: layer, terms: terms, summary: summary}) do

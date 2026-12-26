@@ -1308,7 +1308,7 @@
               "object",
               "null"
             ],
-            "description": "The terms the provider's data is used under, or null for a provider that publishes none.",
+            "description": "The usage agreement the provider publishes for its data, or null for a provider that publishes none. Naming it does not say that the provider has permitted a use.",
             "required": [
               "name",
               "url"

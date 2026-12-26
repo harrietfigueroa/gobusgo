@@ -6,6 +6,7 @@ defmodule GobusgoWeb.RouteStopTiles do
   @run_deadline_ms 120_000
   @content_sha256_bytes 32
   @reader_keep_seconds 31_536_000
+  @answer_timeout_ms 5_000
   @unnamed_provider_id "onebusaway"
 
   @moduledoc """
@@ -186,9 +187,14 @@ defmodule GobusgoWeb.RouteStopTiles do
     )
   end
 
-  @doc "The destination of the current archive, or `nil` while there is none."
-  @spec current_destination(server()) :: String.t() | nil
-  def current_destination(server), do: GenServer.call(server, :current_destination)
+  @doc """
+  The destination of the current archive, or `nil` while there is none.
+  Exits as `GenServer.call/3` does where the process does not answer within
+  `timeout_ms`, as while it reads the archive it adopts at its start.
+  """
+  @spec current_destination(server(), pos_integer()) :: String.t() | nil
+  def current_destination(server, timeout_ms \\ @answer_timeout_ms),
+    do: GenServer.call(server, :current_destination, timeout_ms)
 
   @doc """
   The SHA-256 of the content the current archive was built from and the

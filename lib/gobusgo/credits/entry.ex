@@ -1,7 +1,7 @@
 defmodule Gobusgo.Credits.Entry do
   @moduledoc """
   One provider the application credits: who it is, what it is used for, the
-  terms it is used under, and what those terms permit.
+  terms it publishes, and the state of the permission for each use.
 
     * `id` is unique among the entries of its datastore: lowercase letters,
       digits, and hyphens.

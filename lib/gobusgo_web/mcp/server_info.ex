@@ -10,6 +10,10 @@ defmodule GobusgoWeb.Mcp.ServerInfo do
   `GobusgoWeb.Mcp.TransitCredits`, and ask the client to pass on what the
   providers' terms ask for: the terms, to whoever it gives the data to, and
   a required statement, wherever it shows the data.
+
+  Asking for the terms to go with the data reads as leave to pass the data
+  on, so it covers only the providers that permit it: one that has still to
+  answer is left out, and the others are then named.
   """
 
   alias Gobusgo.Region
@@ -48,11 +52,25 @@ defmodule GobusgoWeb.Mcp.ServerInfo do
   end
 
   defp pass_on(credits) do
-    terms = if Enum.any?(credits, &(&1.terms != nil)), do: [@pass_on_terms], else: []
-
     statements =
       if Enum.any?(credits, &(&1.required_credit != nil)), do: [@pass_on_statements], else: []
 
-    terms ++ statements
+    pass_on_terms(credits) ++ statements
+  end
+
+  defp pass_on_terms(credits) do
+    {unanswered, permitted} = Enum.split_with(credits, &(&1.unanswered != nil))
+    names = for %{terms: %{}, name: name} <- permitted, do: name
+
+    case {names, unanswered} do
+      {[], _unanswered} ->
+        []
+
+      {_names, []} ->
+        [@pass_on_terms]
+
+      {names, _unanswered} ->
+        ["Provide the terms of #{Enum.join(names, ", ")} to anyone you give their data to."]
+    end
   end
 end

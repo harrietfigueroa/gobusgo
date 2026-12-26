@@ -163,7 +163,7 @@
               "stale",
               "none"
             ],
-            "description": "The freshness of the route and stop tile archive."
+            "description": "The freshness of the route and stop tile archive; `none` also where the process that holds it does not answer within a second or is not running."
           },
           "tilesAgeSeconds": {
             "type": "integer",
@@ -191,7 +191,7 @@
                   "stale",
                   "none"
                 ],
-                "description": "The freshness of the route and stop tile archive."
+                "description": "The freshness of the route and stop tile archive; `none` also where the process that holds it does not answer within a second or is not running."
               },
               "tilesAgeSeconds": {
                 "type": "integer",

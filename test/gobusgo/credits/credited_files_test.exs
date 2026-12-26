@@ -2,7 +2,8 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
   # Verifies that the files outside the server's code that state a provider's
   # name, link, credit, or license state the datastore's: the README, the
   # development guide, the public OpenAPI document, and the credit the
-  # browser shows under its search results. Each is read as text.
+  # browser shows under its search results; and that the README and the
+  # server guide say whether Lime's data is read. Each is read as text.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Credits
@@ -12,6 +13,7 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
   alias GobusgoWeb.AppInfo
 
   @readme File.read!("README.md")
+  @server_guide File.read!("docs/server.md")
   @development_guide File.read!("docs/development.md")
   @search_source File.read!("assets/js/where_to.js")
   @openapi "priv/openapi.json" |> File.read!() |> JSON.decode!()
@@ -86,6 +88,13 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
         row = readme_row("| #{unquote(name)} |")
         for address <- [site | Enum.map(works, & &1.url)], do: assert(row =~ "](#{address})")
       end
+    end
+  end
+
+  describe "docs/server.md" do
+    test "says the shared bikes and scooters are off, as Lime's entry decides" do
+      off = @server_guide =~ "| Shared bikes and scooters, switched off |"
+      assert off == not Credits.servable?(Providers.entry("lime"))
     end
   end
 

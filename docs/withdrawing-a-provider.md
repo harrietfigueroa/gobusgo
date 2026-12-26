@@ -1,6 +1,6 @@
 # Withdrawing a provider
 
-What to do, in this order, when a provider refuses or withdraws the use of its data. Deletion is immediate: nothing waits for a retention. The provider's terms can ask for more than this procedure does, so read them first; WMATA's section 9, for example, requires that all of its data is deleted.
+What to do, in this order, when a provider refuses or withdraws the use of its data. Deletion is immediate: nothing waits for a retention. The provider's terms can ask for more than steps 1 to 5 do, so read them first; WMATA's section 9, for example, requires that all of its data is deleted, which step 6 is for.
 
 The files below are named by their prefix in the region's own store, the region's directory of the data directory or its key prefix in the bucket. In production the store, the CDN, and the permission to change either belong to the infrastructure repository: steps 2, 3, and 4 are done there, by its own procedures, and nothing in this repository holds an account, a role, or a bucket.
 
@@ -48,6 +48,25 @@ A published file is cached for up to a year under an address that never changes 
 - The MCP endpoint's instructions, tool descriptions, and answers do not name it.
 - The prefixes of step 2 hold no file older than step 3.
 
+## 6. Delete the copies outside the store
+
+Steps 2 to 4 reach the store the instances read. Where the terms require that all of the provider's data is deleted, these go too:
+
+1. **The data directory of every development machine.** A server run locally stores what production does, in `data/<region>/` or under `GOBUSGO_DATA_DIR`. Git ignores `data/`, so no commit removes it. On each machine, stop the local server, bring the checkout to the release of step 1 or later, and delete the prefixes of step 2 there. Do the same in every other clone and in each worktree `git worktree list` names, in the volume mounted at `/data` of a container run locally, and directly under the data directory, where versions before the per-region directories stored them.
+2. **Copies made from a store**, such as one kept for a replay or a measurement, wherever they were saved.
+3. **The recorded fixtures.** Delete each file that holds the provider's data, or replace it with a synthetic one of the same shape, and change the tests that read it in the same commit. The recorded ones are:
+   - OneBusAway: `test/fixtures/one_bus_away/`, cut from its responses; `test/fixtures/vehicle_prediction/`, vehicle reports of King County Metro; `test/fixtures/routing/trip-paths-v1/`, the paths of one of its routes; and `test/fixtures/route_colors/`, the colors of its routes.
+   - Lime: `test/fixtures/gbfs/`.
+   - King County: `test/fixtures/addresses/king_pages/`.
+
+   Search `test/` and `tools/` for the provider's name and its identifiers as well, since a test can hold a recorded value in its own text.
+4. **The history of the repository.** A fixture deleted by a commit stays in the commits before it, in every clone and on GitHub. Removing it there rewrites history, which only the owner decides; until then, report that the data is still there.
+
 ## What stays
 
-A copy a rider saved for offline use is on the rider's device, where nothing here reaches it. It stays until the page is next opened online with a new schedule to save, which replaces it, or until the rider turns off Save for offline use, which deletes it. In a region left with no transit provider there is no new schedule: the saved one draws nothing once its service dates, at most two, have ended, and its files stay on the device until the setting is turned off. A page that is open during the withdrawal keeps what it has loaded until it is loaded again.
+A copy a rider saved for offline use is on the rider's device, where nothing here reaches it. Only the page changes it, while it is open online with Save for offline use on:
+
+- In a region that still serves a transit provider, the next save replaces the copy with one built without the withdrawn provider.
+- In a region left with none, the routing manifest holds nothing to save. The copy stays whole until its service dates, at most two, have ended, since a server that has just started publishes an empty manifest too. The first save after that deletes its schedules, trip paths, route lines, and stops. It keeps the places file and the map, which are OpenStreetMap's data, and the setting stays on.
+
+Turning the setting off deletes the whole copy at once. On a device where the page is not opened online again, the copy stays: its schedules draw nothing once their dates have ended, and its route lines and stops keep drawing. A page that is open during the withdrawal keeps what it has loaded until it is loaded again.

@@ -43,6 +43,13 @@ defmodule Gobusgo.Credits.FileProviderTest do
     assert Enum.map(FileProvider.list(entries), & &1["id"]) == ["vre", "art", "fairfax"]
   end
 
+  test "is described as naming the agreement the provider publishes, not terms its data is used under" do
+    description = get_in(@schemas, ["FileProvider", "properties", "terms", "description"])
+
+    assert description =~ "usage agreement the provider publishes for its data"
+    refute description =~ "used under"
+  end
+
   test "raises for no entry" do
     assert_raise AssertionError, fn -> FileProvider.list([]) end
   end

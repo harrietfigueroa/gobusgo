@@ -1,6 +1,6 @@
 # How the server works
 
-The server is one Elixir application. It fetches transit and bike data, stores every response, holds the processed records in memory, serves the live map, and publishes the files the browser plans and searches with. It needs no database and no message broker.
+The server is one Elixir application. It fetches transit data, stores every response, holds the processed records in memory, serves the live map, and publishes the files the browser plans and searches with. It needs no database and no message broker.
 
 ## The data flow
 
@@ -37,7 +37,7 @@ Because the raw response is stored first, any view can be rebuilt from storage, 
 | Routes and route paths | Once a day per item, each at its own minute |
 | Route schedules | Once a day per route, for the next day, so yesterday, today, and tomorrow are always held |
 | Arrivals | Only for the stops someone has open, one request every 5 seconds shared among them |
-| Shared bikes and scooters | Only while a page shows them |
+| Shared bikes and scooters, switched off | Never, until permission to use Lime's data is settled |
 
 A demand registry tracks what pages and assistant tools are looking at, such as their open stops, and the schedulers read it to decide what to fetch. A failed run backs off for 1, 3, 7, then 15 intervals, and a run that passes its deadline is stopped.
 

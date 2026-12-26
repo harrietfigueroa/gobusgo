@@ -13,17 +13,21 @@ defmodule GobusgoWeb.Mcp.TransitCredits do
   @doc """
   The sentence that credits each transit provider of `region`, with the
   address of its terms and, after it, the statement the provider requires
-  with the address the statement links.
+  with the address the statement links, and the sentence of one that has
+  still to answer whether its data may be passed on.
   """
   @spec text(Region.t()) :: String.t()
   def text(%Region{} = region) do
     region |> AppInfo.transit_credits([]) |> Enum.map_join(" ", &sentence/1)
   end
 
-  defp sentence(%{required_credit: nil} = credit), do: provision(credit)
+  defp sentence(credit) do
+    sentences = [provision(credit), statement(credit.required_credit), credit.unanswered]
+    sentences |> Enum.reject(&is_nil/1) |> Enum.join(" ")
+  end
 
-  defp sentence(%{required_credit: %{text: text, url: url}} = credit),
-    do: "#{provision(credit)} #{text} (#{url})."
+  defp statement(nil), do: nil
+  defp statement(%{text: text, url: url}), do: "#{text} (#{url})."
 
   defp provision(%{lead: lead, terms: nil}), do: lead
 
@@ -36,10 +40,18 @@ defmodule GobusgoWeb.Mcp.TransitCredits do
     region |> AppInfo.transit_credits([]) |> Enum.flat_map(&paragraphs/1)
   end
 
-  defp paragraphs(%{required_credit: nil} = credit), do: [paragraph(credit)]
+  defp paragraphs(credit) do
+    [paragraph(credit)] ++
+      statement_paragraphs(credit.required_credit) ++ unanswered_paragraphs(credit.unanswered)
+  end
 
-  defp paragraphs(%{required_credit: %{text: text, url: url}} = credit),
-    do: [paragraph(credit), "<p>#{link(%{name: text, url: url})}</p>"]
+  defp statement_paragraphs(nil), do: []
+
+  defp statement_paragraphs(%{text: text, url: url}),
+    do: ["<p>#{link(%{name: text, url: url})}</p>"]
+
+  defp unanswered_paragraphs(nil), do: []
+  defp unanswered_paragraphs(text), do: ["<p>#{escape(text)}</p>"]
 
   defp paragraph(%{lead: lead, terms: nil}), do: "<p>#{escape(lead)}</p>"
 

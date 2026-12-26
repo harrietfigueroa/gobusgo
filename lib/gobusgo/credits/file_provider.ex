@@ -1,8 +1,8 @@
 defmodule Gobusgo.Credits.FileProvider do
   @moduledoc """
   A provider as a published file names it, so whoever holds the file knows
-  whose data it was built from and under which terms. Everything here is
-  pure.
+  whose data it was built from and which terms that provider publishes for
+  it. Everything here is pure.
 
   Each is a map with string keys, in the form the file's JSON holds:
 
@@ -11,7 +11,9 @@ defmodule Gobusgo.Credits.FileProvider do
       as its `"text"` and the `"url"` it links to, or `nil` where they
       require no wording.
     * `"terms"` is the `"name"` and the `"url"` of the provider's usage
-      agreement, or `nil` for a provider that publishes none.
+      agreement, the one the provider publishes for its data, or `nil` for a
+      provider that publishes none. Naming it says nothing of whether the
+      provider has permitted a use.
   """
 
   alias Gobusgo.Assert

@@ -16,6 +16,9 @@
 // departure, which can be past midnight. A bundle also holds a manifest of
 // its own, which names its dates alone, so that a page reading it offline
 // asks for no file the bundle lacks.
+//
+// A saved bundle whose dates have all ended while there is nothing newer to
+// save is cut down to its places file, which `keptCopy` decides.
 
 import {unreachable} from "./assert.js"
 
@@ -348,6 +351,53 @@ export function savedIndex({plan, savedAtMs}) {
   }
 }
 
+// The dates of `index`, a saved index, that have not ended at `nowMs`.
+function currentDatesOf({index, nowMs}) {
+  const current = []
+
+  for (const date of index.dates) {
+    if (date.validUntilMs > nowMs) {
+      current.push(date)
+    }
+  }
+
+  return current
+}
+
+/** The kinds of what stays of a saved bundle: all of it, its places file alone, or nothing. */
+export const KeptCopyKind = Object.freeze({whole: "whole", places: "places", nothing: "nothing"})
+
+/**
+ * What stays of a saved bundle at `nowMs` once a routing manifest that holds
+ * nothing to save was read. `savedIndex` is a read of the saved index. The
+ * bundle stays whole while one of its service dates has not ended, since a
+ * server that has just started publishes an empty manifest too. After that
+ * the places file stays, the one file of a bundle that holds no transit
+ * data, with `index`, the index to save for it alone; nothing stays of a
+ * bundle that names no places file, nor of files no index names.
+ */
+export function keptCopy({savedIndex, nowMs}) {
+  if (savedIndex.kind === IndexKind.none) {
+    return {kind: KeptCopyKind.nothing}
+  }
+
+  const {index} = savedIndex
+  const currentDates = currentDatesOf({index, nowMs})
+
+  if (currentDates.length > 0) {
+    return {kind: KeptCopyKind.whole}
+  }
+
+  const {placesPath} = index
+  const isPlacesNamed = typeof placesPath === "string" && placesPath !== ""
+
+  if (isPlacesNamed) {
+    return {kind: KeptCopyKind.places, index: {...index, dates: [], paths: [placesPath], tileArchivePath: ""}}
+  }
+
+  return {kind: KeptCopyKind.nothing}
+}
+
 /**
  * What a rider is told about a saved bundle: `savedIndex` is a read of the
  * saved index, and `presentPaths` the paths the browser still holds, which
@@ -369,13 +419,7 @@ export function bundleStatus({savedIndex, presentPaths, nowMs}) {
     }
   }
 
-  const validDates = []
-
-  for (const date of index.dates) {
-    if (date.validUntilMs > nowMs) {
-      validDates.push(date)
-    }
-  }
+  const validDates = currentDatesOf({index, nowMs})
 
   if (validDates.length === 0) {
     return {kind: StatusKind.notSaved}

@@ -5,7 +5,8 @@ defmodule GobusgoWeb.ReadinessControllerTest do
   # their processors build. The tile archive process is given an archive by
   # `record/2`, built a chosen time before the request. Each test restarts the
   # application's views and the tile archive process, which are global state,
-  # hence the non-async case.
+  # hence the non-async case. A tile process that is slow to answer, as while
+  # it reads a large archive, is stood in for by a suspended one.
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
@@ -64,6 +65,10 @@ defmodule GobusgoWeb.ReadinessControllerTest do
         built_at: built_at
       })
   end
+
+  defp stop_tiles, do: :ok = Supervisor.terminate_child(Gobusgo.Supervisor, RouteStopTiles)
+
+  defp suspend_tiles, do: :ok = :sys.suspend(RouteStopTiles)
 
   defp fill_views(tmp_dir) do
     process_agencies(tmp_dir)
@@ -195,6 +200,30 @@ defmodule GobusgoWeb.ReadinessControllerTest do
       assert body["tiles"] == "stale"
       assert_age(body, stale_age_seconds)
       assert get_resp_header(conn, "retry-after") == ["5"]
+    end
+
+    for {state, silence} <- [
+          {"does not answer in time", quote(do: suspend_tiles())},
+          {"is not running", quote(do: stop_tiles())}
+        ] do
+      test "stays ready with no tile archive while the tile process #{state}", %{
+        tmp_dir: tmp_dir
+      } do
+        fill_views(tmp_dir)
+        unquote(silence)
+
+        conn = get(build_conn(), "/ready")
+
+        assert json_response(conn, 200) == %{"status" => "ready", "tiles" => "none"}
+      end
+
+      test "stays 503 while the views are filling and the tile process #{state}" do
+        unquote(silence)
+
+        conn = get(build_conn(), "/ready")
+
+        assert %{"status" => 503, "tiles" => "none"} = json_response(conn, 503)
+      end
     end
 
     test "is not logged" do

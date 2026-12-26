@@ -68,15 +68,19 @@ defmodule GobusgoWeb.AppInfo do
   @typedoc """
   The credit of one transit provider: the sentence that credits it, which is
   `lead`, the name of `terms` as a link to them, and `trail`, or `lead` alone
-  for a provider that publishes no terms; and `required_credit`, the
-  statement its terms have displayed with the address it links, or `nil`.
+  for a provider that publishes no terms; `required_credit`, the statement
+  its terms have displayed with the address it links, or `nil`; and
+  `unanswered`, the sentence that says the provider has still to answer
+  whether its data may be passed on, or `nil` for one that permits it.
   """
   @type transit_credit :: %{
           id: String.t(),
+          name: String.t(),
           lead: String.t(),
           terms: terms() | nil,
           trail: String.t() | nil,
-          required_credit: %{text: String.t(), url: String.t()} | nil
+          required_credit: %{text: String.t(), url: String.t()} | nil,
+          unanswered: String.t() | nil
         }
 
   @type intersection_source :: %{
@@ -645,11 +649,20 @@ defmodule GobusgoWeb.AppInfo do
 
       %{
         id: entry.id,
+        name: entry.name,
         lead: provision_lead(entry, credited_agencies(entry, agencies)),
         terms: terms,
         trail: provision.trail,
-        required_credit: entry.credit
+        required_credit: entry.credit,
+        unanswered: unanswered(entry)
       }
+    end
+  end
+
+  defp unanswered(%Entry{name: name} = entry) do
+    case Credits.unanswered?(entry) do
+      true -> "#{name} has not yet answered whether its data may be passed on."
+      false -> nil
     end
   end
 

@@ -46,6 +46,14 @@ defmodule Gobusgo.Credits do
     Enum.all?(states, &Permission.permits?/1)
   end
 
+  @doc """
+  Whether the data of `entry` is used while the provider has still to answer
+  whether a use of it is allowed, so no text may offer it to others.
+  """
+  @spec unanswered?(Entry.t()) :: boolean()
+  def unanswered?(%Entry{permissions: permissions}),
+    do: Enum.any?(Map.values(permissions), &match?({:used_while_requested, _date}, &1))
+
   @doc "The providers of `region` that a source reads and that are `servable?/1`."
   @spec served(Region.t()) :: [Entry.t()]
   def served(%Region{providers: providers}) do

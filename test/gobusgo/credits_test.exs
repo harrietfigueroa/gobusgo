@@ -61,6 +61,29 @@ defmodule Gobusgo.CreditsTest do
     end
   end
 
+  describe "unanswered?/1" do
+    for {name, permissions, expected} <- [
+          {"used while every use waits for an answer",
+           quote(do: Permission.every_use({:used_while_requested, ~D[2026-12-25]})), true},
+          {"used while one use waits for an answer",
+           quote(
+             do: %{
+               Permission.every_use({:published_openly, "Published."})
+               | interfaces: {:used_while_requested, ~D[2026-12-25]}
+             }
+           ), true},
+          {"allowed by terms", quote(do: Permission.every_use({:allowed_by_terms, "Allowed."})),
+           false},
+          {"published openly", quote(do: Permission.every_use({:published_openly, "Published."})),
+           false},
+          {"granted", quote(do: Permission.every_use({:granted, ~D[2026-12-25]})), false}
+        ] do
+      test "is #{expected} of a provider #{name}" do
+        assert Credits.unanswered?(fairfax(unquote(permissions))) == unquote(expected)
+      end
+    end
+  end
+
   describe "served/1" do
     test "leaves out a permitted provider no source reads" do
       unread = %{fairfax(Permission.every_use(@allowed)) | source_family: nil}
