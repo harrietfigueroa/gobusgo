@@ -64,9 +64,9 @@ Steps 2 to 4 reach the store the instances read. Where the terms require that al
 
 ## What stays
 
-A copy a rider saved for offline use is on the rider's device, where nothing here reaches it. Only the page changes it, while it is open online with Save for offline use on:
+A copy a rider saved for offline use is on the rider's device, where nothing here reaches it. Only the page changes it, and only a save that reads the server's routing manifest, while the page is open online with Save for offline use on, brings the withdrawal to it:
 
 - In a region that still serves a transit provider, the next save replaces the copy with one built without the withdrawn provider.
-- In a region left with none, the routing manifest holds nothing to save. The copy stays whole until its service dates, at most two, have ended, since a server that has just started publishes an empty manifest too. The first save after that deletes its schedules, trip paths, route lines, and stops. It keeps the places file and the map, which are OpenStreetMap's data, and the setting stays on.
+- In a region left with none, the routing manifest lists no snapshot. The copy stays whole until its service dates, at most two, have ended, since a server that has just started publishes an empty manifest too. The first save after that which reads the empty manifest deletes its schedules, trip paths, route lines, and stops. It keeps the places file and the map, which are OpenStreetMap's data, and the setting stays on.
 
-Turning the setting off deletes the whole copy at once. On a device where the page is not opened online again, the copy stays: its schedules draw nothing once their dates have ended, and its route lines and stops keep drawing. A page that is open during the withdrawal keeps what it has loaded until it is loaded again.
+Turning the setting off deletes the whole copy at once. On a device where the page is not opened online again, the copy stays, since a save without a network reads the copy's own manifest: it deletes the schedules and trip paths of a date that has ended while the other has not, and nothing once both have. The schedules draw nothing once their dates have ended, and the route lines and stops keep drawing. A page that is open during the withdrawal keeps what it has loaded until it is loaded again.

@@ -1,14 +1,21 @@
 // Checks what a save of the schedules leaves in the browser's store when
-// the routing manifest holds nothing to save, against stores written out by
-// hand: a saved copy whose service dates have all ended loses its transit
-// data and keeps the places file, a copy with a date still to run and a
-// save that read no manifest lose nothing, and a later schedule is saved
-// again. The Cache API, the network, and the page are stand-ins over values
-// held in memory. Run it with `node test/scripts/offline_schedules_check.mjs`;
-// it exits non-zero on the first case that differs.
+// there is nothing to save, against stores written out by hand and one a
+// save filled: under a routing manifest that lists no snapshot, a saved copy
+// whose service dates have all ended loses its transit data and keeps the
+// places file, and the setting stays on; a copy with a date still to run, a
+// save that read no manifest, and one that read a manifest whose every date
+// has ended, from the server or from the service worker's stored copy, lose
+// nothing; and a later schedule is saved again. The Cache API, the network,
+// the clock, the settings' storage, and the page are stand-ins over values
+// held in memory, and the worker's answers are those of its own strategy.
+// Run it with `node test/scripts/offline_schedules_check.mjs`; it exits
+// non-zero on the first case that differs.
 
-import {deepStrictEqual} from "node:assert/strict"
+import {deepStrictEqual, fail} from "node:assert/strict"
 import {BUNDLE_MANIFEST_PATH, INDEX_PATH, IndexKind, OFFLINE_SCHEDULES_CACHE_NAME} from "../../assets/js/core/offline_bundle.js"
+import {answerNetworkFirst, storedOf} from "../../assets/js/saved_files.js"
+import {CacheRole, StrategyKind, requestStrategy} from "../../assets/js/service_worker_strategy.js"
+import {SCHEMA_VERSION, StorageKey, storedSettings} from "../../assets/js/stored_settings.js"
 
 const ORIGIN = "https://gobusgo.example.test"
 const MANIFEST_PATH = "/api/routing/manifest"
@@ -18,6 +25,7 @@ const TILE_ARCHIVE_PATH = "/tiles/route-stops/dt=2026-11-07/route-stops-1.pmtile
 const PLACES_PATH = "/places/places-abcd.bin.gz"
 const UNNAMED_PATH = "/routing/2026-11-06/stops-ef01.bin"
 const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
 const HOUR_SECONDS = 60 * 60
 const FILE_MS_MAX = 1000
 const FORMAT_VERSION = 2
@@ -55,7 +63,7 @@ function requestOf(path) {
   return {url: ORIGIN + path}
 }
 
-const page = {store: memoryStore({}), answers: {}}
+const page = {store: memoryStore({}), answers: {}, nowMs, tileArchivePath: "", fetch: memoryFetch}
 
 const memoryCaches = {
   async open(name) {
@@ -74,7 +82,7 @@ async function memoryFetch(path) {
   const answer = page.answers[path]
 
   if (answer === undefined) {
-    throw new TypeError("Failed to fetch")
+    return await fetchDisconnected()
   }
 
   if (answer === "refused") {
@@ -84,10 +92,48 @@ async function memoryFetch(path) {
   return new Response(answer)
 }
 
-globalThis.window = {caches: memoryCaches}
+// The answers of the service worker to a page with no network. The latest
+// manifest it fetched lists no snapshot, as a server that has just started
+// publishes, so only the saved bundle's own manifest names any.
+async function offlineWorkerFetch(path) {
+  const strategy = requestStrategy({method: "GET", url: ORIGIN + path, mode: "cors", origin: ORIGIN, precachePaths: []})
+
+  if (strategy.kind !== StrategyKind.networkFirst) {
+    return await fetchDisconnected()
+  }
+
+  return await answerNetworkFirst({fetchNetwork: fetchDisconnected, fallbacks: strategy.fallbacks, readStored: readWorkerCopy, storeCopy: storeNoCopy})
+}
+
+async function fetchDisconnected() {
+  throw new TypeError("Failed to fetch")
+}
+
+const emptyManifestText = JSON.stringify(EMPTY_MANIFEST)
+
+async function readWorkerCopy(fallback) {
+  if (fallback.cache === CacheRole.offlineSchedules) {
+    const response = await page.store.match(fallback.path)
+    return storedOf(response)
+  }
+
+  deepStrictEqual(fallback, {cache: CacheRole.release, path: MANIFEST_PATH})
+  const response = new Response(emptyManifestText)
+  return storedOf(response)
+}
+
+function storeNoCopy() {
+  fail("a page with no network has no answer to store a copy of")
+}
+
+const settingTexts = new Map([[StorageKey.schemaVersion, String(SCHEMA_VERSION)], [StorageKey.offlineUse, "on"]])
+const settingsStorage = {getItem: (key) => settingTexts.get(key), setItem: (key, text) => settingTexts.set(key, text)}
+
+globalThis.window = {caches: memoryCaches, localStorage: settingsStorage}
 globalThis.caches = memoryCaches
-globalThis.fetch = memoryFetch
-globalThis.document = {getElementById: () => null}
+globalThis.fetch = (path) => page.fetch(path)
+globalThis.document = {getElementById: () => ({dataset: {archiveUrl: page.tileArchivePath}})}
+Date.now = () => page.nowMs
 // A save that reads no manifest logs the failure, which the cases expect.
 console.warn = () => {}
 
@@ -130,14 +176,15 @@ function storedPaths() {
   return Array.from(page.store.texts.keys()).sort()
 }
 
-const emptyManifestAnswers = {[MANIFEST_PATH]: JSON.stringify(EMPTY_MANIFEST), [PLACES_MANIFEST_PATH]: "refused"}
+const emptyManifestAnswers = {[MANIFEST_PATH]: emptyManifestText, [PLACES_MANIFEST_PATH]: "refused"}
 const endedIndex = savedIndex({validUntilMs: nowMs - 1, placesPath: PLACES_PATH})
 const endedFiles = savedFiles(endedIndex)
 const placesIndex = {...endedIndex, dates: [], paths: [PLACES_PATH], tileArchivePath: ""}
 
-// Run twice, so a store already cut to its places file is left as it is.
 await saveOver({files: endedFiles, answers: emptyManifestAnswers})
+deepStrictEqual(storedSettings.readOfflineUseEnabled(), true, "the setting stays on once an ended copy is cut")
 
+// Run twice, so a store already cut to its places file is left as it is.
 for (const name of ["a save with nothing to save", "the save after it"]) {
   deepStrictEqual(storedPaths(), [INDEX_PATH, PLACES_PATH].sort(), `an ended copy keeps the places file alone: ${name}`)
   const read = await readSavedIndex()
@@ -193,5 +240,34 @@ await saveOver({files: endedFiles, answers: emptyManifestAnswers})
 page.answers = laterAnswers
 await save()
 deepStrictEqual(storedPaths(), [INDEX_PATH, BUNDLE_MANIFEST_PATH, PLACES_PATH, ...laterPaths].sort(), "a later schedule is saved beside the places file")
+
+// A copy the save itself wrote, with the route lines and stops and the
+// places file, stays whole once its dates have ended while the manifest
+// read still lists them.
+const PLACES_TEXT = "places"
+const placesManifest = {file: {path: PLACES_PATH, byteSize: PLACES_TEXT.length}}
+const fullAnswers = {
+  ...laterAnswers,
+  [TILE_ARCHIVE_PATH]: "archive",
+  [PLACES_MANIFEST_PATH]: JSON.stringify(placesManifest),
+  [PLACES_PATH]: PLACES_TEXT
+}
+const fullPaths = [INDEX_PATH, BUNDLE_MANIFEST_PATH, TILE_ARCHIVE_PATH, PLACES_PATH, ...laterPaths]
+page.tileArchivePath = TILE_ARCHIVE_PATH
+await saveOver({files: {}, answers: fullAnswers})
+const fullFiles = Object.fromEntries(page.store.texts)
+deepStrictEqual(storedPaths(), fullPaths.sort(), "a save stores every file of the bundle")
+
+const endedCases = [
+  {name: "no network, the manifest from the service worker's stored copy", fetch: offlineWorkerFetch},
+  {name: "a device clock ahead of every date the server lists", fetch: memoryFetch}
+]
+page.nowMs = nowMs + DAY_MS
+
+for (const {name, fetch} of endedCases) {
+  page.fetch = fetch
+  await saveOver({files: fullFiles, answers: fullAnswers})
+  deepStrictEqual(Object.fromEntries(page.store.texts), fullFiles, `an ended copy stays whole: ${name}`)
+}
 
 console.log("offline schedules: every case matches")

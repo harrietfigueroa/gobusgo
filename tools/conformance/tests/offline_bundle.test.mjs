@@ -182,9 +182,24 @@ describe.each(implementationsWith("offlineBundle"))("offline bundle ($name)", ({
     expect(afterLastDeparture.manifest.snapshots).toStrictEqual([secondDate, thirdDate])
   })
 
-  // Nothing to save once every date has ended.
+  // A manifest that lists dates, every one of them ended, has nothing to
+  // save, which is a kind apart from a manifest that lists none.
   test("nothing to save once every date has ended", () => {
     const plan = planBundle({manifest, nowMs: PAST_EVERY_DATE_MS, tileArchivePath: "", placesFile: NO_PLACES_FILE})
+    expect(plan).toStrictEqual({kind: PlanKind.nothingToSave})
+  })
+
+  test("nothing published by a manifest that lists no snapshot", () => {
+    const emptyManifest = {formatVersion: 2, snapshots: []}
+    const plan = planBundle({manifest: emptyManifest, nowMs: NOW_MS, tileArchivePath: TILE_ARCHIVE_PATH, placesFile: NO_PLACES_FILE})
+    expect(plan).toStrictEqual({kind: PlanKind.nothingPublished})
+  })
+
+  // The bundle's own manifest, read again without a network, never reads as
+  // that of a server that publishes nothing.
+  test("the bundle's own manifest has nothing to save once its dates have ended", () => {
+    const {morning} = states
+    const plan = planBundle({manifest: morning.manifest, nowMs: PAST_EVERY_DATE_MS, tileArchivePath: TILE_ARCHIVE_PATH, placesFile: NO_PLACES_FILE})
     expect(plan).toStrictEqual({kind: PlanKind.nothingToSave})
   })
 
@@ -227,9 +242,19 @@ describe.each(implementationsWith("offlineBundle"))("offline bundle ($name)", ({
     expect(bundleStatus({savedIndex, presentPaths: morning.paths, nowMs: PAST_EVERY_DATE_MS})).toStrictEqual({kind: StatusKind.notSaved})
   })
 
-  // With nothing to save, a copy stays whole until its last date has ended,
-  // and what stays of it then is the places file, under an index that names
-  // no date, no tile archive, and no other file.
+  // The index of a copy that holds a places file, and the index of what
+  // stays of it once its dates have ended.
+  function placesIndexes() {
+    const placesPath = "/places/places-abcd.bin.gz"
+    const placesFile = keptPlacesFile(placesPath)
+    const plan = planBundle({manifest, nowMs: NOW_MS, tileArchivePath: TILE_ARCHIVE_PATH, placesFile})
+    const whole = indexOf({plan, savedAtMs: SAVED_AT_MS})
+    return {whole, cut: {...whole, dates: [], paths: [placesPath], tileArchivePath: ""}}
+  }
+
+  // With nothing published, a copy stays whole until its last date has
+  // ended, and what stays of it then is the places file, under an index that
+  // names no date, no tile archive, and no other file.
   test("a copy stays whole until its last date has ended", () => {
     const {morning} = states
     const index = indexOf({plan: morning, savedAtMs: SAVED_AT_MS})
@@ -240,15 +265,15 @@ describe.each(implementationsWith("offlineBundle"))("offline bundle ($name)", ({
   })
 
   test("an ended copy keeps its places file alone", () => {
-    const placesPath = "/places/places-abcd.bin.gz"
-    const placesFile = keptPlacesFile(placesPath)
-    const plan = planBundle({manifest, nowMs: NOW_MS, tileArchivePath: TILE_ARCHIVE_PATH, placesFile})
-    const index = indexOf({plan, savedAtMs: SAVED_AT_MS})
-    const kept = keptCopy({savedIndex: {kind: IndexKind.found, index}, nowMs: PAST_EVERY_DATE_MS})
-    const placesIndex = {...index, dates: [], paths: [placesPath], tileArchivePath: ""}
-    expect(kept).toStrictEqual({kind: KeptCopyKind.places, index: placesIndex})
-    const again = keptCopy({savedIndex: {kind: IndexKind.found, index: placesIndex}, nowMs: PAST_EVERY_DATE_MS})
-    expect(again).toStrictEqual(kept)
+    const {whole, cut} = placesIndexes()
+    const kept = keptCopy({savedIndex: {kind: IndexKind.found, index: whole}, nowMs: PAST_EVERY_DATE_MS})
+    expect(kept).toStrictEqual({kind: KeptCopyKind.places, index: cut})
+  })
+
+  test("a copy already cut to its places file stays as it is", () => {
+    const {cut} = placesIndexes()
+    const kept = keptCopy({savedIndex: {kind: IndexKind.found, index: cut}, nowMs: PAST_EVERY_DATE_MS})
+    expect(kept).toStrictEqual({kind: KeptCopyKind.places, index: cut})
   })
 
   test("nothing stays of a store with no index, nor of an index with no places path", () => {
