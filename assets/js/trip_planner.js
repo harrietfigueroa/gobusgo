@@ -59,6 +59,7 @@ import {button, element} from "./dom_element"
 import {cardElement} from "./journey_card_view"
 import {tripStrip} from "./trip_strip"
 import {createStripView} from "./trip_strip_view"
+import {settleSearch} from "./trip_search"
 import {clearChosenJourney, setChosenJourney} from "./chosen_journey"
 import {TimelineRowKind, timelineRows} from "./journey_timeline"
 import {TRIP_HOLDER as TRIP_STOP_HOLDER, holdStop, releaseStop} from "./stop_holds"
@@ -1145,8 +1146,7 @@ export const TripPlanner = {
     }
   },
 
-  // Plans the trip the two ends make, leaving now, in place of the one
-  // shown. Each wait checks that no later query has started since.
+  // Plans the trip the two ends make in place of the one shown.
   async plan() {
     this.closeResult()
     this.status.replaceChildren()
@@ -1163,10 +1163,29 @@ export const TripPlanner = {
     }
 
     const queryNumber = this.queryCount
+    const isCurrent = () => queryNumber === this.queryCount
     this.showState({kind: StateKind.loading, retry: false})
+
+    await settleSearch({
+      search: () => this.planQuery({query, isCurrent}),
+      isCurrent,
+      showFailed: () => { this.failPlan() }
+    })
+  },
+
+  // A search that threw can have shown part of its answer, which goes.
+  failPlan() {
+    this.closeResult()
+    this.showState({kind: JourneysKind.failed, retry: true})
+  },
+
+  // Searches for the journeys of `query` and shows them, or why there are
+  // none. Each wait checks with `isCurrent()` that no later query has
+  // started since.
+  async planQuery({query, isCurrent}) {
     const start = await this.startOf(query.from)
 
-    if (queryNumber !== this.queryCount) {
+    if (!isCurrent()) {
       return
     } else if (start.kind === StartKind.refused) {
       this.showState({kind: start.state, retry: true})
@@ -1175,7 +1194,7 @@ export const TripPlanner = {
 
     const manifestOutcome = await fetchManifest({origin: this.fileOrigin, path: this.manifestUrl})
 
-    if (queryNumber !== this.queryCount) {
+    if (!isCurrent()) {
       return
     } else if (manifestOutcome.kind === JourneysKind.failed) {
       this.showState({kind: failureState(manifestOutcome), retry: true})
@@ -1194,7 +1213,7 @@ export const TripPlanner = {
 
     const answer = await routeTo({origin: this.fileOrigin, searchFiles: this.searchFiles, walkTiles: this.walkTiles, manifest, planned, from: start.from, to: query.to})
 
-    if (queryNumber !== this.queryCount) {
+    if (!isCurrent()) {
       return
     }
 
@@ -1506,6 +1525,9 @@ export const TripPlanner = {
   },
 
   destroyed() {
+    // A search still running is of no current query from here on, so its end
+    // changes nothing the page's next planner shows.
+    this.queryCount += 1
     window.removeEventListener(END_EVENT_NAME, this.onEnd)
     window.removeEventListener(FAVORITE_CHANGE_EVENT_NAME, this.onFavoriteChange)
     this.tripMap.destroy()

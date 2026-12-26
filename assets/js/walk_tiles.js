@@ -73,8 +73,7 @@ export function createWalkTiles({fileOrigin}) {
     }
   }
 
-  async function loadSource() {
-    source = {kind: SourceKind.loading, failedAtMs: 0}
+  async function fetchSource() {
     const manifest = await fetchWalkManifest({origin: fileOrigin, path: MANIFEST_PATH})
 
     if (manifest.kind !== FetchKind.fetched) {
@@ -94,22 +93,44 @@ export function createWalkTiles({fileOrigin}) {
     return source
   }
 
+  // A read that throws, as one out of memory does, leaves the source failed,
+  // so it is fetched again when a retry is due.
+  async function loadSource() {
+    source = {kind: SourceKind.loading, failedAtMs: 0}
+
+    try {
+      return await fetchSource()
+    } catch (error) {
+      source = {kind: SourceKind.failed, failedAtMs: performance.now()}
+      throw error
+    }
+  }
+
   function isSourceRetryDue() {
     const isFailed = source.kind === SourceKind.failed
     const failedForMs = performance.now() - source.failedAtMs
     return isFailed && failedForMs >= SOURCE_RETRY_MS
   }
 
+  // A read that throws leaves the tile failed, so the next window fetches it
+  // again.
   async function shardOf(tile) {
     const key = tileKey(tile)
     const path = directoryOf(source.indexPath) + walkGraphShardName({buildId: source.buildId, tile})
-    const outcome = await fetchWalkShard({origin: fileOrigin, path})
-    inflight.delete(key)
 
-    if (outcome.kind === FetchKind.fetched) {
-      keep({key, table: outcome.table})
-    } else {
+    try {
+      const outcome = await fetchWalkShard({origin: fileOrigin, path})
+
+      if (outcome.kind === FetchKind.fetched) {
+        keep({key, table: outcome.table})
+      } else {
+        failed.add(key)
+      }
+    } catch (error) {
       failed.add(key)
+      throw error
+    } finally {
+      inflight.delete(key)
     }
   }
 
