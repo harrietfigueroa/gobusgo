@@ -12,8 +12,8 @@ const ORIGIN_VARIABLE = "GOBUSGO_FILE_ORIGIN"
 const MANIFEST_PATH = "/api/routing/manifest"
 const SNAPSHOT_PATH_PREFIX = "/routing/snapshots/"
 const FETCH_TIMEOUT_MS = 30_000
-// A date's files are under 40, so the cache holds every file of one date.
-const CACHED_FILE_COUNT_MAX = 64
+// A date's files are under 40, so the cache holds every file of two dates.
+const CACHED_FILE_COUNT_MAX = 80
 const HTTP_OK = 200
 
 const cached = new Map()
