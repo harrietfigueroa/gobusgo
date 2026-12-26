@@ -35,8 +35,10 @@ const REACHABLE_TAB_SELECTOR = '#panel-sheet [role="tab"][tabindex="0"]'
 // The `md` breakpoint, from which the sheet stands beside the map.
 const WIDE_QUERY = "(min-width: 48rem)"
 // The custom property of the document's root element that raises the map's
-// notices by the prompt's height, absent while the prompt takes no room.
+// notices by the prompt's height and a gap, absent while the prompt takes
+// no room.
 const ROOM_PROPERTY = "--games-prompt-room"
+const ROOM_GAP = "0.5rem"
 // The attributes that say whether a watched element is shown, open, or
 // expanded.
 const WATCHED_ATTRIBUTES = Object.freeze(["hidden", "aria-selected", "data-expanded"])
@@ -150,7 +152,7 @@ export const GamesPrompt = {
     if (height === 0) {
       document.documentElement.style.removeProperty(ROOM_PROPERTY)
     } else {
-      document.documentElement.style.setProperty(ROOM_PROPERTY, `${height}px`)
+      document.documentElement.style.setProperty(ROOM_PROPERTY, `calc(${height}px + ${ROOM_GAP})`)
     }
   },
 

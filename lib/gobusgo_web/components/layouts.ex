@@ -130,7 +130,7 @@ defmodule GobusgoWeb.Layouts do
         {@inner_content}
         <div
           id="release-update"
-          class="surface fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-3 px-4 py-2"
+          class="surface fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 px-4 py-2"
           role="status"
           hidden
         >
