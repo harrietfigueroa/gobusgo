@@ -32,6 +32,7 @@ const REPEATED_CELLS = Object.freeze([0, 1, COLUMN_GIVEN])
 const NOTE_OF_THREE = 4
 const NEARLY_SOLVED_MS = 60_400
 const STORE_EVERY_MS = 10_000
+const SECOND_MS = 1000
 
 const module = readFileSync(MODULE_URL)
 binding.initSync({module})
@@ -114,17 +115,35 @@ function storeOf(step) {
   return step.answers.find(isStoreAnswer).value
 }
 
+// The step of the wake that stores a running clock.
+function ranToStore(step) {
+  let ran = step
+
+  for (let wakeCount = 0; wakeCount < WAKE_COUNT_MAX; wakeCount += 1) {
+    ran = sudoku.wake({session: ran.session, nowMs: ran.wake.atMs})
+
+    if (ran.answers.some(isStoreAnswer)) {
+      return ran
+    }
+  }
+
+  return ran
+}
+
 function isFilled(digit) {
   return digit !== 0
 }
 
-// The cell of an empty digit, as a list for `flatMap`.
-function emptyCellOf(digit, cell) {
-  if (isFilled(digit)) {
-    return []
+function emptyCellsOf(digits) {
+  const cells = []
+
+  for (const [cell, digit] of digits.entries()) {
+    if (!isFilled(digit)) {
+      cells.push(cell)
+    }
   }
 
-  return [cell]
+  return cells
 }
 
 function pickOf({isTaken, taken, kept}) {
@@ -337,24 +356,28 @@ for (const {name, stored} of unreadValues) {
   strictEqual(boardOf(settled({step: nextDay, nowMs: 5000})).date, NEXT_DATE, "and draws it")
 }
 
-// A search that ends with no puzzle, which the rules are made to answer here.
 // What another tab stored since this session read it. The record of a level
 // that is solved, has more changes, or, at as many, more time played is taken
 // over the game held here, and any other is not.
 {
   const givens = givensOf({date: DATE, level: SudokuLevel.easy})
-  const [firstEmpty, secondEmpty, thirdEmpty] = givens.flatMap(emptyCellOf)
-  const twoIn = givens.with(firstEmpty, 1).with(secondEmpty, 2)
-  const threeIn = twoIn.with(thirdEmpty, 3)
+  const [firstEmpty, secondEmpty, thirdEmpty] = emptyCellsOf(givens)
+  const oneIn = givens.with(firstEmpty, 1)
+  const twoIn = oneIn.with(secondEmpty, 1)
+  const threeIn = twoIn.with(thirdEmpty, 1)
+  const firstGiven = givens.findIndex(isFilled)
   const held = {date: DATE, levels: {easy: recordOf({givens, digits: twoIn, elapsedMs: 5000, changeCount: 2})}}
+  const unborneOut = [
+    {name: "a record that says it is solved and is not", record: {...recordOf({givens, digits: givens, elapsedMs: 1000}), isSolved: true}, isTaken: false},
+    {name: "a record the rules refuse", record: recordOf({givens, digits: threeIn.with(firstGiven, 0), elapsedMs: 9000, changeCount: 9}), isTaken: false}
+  ]
   const others = [
+    ...unborneOut,
     {name: "more changes in less time", record: recordOf({givens, digits: threeIn, elapsedMs: 4000, changeCount: 3}), isTaken: true},
     {name: "as many changes and more time", record: recordOf({givens, digits: twoIn, elapsedMs: 6000, changeCount: 2}), isTaken: true},
     {name: "as many changes in as much time", record: recordOf({givens, digits: threeIn, elapsedMs: 5000, changeCount: 2}), isTaken: false},
     {name: "fewer changes and more time", record: recordOf({givens, digits: givens, elapsedMs: 9000, changeCount: 1}), isTaken: false},
     {name: "a solve with fewer changes in less time", record: {...nearlySolved, digits: nearlySolved.digits.with(0, 1), elapsedMs: 1000, isSolved: true}, isTaken: true},
-    {name: "a record that says it is solved and is not", record: {...recordOf({givens, digits: givens, elapsedMs: 1000}), isSolved: true}, isTaken: false},
-    {name: "a record the rules refuse", record: recordOf({givens, digits: threeIn.with(givens.findIndex(isFilled), 0), elapsedMs: 9000, changeCount: 9}), isTaken: false},
     {name: "a record that is null", record: null, isTaken: false}
   ]
 
@@ -375,13 +398,14 @@ for (const {name, stored} of unreadValues) {
     }
   }
 
-  const ahead = {date: DATE, levels: {easy: recordOf({givens, digits: threeIn, elapsedMs: 4000, changeCount: 3})}}
+  const aheadRecord = recordOf({givens, digits: threeIn, elapsedMs: 4000, changeCount: 3})
+  const ahead = {date: DATE, levels: {easy: aheadRecord}}
   const runs = act({step: start({stored: held}), action: {kind: SudokuActionKind.resume, stored: held}, nowMs: 0})
   const caughtUp = act({step: runs, action: {kind: SudokuActionKind.reopen, date: DATE, stored: ahead}, nowMs: 700})
   strictEqual(boardOf(caughtUp).phase, SudokuPhase.running, "a game taken over a running one runs")
   deepStrictEqual(caughtUp.wake, {kind: WakeKind.due, atMs: 1700}, "from the time it holds")
   const entered = act({step: caughtUp, action: {kind: SudokuActionKind.erase, cell: thirdEmpty}, nowMs: 800})
-  strictEqual(storeOf(entered).record.changeCount, 4, "a change counts on from the game taken")
+  strictEqual(storeOf(entered).record.changeCount, aheadRecord.changeCount + 1, "a change counts on from the game taken")
 
   const searching = act({step: start({level: SudokuLevel.easy}), action: {kind: SudokuActionKind.reopen, date: DATE, stored: ahead}, nowMs: 0})
   deepStrictEqual(boardOf(searching).digits, threeIn, "a level still being made takes a stored game")
@@ -391,9 +415,11 @@ for (const {name, stored} of unreadValues) {
   const solvedStep = act({step: start({stored: held}), action: {kind: SudokuActionKind.resume, stored: solvedElsewhere}, nowMs: 0})
   strictEqual(boardOf(solvedStep).phase, SudokuPhase.solved, "a resume of a level solved elsewhere draws it solved")
 
-  for (const {name, record} of [others.at(-3), others.at(-2)]) {
+  for (const {name, record} of unborneOut) {
     const stored = {date: DATE, levels: {easy: record}}
-    const begun = act({step: settled({step: start({stored}), nowMs: 0}), action: {kind: SudokuActionKind.resume, stored}, nowMs: 0})
+    const opened = start({stored})
+    const drawn = settled({step: opened, nowMs: 0})
+    const begun = act({step: drawn, action: {kind: SudokuActionKind.resume, stored}, nowMs: 0})
     const first = act({step: begun, action: {kind: SudokuActionKind.enterDigit, cell: firstEmpty, digit: 1}, nowMs: 10})
     strictEqual(storeOf(first).isOverwriting, true, `a first change is stored over ${name}`)
     const second = act({step: first, action: {kind: SudokuActionKind.erase, cell: firstEmpty}, nowMs: 20})
@@ -403,21 +429,13 @@ for (const {name, stored} of unreadValues) {
 
 // A running clock is stored each ten seconds played since the last store.
 {
-  let step = running({nowMs: 0})
-  const storedAtMs = []
-
-  for (let nowMs = 1000; nowMs <= 2 * STORE_EVERY_MS; nowMs += 1000) {
-    step = sudoku.wake({session: step.session, nowMs})
-
-    if (step.answers.some(isStoreAnswer)) {
-      storedAtMs.push(storeOf(step).record.elapsedMs)
-    }
-  }
-
-  deepStrictEqual(storedAtMs, [STORE_EVERY_MS, 2 * STORE_EVERY_MS], "a clock that runs alone is stored")
-  const entered = act({step, action: {kind: SudokuActionKind.enterDigit, cell: 0, digit: 1}, nowMs: 25_000 - 3500})
-  const next = sudoku.wake({session: entered.session, nowMs: 22_000})
-  deepStrictEqual(kindsOf(next), [AnswerKind.state], "a change stored puts the next one off")
+  const first = ranToStore(running({nowMs: 0}))
+  strictEqual(storeOf(first).record.elapsedMs, STORE_EVERY_MS, "a clock that runs alone is stored")
+  const secondLater = sudoku.wake({session: first.session, nowMs: first.wake.atMs})
+  const entered = act({step: secondLater, action: {kind: SudokuActionKind.enterDigit, cell: 0, digit: 1}, nowMs: STORE_EVERY_MS + SECOND_MS})
+  const next = ranToStore(entered)
+  const aloneMs = storeOf(next).record.elapsedMs - storeOf(entered).record.elapsedMs
+  strictEqual(aloneMs, STORE_EVERY_MS, "a change stored puts the next one off")
 }
 
 // A search that ends with no puzzle, which the rules are made to answer here.
