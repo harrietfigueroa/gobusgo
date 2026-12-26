@@ -4,7 +4,7 @@
 
 ## Files
 
-- `ios/GobusgoCore/Package.swift`: the package, for iOS 17 and later, in the Swift 6 language mode. Its one library product, `GobusgoCore`, holds two modules an app imports: `GobusgoCore`, the core's functions and records, and `GobusgoGzip`, the gzip expander. A warning in hand-written code is an error; the generated code, which uniffi owns, is held to the language mode alone.
+- `ios/GobusgoCore/Package.swift`: the package, for iOS 17 and later, in the Swift 6 language mode. Its one library product, `GobusgoCore`, holds two modules an app imports: `GobusgoCore`, the core's functions, its records, and its one object, `RoutingEngine`, and `GobusgoGzip`, the gzip expander. A warning in hand-written code is an error; the generated code, which uniffi owns, is held to the language mode alone.
 - `ios/GobusgoCore/GobusgoCoreFFI.xcframework` and `ios/GobusgoCore/Generated/`: the core's static libraries, a binary target, and the Swift source uniffi generates, the whole of the `GobusgoCore` module. `mix gobusgo.ios.core` writes both and git ignores both (`core/AGENTS.md`, "Build").
 - `ios/GobusgoCore/Sources/GobusgoGzip/GzipExpansion.swift`: `expandGzip(_:expandedByteCountMax:)`, which expands a gzip stream in memory with the system's zlib, through the module map the iOS SDK ships for it.
 - `ios/GobusgoCore/Tests/GobusgoCoreTests/`: the tests, in Swift Testing. They read `test/fixtures/routing/v2/` and `test/fixtures/routing/names-v1/` from the repository, by a path that starts at the test's own source file, so the package copies no fixture and the tests run on a simulator, which reads the Mac's files, and not on an iPhone.
@@ -62,5 +62,5 @@ Run them after a change to `ios/`, `core/gobusgo-core-ffi/`, the core's routing 
 
 Measured on 2026-12-25 with Xcode 27.3, on the live snapshot of that date: 9,499 stops, 13,476 trips, and 419,313 connections in 30 chunks, 34 files and 11.3 MB in all. No iPhone has been measured.
 
-- **Size.** The app of an unsigned release archive for an iPhone is 784 KB, of which the executable is 764 KB. By the linker's map, the Rust core is 371 KB of it and the Swift code uniffi generates 103 KB.
+- **Size.** The app of an unsigned release archive for an iPhone is 897 KB, of which the executable is 878 KB, up from 784 KB and 764 KB before the binding held the walk and the engine (GOB-427), which the app does not call. By the linker's map of the smaller build, the Rust core was 371 KB of it and the Swift code uniffi generates 103 KB.
 - **Decoding.** A release build on the iPhone 17 simulator decodes the files in 0.32 to 0.37 seconds. The core alone, called from Rust on the same Mac, decodes the connections, stops, and trips in 2.3 milliseconds, so nearly all of the time goes to the binding, which copies each column across one value at a time.
