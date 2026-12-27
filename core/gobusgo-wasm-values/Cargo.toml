@@ -1,0 +1,15 @@
+[package]
+name = "gobusgo-wasm-values"
+description = "The reading of JavaScript values and the failures the web bindings share"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gobusgo-core.workspace = true
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true

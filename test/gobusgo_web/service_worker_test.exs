@@ -13,7 +13,10 @@ defmodule GobusgoWeb.ServiceWorkerTest do
     "assets/css/app.css" => "assets/css/app-0123456789abcdef0123456789abcdef.css",
     "assets/js/app.js" => "assets/js/app-fedcba9876543210fedcba9876543210.js",
     "assets/core/gobusgo_core_bg.wasm" =>
-      "assets/core/gobusgo_core_bg-00112233445566778899aabbccddeeff.wasm"
+      "assets/core/gobusgo_core_bg-00112233445566778899aabbccddeeff.wasm",
+    "assets/js/games_worker.js" => "assets/js/games_worker-0f1e2d3c4b5a69788796a5b4c3d2e1f0.js",
+    "assets/games/gobusgo_games_bg.wasm" =>
+      "assets/games/gobusgo_games_bg-ffeeddccbbaa99887766554433221100.wasm"
   }
 
   describe "precache_paths/1" do
@@ -48,6 +51,30 @@ defmodule GobusgoWeb.ServiceWorkerTest do
 
       assert_raise Gobusgo.Assert.AssertionError, fn ->
         ServiceWorker.precache_paths({:digested, digests})
+      end
+    end
+
+    test "names the digested games' worker and module of a digested build" do
+      paths = ServiceWorker.precache_paths({:digested, @digests})
+
+      assert "/assets/js/games_worker-0f1e2d3c4b5a69788796a5b4c3d2e1f0.js" in paths
+      assert "/assets/games/gobusgo_games_bg-ffeeddccbbaa99887766554433221100.wasm" in paths
+    end
+
+    test "names the games' worker and module as built when the build has no digest" do
+      paths = ServiceWorker.precache_paths(:undigested)
+
+      assert "/assets/js/games_worker.js" in paths
+      assert "/assets/games/gobusgo_games_bg.wasm" in paths
+    end
+
+    for logical <- ["assets/js/games_worker.js", "assets/games/gobusgo_games_bg.wasm"] do
+      test "raises for a digest that leaves out #{logical}" do
+        digests = Map.delete(@digests, unquote(logical))
+
+        assert_raise Gobusgo.Assert.AssertionError, fn ->
+          ServiceWorker.precache_paths({:digested, digests})
+        end
       end
     end
 

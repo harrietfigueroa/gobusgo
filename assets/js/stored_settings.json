@@ -10,7 +10,8 @@
     "offlineUse": "gobusgo:offline-use",
     "sharedVehicles": "gobusgo:shared-vehicles",
     "showDirection": "gobusgo:show-direction",
-    "motionPermission": "gobusgo:motion-permission"
+    "motionPermission": "gobusgo:motion-permission",
+    "sudoku": "gobusgo:sudoku"
   },
   "retiredKeys": {
     "offlineSchedules": "gobusgo:offline-schedules",

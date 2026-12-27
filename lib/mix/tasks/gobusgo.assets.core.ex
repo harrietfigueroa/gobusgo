@@ -1,14 +1,16 @@
 defmodule Mix.Tasks.Gobusgo.Assets.Core do
-  @shortdoc "Builds the core's WebAssembly module into the built assets"
+  @shortdoc "Builds the core's WebAssembly modules into the built assets"
 
   @moduledoc """
-  Builds the WebAssembly binding of the core under `core/` and writes the
-  module with its JavaScript loader into the built assets.
+  Builds the WebAssembly bindings of the core under `core/`, the core's and
+  the games', and writes each module with its JavaScript loader into the
+  built assets: `core/gobusgo_core.js` and `games/gobusgo_games.js`, each
+  with its module beside it.
 
       mix gobusgo.assets.core
 
   It runs `cargo build` for the `wasm32-unknown-unknown` target in release,
-  then `wasm-bindgen` over the module. Both executables have to be on the
+  then `wasm-bindgen` over each module. Both executables have to be on the
   `PATH`: rustup installs the toolchain `core/rust-toolchain.toml` pins, and
   mise the `wasm-bindgen` version `mise.toml` pins. `mix assets.build` and
   `mix assets.deploy` run this task. It takes no arguments, does not start the
@@ -18,28 +20,42 @@ defmodule Mix.Tasks.Gobusgo.Assets.Core do
   use Mix.Task
 
   @workspace_dir "core"
-  @crate "gobusgo-core-wasm"
   @target "wasm32-unknown-unknown"
-  @module_path "core/target/wasm32-unknown-unknown/release/gobusgo_core_wasm.wasm"
-  @built_dir "priv/static/assets/core"
-  @out_name "gobusgo_core"
+  @release_dir "core/target/wasm32-unknown-unknown/release"
+  @assets_dir "priv/static/assets"
+  @bindings [
+    %{
+      crate: "gobusgo-core-wasm",
+      module: "gobusgo_core_wasm.wasm",
+      built_dir: "core",
+      out_name: "gobusgo_core"
+    },
+    %{
+      crate: "gobusgo-games-wasm",
+      module: "gobusgo_games_wasm.wasm",
+      built_dir: "games",
+      out_name: "gobusgo_games"
+    }
+  ]
 
   @impl Mix.Task
   def run([]) do
+    packages = Enum.flat_map(@bindings, &["--package", &1.crate])
+
     run_command(
       "cargo",
-      [
-        "build",
-        "--locked",
-        "--release",
-        "--package",
-        @crate,
-        "--target",
-        @target
-      ],
+      ["build", "--locked", "--release"] ++ packages ++ ["--target", @target],
       cd: @workspace_dir
     )
 
+    Enum.each(@bindings, &write_module/1)
+  end
+
+  def run(_arguments) do
+    Mix.raise("mix gobusgo.assets.core takes no arguments")
+  end
+
+  defp write_module(binding) do
     # `--target web` writes an ES module a browser loads without a bundler,
     # whose default initialization fetches the WebAssembly from beside the
     # module's own address. The module drops its name and producers sections,
@@ -55,17 +71,13 @@ defmodule Mix.Tasks.Gobusgo.Assets.Core do
         "--remove-name-section",
         "--remove-producers-section",
         "--out-dir",
-        @built_dir,
+        Path.join(@assets_dir, binding.built_dir),
         "--out-name",
-        @out_name,
-        @module_path
+        binding.out_name,
+        Path.join(@release_dir, binding.module)
       ],
       []
     )
-  end
-
-  def run(_arguments) do
-    Mix.raise("mix gobusgo.assets.core takes no arguments")
   end
 
   defp run_command(executable, arguments, options) do

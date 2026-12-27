@@ -42,6 +42,15 @@ function isPageVisible() {
   return document.visibilityState === "visible"
 }
 
+// A patch can have removed the row of a game that has a session.
+function writeStatus({name, text}) {
+  const line = document.getElementById(STATUS_ID_PREFIX + name)
+
+  if (line !== null) {
+    line.textContent = text
+  }
+}
+
 export const GameWindow = {
   mounted() {
     this.dialog = document.getElementById(WINDOW_ID)
@@ -66,7 +75,7 @@ export const GameWindow = {
       this.takeOver(handoff.state)
     } else {
       this.state = closedWindow({isPageVisible: isPageVisible()})
-      this.sessions = createGameSessions({games, reportFailure})
+      this.sessions = createGameSessions({games, reportFailure, writeStatus})
     }
 
     this.settleRows()
@@ -137,7 +146,7 @@ export const GameWindow = {
       document.getElementById(ROW_ID_PREFIX + name).hidden = !isShown
 
       if (isShown) {
-        this.writeStatus(name)
+        this.refreshStatus(name)
       }
     }
 
@@ -185,9 +194,12 @@ export const GameWindow = {
     }
   },
 
+  // A status can name the day, which can have changed while the page was
+  // hidden.
   followPage() {
     if (isPageVisible()) {
       this.apply({kind: WindowEventKind.pageVisible})
+      this.settleRows()
     } else {
       this.apply({kind: WindowEventKind.pageHidden})
     }
@@ -217,7 +229,7 @@ export const GameWindow = {
         this.sessions.pause(effect.name)
         break
       case EffectKind.status:
-        this.writeStatus(effect.name)
+        this.refreshStatus(effect.name)
         break
       default:
         unreachable(effect.kind, "game window: an effect of unknown kind")
@@ -266,13 +278,9 @@ export const GameWindow = {
     this.closeButton.focus()
   },
 
-  // A patch can have removed the row of the game the window shows.
-  writeStatus(name) {
-    const line = document.getElementById(STATUS_ID_PREFIX + name)
-
-    if (line !== null) {
-      line.textContent = this.sessions.statusOf(name)
-    }
+  refreshStatus(name) {
+    const text = this.sessions.statusOf(name)
+    writeStatus({name, text})
   },
 
   destroyed() {
