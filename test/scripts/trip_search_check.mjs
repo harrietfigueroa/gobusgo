@@ -118,7 +118,8 @@ for (const {name, engine} of engines) {
 
 // The failure is shown even where the logging of the throw fails.
 const unloggedTab = new FakeTab()
-const unloggedPlan = unloggedTab.plan(throwing(unloggableError()))
+const unloggable = unloggableError()
+const unloggedPlan = unloggedTab.plan(throwing(unloggable))
 await Promise.allSettled([unloggedPlan])
 strictEqual(unloggedTab.shown, FAILED, "a throw that cannot be logged shows the failure")
 

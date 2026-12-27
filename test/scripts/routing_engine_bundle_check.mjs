@@ -1,6 +1,5 @@
-// Checks that the vehicle page's bundle plans trips with the Rust engine, as
-// the `default` esbuild profile's alias of `#core/routing_engine.js` has it.
-// It reads the metafile of the build and compares the bytes the JavaScript
+// Checks that the vehicle page's bundle plans trips with the Rust engine. It
+// reads the metafile of the build and compares the bytes the JavaScript
 // engine holds in the bundle with what its constants alone take: the core's
 // modules import those from the engine's file whichever engine plans. Run it
 // after `mix assets.build` with `node test/scripts/routing_engine_bundle_check.mjs`;
