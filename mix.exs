@@ -33,6 +33,8 @@ defmodule Gobusgo.MixProject do
       {:phoenix_html, "~> 4.3"},
       {:bandit, "~> 1.12"},
       {:plug, "~> 1.16"},
+      {:nimble_csv, "~> 1.3"},
+      {:tz, "~> 0.28.4"},
       {:esbuild, "~> 0.10.0", runtime: Mix.env() == :dev},
       {:tailwind, "~> 0.5.1", runtime: Mix.env() == :dev},
       {:lazy_html, "~> 0.1", only: :test},

@@ -1,0 +1,198 @@
+defmodule Gobusgo.Gtfs.Csv do
+  @line_bytes_max 64 * 1024
+
+  @moduledoc """
+  Reads one GTFS text file row by row, from its content in chunks of any
+  size, holding a chunk and a line at a time. Everything here is pure.
+
+  The first line names the columns, in any order, and a caller asks for
+  columns by name. A byte-order mark, either line ending, quoted fields, and
+  blank lines are read as they stand. GTFS allows no line break within a
+  value, so a row is one line and a quoted field that its line leaves open
+  is malformed. A line holds at most #{@line_bytes_max} bytes.
+
+  What a file can hold against these rules is returned as a value that names
+  the file and the line.
+  """
+
+  alias NimbleCSV.RFC4180
+
+  @byte_order_mark "﻿"
+
+  @typedoc """
+  A file to read: the `name` its errors give, its content in `chunks`, the
+  columns it must have, and those it may leave out.
+  """
+  @type table :: %{
+          name: String.t(),
+          chunks: Enumerable.t(),
+          required_columns: [String.t()],
+          optional_columns: [String.t()]
+        }
+
+  @typedoc """
+  The value of every column asked for, by name: `nil` where the field is
+  empty and where the file has no such column.
+  """
+  @type row :: %{String.t() => String.t() | nil}
+
+  @typedoc """
+    * `:empty_file` — no line names the columns.
+    * `{:missing_columns, names}` — the required columns the file lacks.
+    * `{:repeated_columns, names}` — columns asked for that it names twice.
+    * `:line_too_long` — the line is over the limit.
+    * `:invalid_utf8` — the line is not UTF-8.
+    * `:malformed_quotes` — a quotation mark stands where none may.
+    * `{:field_count, count, expected}` — the row has not one field for each
+      column the first line names.
+    * Any other term is one the reducer returned.
+  """
+  @type reason :: term()
+
+  @type error :: %{file: String.t(), line: pos_integer(), reason: reason()}
+
+  @doc """
+  Calls `reducer` with each row and the accumulator, in the file's order, and
+  returns the last accumulator. The reducer returns `{:ok, accumulator}`, or
+  `{:error, reason}` to refuse the row, which ends the read with the row's
+  line beside the reason. The strings of a row are copies, so one that is
+  kept keeps nothing else of the file in memory.
+  """
+  @spec reduce_rows(table(), accumulator, (row(), accumulator ->
+                                             {:ok, accumulator} | {:error, term()})) ::
+          {:ok, accumulator} | {:error, error()}
+        when accumulator: term()
+  def reduce_rows(%{chunks: chunks} = table, accumulator, reducer) when is_function(reducer, 2) do
+    state = %{carry: "", line: 0, header: nil, accumulator: accumulator}
+    context = %{table: table, reducer: reducer}
+
+    result =
+      Enum.reduce_while(chunks, {:ok, state}, fn chunk, {:ok, state} ->
+        case put_chunk(chunk, state, context) do
+          {:ok, state} -> {:cont, {:ok, state}}
+          {:error, line, reason} -> {:halt, {:error, line, reason}}
+        end
+      end)
+
+    with {:ok, state} <- result,
+         {:ok, %{header: %{}, accumulator: accumulator}} <- finish(state, context) do
+      {:ok, accumulator}
+    else
+      {:ok, %{header: nil}} -> {:error, %{file: table.name, line: 1, reason: :empty_file}}
+      {:error, line, reason} -> {:error, %{file: table.name, line: line, reason: reason}}
+    end
+  end
+
+  defp put_chunk(chunk, state, context) do
+    put_lines(:binary.split(state.carry <> chunk, "\n", [:global]), state, context)
+  end
+
+  # What follows the last line ending is the start of a line, which the next
+  # chunk goes on with.
+  defp put_lines([carry], state, _context) do
+    if byte_size(carry) <= @line_bytes_max do
+      {:ok, %{state | carry: carry}}
+    else
+      {:error, state.line + 1, :line_too_long}
+    end
+  end
+
+  defp put_lines([line | lines], state, context) do
+    with {:ok, state} <- put_line(line, state, context), do: put_lines(lines, state, context)
+  end
+
+  defp finish(%{carry: ""} = state, _context), do: {:ok, state}
+  defp finish(%{carry: line} = state, context), do: put_line(line, state, context)
+
+  defp put_line(line, state, context) do
+    number = state.line + 1
+
+    with {:ok, text} <- text(line, number),
+         {:ok, state} <- put_text(text, state, context) do
+      {:ok, %{state | line: number}}
+    else
+      {:error, reason} -> {:error, number, reason}
+    end
+  end
+
+  defp text(line, number) do
+    cond do
+      byte_size(line) > @line_bytes_max -> {:error, :line_too_long}
+      not String.valid?(line, :fast_ascii) -> {:error, :invalid_utf8}
+      number == 1 -> {:ok, line |> trim_line_ending() |> trim_byte_order_mark()}
+      true -> {:ok, trim_line_ending(line)}
+    end
+  end
+
+  defp trim_byte_order_mark(@byte_order_mark <> text), do: text
+  defp trim_byte_order_mark(text), do: text
+
+  defp trim_line_ending(line) do
+    text_bytes = byte_size(line) - 1
+
+    case line do
+      <<text::binary-size(^text_bytes), "\r">> -> text
+      _other -> line
+    end
+  end
+
+  defp put_text("", state, _context), do: {:ok, state}
+
+  defp put_text(text, %{header: nil} = state, %{table: table}) do
+    with {:ok, names} <- fields(text), {:ok, header} <- header(names, table) do
+      {:ok, %{state | header: header}}
+    end
+  end
+
+  defp put_text(text, %{header: header} = state, %{reducer: reducer}) do
+    with {:ok, fields} <- fields(text),
+         {:ok, row} <- row(List.to_tuple(fields), header),
+         {:ok, accumulator} <- reducer.(row, state.accumulator) do
+      {:ok, %{state | accumulator: accumulator}}
+    end
+  end
+
+  defp fields(text) do
+    [fields] = RFC4180.parse_enumerable([text], skip_headers: false)
+    {:ok, fields}
+  rescue
+    NimbleCSV.ParseError -> {:error, :malformed_quotes}
+  end
+
+  defp header(names, %{required_columns: required, optional_columns: optional}) do
+    requested = required ++ optional
+    missing = required -- names
+    repeated = Enum.filter(requested, fn name -> Enum.count(names, &(&1 == name)) > 1 end)
+
+    cond do
+      missing != [] ->
+        {:error, {:missing_columns, missing}}
+
+      repeated != [] ->
+        {:error, {:repeated_columns, repeated}}
+
+      true ->
+        columns = for name <- requested, do: {name, Enum.find_index(names, &(&1 == name))}
+        {:ok, %{field_count: length(names), columns: columns}}
+    end
+  end
+
+  defp row(fields, %{field_count: field_count, columns: columns})
+       when tuple_size(fields) == field_count do
+    {:ok, Map.new(columns, fn {name, index} -> {name, value(fields, index)} end)}
+  end
+
+  defp row(fields, %{field_count: field_count}) do
+    {:error, {:field_count, tuple_size(fields), field_count}}
+  end
+
+  defp value(_fields, nil), do: nil
+
+  # A field is a slice of the chunk it was read from.
+  defp value(fields, index) do
+    case elem(fields, index) do
+      "" -> nil
+      field -> :binary.copy(field)
+    end
+  end
+end

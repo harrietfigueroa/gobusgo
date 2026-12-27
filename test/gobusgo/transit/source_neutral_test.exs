@@ -1,21 +1,23 @@
 defmodule Gobusgo.Transit.SourceNeutralTest do
   # What the application holds and shows names no source, so another source
   # can publish the same records. The tests read the source of every module
-  # under lib/. A module outside the OneBusAway integration refers to that
-  # integration only where the list below allows it, and the list allows
-  # nothing the code has stopped using. The modules under
+  # under lib/. A module outside the OneBusAway integration, or outside the
+  # GTFS one, refers to that integration only where the list below allows it,
+  # and the list allows nothing the code has stopped using. The modules under
   # lib/gobusgo/transit/ have no exemption and name no source even in prose.
   use ExUnit.Case, async: true
 
+  alias Gobusgo.Gtfs
   alias Gobusgo.OneBusAway
   alias Gobusgo.Test.ModuleReferences
 
-  @integration "lib/gobusgo/one_bus_away/"
+  # Each integration's namespace, with the directory that holds it.
+  @integrations [{OneBusAway, "lib/gobusgo/one_bus_away/"}, {Gtfs, "lib/gobusgo/gtfs/"}]
   @contract "lib/gobusgo/transit/"
 
   # Each source by the names it goes by, in any case and joined or split. A
   # reference to a source's module spells its name as well.
-  @source_name ~r/one[\s_-]?bus[\s_-]?away|gbfs|(?<![a-z])oba(?![a-z])/i
+  @source_name ~r/one[\s_-]?bus[\s_-]?away|gbfs|gtfs|(?<![a-z])oba(?![a-z])/i
 
   # {file, the modules it may refer to, why}
   @allowed [
@@ -76,25 +78,31 @@ defmodule Gobusgo.Transit.SourceNeutralTest do
     %{sources: sources}
   end
 
-  test "a module outside the integration refers to it only where the list allows", %{
-    sources: sources
-  } do
-    allowed = Map.new(@allowed, fn {path, modules, _reason} -> {path, modules} end)
+  for {namespace, directory} <- @integrations do
+    test "a module outside #{directory} refers to it only where the list allows", %{
+      sources: sources
+    } do
+      allowed = Map.new(@allowed, fn {path, modules, _reason} -> {path, modules} end)
 
-    forbidden =
-      for {path, source} <- sources,
-          not String.starts_with?(path, @integration),
-          module <- ModuleReferences.within(source, OneBusAway),
-          module not in Map.get(allowed, path, []),
-          do: {path, module}
+      forbidden =
+        for {path, source} <- sources,
+            not String.starts_with?(path, unquote(directory)),
+            module <- ModuleReferences.within(source, unquote(namespace)),
+            module not in Map.get(allowed, path, []),
+            do: {path, module}
 
-    assert forbidden == []
+      assert forbidden == []
+    end
   end
 
   test "every module the list allows is one its file refers to", %{sources: sources} do
     stale =
       for {path, modules, _reason} <- @allowed,
-          referred = sources |> Map.get(path, "") |> ModuleReferences.within(OneBusAway),
+          source = Map.get(sources, path, ""),
+          referred =
+            Enum.flat_map(@integrations, fn {namespace, _directory} ->
+              ModuleReferences.within(source, namespace)
+            end),
           module <- modules,
           module not in referred,
           do: {path, module}
@@ -113,7 +121,18 @@ defmodule Gobusgo.Transit.SourceNeutralTest do
     assert named == []
   end
 
-  for name <- ["OneBusAway", "one_bus_away", "One Bus Away", "GBFS", "Gbfs", "OBA", "raw/oba/"] do
+  for name <- [
+        "OneBusAway",
+        "one_bus_away",
+        "One Bus Away",
+        "GBFS",
+        "Gbfs",
+        "GTFS",
+        "Gobusgo.Gtfs",
+        "raw/gtfs/",
+        "OBA",
+        "raw/oba/"
+      ] do
     test "#{name} names a source" do
       assert "read from #{unquote(name)} here" =~ @source_name
     end
