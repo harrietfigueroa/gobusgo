@@ -11,7 +11,7 @@ import {describe, expect, test} from "vitest"
 import {assertCondition, unreachable} from "../../../assets/js/core/assert.js"
 import {engineCases} from "../../../test/scripts/routing_engine_cases.mjs"
 import {fixtureJson} from "../fixtures.mjs"
-import {implementationsWith} from "../implementations.mjs"
+import {bothImplementationsWith} from "../implementations.mjs"
 
 const DIRECTORY = "routing/engine-v1/"
 const ROUNDS_MAX = 6
@@ -216,7 +216,7 @@ describe("routing engine fixture", () => {
   })
 })
 
-describe.for(implementationsWith("routingEngine"))("routing engine ($name)", ({routingEngine, AssertionError}) => {
+describe.for(bothImplementationsWith("routingEngine"))("routing engine ($name)", ({routingEngine, AssertionError}) => {
   test("LegKind names a ride, a walk, and a walk from the position", () => {
     expect(routingEngine.LegKind).toStrictEqual({ride: "ride", walk: "walk", walkFromPosition: "walkFromPosition"})
   })

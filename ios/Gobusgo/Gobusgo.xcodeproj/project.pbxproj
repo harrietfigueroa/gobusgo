@@ -1,0 +1,352 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		60B0500000000000000000A1 /* GobusgoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 60B0500000000000000000B1 /* GobusgoCore */; };
+		60B0500000000000000000A2 /* GobusgoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 60B0500000000000000000B2 /* GobusgoCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		60B050000000000000000011 /* Gobusgo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gobusgo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		60B050000000000000000012 /* GobusgoTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GobusgoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		60B050000000000000000021 /* Gobusgo */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Gobusgo;
+			sourceTree = "<group>";
+		};
+		60B050000000000000000022 /* Snapshot */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Snapshot;
+			sourceTree = "<group>";
+		};
+		60B050000000000000000023 /* GobusgoTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = GobusgoTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		60B050000000000000000031 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				60B0500000000000000000A1 /* GobusgoCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		60B050000000000000000032 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				60B0500000000000000000A2 /* GobusgoCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		60B050000000000000000041 = {
+			isa = PBXGroup;
+			children = (
+				60B050000000000000000021 /* Gobusgo */,
+				60B050000000000000000022 /* Snapshot */,
+				60B050000000000000000023 /* GobusgoTests */,
+				60B050000000000000000042 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		60B050000000000000000042 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				60B050000000000000000011 /* Gobusgo.app */,
+				60B050000000000000000012 /* GobusgoTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		60B050000000000000000051 /* Gobusgo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 60B050000000000000000071 /* Build configuration list for PBXNativeTarget "Gobusgo" */;
+			buildPhases = (
+				60B050000000000000000061 /* Sources */,
+				60B050000000000000000031 /* Frameworks */,
+				60B050000000000000000063 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				60B050000000000000000021 /* Gobusgo */,
+				60B050000000000000000022 /* Snapshot */,
+			);
+			name = Gobusgo;
+			packageProductDependencies = (
+				60B0500000000000000000B1 /* GobusgoCore */,
+			);
+			productName = Gobusgo;
+			productReference = 60B050000000000000000011 /* Gobusgo.app */;
+			productType = "com.apple.product-type.application";
+		};
+		60B050000000000000000052 /* GobusgoTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 60B050000000000000000072 /* Build configuration list for PBXNativeTarget "GobusgoTests" */;
+			buildPhases = (
+				60B050000000000000000062 /* Sources */,
+				60B050000000000000000032 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				60B050000000000000000022 /* Snapshot */,
+				60B050000000000000000023 /* GobusgoTests */,
+			);
+			name = GobusgoTests;
+			packageProductDependencies = (
+				60B0500000000000000000B2 /* GobusgoCore */,
+			);
+			productName = GobusgoTests;
+			productReference = 60B050000000000000000012 /* GobusgoTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		60B050000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2730;
+				LastUpgradeCheck = 2730;
+			};
+			buildConfigurationList = 60B050000000000000000073 /* Build configuration list for PBXProject "Gobusgo" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 60B050000000000000000041;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				60B0500000000000000000C1 /* XCLocalSwiftPackageReference "../GobusgoCore" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 60B050000000000000000042 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				60B050000000000000000051 /* Gobusgo */,
+				60B050000000000000000052 /* GobusgoTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		60B050000000000000000063 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		60B050000000000000000061 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		60B050000000000000000062 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		60B050000000000000000081 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		60B050000000000000000082 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		60B050000000000000000083 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "org.example.placeholder.gobusgo";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		60B050000000000000000084 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "org.example.placeholder.gobusgo";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		60B050000000000000000085 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "org.example.placeholder.gobusgo.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		60B050000000000000000086 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "org.example.placeholder.gobusgo.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		60B050000000000000000071 /* Build configuration list for PBXNativeTarget "Gobusgo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				60B050000000000000000083 /* Debug */,
+				60B050000000000000000084 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		60B050000000000000000072 /* Build configuration list for PBXNativeTarget "GobusgoTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				60B050000000000000000085 /* Debug */,
+				60B050000000000000000086 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		60B050000000000000000073 /* Build configuration list for PBXProject "Gobusgo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				60B050000000000000000081 /* Debug */,
+				60B050000000000000000082 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		60B0500000000000000000C1 /* XCLocalSwiftPackageReference "../GobusgoCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../GobusgoCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		60B0500000000000000000B1 /* GobusgoCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GobusgoCore;
+		};
+		60B0500000000000000000B2 /* GobusgoCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GobusgoCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 60B050000000000000000001 /* Project object */;
+}

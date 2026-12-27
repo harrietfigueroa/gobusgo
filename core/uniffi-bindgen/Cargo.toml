@@ -1,0 +1,22 @@
+[package]
+name = "uniffi-bindgen"
+description = "The build-time command that writes the Swift bindings of the core's uniffi library"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "uniffi-bindgen-swift"
+path = "src/main.rs"
+
+# `cli` compiles uniffi's bindings generator and its command line. The feature
+# is on here rather than in the workspace's entry for uniffi, which every crate
+# that takes uniffi inherits.
+# https://mozilla.github.io/uniffi-rs/0.32/tutorial/foreign_language_bindings.html — checked 2026-12-25
+[dependencies]
+uniffi = { workspace = true, features = ["cli"] }
+
+[lints]
+workspace = true

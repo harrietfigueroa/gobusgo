@@ -30,7 +30,7 @@ WORKDIR /app
 
 RUN mix local.hex --force && mix local.rebar --force
 
-# rustup installs the components and target core/rust-toolchain.toml names,
+# rustup installs the components and targets core/rust-toolchain.toml names,
 # and cargo builds wasm-bindgen's command from crates.io, whose index checks
 # each crate's checksum. cargo links build scripts and procedural macros for
 # the build machine with its C compiler, which the WebAssembly build needs as

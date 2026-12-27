@@ -6,12 +6,12 @@
 
 import {describe, expect, test} from "vitest"
 import {fixtureJson, fixtureNumber} from "../fixtures.mjs"
-import {implementationsWith} from "../implementations.mjs"
+import {bothImplementationsWith} from "../implementations.mjs"
 
 const cases = await fixtureJson("math/angles.json")
 const TOLERANCE = cases.conversionTolerance
 
-describe.each(implementationsWith("angles"))("angles ($name)", ({AssertionError, angles}) => {
+describe.for(bothImplementationsWith("angles"))("angles ($name)", ({AssertionError, angles}) => {
   test.each(Object.entries(cases.constants))("the constant %s", (constantName, value) => {
     expect(angles[constantName]).toBe(value)
   })

@@ -24,6 +24,8 @@ const GIT_OUTPUT_BYTES_MAX = 16 * 1024 * 1024
 const GENERATED_PATHS = Object.freeze({
   "_build/assets/app.meta.json": "the vehicle page's esbuild build writes its metafile here",
   "assets/vendor/": "mix gobusgo.vendor.fetch downloads the vendored npm packages here",
+  "ios/GobusgoCore/Generated/": "mix gobusgo.ios.core writes the Swift source uniffi generates here",
+  "ios/GobusgoCore/GobusgoCoreFFI.xcframework": "mix gobusgo.ios.core packages the core's iOS libraries here",
   "priv/vendor/": "mix gobusgo.vendor.fetch downloads the vendored archives here",
   "priv/static/assets/": "mix assets.build writes the built stylesheet, script, and MapLibre's files here",
   "priv/static/sw.js": "mix gobusgo.assets.service_worker bundles the service worker here",

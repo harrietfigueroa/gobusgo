@@ -14,7 +14,7 @@ import {startGame} from "./games_client.js"
 import {GameName, SudokuActionKind} from "./games_messages.js"
 import {writeMessage} from "./message.js"
 import {storedSettings} from "./stored_settings.js"
-import {dateOf} from "./sudoku_progress.js"
+import {ProgressChangeKind, dateOf} from "./sudoku_progress.js"
 import {
   EntryMode,
   FocusTarget,
@@ -25,6 +25,7 @@ import {
   isPaused,
   isPlaying,
   isSolved,
+  isViewKey,
   openedView,
   transition
 } from "./sudoku_view_state.js"
@@ -34,6 +35,7 @@ import {unreachable} from "#core/assert.js"
 const TITLE = "Sudoku"
 const PREPARING_TEXT = "Preparing the puzzle"
 const PAUSED_TEXT = "Paused"
+const PAUSE_TEXT = "Pause"
 const RESUME_TEXT = "Resume"
 const RETRY_TEXT = "Try again"
 const SOLVED_MARK = " ✓"
@@ -57,7 +59,7 @@ const CoverKind = Object.freeze({none: "none", paused: "paused", preparing: "pre
 // whole state again each second.
 function writeText({target, text}) {
   if (target.textContent !== text) {
-    target.textContent = text
+    target.replaceChildren(text)
   }
 }
 
@@ -95,13 +97,14 @@ function headerElements() {
   const title = element({tag: "h2", className: "sudoku-title", text: TITLE})
   const date = element({tag: "p", className: "sudoku-date"})
   titles.append(title, date)
-  const clock = button({className: "sudoku-clock"})
+  const clock = element({tag: "div", className: "sudoku-clock"})
+  const clockButton = button({className: "sudoku-clock-button"})
   const clockIconPath = iconPath()
-  const clockIcon = iconOf(clockIconPath)
+  clockButton.append(iconOf(clockIconPath))
   const time = element({tag: "span", className: "sudoku-time"})
-  clock.append(clockIcon, time)
+  clock.append(clockButton, time)
   root.append(titles, clock)
-  return {root, date, clock, clockIcon, clockIconPath, time}
+  return {root, date, clockButton, clockIconPath, time}
 }
 
 function levelElements() {
@@ -139,7 +142,7 @@ function boardElements() {
       cellButton.tabIndex = -1
       gridCell.append(cellButton)
       rowElement.append(gridCell)
-      cells.push({gridCell, cellButton, content: NO_TEXT})
+      cells.push({gridCell, cellButton, drawContent: contentDrawing(cellButton)})
     }
   }
 
@@ -211,7 +214,7 @@ function viewElements() {
   const body = element({tag: "div", className: "sudoku-body"})
   body.append(main, side)
   root.append(header.root, body, status)
-  return {root, header, levels, board, cover, solved, controls, status}
+  return {root, header, body, levels, board, cover, solved, controls, status}
 }
 
 function coverKindOf(state) {
@@ -241,24 +244,20 @@ function elapsedMsOf(state) {
 }
 
 function drawHeader({elements, state}) {
-  const {date, clock, clockIcon, clockIconPath, time} = elements.header
+  const {date, clockButton, clockIconPath, time} = elements.header
   const elapsedMs = elapsedMsOf(state)
-  const elapsed = timeText(elapsedMs)
   writeText({target: date, text: dateText(state.date)})
-  writeText({target: time, text: elapsed})
+  writeText({target: time, text: timeText(elapsedMs)})
   const isStopped = isPaused(state)
   const isRunnable = isStopped || isPlaying(state)
-  clock.disabled = !isRunnable
-  clockIcon.toggleAttribute("hidden", !isRunnable)
+  clockButton.hidden = !isRunnable
 
   if (isStopped) {
     writeAttribute({target: clockIconPath, name: "d", value: RESUME_ICON_PATH})
-    writeAttribute({target: clock, name: "aria-label", value: `${RESUME_TEXT}, ${elapsed}`})
-  } else if (isRunnable) {
-    writeAttribute({target: clockIconPath, name: "d", value: PAUSE_ICON_PATH})
-    writeAttribute({target: clock, name: "aria-label", value: `Pause, ${elapsed}`})
+    writeAttribute({target: clockButton, name: "aria-label", value: RESUME_TEXT})
   } else {
-    writeAttribute({target: clock, name: "aria-label", value: `Time, ${elapsed}`})
+    writeAttribute({target: clockIconPath, name: "d", value: PAUSE_ICON_PATH})
+    writeAttribute({target: clockButton, name: "aria-label", value: PAUSE_TEXT})
   }
 }
 
@@ -303,8 +302,30 @@ function contentOf(look) {
   return NO_TEXT
 }
 
+// Draws the digit or the notes of a cell in `cellButton` where they are not
+// the ones it drew last.
+function contentDrawing(cellButton) {
+  let drawn = NO_TEXT
+
+  return (look) => {
+    const content = contentOf(look)
+
+    if (content === drawn) {
+      return
+    }
+
+    drawn = content
+
+    if (look.isFilled) {
+      cellButton.replaceChildren(content)
+    } else {
+      cellButton.replaceChildren(notesElement(look.notes))
+    }
+  }
+}
+
 function drawCell({cellElements, look, isChosen}) {
-  const {gridCell, cellButton} = cellElements
+  const {gridCell, cellButton, drawContent} = cellElements
   writeAttribute({target: cellButton, name: "aria-label", value: look.name})
   writeAttribute({target: gridCell, name: "aria-selected", value: isChosen})
   writeAttribute({target: gridCell, name: "data-mark", value: look.mark})
@@ -317,19 +338,7 @@ function drawCell({cellElements, look, isChosen}) {
     writeAttribute({target: cellButton, name: "tabindex", value: NO_TAB_STOP})
   }
 
-  const content = contentOf(look)
-
-  if (content === cellElements.content) {
-    return
-  }
-
-  cellElements.content = content
-
-  if (look.isFilled) {
-    cellButton.textContent = content
-  } else {
-    cellButton.replaceChildren(notesElement(look.notes))
-  }
+  drawContent(look)
 }
 
 function drawBoard({elements, state}) {
@@ -449,13 +458,24 @@ function today() {
   return dateOf(now)
 }
 
-// A held key repeats, which would write a digit and take it out again, so
-// only an arrow is heard while it is held.
+// The worker takes on a level from the newer of its own game and the record
+// storage holds, so the actions that take one on carry what is stored as they
+// are sent.
+function withStored(action) {
+  const isTakingOn = action.kind === SudokuActionKind.openLevel || action.kind === SudokuActionKind.resume
+
+  if (isTakingOn) {
+    return {...action, stored: storedSettings.readSudokuProgress()}
+  }
+
+  return action
+}
+
+// A key with Ctrl, Alt, or Meta is the browser's.
 function isGameKey(event) {
   const isWithControl = event.ctrlKey || event.metaKey
   const isShortcut = isWithControl || event.altKey
-  const isRepeatedEntry = event.repeat && !event.key.startsWith("Arrow")
-  return !(isShortcut || isRepeatedEntry)
+  return isViewKey(event.key) && !isShortcut
 }
 
 function start({container, refreshStatus}) {
@@ -490,7 +510,24 @@ function start({container, refreshStatus}) {
 
   function takeFocus() {
     const target = focusTargetElement({elements, state})
+    // WebKit refuses focus to an element shown since the last layout, and
+    // reading a size makes one.
+    target.getBoundingClientRect()
     target.focus()
+  }
+
+  function reopenSession(sessionDate) {
+    session.act({kind: SudokuActionKind.reopen, date: sessionDate, stored: storedSettings.readSudokuProgress()})
+  }
+
+  // Where another tab is ahead on the level, the board goes on from there.
+  function store(value) {
+    const change = storedSettings.writeSudokuLevel(value)
+    refreshStatus()
+
+    if (change === ProgressChangeKind.behind) {
+      reopenSession(value.date)
+    }
   }
 
   // The worker judges what storage holds, read as it is asked to. The live
@@ -501,10 +538,7 @@ function start({container, refreshStatus}) {
       game: GameName.sudoku,
       options: {date: sessionDate, level, stored: storedSettings.readSudokuProgress()},
       onState(received) { send({kind: ViewEventKind.received, state: received}) },
-      onStore(value) {
-        storedSettings.writeSudokuLevel(value)
-        refreshStatus()
-      },
+      onStore: store,
       onFailure() { send({kind: ViewEventKind.failed}) }
     })
   }
@@ -515,10 +549,10 @@ function start({container, refreshStatus}) {
         startSession(effect)
         break
       case ViewEffectKind.reopen:
-        session.act({kind: SudokuActionKind.reopen, date: effect.date, stored: storedSettings.readSudokuProgress()})
+        reopenSession(effect.date)
         break
       case ViewEffectKind.act:
-        session.act(effect.action)
+        session.act(withStored(effect.action))
         break
       case ViewEffectKind.announce:
         elements.status.textContent = effect.text
@@ -572,18 +606,37 @@ function start({container, refreshStatus}) {
       return
     }
 
-    send({kind: ViewEventKind.keyPressed, key: event.key})
+    // A browser scrolls the window at an arrow, and WebKit can go back a page
+    // at Backspace, held or not.
+    event.preventDefault()
 
-    // The arrows scroll the window otherwise.
-    if (isArrow) {
-      event.preventDefault()
+    // A held key repeats, which would write a digit and take it out again, so
+    // only an arrow is heard while it is held.
+    const isRepeatedEntry = event.repeat && !isArrow
+
+    if (!isRepeatedEntry) {
+      send({kind: ViewEventKind.keyPressed, key: event.key})
     }
   }
 
+  // The header stays over what scrolls, so a control stops below it by its
+  // height, which grows with the text.
+  const headerResizes = new ResizeObserver(() => {
+    elements.root.style.setProperty("--sudoku-header-height", `${elements.header.root.offsetHeight}px`)
+  })
+
+  // Firefox leaves a control that takes focus where it is while part of it
+  // shows, under the header too.
+  function showFocused(event) {
+    event.target.scrollIntoView({block: "nearest", inline: "nearest"})
+  }
+
   function listen() {
-    const {root, header, levels, board, cover, controls} = elements
+    const {root, header, body, levels, board, cover, controls} = elements
     root.addEventListener("keydown", pressKey)
-    hearPress(header.clock, turnClock)
+    body.addEventListener("focusin", showFocused)
+    headerResizes.observe(header.root)
+    hearPress(header.clockButton, turnClock)
     hearPress(cover.coverButton, goOn)
     hearPress(controls.undo, () => { send({kind: ViewEventKind.undoPicked}) })
     hearPress(controls.erase, () => { send({kind: ViewEventKind.erasePicked}) })
@@ -620,7 +673,10 @@ function start({container, refreshStatus}) {
     resume,
     // Every listener is on an element of this session, which leaves the page
     // with it.
-    destroy() { session.destroy() }
+    destroy() {
+      headerResizes.disconnect()
+      session.destroy()
+    }
   }
 }
 

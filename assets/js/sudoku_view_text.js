@@ -19,11 +19,11 @@ export const LEVELS = Object.freeze([SudokuLevel.easy, SudokuLevel.medium, Sudok
 /** The name of each level as the view writes it. */
 export const LEVEL_NAMES = Object.freeze({[SudokuLevel.easy]: "Easy", [SudokuLevel.medium]: "Medium", [SudokuLevel.hard]: "Hard"})
 
-/** The digits a cell can hold, in order. */
-export const DIGITS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9])
-
 /** The cells of a row, and the rows of the board. */
 export const SIDE_COUNT = 9
+
+/** The digits a cell can hold, in order. */
+export const DIGITS = Object.freeze(digitsTo(SIDE_COUNT))
 
 /** The text that says nothing. */
 export const NO_TEXT = ""
@@ -37,6 +37,17 @@ const HOUR_MINUTES = 60
 const CLOCK_PART_LENGTH = 2
 const PHRASE_SEPARATOR = ", "
 const NEW_PUZZLES_TEXT = "New puzzles arrive at midnight."
+const CAUGHT_UP_TEXT = "The board shows newer progress from another tab."
+
+function digitsTo(digitMax) {
+  const digits = []
+
+  for (let digit = 1; digit <= digitMax; digit += 1) {
+    digits.push(digit)
+  }
+
+  return digits
+}
 
 // The page is in English, so its dates are too. A calendar date has no time
 // zone, so it is read and written in the same one.
@@ -180,7 +191,8 @@ export function solvedText(board) {
 /**
  * What is announced of a board drawn over the one `before` of its level: the
  * solve, or the name of the cell that changed, or `NO_TEXT`. One entry, one
- * erase, or one undo changes one cell.
+ * erase, or one undo changes one cell, so a board with more of them changed
+ * is one another tab played on.
  */
 export function changeText({before, after}) {
   if (after.phase === SudokuPhase.solved) {
@@ -191,17 +203,28 @@ export function changeText({before, after}) {
     return solvedText(after)
   }
 
+  const changedCells = []
+
   for (let cell = 0; cell < CELL_COUNT; cell += 1) {
     const isDigitKept = before.digits[cell] === after.digits[cell]
     const isKept = isDigitKept && before.notes[cell] === after.notes[cell]
 
     if (!isKept) {
-      const {name} = lookOf({board: after, cell, chosenCell: cell})
-      return name
+      changedCells.push(cell)
     }
   }
 
-  return NO_TEXT
+  if (changedCells.length === 0) {
+    return NO_TEXT
+  }
+
+  if (changedCells.length > 1) {
+    return CAUGHT_UP_TEXT
+  }
+
+  const [cell] = changedCells
+  const {name} = lookOf({board: after, cell, chosenCell: cell})
+  return name
 }
 
 /** What a rider who solved one of `solvedLevels` can still play. */

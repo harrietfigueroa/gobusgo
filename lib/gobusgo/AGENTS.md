@@ -33,7 +33,7 @@
 - `basemap.ex` reads the manifest of the basemap directory, and `basemap/` plans and runs the extraction of the regional archives.
 - `start_memory.ex`, `start_memory/fixture.ex`, and `start_memory/walk_graph.ex` are the rules, the synthetic network, and the synthetic walk graph of the start-memory check.
 - `vendor_assets.ex` downloads the vendored front-end assets; read `vendor_assets/AGENTS.md`.
-- `lib/mix/tasks/` holds the Mix tasks: `gobusgo.vendor.fetch`, `gobusgo.vendor.update`, `gobusgo.basemap.extract`, `gobusgo.places.build` (`places/AGENTS.md`), `gobusgo.intersections.build` (`intersections/AGENTS.md`), `gobusgo.pace.seed` (see "Pace table"), `gobusgo.start_memory`, `gobusgo.start_memory.fixture`, `gobusgo.assets.map_library`, and `gobusgo.assets.service_worker`. The two asset tasks are described in `assets/AGENTS.md`.
+- `lib/mix/tasks/` holds the Mix tasks: `gobusgo.vendor.fetch`, `gobusgo.vendor.update`, `gobusgo.basemap.extract`, `gobusgo.places.build` (`places/AGENTS.md`), `gobusgo.intersections.build` (`intersections/AGENTS.md`), `gobusgo.pace.seed` (see "Pace table"), `gobusgo.start_memory`, `gobusgo.start_memory.fixture`, `gobusgo.ios.core` (`core/AGENTS.md`), `gobusgo.assets.map_library`, and `gobusgo.assets.service_worker`. The two asset tasks are described in `assets/AGENTS.md`.
 
 ## Cadences and schedulers
 

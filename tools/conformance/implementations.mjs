@@ -5,7 +5,9 @@
 //
 // The JavaScript entry holds every module of the core and comes first; the
 // WebAssembly entry holds the modules the Rust core has ported, and a case
-// runs against each entry holding every module it reads.
+// runs against each entry holding every module it reads. A suite whose modules
+// are all ported takes its entries from `bothImplementationsWith`, which fails
+// where either entry lacks one.
 
 import * as assert from "../../assets/js/core/assert.js"
 import * as angles from "../../assets/js/core/math/angles.js"
@@ -62,8 +64,7 @@ export const IMPLEMENTATIONS = Object.freeze([
   WEBASSEMBLY_CORE
 ])
 
-/** The entries holding every module of `moduleNames`, the JavaScript entry first. */
-export function implementationsWith(...moduleNames) {
+function entriesHolding(moduleNames) {
   const entries = []
   for (const implementation of IMPLEMENTATIONS) {
     if (moduleNames.every((moduleName) => moduleName in implementation)) {
@@ -72,5 +73,20 @@ export function implementationsWith(...moduleNames) {
   }
   assert.assertCondition(entries.length > 0, `conformance: no implementation holds ${moduleNames.join(", ")}`)
   assert.assertCondition(entries[0].name === "javascript", `conformance: ${entries[0].name} comes before the JavaScript entry`)
+  return entries
+}
+
+/** The entries holding every module of `moduleNames`, the JavaScript entry first. */
+export function implementationsWith(...moduleNames) {
+  return entriesHolding(moduleNames)
+}
+
+/** The JavaScript and WebAssembly entries, each of which must hold every module of `moduleNames`. */
+export function bothImplementationsWith(...moduleNames) {
+  const entries = entriesHolding(moduleNames)
+  for (const name of ["javascript", "webassembly"]) {
+    const isPresent = entries.some((implementation) => implementation.name === name)
+    assert.assertCondition(isPresent, `conformance: the ${name} entry lacks a module of ${moduleNames.join(", ")}`)
+  }
   return entries
 }
