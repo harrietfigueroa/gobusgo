@@ -6,3 +6,4 @@ pub mod sudoku_play;
 pub mod sudoku_puzzle;
 mod sudoku_solutions;
 mod sudoku_solver;
+pub mod train_snake;
