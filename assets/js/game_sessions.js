@@ -51,18 +51,22 @@ function readingOf(thrown) {
 /**
  * The sessions of `games`, none started. `reportFailure` is given the
  * game's `name`, the `call` that failed, and the `message` and `stack` of
- * what was thrown, the stack "" where a game threw no error. A session is
- * started once, and then resumed and paused until all are destroyed.
+ * what was thrown, the stack "" where a game threw no error. `writeStatus` is
+ * given the `name` of a game whose status changed and the `text` it reads as
+ * now. A session is started once, and then resumed and paused until all are
+ * destroyed.
  *
  * A game is `{name, status, start}`. Its status call returns the text of
  * its row, "" for none, with or without a session. Its start call is given
- * `{container}`, an empty element that is shown, moves focus into it, and
- * returns a session at once, `{pause, resume, destroy}`; a game whose rules
- * run elsewhere draws a state of its own first and the game later. A pause
- * can reach a paused session, a resume moves focus into the game, and a
- * destroy, which a pause always comes before, ends all the session started.
+ * `{container, refreshStatus}`, an empty element that is shown and a call for
+ * when the status has changed, in the session or after its end. It moves
+ * focus into the element and returns a session at once,
+ * `{pause, resume, destroy}`; a game whose rules run elsewhere draws a state
+ * of its own first and the game later. A pause can reach a paused session, a
+ * resume moves focus into the game, and a destroy, which a pause always comes
+ * before, ends all the session started.
  */
-export function createGameSessions({games, reportFailure}) {
+export function createGameSessions({games, reportFailure, writeStatus}) {
   const gamesByName = gamesByNameOf(games)
   const entries = new Map()
 
@@ -81,12 +85,30 @@ export function createGameSessions({games, reportFailure}) {
     return entries.get(name)
   }
 
+  function statusOf(name) {
+    const game = gameOf(name)
+
+    try {
+      const text = game.status()
+      assertCondition(typeof text === "string", `game sessions: the status of the game ${name} is no text: ${String(text)}`)
+      return text
+    } catch (error) {
+      report({name, call: GameCall.status, thrown: error})
+      return NO_STATUS_TEXT
+    }
+  }
+
   function begin({name, container}) {
     const game = gameOf(name)
     container.replaceChildren()
 
+    function refreshStatus() {
+      const text = statusOf(name)
+      writeStatus({name, text})
+    }
+
     try {
-      const session = game.start({container})
+      const session = game.start({container, refreshStatus})
       assertSession({name, session})
       entries.set(name, {kind: SessionKind.started, container, session})
     } catch (error) {
@@ -113,18 +135,7 @@ export function createGameSessions({games, reportFailure}) {
 
   return {
     /** The text of the row of the game `name`, or "" where the game gives none. */
-    statusOf(name) {
-      const game = gameOf(name)
-
-      try {
-        const text = game.status()
-        assertCondition(typeof text === "string", `game sessions: the status of the game ${name} is no text: ${String(text)}`)
-        return text
-      } catch (error) {
-        report({name, call: GameCall.status, thrown: error})
-        return NO_STATUS_TEXT
-      }
-    },
+    statusOf,
 
     /** Starts the game `name`, which was never started, in `container`. */
     start({name, container}) {

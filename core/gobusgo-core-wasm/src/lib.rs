@@ -9,11 +9,15 @@
 //! to a number, and text is read with `String`, so `undefined` reads as
 //! `undefined`, as the JavaScript writes it. A failed assertion of the core, and
 //! any exception JavaScript throws while the binding reads an argument, throws
-//! this module's `AssertionError`, which `assertionErrorClass` returns.
+//! this module's `AssertionError`, which `assertionErrorClass` returns. The
+//! reading and the failure are `gobusgo-wasm-values`'s.
 
-use gobusgo_core::assert::{self, AssertionError as CoreAssertionError, number_text};
+use gobusgo_core::assert::{self, number_text};
 use gobusgo_core::math::{angles, checks, geodesy, interpolation};
 use gobusgo_core::{packed_container, routing_engine, routing_snapshot, routing_walk, trip_path};
+use gobusgo_wasm_values::{
+    caught, count, names, number, number_property, property, refusal, text, type_name,
+};
 use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
 
 // The length of an array that holds a position's two coordinates.
@@ -26,27 +30,14 @@ pub fn core_version() -> String {
     gobusgo_core::core_version().to_owned()
 }
 
-// The failure every assertion throws; the objects a result crosses as, which
-// JavaScript builds from copies so that no value a caller holds points into the
-// module's memory; and a property read as JavaScript reads `target[key]`.
-//
-// Every function here is imported with `catch` and called through `caught`, so
-// a throw of JavaScript's becomes the core's assertion failure and its panic
-// hook renews the instance: an exception unwinding through the module's frames
-// otherwise skips the hook and leaves a slot of the table of JavaScript values
-// taken, and once the table is full every export fails.
+// The objects a result crosses as, which JavaScript builds from copies so that
+// no value a caller holds points into the module's memory. Every function here
+// is imported with `catch` and called through `caught`.
 #[wasm_bindgen(inline_js = "
-export class AssertionError extends Error {}
-export function assertionError(message) { return new AssertionError(message) }
 export function plane(referenceLatitudeDegrees, metersPerDegreeLon) {
   return Object.freeze({referenceLatitudeDegrees, metersPerDegreeLon})
 }
-export function property(target, key) { return target[key] }
-function selfEntry(name) { return [name, name] }
-export function names(list) { return Object.freeze(Object.fromEntries(Array.from(list, selfEntry))) }
-export function typeName(value) { return Object.prototype.toString.call(value) }
 export function bufferBytes(buffer) { return new Uint8Array(buffer) }
-export function refusal(kind, reason) { return {kind, reason} }
 export function decoded(kind, records) { return {kind, records} }
 export function texts(text, ends) {
   const list = new Array(ends.length)
@@ -144,32 +135,14 @@ export function journey(arrivalS, changes, legs) { return {arrivalS, changes, le
 export function journeyArrivingBy(departureS, arrivalS, changes, legs) { return {departureS, arrivalS, changes, legs} }
 ")]
 extern "C" {
-    #[wasm_bindgen(thread_local_v2, js_name = AssertionError)]
-    static ASSERTION_ERROR_CLASS: JsValue;
-
-    #[wasm_bindgen(catch, js_name = assertionError)]
-    fn try_assertion_error(message: &str) -> Result<JsValue, JsValue>;
-
     #[wasm_bindgen(catch, js_name = plane)]
     fn try_plane(
         reference_latitude_degrees: f64,
         meters_per_degree_lon: f64,
     ) -> Result<JsValue, JsValue>;
 
-    #[wasm_bindgen(catch, js_name = property)]
-    fn try_property(target: &JsValue, key: &str) -> Result<JsValue, JsValue>;
-
-    #[wasm_bindgen(catch, js_name = names)]
-    fn try_names(list: Vec<String>) -> Result<JsValue, JsValue>;
-
-    #[wasm_bindgen(catch, js_name = typeName)]
-    fn try_type_name(value: &JsValue) -> Result<String, JsValue>;
-
     #[wasm_bindgen(catch, js_name = bufferBytes)]
     fn try_buffer_bytes(buffer: &JsValue) -> Result<Vec<u8>, JsValue>;
-
-    #[wasm_bindgen(catch, js_name = refusal)]
-    fn try_refusal(kind: &str, reason: &str) -> Result<JsValue, JsValue>;
 
     #[wasm_bindgen(catch, js_name = decoded)]
     fn try_decoded(kind: &str, records: JsValue) -> Result<JsValue, JsValue>;
@@ -332,52 +305,16 @@ extern "C" {
     ) -> Result<JsValue, JsValue>;
 }
 
-// JavaScript's `String(value)`, which throws for a value whose conversion to
-// text throws.
-#[wasm_bindgen]
-extern "C" {
-    #[wasm_bindgen(catch, js_name = String)]
-    fn try_js_string(value: &JsValue) -> Result<JsValue, JsValue>;
-}
-
-// A panic of the core throws the AssertionError with its message, and the
-// instance is made anew before the next call: the throw leaves the panic
-// unfinished, with the module's stack and its count of panics where the panic
-// left them.
-//
-// An export takes no `&str`: the loader of wasm-bindgen 0.2.130 copies such an
-// argument into the module's memory ahead of the call guard that makes the
-// instance anew, so the first call after a failure would read the text from
-// the new instance's memory, where it is not.
-// https://docs.rs/crate/wasm-bindgen-cli-support/0.2.130/source/src/js/binding.rs
-// (`maybe_wrap_export_call`, which wraps the call alone) — checked 2026-11-14
 #[wasm_bindgen(start)]
 fn start() {
-    std::panic::set_hook(Box::new(throw_assertion_error));
-}
-
-fn throw_assertion_error(info: &std::panic::PanicHookInfo<'_>) {
-    let message = match info.payload().downcast_ref::<CoreAssertionError>() {
-        Some(failure) => failure.message().to_owned(),
-        None => match info.payload_as_str() {
-            Some(text) => text.to_owned(),
-            None => format!("a panic with no message at {:?}", info.location()),
-        },
-    };
-    // An error that cannot be built is thrown in its place, still with the
-    // renewal scheduled.
-    let error = match try_assertion_error(&message) {
-        Ok(error) | Err(error) => error,
-    };
-    wasm_bindgen::handler::schedule_reinit();
-    wasm_bindgen::throw_val(error);
+    gobusgo_wasm_values::throw_failures();
 }
 
 /// The class of the error every failed assertion of this module throws.
 #[wasm_bindgen(js_name = assertionErrorClass)]
 #[must_use]
 pub fn assertion_error_class() -> JsValue {
-    ASSERTION_ERROR_CLASS.with(JsValue::clone)
+    gobusgo_wasm_values::assertion_error_class()
 }
 
 /// `assert.js`'s `assertCondition`: throws unless `condition` is truthy.
@@ -1030,7 +967,7 @@ pub fn trip_path_of(options: &JsValue) -> JsValue {
     let key = trip_path::trip_path_of(trip_path::TripPathParts {
         trip_id: &trip_id,
         service_date_ms: date_number(&service_date_value),
-        point_count: length_of(point_count),
+        point_count: count(point_count, "a length"),
         stop_distances_meters: &stop_distances_meters,
     });
     let parts = DecodedParts {
@@ -1078,9 +1015,9 @@ fn snapshot_result<Records>(
 // The bytes of `buffer`, which must be an `ArrayBuffer`, as the JavaScript
 // readers read one, copied into the module's memory once.
 fn array_buffer_bytes(buffer: &JsValue) -> Vec<u8> {
-    let type_name = caught(try_type_name(buffer), "naming the bytes' type");
-    assert::condition(type_name == ARRAY_BUFFER_TYPE_NAME, || {
-        format!("binding: the bytes are an {type_name}, not an ArrayBuffer")
+    let bytes_type = type_name(buffer, "naming the bytes' type");
+    assert::condition(bytes_type == ARRAY_BUFFER_TYPE_NAME, || {
+        format!("binding: the bytes are an {bytes_type}, not an ArrayBuffer")
     });
     caught(try_buffer_bytes(buffer), "reading the bytes")
 }
@@ -1112,38 +1049,11 @@ fn date_number(value: &JsValue) -> f64 {
     value.as_f64().unwrap_or(f64::NAN)
 }
 
-// An array's length, a whole count, which its decimal text reads back as.
-fn length_of(length: f64) -> usize {
-    let count = number_text(length).parse::<usize>();
-    assert::condition(count.is_ok(), || {
-        format!("binding: a length {} is not a count", number_text(length))
-    });
-    count.unwrap_or_default()
-}
-
-// The value of a read that JavaScript may throw from, and an assertion's
-// failure where it throws; `name` names what was read.
-fn caught<Value: Default>(read: Result<Value, JsValue>, name: &str) -> Value {
-    let failure = read.as_ref().err().map(text);
-    assert::condition(failure.is_none(), || {
-        format!("binding: {name} threw {}", failure.unwrap_or_default())
-    });
-    read.unwrap_or_default()
-}
-
 fn plane(reference_latitude_degrees: f64, meters_per_degree_lon: f64) -> JsValue {
     caught(
         try_plane(reference_latitude_degrees, meters_per_degree_lon),
         "building a plane",
     )
-}
-
-fn names(list: Vec<String>) -> JsValue {
-    caught(try_names(list), "building names")
-}
-
-fn refusal(kind: &str, reason: &str) -> JsValue {
-    caught(try_refusal(kind, reason), "building a refusal")
 }
 
 fn decoded(kind: &str, records: JsValue) -> JsValue {
@@ -1320,7 +1230,7 @@ fn street_bound(transfer_rules: &JsValue) -> Option<f64> {
 // A column of a decoded positions file, which must be an `Int32Array`, copied
 // into the module's memory.
 fn int32_column(column: &JsValue) -> Vec<i32> {
-    let type_name = caught(try_type_name(column), "naming the column's type");
+    let type_name = type_name(column, "naming the column's type");
     assert::condition(type_name == INT32_ARRAY_TYPE_NAME, || {
         format!("binding: a position column is an {type_name}, not an Int32Array")
     });
@@ -1595,7 +1505,7 @@ impl Columns<'_> {
     // coercion of a value a caller hands is made.
     fn typed<Values: Default>(self, key: &str, typed: &Typed<Values>) -> Values {
         let column = property(self.holder, key);
-        let found = caught(try_type_name(&column), "naming a column's type");
+        let found = type_name(&column, "naming a column's type");
         assert::condition(found == typed.type_name, || {
             format!(
                 "binding: routing engine: {}.{key} is {found}, not {}",
@@ -1744,24 +1654,6 @@ fn coordinate(position: &JsValue, axis: geodesy::Axis, label: &str) -> f64 {
     coordinate
 }
 
-// The number the property `key` of `options` holds, which must be one.
-fn number_property(options: &JsValue, key: &str) -> f64 {
-    let value = property(options, key);
-    number(&value, key)
-}
-
-// The number `value` is, which must be one; `name` names it in a failure.
-fn number(value: &JsValue, name: &str) -> f64 {
-    let number = value.as_f64();
-    assert::condition(number.is_some(), || {
-        format!("{name} {} is not a number", text(value))
-    });
-    let Some(number) = number else {
-        assert::unreachable(&name, "binding: a value checked to be a number is one");
-    };
-    number
-}
-
 // The number `value` is, which must be one, refused with the message of the
 // core's `assert_finite` where it is none.
 fn finite_number(value: &JsValue, label: &str) -> f64 {
@@ -1773,30 +1665,6 @@ fn finite_number(value: &JsValue, label: &str) -> f64 {
         assert::unreachable(&label, "binding: a value checked to be a number is one");
     };
     number
-}
-
-// `target[key]`, and an assertion's failure where reading it throws, as it
-// does for a `target` that is `null` or `undefined`.
-fn property(target: &JsValue, key: &str) -> JsValue {
-    let read = try_property(target, key);
-    let failure = read.as_ref().err().map(text);
-    assert::condition(failure.is_none(), || {
-        format!(
-            "binding: reading {key} threw {}",
-            failure.unwrap_or_default()
-        )
-    });
-    read.unwrap_or_default()
-}
-
-// `String(value)`, and an assertion's failure where the conversion throws.
-fn text(value: &JsValue) -> String {
-    let converted = try_js_string(value);
-    let written = converted.as_ref().ok().and_then(JsValue::as_string);
-    assert::condition(written.is_some(), || {
-        "binding: a value String cannot write".to_owned()
-    });
-    written.unwrap_or_default()
 }
 
 #[cfg(test)]

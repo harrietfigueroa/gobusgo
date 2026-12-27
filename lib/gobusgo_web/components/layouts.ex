@@ -6,8 +6,9 @@ defmodule GobusgoWeb.Layouts do
   where one has been built, the time the page was rendered, which tells
   the browser a copy from a cache, the web app manifest, the icon a home screen
   draws, the theme color, the script that draws the page and sets that
-  color in the rider's theme, and the built assets, and the page as the body
-  with the offer to reload into a new release.
+  color in the rider's theme, the built assets, and the addresses of the
+  games' worker and module, and the page as the body with the offer to reload
+  into a new release.
   """
 
   use Phoenix.Component
@@ -113,6 +114,16 @@ defmodule GobusgoWeb.Layouts do
           data-core-module
         />
         <link rel="manifest" href="/manifest.webmanifest" />
+        <%!-- The script opens the worker with these when a rider first opens a game, so
+          neither is a link, which a browser would fetch with the page. --%>
+        <meta
+          name="gobusgo:games-worker"
+          content={Endpoint.static_path("/assets/js/games_worker.js")}
+        />
+        <meta
+          name="gobusgo:games-module"
+          content={Endpoint.static_path("/assets/games/gobusgo_games_bg.wasm")}
+        />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
       </head>
       <body class="bg-white text-slate-900">

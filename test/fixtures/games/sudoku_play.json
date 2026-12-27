@@ -1,0 +1,1175 @@
+{
+  "historyCountMax": 500,
+  "tickMsMax": 2000,
+  "elapsedMsMax": 360000000,
+  "starts": {
+    "fresh": {
+      "givens": [
+        "080560290",
+        "065910807",
+        "007438005",
+        "801006030",
+        "000381560",
+        "040005000",
+        "008003009",
+        "030024170",
+        "420170050"
+      ],
+      "digits": [
+        "080560290",
+        "065910807",
+        "007438005",
+        "801006030",
+        "000381560",
+        "040005000",
+        "008003009",
+        "030024170",
+        "420170050"
+      ],
+      "elapsedMs": 0
+    },
+    "oneCellLeft": {
+      "givens": [
+        "080560290",
+        "065910807",
+        "007438005",
+        "801006030",
+        "000381560",
+        "040005000",
+        "008003009",
+        "030024170",
+        "420170050"
+      ],
+      "digits": [
+        "084567293",
+        "365912847",
+        "297438615",
+        "851746932",
+        "972381564",
+        "643295781",
+        "718653429",
+        "539824176",
+        "426179358"
+      ],
+      "elapsedMs": 60000
+    },
+    "longestGame": {
+      "givens": [
+        "080560290",
+        "065910807",
+        "007438005",
+        "801006030",
+        "000381560",
+        "040005000",
+        "008003009",
+        "030024170",
+        "420170050"
+      ],
+      "digits": [
+        "080560290",
+        "065910807",
+        "007438005",
+        "801006030",
+        "000381560",
+        "040005000",
+        "008003009",
+        "030024170",
+        "420170050"
+      ],
+      "elapsedMs": 359999999
+    }
+  },
+  "digits": [
+    {
+      "name": "a digit fills an empty cell",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}], "elapsedMs": 100}
+    },
+    {
+      "name": "another digit takes the place of the one in the cell",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 0, "digit": 4, "at": 200}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 4, "notes": []}], "elapsedMs": 200}
+    },
+    {
+      "name": "the digit already in the cell clears it",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 200}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 200}
+    },
+    {
+      "name": "a digit keeps the notes of its own cell and of the cells it sees",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "note", "cell": 0, "digit": 3, "at": 100},
+        {"do": "note", "cell": 2, "digit": 3, "at": 200},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 300}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": [3]}, {"cell": 2, "digit": 0, "notes": [3]}], "elapsedMs": 300}
+    },
+    {
+      "name": "the notes under a digit come back when the same digit clears it",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "note", "cell": 0, "digit": 1, "at": 100},
+        {"do": "note", "cell": 0, "digit": 4, "at": 200},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 300},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 400}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 0, "notes": [1, 4]}], "elapsedMs": 400}
+    },
+    {
+      "name": "a given takes no digit",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 1, "digit": 3, "at": 100, "refusal": "given"}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 0}
+    },
+    {
+      "name": "a given is not cleared by its own digit",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 1, "digit": 8, "at": 100, "refusal": "given"}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 0}
+    }
+  ],
+  "notes": [
+    {
+      "name": "a note is written in an empty cell",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "note", "cell": 0, "digit": 3, "at": 100}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 0, "notes": [3]}], "elapsedMs": 100}
+    },
+    {
+      "name": "a cell holds every note",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "note", "cell": 0, "digit": 1, "at": 100},
+        {"do": "note", "cell": 0, "digit": 2, "at": 200},
+        {"do": "note", "cell": 0, "digit": 3, "at": 300},
+        {"do": "note", "cell": 0, "digit": 4, "at": 400},
+        {"do": "note", "cell": 0, "digit": 5, "at": 500},
+        {"do": "note", "cell": 0, "digit": 6, "at": 600},
+        {"do": "note", "cell": 0, "digit": 7, "at": 700},
+        {"do": "note", "cell": 0, "digit": 8, "at": 800},
+        {"do": "note", "cell": 0, "digit": 9, "at": 900}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 0, "notes": [1, 2, 3, 4, 5, 6, 7, 8, 9]}], "elapsedMs": 900}
+    },
+    {
+      "name": "a note entered again is taken away",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "note", "cell": 0, "digit": 3, "at": 100},
+        {"do": "note", "cell": 0, "digit": 4, "at": 200},
+        {"do": "note", "cell": 0, "digit": 3, "at": 300}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 0, "notes": [4]}], "elapsedMs": 300}
+    },
+    {
+      "name": "a cell with a digit takes no note",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "note", "cell": 0, "digit": 4, "at": 200, "refusal": "filled"}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}], "elapsedMs": 100}
+    },
+    {
+      "name": "a given takes no note",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "note", "cell": 1, "digit": 3, "at": 100, "refusal": "given"}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 0}
+    }
+  ],
+  "erasures": [
+    {
+      "name": "an erased digit leaves an empty cell",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "erase", "cell": 0, "at": 200}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 200}
+    },
+    {
+      "name": "an erased digit brings back the notes under it",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "note", "cell": 0, "digit": 1, "at": 100},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 200},
+        {"do": "erase", "cell": 0, "at": 300}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 0, "notes": [1]}], "elapsedMs": 300}
+    },
+    {
+      "name": "erasing a cell without a digit clears all its notes",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "note", "cell": 0, "digit": 1, "at": 100},
+        {"do": "note", "cell": 0, "digit": 4, "at": 200},
+        {"do": "erase", "cell": 0, "at": 300}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 300}
+    },
+    {
+      "name": "an empty cell has nothing to erase",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "erase", "cell": 0, "at": 100, "refusal": "nothingToErase"}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 0}
+    },
+    {
+      "name": "a given is not erased",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "erase", "cell": 1, "at": 100, "refusal": "given"}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 0}
+    }
+  ],
+  "undone": [
+    {
+      "name": "undoing a first digit empties the cell",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "undo", "at": 200}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 200}
+    },
+    {
+      "name": "undoing a second digit brings back the first",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 0, "digit": 4, "at": 200},
+        {"do": "undo", "at": 300}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}], "elapsedMs": 300}
+    },
+    {
+      "name": "undoing a cleared digit brings it back",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 200},
+        {"do": "undo", "at": 300}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}], "elapsedMs": 300}
+    },
+    {
+      "name": "undoing a note takes that note away",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "note", "cell": 0, "digit": 1, "at": 100},
+        {"do": "note", "cell": 0, "digit": 4, "at": 200},
+        {"do": "undo", "at": 300}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 0, "notes": [1]}], "elapsedMs": 300}
+    },
+    {
+      "name": "undoing erased notes brings them all back",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "note", "cell": 0, "digit": 1, "at": 100},
+        {"do": "note", "cell": 0, "digit": 4, "at": 200},
+        {"do": "erase", "cell": 0, "at": 300},
+        {"do": "undo", "at": 400}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 0, "notes": [1, 4]}], "elapsedMs": 400}
+    },
+    {
+      "name": "changes are undone latest first",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 2, "digit": 4, "at": 200},
+        {"do": "digit", "cell": 5, "digit": 7, "at": 300},
+        {"do": "undo", "at": 400},
+        {"do": "undo", "at": 500}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}], "elapsedMs": 500}
+    },
+    {
+      "name": "a change after an undo is undone before the ones left",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 2, "digit": 4, "at": 200},
+        {"do": "undo", "at": 300},
+        {"do": "digit", "cell": 5, "digit": 7, "at": 400},
+        {"do": "undo", "at": 500}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}], "elapsedMs": 500}
+    },
+    {
+      "name": "undoing takes no time off the clock",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "tick", "at": 1000},
+        {"do": "undo", "at": 1500}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 1500}
+    },
+    {
+      "name": "a refused entry is no change to undo",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 1, "digit": 3, "at": 200, "refusal": "given"},
+        {"do": "undo", "at": 300},
+        {"do": "undo", "at": 400, "refusal": "nothingToUndo"}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 300}
+    },
+    {
+      "name": "a pause is no change to undo",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "pause", "at": 200},
+        {"do": "resume", "at": 300},
+        {"do": "undo", "at": 400}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 300}
+    },
+    {
+      "name": "a new game has nothing to undo",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "undo", "at": 100, "refusal": "nothingToUndo"}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 0}
+    }
+  ],
+  "repeats": [
+    {
+      "name": "a digit twice in a row",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 8, "digit": 3, "at": 200}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}, {"cell": 8, "digit": 3, "notes": []}], "elapsedMs": 200, "repeated": [0, 8]}
+    },
+    {
+      "name": "a digit twice in a column",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 45, "digit": 3, "at": 200}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}, {"cell": 45, "digit": 3, "notes": []}], "elapsedMs": 200, "repeated": [0, 45]}
+    },
+    {
+      "name": "a digit twice in a box",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 2, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 9, "digit": 3, "at": 200}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 2, "digit": 3, "notes": []}, {"cell": 9, "digit": 3, "notes": []}], "elapsedMs": 200, "repeated": [2, 9]}
+    },
+    {
+      "name": "a digit three times over two units",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 8, "digit": 3, "at": 200},
+        {"do": "digit", "cell": 45, "digit": 3, "at": 300}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}, {"cell": 8, "digit": 3, "notes": []}, {"cell": 45, "digit": 3, "notes": []}], "elapsedMs": 300, "repeated": [0, 8, 45]}
+    },
+    {
+      "name": "two digits repeated apart",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 8, "digit": 3, "at": 200},
+        {"do": "digit", "cell": 9, "digit": 2, "at": 300},
+        {"do": "digit", "cell": 14, "digit": 2, "at": 400}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}, {"cell": 8, "digit": 3, "notes": []}, {"cell": 9, "digit": 2, "notes": []}, {"cell": 14, "digit": 2, "notes": []}], "elapsedMs": 400, "repeated": [0, 8, 9, 14]}
+    },
+    {
+      "name": "a digit a row, a column, and a box give",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 8, "at": 100}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 8, "notes": []}], "elapsedMs": 100, "repeated": [0, 1, 27]}
+    },
+    {
+      "name": "a wrong digit that repeats none is unmarked",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}], "elapsedMs": 100, "repeated": []}
+    },
+    {
+      "name": "a repeat ends when one of its cells is cleared",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 100},
+        {"do": "digit", "cell": 8, "digit": 3, "at": 200},
+        {"do": "digit", "cell": 8, "digit": 3, "at": 300}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}], "elapsedMs": 300, "repeated": []}
+    },
+    {
+      "name": "a note repeats nothing",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "note", "cell": 0, "digit": 8, "at": 100}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 0, "notes": [8]}], "elapsedMs": 100, "repeated": []}
+    }
+  ],
+  "solves": [
+    {
+      "name": "the last digit solves the puzzle and stops the clock",
+      "start": "oneCellLeft",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 1, "at": 700}
+      ],
+      "expected": {"phase": "solved", "cells": [{"cell": 0, "digit": 1, "notes": []}], "elapsedMs": 60700}
+    },
+    {
+      "name": "a full board with a repeat is not solved",
+      "start": "oneCellLeft",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 4, "at": 700}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 4, "notes": []}], "elapsedMs": 60700}
+    },
+    {
+      "name": "mending the last repeat solves the puzzle",
+      "start": "oneCellLeft",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 4, "at": 700},
+        {"do": "digit", "cell": 0, "digit": 1, "at": 900}
+      ],
+      "expected": {"phase": "solved", "cells": [{"cell": 0, "digit": 1, "notes": []}], "elapsedMs": 60900}
+    },
+    {
+      "name": "a board short of one digit is not solved",
+      "start": "oneCellLeft",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "tick", "at": 700}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 60700}
+    },
+    {
+      "name": "a solved game refuses a digit",
+      "start": "oneCellLeft",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 1, "at": 700},
+        {"do": "digit", "cell": 2, "digit": 3, "at": 900, "refusal": "solved"}
+      ],
+      "expected": {"phase": "solved", "cells": [{"cell": 0, "digit": 1, "notes": []}], "elapsedMs": 60700}
+    },
+    {
+      "name": "a solved game refuses a note",
+      "start": "oneCellLeft",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 1, "at": 700},
+        {"do": "note", "cell": 2, "digit": 3, "at": 900, "refusal": "solved"}
+      ],
+      "expected": {"phase": "solved", "cells": [{"cell": 0, "digit": 1, "notes": []}], "elapsedMs": 60700}
+    },
+    {
+      "name": "a solved game refuses an erasure",
+      "start": "oneCellLeft",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 1, "at": 700},
+        {"do": "erase", "cell": 0, "at": 900, "refusal": "solved"}
+      ],
+      "expected": {"phase": "solved", "cells": [{"cell": 0, "digit": 1, "notes": []}], "elapsedMs": 60700}
+    },
+    {
+      "name": "a solved game refuses an undo",
+      "start": "oneCellLeft",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 1, "at": 700},
+        {"do": "undo", "at": 900, "refusal": "solved"}
+      ],
+      "expected": {"phase": "solved", "cells": [{"cell": 0, "digit": 1, "notes": []}], "elapsedMs": 60700}
+    },
+    {
+      "name": "a solved game refuses a tick",
+      "start": "oneCellLeft",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 1, "at": 700},
+        {"do": "tick", "at": 900, "refusal": "solved"}
+      ],
+      "expected": {"phase": "solved", "cells": [{"cell": 0, "digit": 1, "notes": []}], "elapsedMs": 60700}
+    },
+    {
+      "name": "a solved game refuses a pause",
+      "start": "oneCellLeft",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 1, "at": 700},
+        {"do": "pause", "at": 900, "refusal": "solved"}
+      ],
+      "expected": {"phase": "solved", "cells": [{"cell": 0, "digit": 1, "notes": []}], "elapsedMs": 60700}
+    },
+    {
+      "name": "a solved game refuses a resume",
+      "start": "oneCellLeft",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 1, "at": 700},
+        {"do": "resume", "at": 900, "refusal": "solved"}
+      ],
+      "expected": {"phase": "solved", "cells": [{"cell": 0, "digit": 1, "notes": []}], "elapsedMs": 60700}
+    }
+  ],
+  "clocks": [
+    {
+      "name": "a game read back is paused",
+      "start": "fresh",
+      "steps": [],
+      "expected": {"phase": "paused", "cells": [], "elapsedMs": 0}
+    },
+    {
+      "name": "a resumed clock starts from the time of the resume",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 5000}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 0}
+    },
+    {
+      "name": "each tick adds the time since the one before",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 5000},
+        {"do": "tick", "at": 6000},
+        {"do": "tick", "at": 6250}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 1250}
+    },
+    {
+      "name": "the time goes on from what a stored game had",
+      "start": "oneCellLeft",
+      "steps": [
+        {"do": "resume", "at": 5000},
+        {"do": "tick", "at": 6000}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 61000}
+    },
+    {
+      "name": "a tick at the time of the one before adds nothing",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 5000},
+        {"do": "tick", "at": 6000},
+        {"do": "tick", "at": 6000}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 1000}
+    },
+    {
+      "name": "a gap of the most a tick adds is added whole",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "tick", "at": 2000}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 2000}
+    },
+    {
+      "name": "a longer gap adds the most a tick adds",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "tick", "at": 2001},
+        {"do": "tick", "at": 2101}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 2100}
+    },
+    {
+      "name": "a long gap before an entry is cut the same way",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 0, "digit": 3, "at": 3600000}
+      ],
+      "expected": {"phase": "running", "cells": [{"cell": 0, "digit": 3, "notes": []}], "elapsedMs": 2000}
+    },
+    {
+      "name": "fractions of milliseconds add up to whole ones",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0.6},
+        {"do": "tick", "at": 1.5},
+        {"do": "tick", "at": 2.4},
+        {"do": "tick", "at": 3.3}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 3}
+    },
+    {
+      "name": "a pause adds the time up to it and stops the clock",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "pause", "at": 1000}
+      ],
+      "expected": {"phase": "paused", "cells": [], "elapsedMs": 1000}
+    },
+    {
+      "name": "a paused spell adds nothing",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "pause", "at": 1000},
+        {"do": "resume", "at": 1500},
+        {"do": "tick", "at": 1700}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 1200}
+    },
+    {
+      "name": "a paused clock is not paused again",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "pause", "at": 1000},
+        {"do": "pause", "at": 1500, "refusal": "paused"}
+      ],
+      "expected": {"phase": "paused", "cells": [], "elapsedMs": 1000}
+    },
+    {
+      "name": "a paused clock refuses a tick",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "pause", "at": 1000},
+        {"do": "tick", "at": 1500, "refusal": "paused"}
+      ],
+      "expected": {"phase": "paused", "cells": [], "elapsedMs": 1000}
+    },
+    {
+      "name": "a running clock is not resumed again",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "resume", "at": 1000, "refusal": "running"},
+        {"do": "tick", "at": 1500}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 1500}
+    },
+    {
+      "name": "a refused entry leaves its time to the next tick",
+      "start": "fresh",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "digit", "cell": 1, "digit": 3, "at": 1000, "refusal": "given"},
+        {"do": "tick", "at": 1500}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 1500}
+    },
+    {
+      "name": "a clock at its limit stands",
+      "start": "longestGame",
+      "steps": [
+        {"do": "resume", "at": 0},
+        {"do": "tick", "at": 1000}
+      ],
+      "expected": {"phase": "running", "cells": [], "elapsedMs": 360000000}
+    },
+    {
+      "name": "a paused game refuses a digit",
+      "start": "fresh",
+      "steps": [
+        {"do": "digit", "cell": 0, "digit": 3, "at": 900, "refusal": "paused"}
+      ],
+      "expected": {"phase": "paused", "cells": [], "elapsedMs": 0}
+    },
+    {
+      "name": "a paused game refuses a note",
+      "start": "fresh",
+      "steps": [
+        {"do": "note", "cell": 0, "digit": 3, "at": 900, "refusal": "paused"}
+      ],
+      "expected": {"phase": "paused", "cells": [], "elapsedMs": 0}
+    },
+    {
+      "name": "a paused game refuses an erasure",
+      "start": "fresh",
+      "steps": [
+        {"do": "erase", "cell": 0, "at": 900, "refusal": "paused"}
+      ],
+      "expected": {"phase": "paused", "cells": [], "elapsedMs": 0}
+    },
+    {
+      "name": "a paused game refuses an undo",
+      "start": "fresh",
+      "steps": [
+        {"do": "undo", "at": 900, "refusal": "paused"}
+      ],
+      "expected": {"phase": "paused", "cells": [], "elapsedMs": 0}
+    }
+  ],
+  "failures": [
+    {
+      "name": "a cell past the board",
+      "steps": [
+        {"do": "resume", "at": 0}
+      ],
+      "failing": {"do": "digit", "cell": 81, "digit": 3, "at": 100},
+      "failure": "sudoku play: no such cell is on the board: 81"
+    },
+    {
+      "name": "the digit 0",
+      "steps": [
+        {"do": "resume", "at": 0}
+      ],
+      "failing": {"do": "digit", "cell": 0, "digit": 0, "at": 100},
+      "failure": "sudoku play: the digit 0 is not from 1 to 9"
+    },
+    {
+      "name": "a note past 9",
+      "steps": [
+        {"do": "resume", "at": 0}
+      ],
+      "failing": {"do": "note", "cell": 0, "digit": 10, "at": 100},
+      "failure": "sudoku play: the digit 10 is not from 1 to 9"
+    },
+    {
+      "name": "a time before the last tick",
+      "steps": [
+        {"do": "resume", "at": 500}
+      ],
+      "failing": {"do": "tick", "at": 400},
+      "failure": "sudoku play: the time 400 is before the last tick at 500"
+    },
+    {
+      "name": "a negative time",
+      "steps": [],
+      "failing": {"do": "resume", "at": -1},
+      "failure": "sudoku play: the time -1 is not a count of milliseconds"
+    },
+    {
+      "name": "a time that is not a number",
+      "steps": [],
+      "failing": {"do": "resume", "at": "NaN"},
+      "failure": "sudoku play: the time NaN is not a count of milliseconds"
+    }
+  ],
+  "storedBoards": [
+    {
+      "name": "a daily puzzle solved by singles",
+      "givens": [
+        "080560290",
+        "065910807",
+        "007438005",
+        "801006030",
+        "000381560",
+        "040005000",
+        "008003009",
+        "030024170",
+        "420170050"
+      ],
+      "refusal": null
+    },
+    {
+      "name": "17 clues",
+      "givens": [
+        "000000010",
+        "400000000",
+        "020000000",
+        "000050407",
+        "008000300",
+        "001090000",
+        "300400200",
+        "050100000",
+        "000806000"
+      ],
+      "refusal": null
+    },
+    {
+      "name": "givens that take guesses to solve",
+      "givens": [
+        "800000000",
+        "003600000",
+        "070090200",
+        "050007000",
+        "000045700",
+        "000100030",
+        "001000068",
+        "008500010",
+        "090000400"
+      ],
+      "refusal": null
+    },
+    {
+      "name": "a full board",
+      "givens": [
+        "184567293",
+        "365912847",
+        "297438615",
+        "851746932",
+        "972381564",
+        "643295781",
+        "718653429",
+        "539824176",
+        "426179358"
+      ],
+      "refusal": null
+    },
+    {
+      "name": "two solutions",
+      "givens": [
+        "080000290",
+        "065910807",
+        "007438005",
+        "801006030",
+        "000381560",
+        "040005000",
+        "008003009",
+        "030024170",
+        "420170050"
+      ],
+      "refusal": "notOneSolution"
+    },
+    {
+      "name": "a full board with a repeat",
+      "givens": [
+        "484567293",
+        "365912847",
+        "297438615",
+        "851746932",
+        "972381564",
+        "643295781",
+        "718653429",
+        "539824176",
+        "426179358"
+      ],
+      "refusal": "notOneSolution"
+    },
+    {
+      "name": "no givens",
+      "givens": [
+        "000000000",
+        "000000000",
+        "000000000",
+        "000000000",
+        "000000000",
+        "000000000",
+        "000000000",
+        "000000000",
+        "000000000"
+      ],
+      "refusal": "notOneSolution"
+    },
+    {
+      "name": "a given repeated in a row, a column, and a box",
+      "givens": [
+        "880560290",
+        "065910807",
+        "007438005",
+        "801006030",
+        "000381560",
+        "040005000",
+        "008003009",
+        "030024170",
+        "420170050"
+      ],
+      "refusal": "notOneSolution"
+    },
+    {
+      "name": "no repeat and no solution",
+      "givens": [
+        "380560290",
+        "065910807",
+        "007438005",
+        "801006030",
+        "000381560",
+        "040005000",
+        "008003009",
+        "030024170",
+        "420170050"
+      ],
+      "refusal": "notOneSolution"
+    },
+    {
+      "name": "one solution that takes more steps than the check makes",
+      "givens": [
+        "600008940",
+        "900006100",
+        "070040000",
+        "200610000",
+        "000000200",
+        "089002000",
+        "000060005",
+        "000000030",
+        "800001600"
+      ],
+      "refusal": "tooManySteps"
+    }
+  ],
+  "storedRefusals": [
+    {
+      "name": "givens one cell short",
+      "refusal": "invalidShape",
+      "edits": [
+        {"field": "givens", "length": 80}
+      ]
+    },
+    {
+      "name": "givens one cell long",
+      "refusal": "invalidShape",
+      "edits": [
+        {"field": "givens", "length": 82}
+      ]
+    },
+    {
+      "name": "digits one cell short",
+      "refusal": "invalidShape",
+      "edits": [
+        {"field": "digits", "length": 80}
+      ]
+    },
+    {
+      "name": "digits one cell long",
+      "refusal": "invalidShape",
+      "edits": [
+        {"field": "digits", "length": 82}
+      ]
+    },
+    {
+      "name": "notes one cell short",
+      "refusal": "invalidShape",
+      "edits": [
+        {"field": "notes", "length": 80}
+      ]
+    },
+    {
+      "name": "notes one cell long",
+      "refusal": "invalidShape",
+      "edits": [
+        {"field": "notes", "length": 82}
+      ]
+    },
+    {
+      "name": "a history cut inside a change",
+      "refusal": "invalidShape",
+      "edits": [
+        {"field": "history", "length": 4}
+      ]
+    },
+    {
+      "name": "a history past its bound",
+      "refusal": "invalidShape",
+      "edits": [
+        {"field": "history", "change": [0, 0, 1], "times": 501}
+      ]
+    },
+    {
+      "name": "a given past 9",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "givens", "index": 1, "value": 10},
+        {"field": "digits", "index": 1, "value": 10}
+      ]
+    },
+    {
+      "name": "a digit past 9",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "digits", "index": 0, "value": 10}
+      ]
+    },
+    {
+      "name": "a negative digit",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "digits", "index": 0, "value": -1}
+      ]
+    },
+    {
+      "name": "a digit with a fraction",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "digits", "index": 0, "value": 1.5}
+      ]
+    },
+    {
+      "name": "a digit that is not a number",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "digits", "index": 0, "value": "NaN"}
+      ]
+    },
+    {
+      "name": "a digit past a byte",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "digits", "index": 0, "value": 257}
+      ]
+    },
+    {
+      "name": "notes past the ninth digit",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "notes", "index": 0, "value": 512}
+      ]
+    },
+    {
+      "name": "notes with a fraction",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "notes", "index": 0, "value": 0.5}
+      ]
+    },
+    {
+      "name": "a change of a cell past the board",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "history", "change": [81, 0, 0], "times": 1}
+      ]
+    },
+    {
+      "name": "a change from a digit past 9",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "history", "change": [0, 10, 0], "times": 1}
+      ]
+    },
+    {
+      "name": "a change from notes past the ninth digit",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "history", "change": [0, 0, 512], "times": 1}
+      ]
+    },
+    {
+      "name": "a negative time",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "elapsedMs", "value": -1}
+      ]
+    },
+    {
+      "name": "a time with a fraction",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "elapsedMs", "value": 0.5}
+      ]
+    },
+    {
+      "name": "a time past its limit",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "elapsedMs", "value": 360000001}
+      ]
+    },
+    {
+      "name": "a time without end",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "elapsedMs", "value": "Infinity"}
+      ]
+    },
+    {
+      "name": "a time that is not a number",
+      "refusal": "outOfBounds",
+      "edits": [
+        {"field": "elapsedMs", "value": "NaN"}
+      ]
+    },
+    {
+      "name": "another digit over a given",
+      "refusal": "changedGiven",
+      "edits": [
+        {"field": "digits", "index": 1, "value": 3}
+      ]
+    },
+    {
+      "name": "an empty cell for a given",
+      "refusal": "changedGiven",
+      "edits": [
+        {"field": "digits", "index": 1, "value": 0}
+      ]
+    },
+    {
+      "name": "notes on a given",
+      "refusal": "changedGiven",
+      "edits": [
+        {"field": "notes", "index": 1, "value": 1}
+      ]
+    },
+    {
+      "name": "a change of a given",
+      "refusal": "changedGiven",
+      "edits": [
+        {"field": "history", "change": [1, 0, 0], "times": 1}
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
-// The service worker. It stores the release's stylesheet, script, and map
-// library when it installs, keeps the basemap's fonts and sprites as the
+// The service worker. It stores the release's stylesheet, scripts, modules,
+// and map library when it installs, keeps the basemap's fonts and sprites as the
 // page asks for them, answers the routing snapshot and tile files from the
 // saved offline bundle first and the basemap's offline extract from the
 // saved map first, keeps the latest copy of the network-first paths, keeps

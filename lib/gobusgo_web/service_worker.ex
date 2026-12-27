@@ -12,8 +12,9 @@ defmodule GobusgoWeb.ServiceWorker do
   reads the built files and writes the worker.
 
   A release is a hash of the files the worker stores when it installs, so a
-  build whose stylesheet, script, core module, and map library are unchanged
-  is the same release, and any other build is another.
+  build whose stylesheet, scripts, modules, and map library are unchanged
+  is the same release, and any other build is another. The games' worker and
+  their module are among those files, so a first game can start offline.
 
   The release file, `#{@release_file_name}` beside the worker, names the
   release the worker was built for, so a page can name the release it
@@ -33,13 +34,16 @@ defmodule GobusgoWeb.ServiceWorker do
   {:ok, %{content_sha256: content_sha256}} = Lock.fetch_archive(lock, @archive_name)
   @basemap_assets_id binary_part(content_sha256, 0, @basemap_assets_id_length)
 
-  # The files the root layout loads, by their logical names in the digest's
-  # cache manifest: the stylesheet, the script, and the core's WebAssembly
-  # module, which the layout preloads for the script.
+  # The files the root layout loads or names, by their logical names in the
+  # digest's cache manifest: the stylesheet, the script, the core's
+  # WebAssembly module, which the layout preloads for the script, and the
+  # games' worker and WebAssembly module, which it only names.
   @layout_assets [
     "assets/css/app.css",
     "assets/js/app.js",
-    "assets/core/gobusgo_core_bg.wasm"
+    "assets/core/gobusgo_core_bg.wasm",
+    "assets/js/games_worker.js",
+    "assets/games/gobusgo_games_bg.wasm"
   ]
 
   @typedoc """
@@ -51,9 +55,9 @@ defmodule GobusgoWeb.ServiceWorker do
 
   @doc """
   Returns the paths the worker stores when it installs: the stylesheet, the
-  script, and the core module under the names a page requests them by, and
-  the map library's module files. A digest that leaves out one of the first
-  three raises.
+  script, the core module, and the games' worker and module under the names a
+  page requests them by, and the map library's module files. A digest that
+  leaves out one of the first five raises.
   """
   @spec precache_paths(digests()) :: [String.t(), ...]
   def precache_paths(digests) do
