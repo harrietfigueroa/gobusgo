@@ -144,7 +144,7 @@ defmodule GobusgoWeb.VehicleLiveBasemapTest do
       assert bounds(view, @west_map) == @west_bounds
     end
 
-    test "shows the offline signal, the panel sheet, the games' window, the map, and the hooks' elements, and nothing else" do
+    test "shows the offline signal, the panel sheet, the games' window and prompt, the map, and the hooks' elements, and nothing else" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
 
       ids =
@@ -160,6 +160,8 @@ defmodule GobusgoWeb.VehicleLiveBasemapTest do
                "connection-announcement",
                "panel-sheet",
                "game-window",
+               "games-prompt",
+               "games-prompt-live-region",
                "basemap-basemap-20261004-01",
                "map-items",
                "route-stop-tiles",
