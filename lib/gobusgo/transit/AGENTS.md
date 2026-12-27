@@ -85,7 +85,7 @@ Neither `build/1` nor `decode/1` checks the rules here; most need another record
 
 - **The calendar is applied.** Every trip in a schedule runs on its service date, with calendar exceptions applied. No reader reads a calendar.
 - **One start per service date.** Every schedule of a service date has the same `serviceDayStartMs`, whatever the route or the agency; the timetable raises on two. It is the same instant as the `serviceDayStartMs` of the vehicles and the arrivals of that date, by which a page finds a trip's service date, and its date in UTC is the service date, by which the pace table does. Two dates' starts are 23 or 25 hours apart across a change of daylight saving time.
-- **The dates are the day before the UTC date, the UTC date, and the day after.** The view keeps each route's three latest dates, so a schedule published for a later date pushes the running one out.
+- **The dates are the day before the current date, the current date, and the day after.** The current date is the UTC date or the date in the region's zone (`Gobusgo.Region`), reckoned one way for every route of a region. Either set holds the local date, the one after it, and the one before it while its trips past midnight run. The view keeps each route's three latest dates, so a schedule published for a later date pushes the running one out.
 - **A trip's `routeId` names the route that owns it.** The schedule of a route may list a trip another route owns, so one trip can be in two routes' schedules, with the same stop times; the timetable keeps the listing of the owner (`lib/gobusgo/routing/AGENTS.md`, "Format, version 2").
 
 **Vehicles**

@@ -1,10 +1,10 @@
 defmodule Gobusgo.Region do
   @moduledoc """
   The regions an instance serves, one region per instance, each as data:
-  its name, the name a page shows for it, the point a search ranks by
-  before it knows where the rider is, its magnetic declination, and the
-  providers listed for it, from which `Gobusgo.Credits` derives the sources
-  it runs. Everything here is pure.
+  its name, the name a page shows for it, its time zone, the point a search
+  ranks by before it knows where the rider is, its magnetic declination, and
+  the providers listed for it, from which `Gobusgo.Credits` derives the
+  sources it runs. Everything here is pure.
   """
 
   alias Gobusgo.Credits
@@ -14,14 +14,15 @@ defmodule Gobusgo.Region do
   @type name :: :puget_sound | :washington_dc
 
   @typedoc """
-  A region: `magnetic_declination_degrees` is east of true north, so a
-  westward declination is negative, `search_center` is in degrees of
-  WGS 84, and `providers` are the entries of `Gobusgo.Credits.listed/1`,
-  served or not.
+  A region: `time_zone` is a name of the IANA time zone database,
+  `magnetic_declination_degrees` is east of true north, so a westward
+  declination is negative, `search_center` is in degrees of WGS 84, and
+  `providers` are the entries of `Gobusgo.Credits.listed/1`, served or not.
   """
   @type t :: %__MODULE__{
           name: name(),
           display_name: String.t(),
+          time_zone: Calendar.time_zone(),
           search_center: %{lat: float(), lon: float()},
           magnetic_declination_degrees: float(),
           providers: [Entry.t()]
@@ -30,6 +31,7 @@ defmodule Gobusgo.Region do
   @enforce_keys [
     :name,
     :display_name,
+    :time_zone,
     :search_center,
     :magnetic_declination_degrees,
     :providers
@@ -63,6 +65,7 @@ defmodule Gobusgo.Region do
     %__MODULE__{
       name: :puget_sound,
       display_name: "Puget Sound",
+      time_zone: "America/Los_Angeles",
       # Downtown Seattle.
       search_center: %{lat: 47.6062, lon: -122.3321},
       magnetic_declination_degrees: @puget_sound_declination_degrees,
@@ -74,6 +77,7 @@ defmodule Gobusgo.Region do
     %__MODULE__{
       name: :washington_dc,
       display_name: "Washington DC",
+      time_zone: "America/New_York",
       # Downtown Washington DC.
       search_center: %{lat: 38.9072, lon: -77.0369},
       magnetic_declination_degrees: @washington_dc_declination_degrees,
