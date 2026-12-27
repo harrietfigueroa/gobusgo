@@ -21,18 +21,19 @@ function loggedError(thrown) {
 
 /**
  * Runs `search`, one query of the tab, to its end. Where it throws, whatever
- * it throws, the throw is logged once, and `showFailed()` is called while
- * `isCurrent()`, which says whether no later query has started, holds.
+ * it throws, `showFailed()` is called while `isCurrent()`, which says whether
+ * no later query has started, holds, and the throw is then logged once, so a
+ * throw that cannot be logged still shows the failure.
  */
 export async function settleSearch({search, isCurrent, showFailed}) {
   try {
     await search()
   } catch (thrown) {
-    const {message, stack} = loggedError(thrown)
-    console.error("Trip search failed", {err: {message, stack}})
-
     if (isCurrent()) {
       showFailed()
     }
+
+    const {message, stack} = loggedError(thrown)
+    console.error("Trip search failed", {err: {message, stack}})
   }
 }

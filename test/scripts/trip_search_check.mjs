@@ -1,10 +1,10 @@
 // Checks what the Trip tab does with a search that throws, over stand-ins
 // for the tab, whose newest query alone is current, and for the engine,
 // which throws: the failure shown for the current query and not for a
-// superseded one, a search after a failed one, and the one line logged for
-// each throw, with no number of the rider's in it. Run it with `node
-// test/scripts/trip_search_check.mjs`; it exits non-zero on the first case
-// that differs.
+// superseded one, also where the throw cannot be logged, a search after a
+// failed one, and the one line logged for each throw, with no number of the
+// rider's in it. Run it with `node test/scripts/trip_search_check.mjs`; it
+// exits non-zero on the first case that differs.
 
 import {deepStrictEqual, match, ok, strictEqual} from "node:assert/strict"
 import {AssertionError} from "../../assets/js/core/assert.js"
@@ -79,6 +79,13 @@ function stacklessError() {
   return error
 }
 
+// An error whose message is no text, so masking the numbers in it throws.
+function unloggableError() {
+  const error = new Error("stopped")
+  error.message = {code: "stopped"}
+  return error
+}
+
 const engines = [
   {name: "an engine out of memory", engine: throwing(new WebAssembly.RuntimeError("memory access out of bounds"))},
   {name: "an engine that asserts", engine: throwing(new AssertionError("routing engine: the target is not a stop"))},
@@ -108,6 +115,12 @@ for (const {name, engine} of engines) {
   strictEqual(tab.shown, FOUND, `${name}, thrown for a superseded query, changes nothing shown`)
   strictEqual(takeLogged().length, 1, `${name} of a superseded query is logged once`)
 }
+
+// The failure is shown even where the logging of the throw fails.
+const unloggedTab = new FakeTab()
+const unloggedPlan = unloggedTab.plan(throwing(unloggableError()))
+await Promise.allSettled([unloggedPlan])
+strictEqual(unloggedTab.shown, FAILED, "a throw that cannot be logged shows the failure")
 
 // The line logged names the failure and where it was thrown.
 const tab = new FakeTab()
