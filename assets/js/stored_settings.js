@@ -71,7 +71,7 @@
 //   each change that can be undone, at most 500, as three numbers, its cell
 //   and the digit and notes the cell held before; how many changes made it,
 //   with 0 for no such number; the milliseconds played; and whether it is
-//   solved, which a row reads and the rules work out anew. A start or a
+//   solved, which the rules work out anew. A start or a
 //   reopen of the game on another date than the stored one, earlier or later,
 //   stores its date with no level. A level is stored over the value read at
 //   that moment: the other levels of its date are kept, and a level of
