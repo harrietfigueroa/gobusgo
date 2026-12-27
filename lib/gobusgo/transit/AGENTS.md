@@ -11,7 +11,7 @@ To write a processor of another source, read "Records" for what every record sha
 - `agency_view/state.ex`, `Gobusgo.Transit.AgencyView.State`, holds the rules that decide which fetch of each feed is current and how the feeds are merged, and is pure.
 - `alert_records.ex`, `Gobusgo.Transit.AlertRecords`, owns the alert records' topic, keys, and types, and builds and decodes them, one scope at a time; it is pure.
 - `arrival_records.ex`, `Gobusgo.Transit.ArrivalRecords`, owns the arrival records' topic, key, type, and horizon, and builds and decodes them; it is pure.
-- `compact_schedule.ex`, `Gobusgo.Transit.CompactSchedule`, holds the types of a schedule and packs one into the form the route schedule view holds; it is pure.
+- `compact_schedule.ex`, `Gobusgo.Transit.CompactSchedule`, holds the types of a schedule and packs one, or a trip alone, into the form the route schedule view holds; it is pure.
 - `demand_key.ex`, `Gobusgo.Transit.DemandKey`, names the keys under which the arrivals at a stop and the vehicles are in demand; it is pure.
 - `fetch_view.ex`, `Gobusgo.Transit.FetchView`, owns a view's process and its two tables, the fetches and the attempts, and announces the switches.
 - `fetch_view/state.ex`, `Gobusgo.Transit.FetchView.State`, holds the rules that decide which fetch is current and which attempts are kept, and is pure.

@@ -1,10 +1,10 @@
 # GTFS integration
 
-`lib/gobusgo/gtfs/`, the namespace `Gobusgo.Gtfs`, reads static GTFS feeds: an agency's routes, stops, and schedules, published as one zip archive of text files. It holds the table of the feeds, the readers of an archive and of its files, and the rules for which services run on a date and when a service day starts. Nothing fetches a feed yet, and nothing in the application calls this code.
+`lib/gobusgo/gtfs/`, the namespace `Gobusgo.Gtfs`, reads static GTFS feeds: an agency's routes, stops, and schedules, published as one zip archive of text files. It holds the table of the feeds, the readers of an archive and of its files, the rules for which services run on a date and when a service day starts, and the reading of a feed's trips with their stops and times. Nothing fetches a feed yet, and nothing in the application calls this code.
 
 ## Documentation sources
 
-- GTFS Schedule reference, with the file requirements the CSV reader follows and the rules of calendars and times: <https://gtfs.org/documentation/schedule/reference/> (revised 2026-11-26, checked 2026-12-27)
+- GTFS Schedule reference, with the file requirements the CSV reader follows and the rules of calendars, trips, and stop times: <https://gtfs.org/documentation/schedule/reference/> (revised 2026-11-26, checked 2026-12-27)
 - The zip format, PKWARE's APPNOTE: <https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT> (checked 2026-12-27)
 
 Where each feed's address comes from is cited beside it in `feeds.ex`.
@@ -18,6 +18,8 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 - `csv.ex`, `Gobusgo.Gtfs.Csv`, reads the rows of one file. Pure.
 - `service_calendar.ex`, `Gobusgo.Gtfs.ServiceCalendar`, reads a feed's calendar and gives the services that run on a date. Pure.
 - `service_days.ex`, `Gobusgo.Gtfs.ServiceDays`, gives the service dates wanted at a moment and the instant each starts, and checks a feed's time zone. Pure.
+- `trips.ex`, `Gobusgo.Gtfs.Trips`, reads a feed's trips and refuses a feed that repeats them at a frequency. Pure.
+- `stop_times.ex`, `Gobusgo.Gtfs.StopTimes`, reads the stops each trip serves and the times of the trips that are wanted. Pure.
 
 `test/support/zip_fixture.ex` builds the archives of the tests, the broken ones included. No fixture is an agency's file or an excerpt of one.
 
@@ -99,8 +101,52 @@ end)
 
 The time zone database is `Tz.TimeZoneDatabase`, passed by name at each call. The application configures none, so any other call knows UTC alone. It is the copy the `tz` package ships and changes with that package's version.
 
+## Trips and stop times
+
+```elixir
+service_ids =
+  for %{date: date} <- service_days,
+      service_id <- ServiceCalendar.active_service_ids(calendar, date),
+      into: MapSet.new(),
+      do: service_id
+
+with {:ok, trips} <- Trips.read(chunks),
+     {:ok, feed} <- StopTimes.read(%{chunks: chunks, trips: trips, service_ids: service_ids}) do
+  for {route_id, trips} <- feed.trips_by_route, %{times: %{}} = trip <- trips do
+    {route_id, trip.id, StopTimes.stop_times(feed, trip)}
+  end
+end
+```
+
+One pass over `stop_times.txt` comes before a feed's stops, route paths, and schedules, which are all made from what it returns: the stops the feed's trips serve, and each route's trips in the order of their identifiers. A route without a trip has no entry, as Fairfax Connector's `480` has none.
+
+- **Every trip has its stops; a wanted one has its times.** A trip whose service is not in `service_ids` has `times: nil`. `StopTimes.stop_ids/2` lists the stops of any trip, and `StopTimes.stop_times/2` unpacks the times of a wanted one. A stop served twice is listed twice.
+- **A trip is packed as a schedule holds it** (`Gobusgo.Transit.CompactSchedule`), with stop indexes into the stops of the whole feed. Trips that serve the same stops in the same order have equal `stop_indexes`, by which they are grouped into patterns.
+- **`stop_sequence` gives the order**, its values can skip, and a trip's rows can stand anywhere in the file: Arlington Transit's are not grouped by trip.
+- **Times are seconds from the start of the service day**, up to 99:59:59. A stop with one of its two times has it for both. A stop with neither, between two timed ones, is given an equal share of the way by the count of stops, in whole seconds rounded down.
+- **Pickup or drop-off type 1 keeps riders from boarding or leaving**; 0, 2, 3, and an empty field let them. The feeds measured let riders board at a trip's last stop and leave at its first, and the reader keeps that as it is.
+- **A headsign is trimmed**, and one that is empty then is `nil`. Identifiers are kept as they stand.
+
+**One bad trip refuses the feed**, on whatever dates it runs, so that a feed accepted when it is fetched is not refused when the wanted dates move. Each refusal names the file, the line, and a reason of `Trips` or `StopTimes`: a repeated trip, a direction that is not 0, 1, or empty, a trip `trips.txt` lacks, a malformed number, time, or type, a repeated `stop_sequence`, a time that runs backwards, a first or last stop without a time, and a trip with fewer than 2 stops or more than 500, the most a schedule takes. The line of a refusal that rests on a trip's rows together is found by reading the file a second time.
+
+**A frequencies.txt with a row refuses the feed** as `:unsupported_frequencies`, since a trip in it has no times of its own to publish. Fairfax Connector ships the file with no row, which is accepted.
+
+**What it does not check:** that `routes.txt`, `stops.txt`, and `shapes.txt` have the routes, stops, and shapes the trips name, and that a calendar has their services. A trip whose service no calendar has never runs.
+
 ## Measurements
 
 Measured on 2026-12-27 on a development machine, over the feeds downloaded on 2026-12-25. Expanding a feed and reading every row of its files took 2.2 s for Fairfax Connector (9.0 MB, 39 MB expanded, 645,551 rows), 0.2 s for Arlington Transit, and 0.02 s for Virginia Railway Express. A generated `stop_times` file of 243 MB and 2,530,000 rows took 6.4 s, seven columns read, and the memory of the whole runtime rose by 1.5 MB at most.
 
 On the same day and the same feeds, the active services of each date from 2026-12-21 to 2027-02-03 were those a separate reading of the feeds had found, and reading a calendar took 3 ms at most.
+
+Trips and stop times, measured on 2026-12-27 on the same machine and feeds: every trip, stop, time, and boarding flag was that of a separate reading of the feeds, none was refused, and the trips and stop times of the 45 dates above were those found before.
+
+| Feed | Trips | Stop times | Time | Heap cap it finishes under |
+| --- | --- | --- | --- | --- |
+| Fairfax Connector | 8,564 | 316,977 | 1.3 s | 32 MiB |
+| Arlington Transit | 2,062 | 57,418 | 0.1 s | 16 MiB |
+| Virginia Railway Express | 48 | 508 | 1 ms | 8 MiB |
+| Generated, rows grouped by trip | 59,787 | 2,530,000 | 15 s | 224 MiB |
+| Generated, rows mixed | 59,787 | 2,530,000 | 27 s | 224 MiB |
+
+The generated feed has the size of WMATA's bus feed, 237 MB of stop times with every trip wanted, which is more than three dates want. The process that holds its result takes 33 to 47 MiB, and 19 MiB of binaries beside that. The cap is the process's `max_heap_size` with `include_shared_binaries`, and covers the read of `trips.txt` as well; at 208 MiB both generated feeds were killed. Most of the time beyond the 3 s of reading the rows goes to garbage collection: a process started with a `min_heap_size` of 32 MiB reads them in 7 s and 11 to 14 s, and finishes under 288 MiB.
