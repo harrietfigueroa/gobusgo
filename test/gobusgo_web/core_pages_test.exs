@@ -27,7 +27,7 @@ defmodule GobusgoWeb.CorePagesTest do
         trip_arrive_by: "a trip plan arriving by a time",
         board_for_time: "an arrivals board for a time",
         mcp_board: "an MCP arrivals board",
-        offline: "the scheduled markers and a stop's arrivals offline"
+        offline: "the scheduled markers, a stop's arrivals, and a trip plan offline"
       ] do
     test "#{title} renders the same on both cores", context do
       pinned_at = DateTime.truncate(DateTime.utc_now(), :second)

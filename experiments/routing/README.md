@@ -1,10 +1,12 @@
 # Routing engine experiment
 
-The correctness check and the benchmark of the JavaScript connection scan engine over the routing snapshots the application publishes, and the comparison that chose it (GOB-232). The engine itself is the application's. Nothing here ships: the release image, CI, and the application leave this directory alone.
+The correctness check and the benchmark of the JavaScript connection scan engine over the routing snapshots the application publishes, and the comparison of it with a Rust engine (GOB-232). The engine itself is the application's. Nothing here ships: the release image, CI, and the application leave this directory alone.
 
 ## Decision
 
-JavaScript (decided 2026-11-08). A Rust engine compiled to WebAssembly applied the same rules and returned the same frontiers on every fixture and on 200 real queries. It routed about two and a half to three times faster on desktop, but the JavaScript engine already answers within about 21 ms at the 95th percentile, which a rider never notices. That gain did not justify a second implementation in a second language, so the Rust engine was removed. The measurements below are from the comparison, before it was removed.
+Rust on the vehicle page and JavaScript in the trip planner that runs inside AI assistants (decided 2026-12-25, GOB-552). The page loads the Rust core the native apps share, `core/`, which holds an engine for them (GOB-427), and plans its trips with that engine, a choice that rests on no speed measurement. The assistants' trip planner loads no WebAssembly, so it plans with the JavaScript engine, which is also the reference the conformance suite compares the Rust one with.
+
+The decision of 2026-11-08 was JavaScript everywhere. The experiment's Rust engine, compiled to WebAssembly, applied the same rules and returned the same frontiers on every fixture and on 200 real queries. It routed about two and a half to three times faster on desktop, but the JavaScript engine answered within about 21 ms at the 95th percentile, which a rider never notices. That gain alone did not justify a second implementation in a second language, so the experiment's engine was removed. The measurements below are from that comparison and describe neither the core's engine nor the page's searches.
 
 ## Layout
 

@@ -9,22 +9,11 @@
 
 import {describe, expect, test} from "vitest"
 import {assertCondition} from "../../../assets/js/core/assert.js"
+import {QueryKind, engineArguments, routed} from "../engine_queries.mjs"
 import {fixtureJson} from "../fixtures.mjs"
 import {WEBASSEMBLY_CORE} from "../webassembly_core.mjs"
 
 const DIRECT_CASE_NAME = "a direct ride stays aboard through the stops between"
-const QueryKind = Object.freeze({leaving: "leaving", arrivingBy: "arrivingBy"})
-const CONNECTION_COLUMNS = Object.freeze({
-  departureS: Int32Array,
-  arrivalS: Int32Array,
-  departureStop: Uint32Array,
-  arrivalStop: Uint32Array,
-  trip: Uint32Array,
-  sequence: Uint16Array,
-  boarding: Uint8Array,
-  alighting: Uint8Array
-})
-const TRANSFER_COLUMNS = Object.freeze({fromStop: Uint32Array, toStop: Uint32Array, durationS: Uint32Array})
 // A trip slot no engine of the direct case's one trip numbers.
 const TRIP_SLOT_PAST = 5
 
@@ -42,22 +31,10 @@ assertCondition(directCase !== undefined, "routing engine binding: no case named
 const {stopCount} = directCase.engine
 const connectionCount = directCase.engine.connections.departureS.length
 
-function typedColumns({columns, types}) {
-  const result = {}
-
-  for (const [name, Column] of Object.entries(types)) {
-    result[name] = Column.from(columns[name])
-  }
-
-  return result
-}
-
 // The direct case's engine, built through the binding.
 function directEngine() {
-  const {engine} = directCase
-  const connections = typedColumns({columns: engine.connections, types: CONNECTION_COLUMNS})
-  const transfers = typedColumns({columns: engine.transfers, types: TRANSFER_COLUMNS})
-  return routingEngine.createEngine({stopCount, connections, transfers, minimumTransferS: engine.minimumTransferS})
+  const options = engineArguments(directCase)
+  return routingEngine.createEngine(options)
 }
 
 function isQueryOfKind({query, kind}) {
@@ -68,14 +45,6 @@ function firstQueryOf(kind) {
   const found = directCase.queries.find((query) => isQueryOfKind({query, kind}))
   assertCondition(found !== undefined, "routing engine binding: the direct case has no query " + kind)
   return found.query
-}
-
-function routed({engine, kind, query}) {
-  if (kind === QueryKind.leaving) {
-    return routingEngine.route(engine, query)
-  }
-
-  return routingEngine.routeArrivingBy(engine, query)
 }
 
 // The failures' messages name the built engine's trip count, so it is read
@@ -124,7 +93,7 @@ function withLinkOffsetsDecreasing(engine) {
 
 function refusedOnce({engine, kind, query}) {
   try {
-    routed({engine, kind, query})
+    routed({routingEngine, engine, kind, query})
   } catch (error) {
     if (error instanceof AssertionError) {
       return
@@ -178,7 +147,7 @@ describe("routing engine binding", () => {
     const built = directEngine()
     const engine = breakEngine(built)
     const query = firstQueryOf(kind)
-    const failing = () => routed({engine, kind, query})
+    const failing = () => routed({routingEngine, engine, kind, query})
     expect(failing).toThrow(AssertionError)
     expect(failing).toThrow(new AssertionError(failure))
   })
@@ -190,7 +159,7 @@ describe("routing engine binding", () => {
     tripSlot[0] = TRIP_SLOT_PAST
     refusedOnce({engine, kind, query})
     tripSlot[0] = slot
-    const frontier = routed({engine, kind, query})
+    const frontier = routed({routingEngine, engine, kind, query})
     expect(frontier).toStrictEqual(expected)
   })
 })

@@ -5,6 +5,7 @@
 // paths the manifest names.
 
 import {assertCondition} from "#core/assert.js"
+import {createEngine, route, routeArrivingBy} from "#core/routing_engine.js"
 import {
   FETCH_TIMEOUT_MS,
   FailureReason,
@@ -16,6 +17,9 @@ import {
   resumeQuery,
   startQuery,
 } from "#core/routing_journeys.js"
+
+// The engine every query here routes with.
+const engine = Object.freeze({createEngine, route, routeArrivingBy})
 
 // Resolves on the outcome a timed-out fetch gets once `signal` aborts.
 function timeoutOf(signal) {
@@ -76,7 +80,7 @@ async function fetchedOf({fetchFile, files}) {
 
 async function driveQuery({manifest, request, fetchFile}) {
   const held = new Map()
-  let {state, step} = startQuery({manifest, request})
+  let {state, step} = startQuery({manifest, request, engine})
 
   for (let round = 0; round < ROUND_COUNT_MAX; round++) {
     if (step.kind === StepKind.done) {
@@ -91,7 +95,7 @@ async function driveQuery({manifest, request, fetchFile}) {
       }
     }
 
-    const resumed = resumeQuery({manifest, state, fetched, files: held})
+    const resumed = resumeQuery({manifest, state, fetched, files: held, engine})
     state = resumed.state
     step = resumed.step
   }

@@ -4,8 +4,10 @@
 // check moves by hand: the race of a window against its
 // deadline, one fetch for a tile however many ask, a failed tile fetched by the
 // next window and by no bare ask, the oldest tile dropped past the bound and
-// no tile a window waits for, and the source retried after SOURCE_RETRY_MS. Run it with `node test/scripts/walk_tiles_check.mjs`; it
-// exits non-zero on the first case that differs.
+// no tile a window waits for, the source retried after SOURCE_RETRY_MS, and
+// the source and a tile whose reads throw asked for again. Run it with
+// `node test/scripts/walk_tiles_check.mjs`; it exits non-zero on the first
+// case that differs.
 
 import {readFileSync} from "node:fs"
 import {setTimeout as sleep} from "node:timers/promises"
@@ -40,10 +42,12 @@ const manifest = {
   unitsPerDegree: UNITS_PER_DEGREE
 }
 
-// The stand-in's state: each request it saw, the paths it answers 503 to, and
-// the gates that hold a response back until released.
+// The stand-in's state: each request it saw, the paths it answers 503 to, the
+// paths whose bodies the browser has no memory for, and the gates that hold a
+// response back until released.
 const requests = []
 const refused = new Set()
+const oversized = new Set()
 const gates = new Map()
 const timers = []
 let nowMs = 0
@@ -60,6 +64,14 @@ function responseOf(body) {
   return {ok: true, status: 200, json: async () => body, arrayBuffer: async () => body}
 }
 
+async function throwOutOfMemory() {
+  throw new RangeError("Array buffer allocation failed")
+}
+
+function statusOf(settled) {
+  return settled.status
+}
+
 globalThis.fetch = async function fetchStandIn(url) {
   requests.push(url)
   const gate = gates.get(url)
@@ -70,6 +82,10 @@ globalThis.fetch = async function fetchStandIn(url) {
 
   if (refused.has(url)) {
     return {ok: false, status: 503}
+  }
+
+  if (oversized.has(url)) {
+    return {ok: true, status: 200, json: throwOutOfMemory, arrayBuffer: throwOutOfMemory}
   }
 
   if (url === MANIFEST_URL) {
@@ -214,5 +230,30 @@ refused.delete(MANIFEST_URL)
 const again = await retrying.ensureSource()
 strictEqual(again.kind, SourceKind.ready, "a retry after the interval")
 strictEqual(countOf(MANIFEST_URL), manifestCount + 1)
+
+// A source whose read throws rejects each caller waiting on it, and is then
+// failed: the next caller gets that at once, and one after SOURCE_RETRY_MS
+// fetches it again.
+const throwing = createWalkTiles({fileOrigin: ""})
+oversized.add(INDEX_PATH)
+const waiters = await Promise.allSettled([throwing.ensureSource(), throwing.ensureSource()])
+const waiterStatuses = Array.from(waiters, statusOf)
+deepStrictEqual(waiterStatuses, ["rejected", "rejected"], "a source whose read throws rejects each caller")
+const thrownAtMs = nowMs
+const afterThrow = await throwing.ensureSource()
+strictEqual(afterThrow.kind, SourceKind.failed, "a source whose read threw is failed")
+oversized.delete(INDEX_PATH)
+nowMs = thrownAtMs + SOURCE_RETRY_MS
+const recovered = await throwing.ensureSource()
+strictEqual(recovered.kind, SourceKind.ready, "a source whose read threw is fetched again after the interval")
+
+// A tile whose read throws is failed, and the next window fetches it again.
+oversized.add(shardUrl)
+const thrownWindow = await throwing.fetchWindow({position: POSITION, deadlineMs: DEADLINE_MS})
+deepStrictEqual(thrownWindow, {kind: WindowKind.failed, reason: WindowFailure.tiles})
+strictEqual(throwing.hasFailed(westKey), true, "a tile whose read threw is failed")
+oversized.delete(shardUrl)
+const refetched = await throwing.fetchWindow({position: POSITION, deadlineMs: DEADLINE_MS})
+strictEqual(refetched.kind, WindowKind.ready, "the next window fetches a tile whose read threw")
 
 console.log("walk tiles: every case passed")
