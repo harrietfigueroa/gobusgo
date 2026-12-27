@@ -61,9 +61,35 @@
 //   motion permission prompt was answered with a denial, so the page never
 //   asks again. Any other text, and no key, read as never denied. Losing it
 //   asks once more on the next click that starts following.
+// - `gobusgo:sudoku`: the day's Sudoku as JSON, `{"date":"2026-12-25",
+//   "levels":{"easy":{...}}}`: the rider's date by the device's calendar and
+//   the record of each level started on it, under `easy`, `medium`, or
+//   `hard`. A record is `{puzzleVersion, givens, digits, notes, history,
+//   changeCount, elapsedMs, isSolved}`: the version of the puzzles that made
+//   it, a whole number; the given digit, the digit, and the notes of each of
+//   the 81 cells, with 0 for none and bit n of the notes for the digit n + 1;
+//   each change that can be undone, at most 500, as three numbers, its cell
+//   and the digit and notes the cell held before; how many changes made it,
+//   with 0 for no such number; the milliseconds played; and whether it is
+//   solved, which a row reads and the rules work out anew. A start or a
+//   reopen of the game on another date than the stored one, earlier or later,
+//   stores its date with no level. A level is stored over the value read at
+//   that moment: the other levels of its date are kept, and a level of
+//   another date than the stored one is not stored, nor one whose stored
+//   record is ahead of it: solved where it is not, or of more changes, or of
+//   as many and more time played. A stored record that the rules refuse, or
+//   that says it is solved and is not, is written over. No key, text
+//   that is not JSON, a value of another shape, and one of another date read
+//   as no progress, and a record the rules refuse as a level not started.
+//   Losing it starts the day's puzzles over.
+// - `gobusgo:games-prompt`: the text "shown" once this browser has shown the
+//   prompt that says games are available, or opened the Games tab, so the
+//   prompt does not come again. It is stored before the prompt appears. Any
+//   other text, and no key, read as not shown, and storage that throws reads
+//   as shown. Losing it shows the prompt once more, through its last date.
 // - `gobusgo:stored-settings-version`: the schema version of the keys
 //   above, as decimal text, now "2". A key added whose absence reads as its
-//   default, as the recent trips and the last three are, leaves the stored
+//   default, as the recent trips and the last five are, leaves the stored
 //   values as they are and needs no migration, so it keeps the version.
 //
 // The retired keys, which only a migration reads, and which it removes:
@@ -84,11 +110,13 @@
 // stored by a later release, is left as it is, and each value is read with
 // the checks above.
 //
-// Storage that throws, as in a private window, reads as each key's default
-// and writes nothing, and every call that throws is logged through `warn`.
+// Storage that throws, as in a private window, reads as each key's default,
+// the games prompt's key apart, and writes nothing, and every call that
+// throws is logged through `warn`.
 
 import contract from "./stored_settings.json" with {type: "json"}
 import {assertCondition} from "#core/assert.js"
+import {NO_PROGRESS, ProgressChangeKind, progressAfter, progressOpened} from "./sudoku_progress.js"
 import {Theme, ThemeSetting, parseSetting} from "./theme.js"
 
 /** The schema version of the stored keys. */
@@ -115,6 +143,7 @@ const OFFLINE_BASEMAP_ON = "on"
 const SHOW_DIRECTION_OFF = "off"
 const MOTION_PERMISSION_DENIED = "denied"
 const SHARED_VEHICLES_SHOWN = "on"
+const GAMES_PROMPT_SHOWN = "shown"
 const UNVERSIONED = 0
 
 // The kinds of a stored entry read back as a favorite, a recent trip, or an
@@ -233,6 +262,25 @@ export function openStoredSettings({storage, warn}) {
     })
   }
 
+  function readSudokuProgress() {
+    return guarded({description: "Sudoku progress not readable", fallback: NO_PROGRESS, operation: readSudokuProgressFrom})
+  }
+
+  // Stores the progress of `change` where it is changed, and returns the
+  // value the page goes on with, which is `stored` where it is not.
+  function storeSudokuChange({stored, change}) {
+    if (change.kind !== ProgressChangeKind.changed) {
+      return stored
+    }
+
+    guarded({
+      description: "Sudoku progress not stored",
+      fallback: undefined,
+      operation: (reached) => { writeSudokuProgressTo({reached, progress: change.progress}) }
+    })
+    return change.progress
+  }
+
   // Stores the favorites of `change` when it changed them, and returns it.
   function storeChange(change) {
     if (change.kind === FavoriteChangeKind.changed) {
@@ -344,6 +392,43 @@ export function openStoredSettings({storage, warn}) {
         fallback: undefined,
         operation: (reached) => { writeSharedVehiclesShownTo({reached, shown}) }
       })
+    },
+
+    /** Whether this browser has shown the prompt about the games or opened their tab; storage that cannot say reads as shown. */
+    readGamesPromptShown() {
+      return guarded({description: "Games prompt not readable", fallback: true, operation: readGamesPromptShownFrom})
+    },
+
+    /** Stores that the prompt about the games was shown, and returns whether storage holds it now. */
+    storeGamesPromptShown() {
+      return guarded({description: "Games prompt not stored", fallback: false, operation: storeGamesPromptShownIn})
+    },
+
+    /** What this browser keeps of the day's Sudoku, whatever it holds, or `NO_PROGRESS`. */
+    readSudokuProgress,
+
+    /**
+     * What this browser keeps of the Sudoku of `date`, for a start or a reopen
+     * on it. What is kept of any other date, earlier or later, is dropped.
+     */
+    openSudokuDay(date) {
+      const stored = readSudokuProgress()
+      const change = progressOpened({stored, date})
+      return storeSudokuChange({stored, change})
+    },
+
+    /**
+     * Stores the record of one level, `{date, level, record, isOverwriting}`,
+     * beside the other levels of its date as storage holds them now, and
+     * returns the `ProgressChangeKind` of what that does. It is not stored
+     * where storage holds another date, nor, unless `isOverwriting`, where
+     * the record storage holds of that level is ahead, which is `behind`.
+     */
+    writeSudokuLevel(value) {
+      const stored = readSudokuProgress()
+      const change = progressAfter({stored, value})
+      storeSudokuChange({stored, change})
+      return change.kind
     },
 
     /** The stored favorites, each once, at most `countMax` of them. */
@@ -509,6 +594,15 @@ function writeSharedVehiclesShownTo({reached, shown}) {
   }
 }
 
+function readGamesPromptShownFrom(reached) {
+  return reached.getItem(StorageKey.gamesPrompt) === GAMES_PROMPT_SHOWN
+}
+
+function storeGamesPromptShownIn(reached) {
+  reached.setItem(StorageKey.gamesPrompt, GAMES_PROMPT_SHOWN)
+  return readGamesPromptShownFrom(reached)
+}
+
 function listFavoritesFrom({reached, countMax}) {
   const text = reached.getItem(StorageKey.favoriteStops)
   return favoritesTextOf({text, countMax})
@@ -517,6 +611,21 @@ function listFavoritesFrom({reached, countMax}) {
 function writeFavoritesTo({reached, favorites}) {
   const text = JSON.stringify(favorites)
   reached.setItem(StorageKey.favoriteStops, text)
+}
+
+function readSudokuProgressFrom(reached) {
+  const text = reached.getItem(StorageKey.sudoku)
+
+  if (text === null) {
+    return NO_PROGRESS
+  }
+
+  return JSON.parse(text)
+}
+
+function writeSudokuProgressTo({reached, progress}) {
+  const text = JSON.stringify(progress)
+  reached.setItem(StorageKey.sudoku, text)
 }
 
 function migrateStorage(reached) {

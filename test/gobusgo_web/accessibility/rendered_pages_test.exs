@@ -5,8 +5,9 @@ defmodule GobusgoWeb.RenderedPagesTest do
   # vehicle page with a basemap reads a manifest the test writes to its
   # temporary directory and names as the basemap directory, hence the
   # non-async case. What the browser builds after it connects is not here.
-  # The Games tab and its window are rendered with sample games, the window
-  # once with the `open` attribute the browser sets.
+  # The Games tab, its window, and the prompt about the games are rendered
+  # with sample games, the window once with the `open` attribute the browser
+  # sets, and the prompt once without the `hidden` one it removes.
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
@@ -143,6 +144,15 @@ defmodule GobusgoWeb.RenderedPagesTest do
 
       assert open != closed
       check("vehicles-game-window", open)
+    end
+
+    test "with the prompt about the games shown" do
+      AppEnv.put(Games, games: @games)
+      hidden = page("/vehicles")
+      shown = String.replace(hidden, ~r/(<section id="games-prompt"[^>]*) hidden/, "\\1")
+
+      assert shown != hidden
+      check("vehicles-games-prompt", shown)
     end
   end
 

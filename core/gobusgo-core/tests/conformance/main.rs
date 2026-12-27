@@ -15,6 +15,8 @@ mod packed_container;
 mod routing_engine;
 mod routing_snapshot;
 mod routing_walk;
+mod sudoku_play;
+mod sudoku_puzzle;
 mod trip_path;
 
 use std::panic::{self, UnwindSafe};
