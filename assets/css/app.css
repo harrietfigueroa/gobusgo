@@ -620,6 +620,96 @@ a.inline-target {
   }
 }
 
+/* The prompt that says games are available. Below the md breakpoint it
+   stands above the panel sheet, the map's attribution, and the offer of a
+   new release, and an expanded sheet hides it, its buttons with it, until
+   the sheet collapses; the map's notices stand above it, by the room its
+   hook writes. It grows upward, so on the smallest screens it covers what
+   stands at the top of the map: the location button at 320 px with text of
+   130%, that button and the offline signal at 360 px with 200%, and the
+   donation button and the zoom buttons, with the signal, at 320 px with
+   200%, at 640 by 360 px with 200%, and at 320 by 256 px. From md up it
+   stands beside the panel and clear of the map's controls, under the
+   donation button and, offline, under the signal. Large text or a narrow
+   box moves its buttons under its text. */
+.games-prompt {
+  position: fixed;
+  right: var(--donation-button-inset);
+  bottom: calc(var(--panel-sheet-inset-bottom, 0px) + 3.5rem);
+  left: var(--donation-button-inset);
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  max-width: 24rem;
+  margin-inline: auto;
+  padding: 12px 14px;
+  box-shadow: var(--control-shadow);
+  color: var(--panel-sheet-text-color);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.games-prompt-text {
+  flex: 1 1 6rem;
+}
+
+.games-prompt-title {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.games-prompt-open {
+  flex: none;
+  min-height: var(--sudoku-control-height-min);
+  padding: 0 16px;
+  border-radius: var(--surface-radius);
+  background-color: var(--sudoku-primary-fill);
+  color: var(--sudoku-primary-color);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.games-prompt-open:focus-visible {
+  outline: 2px solid var(--close-button-focus-color);
+  outline-offset: 2px;
+}
+
+.games-prompt-dismiss {
+  flex: none;
+  margin-left: auto;
+}
+
+@variant max-md {
+  .panel-sheet[data-expanded="true"] ~ .games-prompt {
+    display: none;
+  }
+}
+
+@variant md {
+  .games-prompt {
+    top: calc(var(--donation-button-inset) + var(--map-control-size) + 8px);
+    right: auto;
+    bottom: auto;
+    left: calc(2 * var(--panel-sheet-margin) + var(--panel-sheet-width));
+    width: max-content;
+    max-width: min(
+      24rem,
+      calc(100vw - 2 * var(--panel-sheet-margin) - var(--panel-sheet-width) - var(--donation-button-inset) - var(--map-control-size) - 8px)
+    );
+  }
+
+  /* Room for the signal's headline and three lines of its caption, with the
+     signal's padding and borders and a gap of 8 px. At 768 px with text of
+     175% and more the longest captions take more lines, whose end the
+     prompt covers. */
+  :root[data-connection="offline"] .games-prompt {
+    top: calc(var(--donation-button-inset) + 4.25rem + 18px);
+  }
+}
+
 /* The offline signal stands at the top of the map, centered between the
    donation button and the map's controls, and from the md breakpoint up
    centered on the part of the map beside the panel. It shows only while
@@ -2821,6 +2911,7 @@ a.inline-target {
     outline-offset: -3px;
   }
 
+  .games-prompt-open,
   .sudoku-primary {
     border: 1px solid ButtonText;
   }

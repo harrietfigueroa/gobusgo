@@ -11,7 +11,8 @@
     "sharedVehicles": "gobusgo:shared-vehicles",
     "showDirection": "gobusgo:show-direction",
     "motionPermission": "gobusgo:motion-permission",
-    "sudoku": "gobusgo:sudoku"
+    "sudoku": "gobusgo:sudoku",
+    "gamesPrompt": "gobusgo:games-prompt"
   },
   "retiredKeys": {
     "offlineSchedules": "gobusgo:offline-schedules",
