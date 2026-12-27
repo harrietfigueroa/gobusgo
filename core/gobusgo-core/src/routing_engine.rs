@@ -98,6 +98,15 @@ const INT32_VALUE_COUNT_HALF: f64 = 2_147_483_648.0;
 
 const FLAG_SET: u8 = 1;
 
+// The largest trip index a table numbers trips through. The table holds four
+// bytes for every index up to the largest trip's, 4 MiB at this bound and
+// 16 GiB at `u32::MAX`, whatever the count of connections.
+const TABLE_TRIP_MAX: u32 = 1_048_576;
+
+// A table's slot for a trip no connection has named yet, past every slot it
+// gives, since it numbers at most one trip for each of its indexes.
+const SLOT_UNNAMED: u32 = u32::MAX;
+
 /// The kinds of a journey's legs, by the JavaScript's names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LegKind {
@@ -810,6 +819,44 @@ fn incoming_adjacency(transfers: &Transfers, stop_count: usize) -> IncomingLinks
 // and the count of trips, at most the count of connections.
 #[track_caller]
 fn trip_slots(trips: &[u32]) -> (Vec<u32>, usize) {
+    let Some(&trip_max) = trips.iter().max() else {
+        return (Vec::new(), 0);
+    };
+
+    if trip_max <= TABLE_TRIP_MAX {
+        trip_slots_table(trips, trip_max)
+    } else {
+        trip_slots_map(trips)
+    }
+}
+
+// The slots of `trip_slots`, looked up in a table of every trip index up to
+// `trip_max`, the largest of `trips`.
+#[track_caller]
+fn trip_slots_table(trips: &[u32], trip_max: u32) -> (Vec<u32>, usize) {
+    let index_count = sum(index_of(trip_max), 1);
+    let mut slots_by_trip = vec![SLOT_UNNAMED; index_count];
+    let mut trip_slot = Vec::with_capacity(trips.len());
+    let mut trip_count = 0;
+
+    for &trip in trips {
+        let Some(slot) = slots_by_trip.get_mut(index_of(trip)) else {
+            assert::unreachable(&trip, "routing engine: a trip is at most the largest trip");
+        };
+        if *slot == SLOT_UNNAMED {
+            *slot = connection_number(trip_count);
+            trip_count = sum(trip_count, 1);
+        }
+        trip_slot.push(*slot);
+    }
+
+    (trip_slot, trip_count)
+}
+
+// The slots of `trip_slots`, looked up in a map of the trips named so far, whose
+// size follows the count of trips rather than the largest index.
+#[track_caller]
+fn trip_slots_map(trips: &[u32]) -> (Vec<u32>, usize) {
     let mut slots_by_trip: BTreeMap<u32, u32> = BTreeMap::new();
     let mut trip_slot = Vec::with_capacity(trips.len());
 
@@ -1992,4 +2039,91 @@ pub fn route_arriving_by(
     }
 
     frontier
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{TABLE_TRIP_MAX, trip_slots, trip_slots_map};
+
+    const TRIP_BELOW_BOUND: u32 = TABLE_TRIP_MAX - 1;
+    const TRIP_PAST_BOUND: u32 = TABLE_TRIP_MAX + 1;
+
+    // The trips of a few connections and the slot of each, written by hand.
+    struct Numbering {
+        name: &'static str,
+        trips: &'static [u32],
+        slots: &'static [u32],
+        trip_count: usize,
+    }
+
+    const NUMBERINGS: [Numbering; 8] = [
+        Numbering {
+            name: "no connection",
+            trips: &[],
+            slots: &[],
+            trip_count: 0,
+        },
+        Numbering {
+            name: "one trip",
+            trips: &[0],
+            slots: &[0],
+            trip_count: 1,
+        },
+        Numbering {
+            name: "one trip named by every connection",
+            trips: &[7, 7, 7],
+            slots: &[0, 0, 0],
+            trip_count: 1,
+        },
+        Numbering {
+            name: "trips named again out of index order",
+            trips: &[9, 2, 9, 0, 2, 5],
+            slots: &[0, 1, 0, 2, 1, 3],
+            trip_count: 4,
+        },
+        Numbering {
+            name: "a largest trip one below the bound",
+            trips: &[3, TRIP_BELOW_BOUND, 0, TRIP_BELOW_BOUND, 3],
+            slots: &[0, 1, 2, 1, 0],
+            trip_count: 3,
+        },
+        Numbering {
+            name: "a largest trip at the bound",
+            trips: &[3, TABLE_TRIP_MAX, 0, TABLE_TRIP_MAX, 3],
+            slots: &[0, 1, 2, 1, 0],
+            trip_count: 3,
+        },
+        Numbering {
+            name: "a largest trip one past the bound",
+            trips: &[3, TRIP_PAST_BOUND, 0, TRIP_PAST_BOUND, 3],
+            slots: &[0, 1, 2, 1, 0],
+            trip_count: 3,
+        },
+        Numbering {
+            name: "the largest index a trip can have",
+            trips: &[u32::MAX, 0, u32::MAX, TABLE_TRIP_MAX],
+            slots: &[0, 1, 0, 2],
+            trip_count: 3,
+        },
+    ];
+
+    // Numbers each case's trips and compares the slots with the ones written by
+    // hand, on both sides of the bound between the table and the map.
+    #[test]
+    fn trips_are_numbered_in_the_order_they_first_appear() {
+        for numbering in NUMBERINGS {
+            let expected = (numbering.slots.to_vec(), numbering.trip_count);
+            assert_eq!(trip_slots(numbering.trips), expected, "{}", numbering.name);
+        }
+    }
+
+    // Numbers each case's trips through the map alone, whatever the bound, and
+    // compares the slots, so the table and the map give one numbering.
+    #[test]
+    fn the_map_gives_the_slots_the_table_gives() {
+        for numbering in NUMBERINGS {
+            let slots = trip_slots(numbering.trips);
+            assert_eq!(trip_slots_map(numbering.trips), slots, "{}", numbering.name);
+        }
+    }
 }

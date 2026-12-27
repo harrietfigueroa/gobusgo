@@ -136,7 +136,7 @@ defmodule Gobusgo.Test.CorePages.Scenarios do
 
   def scenario(:offline, pinned_at) do
     %{
-      name: "offline markers and arrivals",
+      name: "offline markers, arrivals, and trip",
       pinned_at: pinned_at,
       favorites: [%{"stopId" => @board_stop_id, "name" => Network.stop_name(@board_stop_id)}],
       run: &start_offline/1
@@ -238,26 +238,40 @@ defmodule Gobusgo.Test.CorePages.Scenarios do
     conn
     |> visit("/vehicles")
     |> assert_has("#trip-search-input", timeout: @load_timeout_ms)
+    |> choose_ends()
+    |> assert_has("#panel-tab-filter:not([aria-label='Filter, 0 applied'])",
+      timeout: @load_timeout_ms
+    )
+    |> choose_time(%{mode: mode, clock: clock, window: window})
+    |> CorePages.settled_regions(trip_regions() ++ [{:map_sources, "map sources"}])
+  end
+
+  defp trip_regions do
+    [{:page, "trip planner", "#trip-planner"}, {:page, "trip strip", "#trip-strip"}]
+  end
+
+  # Finds a stop of each route in the Trip tab's search and chooses both, a
+  # trip that changes at the routes' crossing.
+  defp choose_ends(conn) do
+    conn
     |> click("#trip-from")
     |> type("#trip-search-input", "Yesler")
     |> click("[role=option]", Network.stop_name("1_1001"))
     |> click("#trip-search-input")
     |> type("#trip-search-input", "Broadway")
     |> click("[role=option]", Network.stop_name("1_2005"))
-    |> assert_has("#panel-tab-filter:not([aria-label='Filter, 0 applied'])",
-      timeout: @load_timeout_ms
-    )
+  end
+
+  # Plans the chosen trip for `clock` tomorrow, and waits until the map
+  # draws its journey.
+  defp choose_time(conn, %{mode: mode, clock: clock, window: window}) do
+    conn
     |> click_button(mode)
     |> assert_has(".trip-mode[aria-pressed=true]", text: mode, timeout: @load_timeout_ms)
     |> select("Day", option: "Tomorrow")
     |> fill_in("Time", with: clock)
     |> assert_has(".trip-window", text: window, timeout: @load_timeout_ms)
     |> CorePages.await_page(source_drawn("trip-journey"), @load_timeout_ms)
-    |> CorePages.settled_regions([
-      {:page, "trip planner", "#trip-planner"},
-      {:page, "trip strip", "#trip-strip"},
-      {:map_sources, "map sources"}
-    ])
   end
 
   defp show_board(conn, board) do
@@ -288,6 +302,7 @@ defmodule Gobusgo.Test.CorePages.Scenarios do
   # copy of the page, and the offline schedules are saved; then stops the
   # server and loads the page again, which starts from the worker's copy and
   # places the scheduled vehicles and the favorite stop's arrivals itself.
+  # The Trip tab then plans a trip from the saved schedules.
   defp start_offline(conn) do
     conn
     |> visit("/vehicles")
@@ -301,18 +316,34 @@ defmodule Gobusgo.Test.CorePages.Scenarios do
     try do
       :ok = Server.stop()
 
-      conn
-      |> reload_page(timeout: @load_timeout_ms)
-      |> CorePages.await_page(source_drawn("vehicle-markers"), @offline_timeout_ms)
-      |> click("#panel-tab-favorites")
-      |> assert_has("#favorite-stop .arrival-rows li", timeout: @offline_timeout_ms)
-      |> CorePages.settled_regions([
-        {:page, "favorites", "#favorite-stop"},
-        {:map_sources, "map sources"}
-      ])
+      offline =
+        conn
+        |> reload_page(timeout: @load_timeout_ms)
+        |> CorePages.await_page(source_drawn("vehicle-markers"), @offline_timeout_ms)
+        |> click("#panel-tab-favorites")
+        |> assert_has("#favorite-stop .arrival-rows li", timeout: @offline_timeout_ms)
+
+      service =
+        CorePages.settled_regions(offline, [
+          {:page, "favorites", "#favorite-stop"},
+          {:map_sources, "map sources"}
+        ])
+
+      Map.merge(service, plan_offline_trip(offline))
     after
       :ok = Server.start()
     end
+  end
+
+  # While the server is stopped the page applies the trip's filter itself,
+  # and marks the root element once it has.
+  defp plan_offline_trip(conn) do
+    conn
+    |> click("#panel-tab-trip")
+    |> choose_ends()
+    |> assert_has("html[data-local-trip]", timeout: @load_timeout_ms)
+    |> choose_time(%{mode: "Depart at", clock: "08:10", window: "Leaving at 8:10 am tomorrow"})
+    |> CorePages.settled_regions(trip_regions() ++ [{:map_sources, "map sources with the trip"}])
   end
 
   # The page the worker controls has ended a save of the offline schedules,
