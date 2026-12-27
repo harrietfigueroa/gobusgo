@@ -16,7 +16,7 @@ config :esbuild,
   # https://esbuild.github.io/api/#alias — checked 2026-11-23
   default: [
     args:
-      ~w(js/app.js --format=esm --outdir=../priv/static/assets/js --metafile=../_build/assets/app.meta.json --alias:fflate=./vendor/fflate/esm/browser.js --alias:#core/routing_snapshot.js=./js/core.js) ++
+      ~w(js/app.js --format=esm --outdir=../priv/static/assets/js --metafile=../_build/assets/app.meta.json --alias:fflate=./vendor/fflate/esm/browser.js --alias:#core/routing_snapshot.js=./js/core.js --alias:#core/routing_engine.js=./js/core.js) ++
         bundle_options,
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
