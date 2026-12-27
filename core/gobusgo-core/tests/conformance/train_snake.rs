@@ -7,8 +7,8 @@
 
 use gobusgo_core::games::train_snake::{
     BOARD_SIDE, CELL_COUNT, Ending, Heading, Phase, PhaseKind, PlayRefusal, Run, TURN_COUNT_MAX,
-    Turn, heading, new_run, pause, previous_train, resume, rider_count, step_interval_ms, tick,
-    turn,
+    Turn, ending_named, heading, heading_named, new_run, pause, phase_kind_named, previous_train,
+    resume, rider_count, step_interval_ms, tick, turn,
 };
 
 use crate::assert_fails;
@@ -44,13 +44,6 @@ fn cell_of(value: &Value) -> u16 {
 
 fn cell_or_none(value: &Value) -> Option<u16> {
     (*value != Value::Null).then(|| cell_of(value))
-}
-
-fn heading_named(name: &str) -> Heading {
-    Heading::ALL
-        .into_iter()
-        .find(|heading| heading.name() == name)
-        .unwrap()
 }
 
 /// The cell beside `cell`, or `None` past a wall.
@@ -158,13 +151,6 @@ fn phase_of(value: &Value) -> Phase {
         },
         unknown => panic!("no phase is named {unknown}"),
     }
-}
-
-fn ending_named(name: &str) -> Ending {
-    Ending::ALL
-        .into_iter()
-        .find(|ending| ending.name() == name)
-        .unwrap()
 }
 
 fn assert_run_is(run: &Run, case: &Value) {
@@ -319,6 +305,38 @@ fn the_names_of_the_phases() {
     assert_eq!(
         PhaseKind::ALL.map(PhaseKind::name),
         ["ready", "running", "paused", "over"]
+    );
+}
+
+#[test]
+fn names_read_back() {
+    assert_eq!(
+        Heading::ALL.map(|heading| heading_named(heading.name())),
+        Heading::ALL
+    );
+    assert_eq!(
+        Ending::ALL.map(|ending| ending_named(ending.name())),
+        Ending::ALL
+    );
+    assert_eq!(
+        PhaseKind::ALL.map(|kind| phase_kind_named(kind.name())),
+        PhaseKind::ALL
+    );
+}
+
+#[test]
+fn unknown_names() {
+    assert_eq!(
+        failure_of(|| heading_named("north")).message(),
+        "train snake: an unknown heading: north"
+    );
+    assert_eq!(
+        failure_of(|| ending_named("lost")).message(),
+        "train snake: an unknown ending: lost"
+    );
+    assert_eq!(
+        failure_of(|| phase_kind_named("stopped")).message(),
+        "train snake: an unknown phase: stopped"
     );
 }
 

@@ -61,6 +61,19 @@ impl Heading {
     }
 }
 
+/// The heading `name` names, which must be one of the headings' names.
+#[must_use]
+#[track_caller]
+pub fn heading_named(name: &str) -> Heading {
+    match name {
+        "up" => Heading::Up,
+        "down" => Heading::Down,
+        "left" => Heading::Left,
+        "right" => Heading::Right,
+        _ => assert::unreachable(&name, "train snake: an unknown heading"),
+    }
+}
+
 /// How a run came to its end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ending {
@@ -80,6 +93,17 @@ impl Ending {
             Self::Crashed => "crashed",
             Self::BoardFull => "boardFull",
         }
+    }
+}
+
+/// The ending `name` names, which must be one of the endings' names.
+#[must_use]
+#[track_caller]
+pub fn ending_named(name: &str) -> Ending {
+    match name {
+        "crashed" => Ending::Crashed,
+        "boardFull" => Ending::BoardFull,
+        _ => assert::unreachable(&name, "train snake: an unknown ending"),
     }
 }
 
@@ -138,6 +162,19 @@ impl PhaseKind {
             Self::Paused => "paused",
             Self::Over => "over",
         }
+    }
+}
+
+/// The kind of a phase `name` names, which must be one of the kinds' names.
+#[must_use]
+#[track_caller]
+pub fn phase_kind_named(name: &str) -> PhaseKind {
+    match name {
+        "ready" => PhaseKind::Ready,
+        "running" => PhaseKind::Running,
+        "paused" => PhaseKind::Paused,
+        "over" => PhaseKind::Over,
+        _ => assert::unreachable(&name, "train snake: an unknown phase"),
     }
 }
 
