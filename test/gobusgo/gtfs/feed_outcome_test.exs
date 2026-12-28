@@ -6,6 +6,7 @@ defmodule Gobusgo.Gtfs.FeedOutcomeTest do
 
   import ExUnit.CaptureLog
 
+  alias Gobusgo.Destination
   alias Gobusgo.Gtfs.FeedOutcome
 
   @names [
@@ -52,6 +53,7 @@ defmodule Gobusgo.Gtfs.FeedOutcomeTest do
     :no_position,
     :repeated_point_sequence,
     :unknown_shape,
+    :too_many_lines,
     # A request.
     :unexpected_not_modified,
     :too_many_redirects,
@@ -107,11 +109,12 @@ defmodule Gobusgo.Gtfs.FeedOutcomeTest do
     {{:invalid_coordinate, @text}, "invalid_coordinate"},
     {{:unfilterable_identifier, @text}, "unfilterable_identifier"},
     {{:other_service_day_start, ~D[2026-12-28]}, "other_service_day_start"},
-    {{:invalid_destination, :redirected}, "invalid_destination:redirected"},
     {{:crashed, %{message: @text, stack: nil}}, "crashed"},
     {{:write, {:invalid_destination, :too_long}}, "write:invalid_destination:too_long"},
     {{:fetch, :deadline_exceeded}, "fetch:deadline_exceeded"},
     {{:fetch, {:http_status, 503}}, "fetch:http_status:503"},
+    {{:fetch, {:refused_redirect, :address}}, "fetch:refused_redirect:address"},
+    {{:fetch, {:refused_redirect, :scheme}}, "fetch:refused_redirect:scheme"},
     {{:fetch, {:refused_redirect, :host}}, "fetch:refused_redirect:host"},
     {{:fetch, {:not_an_archive, :corrupt_directory}}, "fetch:not_an_archive:corrupt_directory"},
     {{:fetch, {:transport, :nxdomain}}, "fetch:transport:nxdomain"},
@@ -128,8 +131,12 @@ defmodule Gobusgo.Gtfs.FeedOutcomeTest do
     {%{destination: @text, reason: {:invalid_destination, :empty}}, "invalid_destination:empty"}
   ]
 
+  @destinations for reason <- [:redirected | Destination.reasons()],
+                    do: {{:invalid_destination, reason}, "invalid_destination:#{reason}"}
+
   describe "the cause of" do
-    for {reason, expected} <- Enum.map(@names, &{&1, Atom.to_string(&1)}) ++ @details do
+    for {reason, expected} <-
+          Enum.map(@names, &{&1, Atom.to_string(&1)}) ++ @details ++ @destinations do
       test "#{inspect(reason)} is #{expected}" do
         assert FeedOutcome.cause(unquote(Macro.escape(reason))) == unquote(expected)
       end

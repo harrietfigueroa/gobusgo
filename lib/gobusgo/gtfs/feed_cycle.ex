@@ -22,7 +22,10 @@ defmodule Gobusgo.Gtfs.FeedCycle do
       `Gobusgo.Gtfs.FeedRecorder`, and one that no copy is stored of sooner,
       after delays that grow to an hour. The store holds the requests that
       brought no copy, so a restart keeps the delay. A feed asked for once an
-      hour stays so while the store cannot be read.
+      hour stays so while the store cannot be read and the application keeps
+      running. After a restart nothing is known of a feed whose files cannot
+      be listed, so it has the growing delays, whether a copy is stored or
+      not, until one is found or fetched.
     * **Its copy is processed** by `Gobusgo.Gtfs.CopyWalk` unless it is
       settled: published to the views as they are, or refused, for the same
       service dates. Where the feed cannot be had, the newest copy stored
@@ -171,8 +174,8 @@ defmodule Gobusgo.Gtfs.FeedCycle do
     end
   end
 
-  # Takes up the delay of a feed that nothing is known of and that no copy is
-  # stored of.
+  # Takes up the delay of a feed that nothing is known of, where no copy is
+  # stored of it or the store does not say.
   defp recall(%{id: feed_id}, context) do
     case FeedProgress.state(context.progress, feed_id) do
       %{asked_at: nil, processed: nil} ->

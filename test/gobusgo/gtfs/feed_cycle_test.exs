@@ -68,6 +68,17 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     end
   end
 
+  defmodule CrashingReader do
+    @moduledoc false
+    @behaviour Gobusgo.Reader
+
+    @impl Gobusgo.Reader
+    def read(_destination, _options), do: raise("the reader crashed")
+
+    @impl Gobusgo.Reader
+    def discover(_request, _options), do: raise("the reader crashed")
+  end
+
   setup %{tmp_dir: tmp_dir} do
     start_supervised!({Task.Supervisor, name: @tasks})
     start_supervised!({FeedProgress, name: @progress})
@@ -946,6 +957,17 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     unlistable = %{context | storage: context.storage ++ [entries_max: 1]}
 
     assert minutes_asked(unlistable, 5..240//5) == [60, 120, 180, 240]
+  end
+
+  test "a feed with a copy is asked for once an hour after a read of the store crashed",
+       context do
+    answer(%{"art" => feed([1])})
+    check(context, @noon)
+    crashing = [read_options: [backend: CrashingReader]]
+    assert %{failed_count: 1} = check(context, minutes_after(@noon, 60), crashing)
+    asked()
+
+    assert minutes_asked(context, 65..120//5) == [120]
   end
 
   describe "a feed with no copy that cannot be had" do
