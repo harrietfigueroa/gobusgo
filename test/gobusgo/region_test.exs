@@ -1,7 +1,7 @@
 defmodule Gobusgo.RegionTest do
   # Verifies each region's definition as data: its name, search center,
-  # magnetic declination, and source families, and that a name no region
-  # holds has no definition.
+  # magnetic declination, source families, and the segments of its store, and
+  # that a name no region holds has no definition.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Region
@@ -51,6 +51,12 @@ defmodule Gobusgo.RegionTest do
         assert lon <= 180.0
       end
     end
+  end
+
+  test "puts no two regions' stores in one place" do
+    store_segments = Enum.map(Region.names(), &Region.definition(&1).store_segments)
+
+    assert Enum.uniq(store_segments) == store_segments
   end
 
   for name <- [:seattle, "puget_sound", nil] do

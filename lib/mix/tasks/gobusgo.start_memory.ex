@@ -10,7 +10,6 @@ defmodule Mix.Tasks.Gobusgo.StartMemory do
   @failure_log_line_count 60
   @cgroup_memory_stat "/sys/fs/cgroup/memory.stat"
   @data_dir "/data"
-  @store_dir "/data/puget_sound"
   @region_name "puget_sound"
   @responses_mount "/responses"
   @secret_byte_count 48
@@ -163,9 +162,10 @@ defmodule Mix.Tasks.Gobusgo.StartMemory do
       "--volume",
       "#{responses}:#{@responses_mount}:ro",
       image,
-      "sh",
-      "-c",
-      "mkdir -p #{@store_dir} && cp -R #{@responses_mount}/raw #{@store_dir}/raw"
+      "cp",
+      "-R",
+      "#{@responses_mount}/raw",
+      "#{@data_dir}/raw"
     ])
 
     copy_walk_graph(%{image: image, responses: responses, run_id: run_id})
@@ -227,9 +227,10 @@ defmodule Mix.Tasks.Gobusgo.StartMemory do
         "--volume",
         "#{responses}:#{@responses_mount}:ro",
         image,
-        "sh",
-        "-c",
-        "mkdir -p #{@store_dir} && cp -R #{@responses_mount}/intersections #{@store_dir}/intersections"
+        "cp",
+        "-R",
+        "#{@responses_mount}/intersections",
+        "#{@data_dir}/intersections"
       ])
     end
   end

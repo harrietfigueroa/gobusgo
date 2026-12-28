@@ -2,8 +2,9 @@ defmodule Gobusgo.Region do
   @moduledoc """
   The regions an instance serves, one region per instance, each as data:
   its name, the name a page shows for it, the point a search ranks by
-  before it knows where the rider is, its magnetic declination, and the
-  families of sources it runs. Everything here is pure.
+  before it knows where the rider is, its magnetic declination, the
+  families of sources it runs, and the segments its store is under.
+  Everything here is pure.
   """
 
   @typedoc "The name of a region."
@@ -18,15 +19,18 @@ defmodule Gobusgo.Region do
 
   @typedoc """
   A region: `magnetic_declination_degrees` is east of true north, so a
-  westward declination is negative, and `search_center` is in degrees of
-  WGS 84.
+  westward declination is negative, `search_center` is in degrees of
+  WGS 84, and `store_segments` are the segments between the root of the
+  stored content and the region's store, none for a store at the root. No
+  two regions have the same.
   """
   @type t :: %__MODULE__{
           name: name(),
           display_name: String.t(),
           search_center: %{lat: float(), lon: float()},
           magnetic_declination_degrees: float(),
-          source_families: [source_family()]
+          source_families: [source_family()],
+          store_segments: [String.t()]
         }
 
   @enforce_keys [
@@ -34,7 +38,8 @@ defmodule Gobusgo.Region do
     :display_name,
     :search_center,
     :magnetic_declination_degrees,
-    :source_families
+    :source_families,
+    :store_segments
   ]
   defstruct @enforce_keys
 
@@ -73,7 +78,8 @@ defmodule Gobusgo.Region do
       # Downtown Seattle.
       search_center: %{lat: 47.6062, lon: -122.3321},
       magnetic_declination_degrees: @puget_sound_declination_degrees,
-      source_families: [:one_bus_away, :lime_seattle, :county_addresses]
+      source_families: [:one_bus_away, :lime_seattle, :county_addresses],
+      store_segments: []
     }
   end
 
@@ -84,7 +90,8 @@ defmodule Gobusgo.Region do
       # Downtown Washington DC.
       search_center: %{lat: 38.9072, lon: -77.0369},
       magnetic_declination_degrees: @washington_dc_declination_degrees,
-      source_families: []
+      source_families: [],
+      store_segments: ["washington_dc"]
     }
   end
 end
