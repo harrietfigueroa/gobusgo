@@ -1,12 +1,14 @@
 defmodule Gobusgo.ConfigFilesTest do
   # Verifies what the configuration files produce, by evaluating each file
   # with Config.Reader and inspecting the result, and that the stores two
-  # regions resolve to keep apart what each stores. The data directory, the
-  # region, and the key prefix come from environment variables, which are
-  # global state, so the cases run one at a time and the variables are
-  # restored after each.
+  # regions resolve to keep apart what each stores, though Washington DC's
+  # lies inside Puget Sound's. The data directory, the region, and the key
+  # prefix come from environment variables, which are global state, so the
+  # cases run one at a time and the variables are restored after each.
   use ExUnit.Case, async: false
 
+  alias Gobusgo.Cleanup
+  alias Gobusgo.RetentionPolicy
   alias Gobusgo.Test.FakeS3
   alias GobusgoWeb.RouteStopTiles
 
@@ -16,7 +18,7 @@ defmodule Gobusgo.ConfigFilesTest do
   @region_variable "GOBUSGO_REGION"
   @s3_prefix_variable "GOBUSGO_S3_PREFIX"
   @variables [@data_dir_variable, @region_variable, @s3_prefix_variable]
-  @data_dir_default Path.expand("data/puget_sound")
+  @data_dir_default Path.expand("data")
   @data_dir "/var/lib/gobusgo"
 
   # The directory each published kind is served from, below the store.
@@ -47,10 +49,9 @@ defmodule Gobusgo.ConfigFilesTest do
     for {title, value, base_dir} <- [
           {"defaults to data under the working directory when unset", nil, @data_dir_default},
           {"defaults to data under the working directory when blank", "  ", @data_dir_default},
-          {"is under the configured absolute directory", "/var/lib/gobusgo",
-           "/var/lib/gobusgo/puget_sound"},
-          {"is under a configured relative directory made absolute", "tmp/store",
-           Path.expand("tmp/store/puget_sound")}
+          {"is the configured absolute directory", "/var/lib/gobusgo", "/var/lib/gobusgo"},
+          {"is a configured relative directory made absolute", "tmp/store",
+           Path.expand("tmp/store")}
         ] do
       test title do
         put_variable(@data_dir_variable, unquote(value))
@@ -66,12 +67,9 @@ defmodule Gobusgo.ConfigFilesTest do
 
   describe "config/runtime.exs store of each region" do
     for {title, region, store_dir} <- [
-          {"is the puget_sound directory of the data directory when the region is unset", nil,
-           Path.join(@data_dir, "puget_sound")},
-          {"is the puget_sound directory of the data directory when the region is blank", "  ",
-           Path.join(@data_dir, "puget_sound")},
-          {"is the puget_sound directory of the data directory for Puget Sound", "puget_sound",
-           Path.join(@data_dir, "puget_sound")},
+          {"is the data directory when the region is unset", nil, @data_dir},
+          {"is the data directory when the region is blank", "  ", @data_dir},
+          {"is the data directory for Puget Sound", "puget_sound", @data_dir},
           {"is the washington_dc directory of the data directory for Washington DC",
            "washington_dc", Path.join(@data_dir, "washington_dc")}
         ] do
@@ -97,10 +95,12 @@ defmodule Gobusgo.ConfigFilesTest do
     end
 
     for {region, configured, prefix} <- [
-          {nil, nil, "puget_sound/"},
-          {nil, "production/", "production/puget_sound/"},
-          {"puget_sound", nil, "puget_sound/"},
-          {"puget_sound", "production/", "production/puget_sound/"},
+          {nil, nil, ""},
+          {nil, "production/", "production/"},
+          {"  ", nil, ""},
+          {"  ", "production/", "production/"},
+          {"puget_sound", nil, ""},
+          {"puget_sound", "production/", "production/"},
           {"washington_dc", nil, "washington_dc/"},
           {"washington_dc", "production/", "production/washington_dc/"}
         ] do
@@ -194,6 +194,67 @@ defmodule Gobusgo.ConfigFilesTest do
     end
   end
 
+  describe "a Puget Sound instance on a store Washington DC's lies inside" do
+    @describetag :tmp_dir
+
+    setup do
+      put_variable(@s3_prefix_variable, "production/")
+    end
+
+    test "discovers no tile archive Washington DC stored in the same data directory",
+         %{tmp_dir: tmp_dir} do
+      stores = stores(tmp_dir)
+      store_locally(stores.washington_dc, @tile_archive_destination)
+
+      server =
+        start_supervised!(
+          {RouteStopTiles,
+           name: :puget_sound_tiles,
+           read_options: local_options(stores.puget_sound, Gobusgo.Reader)}
+        )
+
+      assert RouteStopTiles.current_destination(server) == nil
+    end
+
+    test "discovers no tile archive Washington DC stored under the same key prefix",
+         %{tmp_dir: tmp_dir} do
+      stores = stores(tmp_dir)
+      bucket = FakeS3.start()
+
+      FakeS3.put(bucket, stores.washington_dc[Gobusgo.S3][:prefix] <> @tile_archive_destination)
+
+      read_options =
+        [backend: Gobusgo.Reader.S3] ++
+          FakeS3.options(bucket, stores.puget_sound[Gobusgo.S3][:prefix])
+
+      server =
+        start_supervised!({RouteStopTiles, name: :puget_sound_tiles, read_options: read_options})
+
+      assert RouteStopTiles.current_destination(server) == nil
+    end
+
+    @tag :capture_log
+    test "deletes its own expired content and none of Washington DC's", %{tmp_dir: tmp_dir} do
+      stores = stores(tmp_dir)
+
+      destinations =
+        for rule <- RetentionPolicy.rules(), do: rule.prefix <> "/dt=2020-01-01/a.json"
+
+      for store <- [stores.puget_sound, stores.washington_dc], destination <- destinations do
+        store_locally(store, destination)
+      end
+
+      {:ok, _summary} =
+        Cleanup.run(RetentionPolicy.rules(),
+          read_options: local_options(stores.puget_sound, Gobusgo.Reader),
+          delete_options: local_options(stores.puget_sound, Gobusgo.Deleter)
+        )
+
+      assert Enum.filter(destinations, &stored?(stores.puget_sound, &1)) == []
+      assert Enum.reject(destinations, &stored?(stores.washington_dc, &1)) == []
+    end
+  end
+
   describe "config/config.exs endpoint" do
     test "serves HTTP and reads the digested asset names in production" do
       endpoint = read(@config_path, :prod)[GobusgoWeb.Endpoint]
@@ -222,6 +283,34 @@ defmodule Gobusgo.ConfigFilesTest do
         assert get_in(read_all(@config_path, unquote(env)), [:logger, :level]) == nil
       end
     end
+  end
+
+  # The settings of an instance of each region over one data directory and
+  # the key prefix already set.
+  defp stores(data_dir) do
+    put_variable(@data_dir_variable, data_dir)
+
+    Map.new([:puget_sound, :washington_dc], fn region ->
+      put_variable(@region_variable, Atom.to_string(region))
+      {region, read(@runtime_path, :test)}
+    end)
+  end
+
+  defp local_options(store, contract) do
+    backend = Module.concat(contract, LocalFile)
+    [backend: backend, base_dir: store[backend][:base_dir]]
+  end
+
+  defp store_locally(store, destination) do
+    :ok =
+      Gobusgo.Writer.write(
+        %{destination: destination, content: "content"},
+        local_options(store, Gobusgo.Writer)
+      )
+  end
+
+  defp stored?(store, destination) do
+    File.exists?(Path.join(store[Gobusgo.Writer.LocalFile][:base_dir], destination))
   end
 
   defp read(path, env), do: path |> read_all(env) |> Keyword.fetch!(:gobusgo)

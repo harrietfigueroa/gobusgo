@@ -9,8 +9,8 @@ defmodule Mix.Tasks.Gobusgo.Intersections.Build do
 
     * `--extract`: the `.osm.pbf` extract
     * `--bounds`: the box the intersections must lie in; without it the union
-      of the bounds of the archives in the basemap manifest of the data
-      directory, and with neither the task refuses
+      of the bounds of the archives in the basemap manifest of the region's
+      store, and with neither the task refuses
     * `--working-directory`: where the osmium steps write their files, which
       are removed at the end; without it a temporary directory
 
