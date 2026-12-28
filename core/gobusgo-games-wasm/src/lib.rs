@@ -9,7 +9,9 @@
 //! JavaScript throws while the binding reads an argument, throws this module's
 //! `AssertionError`, which `assertionErrorClass` returns.
 
+mod columns;
 mod sudoku;
+mod train_snake;
 
 use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
 

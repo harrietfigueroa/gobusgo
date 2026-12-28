@@ -8,10 +8,7 @@
 import {beforeAll, describe, expect, test} from "vitest"
 import {fixtureBytes} from "../fixtures.mjs"
 import {bothImplementationsWith} from "../implementations.mjs"
-import {FAILURE_BUDGET_MS} from "../repeated_failures.mjs"
-
-const REFUSED_CALL_COUNT = 1100
-const refusedCallTimeoutMs = REFUSED_CALL_COUNT * FAILURE_BUDGET_MS
+import {REFUSED_CALL_COUNT, refusedCallTimeoutMs, revokedProxy, unwritableError} from "../repeated_failures.mjs"
 
 // Walking rules the walk takes, so a call fails on its stops alone.
 const WALK_RULES = Object.freeze({walkRadiusM: 400, walkSpeedMPerS: 1.2, walkLinkCountPerStopMax: 64})
@@ -31,22 +28,6 @@ function detachedBuffer() {
   const buffer = new ArrayBuffer(1)
   buffer.transfer()
   return buffer
-}
-
-// A value every read of which throws, `Object.prototype.toString` included.
-function revokedProxy() {
-  const {proxy, revoke} = Proxy.revocable({}, {})
-  revoke()
-  return proxy
-}
-
-// An error whose conversion to text throws too.
-function unwritableError() {
-  return {toString: throwUnwritable}
-}
-
-function throwUnwritable() {
-  throw new Error("refused calls: this error cannot be written")
 }
 
 function throwingPath() {

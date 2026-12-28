@@ -35,3 +35,22 @@ export const sudoku = Object.freeze({
   erase: binding.sudokuErase,
   undo: binding.sudokuUndo
 })
+
+/** Train Snake, under the core's names, read as Sudoku is. */
+export const trainSnake = Object.freeze({
+  BOARD_SIDE: binding.trainSnakeBoardSide(),
+  Heading: binding.trainSnakeHeadingNames(),
+  PhaseKind: binding.trainSnakePhaseKindNames(),
+  Ending: binding.trainSnakeEndingNames(),
+  OutcomeKind: binding.trainSnakeOutcomeKindNames(),
+  PlayRefusal: binding.trainSnakePlayRefusalNames(),
+  newRun: binding.trainSnakeNewRun,
+  heading: binding.trainSnakeHeading,
+  riderCount: binding.trainSnakeRiderCount,
+  stepIntervalMs: binding.trainSnakeStepIntervalMs,
+  previousTrain: binding.trainSnakePreviousTrain,
+  turn: binding.trainSnakeTurn,
+  tick: binding.trainSnakeTick,
+  pause: binding.trainSnakePause,
+  resume: binding.trainSnakeResume
+})

@@ -1,5 +1,6 @@
-//! Random numbers that follow from a text alone, in 32-bit integer arithmetic,
-//! so one text gives one sequence on every platform.
+//! Random numbers that follow from a 32-bit state alone, such as the hash of a
+//! text, in integer arithmetic, so one state gives one sequence on every
+//! platform.
 
 use std::num::NonZeroUsize;
 
@@ -43,7 +44,7 @@ impl RandomNumbers {
     }
 
     /// The next random integer from 0 to `last`, both included.
-    fn draw_up_to(&mut self, last: usize) -> usize {
+    pub fn draw_up_to(&mut self, last: usize) -> usize {
         let bound = NonZeroUsize::MIN.saturating_add(last);
         let number = self.draw();
         let Ok(drawn) = usize::try_from(number) else {

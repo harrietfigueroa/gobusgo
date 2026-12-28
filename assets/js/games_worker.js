@@ -11,6 +11,7 @@ import {assertCondition} from "#core/assert.js"
 import {AnswerKind, GAME_START_MS_MAX, GameName, RequestKind} from "./games_messages.js"
 import {createWorkerSessions} from "./games_worker_sessions.js"
 import {sudokuGame} from "./sudoku_session.js"
+import {trainSnakeGame} from "./train_snake_session.js"
 
 const StageKind = Object.freeze({unloaded: "unloaded", loading: "loading", ready: "ready"})
 let stage = Object.freeze({kind: StageKind.unloaded})
@@ -25,6 +26,11 @@ function fail(error) {
 
 function now() {
   return performance.now()
+}
+
+function drawSeed() {
+  const [seed] = crypto.getRandomValues(new Uint32Array(1))
+  return seed
 }
 
 function setTimer(callback, delayMs) {
@@ -50,7 +56,7 @@ async function load(moduleAddress) {
   // The loader takes the response as it comes, and refuses one that is no success.
   const response = fetch(moduleAddress, {signal})
   await initialize({module_or_path: response})
-  const games = {[GameName.sudoku]: sudokuGame(binding)}
+  const games = {[GameName.sudoku]: sudokuGame(binding), [GameName.trainSnake]: trainSnakeGame(binding, drawSeed)}
   stage = {kind: StageKind.ready, sessions: createWorkerSessions({games, post, now, setTimer, clearTimer})}
   post({kind: AnswerKind.ready})
 }

@@ -17,6 +17,7 @@ mod routing_snapshot;
 mod routing_walk;
 mod sudoku_play;
 mod sudoku_puzzle;
+mod train_snake;
 mod trip_path;
 
 use std::panic::{self, UnwindSafe};

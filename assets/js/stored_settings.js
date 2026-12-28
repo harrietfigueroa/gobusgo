@@ -87,9 +87,14 @@
 //   prompt does not come again. It is stored before the prompt appears. Any
 //   other text, and no key, read as not shown, and storage that throws reads
 //   as shown. Losing it shows the prompt once more, through its last date.
+// - `gobusgo:train-snake-best`: how many riders the best run of Train Snake
+//   picked up, as decimal text, for example "24". It is written only over a
+//   lower one, read at that moment, so of two tabs the higher count stays. No
+//   key, and any text that is not a whole number, read as none, which is the
+//   same as 0 riders. Losing it loses the best run.
 // - `gobusgo:stored-settings-version`: the schema version of the keys
 //   above, as decimal text, now "2". A key added whose absence reads as its
-//   default, as the recent trips and the last five are, leaves the stored
+//   default, as the recent trips and the last six are, leaves the stored
 //   values as they are and needs no migration, so it keeps the version.
 //
 // The retired keys, which only a migration reads, and which it removes:
@@ -145,6 +150,7 @@ const MOTION_PERMISSION_DENIED = "denied"
 const SHARED_VEHICLES_SHOWN = "on"
 const GAMES_PROMPT_SHOWN = "shown"
 const UNVERSIONED = 0
+const NO_RIDERS = 0
 
 // The kinds of a stored entry read back as a favorite, a recent trip, or an
 // end of one.
@@ -279,6 +285,10 @@ export function openStoredSettings({storage, warn}) {
       operation: (reached) => { writeSudokuProgressTo({reached, progress: change.progress}) }
     })
     return change.progress
+  }
+
+  function readTrainSnakeBest() {
+    return guarded({description: "Best run of Train Snake not readable", fallback: NO_RIDERS, operation: readTrainSnakeBestFrom})
   }
 
   // Stores the favorites of `change` when it changed them, and returns it.
@@ -429,6 +439,30 @@ export function openStoredSettings({storage, warn}) {
       const change = progressAfter({stored, value})
       storeSudokuChange({stored, change})
       return change.kind
+    },
+
+    /** How many riders the best run of Train Snake this browser keeps picked up, 0 for none. */
+    readTrainSnakeBest,
+
+    /**
+     * Stores a run of Train Snake with `riderCount` riders where it beats the
+     * best run storage holds now, and returns the riders of the better of the
+     * two, which are more than `riderCount` where another tab's run is ahead.
+     */
+    storeTrainSnakeBest(riderCount) {
+      assertCondition(Number.isSafeInteger(riderCount), "a run's riders must be a whole number, got: " + String(riderCount))
+      const bestRiderCount = readTrainSnakeBest()
+
+      if (riderCount <= bestRiderCount) {
+        return bestRiderCount
+      }
+
+      guarded({
+        description: "Best run of Train Snake not stored",
+        fallback: undefined,
+        operation: (reached) => { reached.setItem(StorageKey.trainSnakeBest, String(riderCount)) }
+      })
+      return riderCount
     },
 
     /** The stored favorites, each once, at most `countMax` of them. */
@@ -628,9 +662,14 @@ function writeSudokuProgressTo({reached, progress}) {
   reached.setItem(StorageKey.sudoku, text)
 }
 
+function readTrainSnakeBestFrom(reached) {
+  const text = reached.getItem(StorageKey.trainSnakeBest)
+  return wholeNumberOf({text, fallback: NO_RIDERS})
+}
+
 function migrateStorage(reached) {
   const versionText = reached.getItem(StorageKey.schemaVersion)
-  const version = versionOf(versionText)
+  const version = wholeNumberOf({text: versionText, fallback: UNVERSIONED})
 
   if (version >= SCHEMA_VERSION) {
     return
@@ -671,15 +710,17 @@ function writeChangedValues({reached, values, migrated}) {
   }
 }
 
-function versionOf(text) {
-  const isVersionText = text !== null && /^\d+$/.test(text)
-  const version = Number(text)
-  const isVersion = isVersionText && Number.isSafeInteger(version)
+// The whole number `text` writes in decimal digits, or `fallback` for no text
+// and for any other.
+function wholeNumberOf({text, fallback}) {
+  const isDigits = text !== null && /^\d+$/.test(text)
+  const number = Number(text)
+  const isWholeNumber = isDigits && Number.isSafeInteger(number)
 
-  if (isVersion) {
-    return version
+  if (isWholeNumber) {
+    return number
   } else {
-    return UNVERSIONED
+    return fallback
   }
 }
 

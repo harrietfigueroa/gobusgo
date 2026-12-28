@@ -15,6 +15,7 @@
 //! engine, and a failure aborts the app, so no object outlives a failure.
 
 mod sudoku;
+mod train_snake;
 
 use gobusgo_core::math::angles::{self, Turn};
 use gobusgo_core::math::checks;

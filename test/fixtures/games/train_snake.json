@@ -1,0 +1,1386 @@
+{
+  "side": 17,
+  "turnCountMax": 2,
+  "newRuns": [
+    {"seed": 0, "platform": [13, 5], "randomState": 1831565813},
+    {"seed": 1, "platform": [12, 5], "randomState": 1831565814},
+    {"seed": 2026, "platform": [7, 11], "randomState": 1831567839},
+    {"seed": 4294967295, "platform": [5, 3], "randomState": 1831565812}
+  ],
+  "starts": {
+    "first": {
+      "train": {"tail": [3, 8], "legs": [["right", 3]]},
+      "platform": [0, 0],
+      "randomState": 1
+    },
+    "riderAhead": {
+      "train": {"tail": [3, 8], "legs": [["right", 3]]},
+      "platform": [7, 8],
+      "randomState": 1
+    },
+    "riderAboveTheTrain": {
+      "train": {"tail": [3, 8], "legs": [["right", 3]]},
+      "platform": [5, 7],
+      "randomState": 1
+    },
+    "oneRiderAboveTheTrain": {
+      "train": {"tail": [2, 8], "legs": [["right", 4]]},
+      "platform": [4, 7],
+      "randomState": 1
+    },
+    "twoRiders": {
+      "train": {"tail": [3, 8], "legs": [["right", 5]]},
+      "platform": [0, 0],
+      "randomState": 1
+    },
+    "atTheRightWall": {
+      "train": {"tail": [13, 8], "legs": [["right", 3]]},
+      "platform": [0, 0],
+      "randomState": 1
+    },
+    "atTheLeftWall": {
+      "train": {"tail": [3, 8], "legs": [["left", 3]]},
+      "platform": [0, 0],
+      "randomState": 1
+    },
+    "atTheTopWall": {
+      "train": {"tail": [8, 3], "legs": [["up", 3]]},
+      "platform": [0, 0],
+      "randomState": 1
+    },
+    "atTheBottomWall": {
+      "train": {"tail": [8, 13], "legs": [["down", 3]]},
+      "platform": [0, 0],
+      "randomState": 1
+    },
+    "twoFreeCells": {
+      "train": {
+        "tail": [0, 0],
+        "legs": [
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 14]
+        ]
+      },
+      "platform": [15, 16],
+      "randomState": 1
+    },
+    "oneFreeCell": {
+      "train": {
+        "tail": [0, 0],
+        "legs": [
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 15]
+        ]
+      },
+      "platform": [16, 16],
+      "randomState": 1
+    }
+  },
+  "movement": [
+    {
+      "name": "a train moves right",
+      "start": "first",
+      "steps": [{"do": "turn", "heading": "right", "at": 0}, {"do": "tick", "at": 190}],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 3]]},
+        "leftCell": [3, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 190}
+      }
+    },
+    {
+      "name": "a train moves up",
+      "start": "first",
+      "steps": [{"do": "turn", "heading": "up", "at": 0}, {"do": "tick", "at": 190}],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 2], ["up", 1]]},
+        "leftCell": [3, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 190}
+      }
+    },
+    {
+      "name": "a train moves down",
+      "start": "first",
+      "steps": [{"do": "turn", "heading": "down", "at": 0}, {"do": "tick", "at": 190}],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 2], ["down", 1]]},
+        "leftCell": [3, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 190}
+      }
+    },
+    {
+      "name": "a train moves left",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "left", "at": 10},
+        {"do": "tick", "at": 190},
+        {"do": "tick", "at": 380}
+      ],
+      "expected": {
+        "train": {"tail": [5, 8], "legs": [["right", 1], ["up", 1], ["left", 1]]},
+        "leftCell": [4, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 380}
+      }
+    },
+    {
+      "name": "a train goes on in its heading",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "tick", "at": 190},
+        {"do": "tick", "at": 380}
+      ],
+      "expected": {
+        "train": {"tail": [5, 8], "legs": [["right", 1], ["up", 2]]},
+        "leftCell": [4, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 380}
+      }
+    }
+  ],
+  "beginnings": [
+    {
+      "name": "a run waits for a press",
+      "start": "first",
+      "steps": [],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "ready"}
+      }
+    },
+    {
+      "name": "a press in the heading starts a run",
+      "start": "first",
+      "steps": [{"do": "turn", "heading": "right", "at": 5000}],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 5000}
+      }
+    },
+    {
+      "name": "a press to the side starts a run and is queued",
+      "start": "first",
+      "steps": [{"do": "turn", "heading": "down", "at": 5000}],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": ["down"],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 5000}
+      }
+    },
+    {
+      "name": "a press against the heading starts nothing",
+      "start": "first",
+      "steps": [{"do": "turn", "heading": "left", "at": 5000, "refusal": "reversal"}],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "ready"}
+      }
+    },
+    {
+      "name": "a run starts after a press against the heading",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "left", "at": 0, "refusal": "reversal"},
+        {"do": "turn", "heading": "up", "at": 100}
+      ],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": ["up"],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 100}
+      }
+    },
+    {
+      "name": "the first step comes one interval after the start",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 5000},
+        {"do": "tick", "at": 5189, "refusal": "notDue"},
+        {"do": "tick", "at": 5190}
+      ],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 3]]},
+        "leftCell": [3, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 5190}
+      }
+    }
+  ],
+  "turns": [
+    {
+      "name": "two turns are queued",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "left", "at": 10}
+      ],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": ["up", "left"],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 0}
+      }
+    },
+    {
+      "name": "a step takes the earlier turn",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "left", "at": 10},
+        {"do": "tick", "at": 190}
+      ],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 2], ["up", 1]]},
+        "leftCell": [3, 8],
+        "turns": ["left"],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 190}
+      }
+    },
+    {
+      "name": "a third turn is ignored",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "left", "at": 10},
+        {"do": "turn", "heading": "down", "at": 20, "refusal": "turnsFull"},
+        {"do": "tick", "at": 190},
+        {"do": "tick", "at": 380},
+        {"do": "tick", "at": 570}
+      ],
+      "expected": {
+        "train": {"tail": [6, 8], "legs": [["up", 1], ["left", 2]]},
+        "leftCell": [5, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 570}
+      }
+    },
+    {
+      "name": "a turn is queued again once a step takes one",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "left", "at": 10},
+        {"do": "tick", "at": 190},
+        {"do": "turn", "heading": "up", "at": 200},
+        {"do": "tick", "at": 380},
+        {"do": "tick", "at": 570}
+      ],
+      "expected": {
+        "train": {"tail": [6, 8], "legs": [["up", 1], ["left", 1], ["up", 1]]},
+        "leftCell": [5, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 570}
+      }
+    },
+    {
+      "name": "a turn against the heading is ignored",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "turn", "heading": "left", "at": 10, "refusal": "reversal"},
+        {"do": "tick", "at": 190}
+      ],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 3]]},
+        "leftCell": [3, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 190}
+      }
+    },
+    {
+      "name": "a turn against a queued turn is ignored",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "down", "at": 10, "refusal": "reversal"},
+        {"do": "tick", "at": 190}
+      ],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 2], ["up", 1]]},
+        "leftCell": [3, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 190}
+      }
+    },
+    {
+      "name": "a turn against the heading is taken after a queued turn",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "turn", "heading": "down", "at": 10},
+        {"do": "turn", "heading": "left", "at": 20},
+        {"do": "tick", "at": 190},
+        {"do": "tick", "at": 380}
+      ],
+      "expected": {
+        "train": {"tail": [5, 8], "legs": [["right", 1], ["down", 1], ["left", 1]]},
+        "leftCell": [4, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 380}
+      }
+    },
+    {
+      "name": "a turn against the last of two queued turns is ignored",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "left", "at": 10},
+        {"do": "turn", "heading": "right", "at": 20, "refusal": "reversal"}
+      ],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": ["up", "left"],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 0}
+      }
+    },
+    {
+      "name": "a press in the heading of a running train changes nothing",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "turn", "heading": "right", "at": 10, "refusal": "sameHeading"}
+      ],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 0}
+      }
+    },
+    {
+      "name": "a turn pressed twice is queued once",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "up", "at": 10, "refusal": "sameHeading"}
+      ],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": ["up"],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 0}
+      }
+    }
+  ],
+  "pickups": [
+    {
+      "name": "a rider adds a car where the train ended",
+      "start": "riderAhead",
+      "steps": [{"do": "turn", "heading": "right", "at": 0}, {"do": "tick", "at": 190}],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 4]]},
+        "leftCell": [3, 8],
+        "turns": [],
+        "platform": [5, 2],
+        "randomState": 1831565814,
+        "riders": 1,
+        "phase": {"kind": "running", "steppedAtMs": 190}
+      }
+    },
+    {
+      "name": "the step after a pickup comes sooner",
+      "start": "riderAhead",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "tick", "at": 190},
+        {"do": "tick", "at": 375, "refusal": "notDue"},
+        {"do": "tick", "at": 376}
+      ],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 4]]},
+        "leftCell": [3, 8],
+        "turns": [],
+        "platform": [5, 2],
+        "randomState": 1831565814,
+        "riders": 1,
+        "phase": {"kind": "running", "steppedAtMs": 376}
+      }
+    }
+  ],
+  "crashes": [
+    {
+      "name": "the right wall ends a run",
+      "start": "atTheRightWall",
+      "steps": [{"do": "turn", "heading": "right", "at": 0}, {"do": "tick", "at": 190}],
+      "expected": {
+        "train": {"tail": [13, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "over", "ending": "crashed", "steppedAtMs": 0}
+      }
+    },
+    {
+      "name": "the left wall ends a run",
+      "start": "atTheLeftWall",
+      "steps": [{"do": "turn", "heading": "left", "at": 0}, {"do": "tick", "at": 190}],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["left", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "over", "ending": "crashed", "steppedAtMs": 0}
+      }
+    },
+    {
+      "name": "the top wall ends a run",
+      "start": "atTheTopWall",
+      "steps": [{"do": "turn", "heading": "up", "at": 0}, {"do": "tick", "at": 190}],
+      "expected": {
+        "train": {"tail": [8, 3], "legs": [["up", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "over", "ending": "crashed", "steppedAtMs": 0}
+      }
+    },
+    {
+      "name": "the bottom wall ends a run",
+      "start": "atTheBottomWall",
+      "steps": [{"do": "turn", "heading": "down", "at": 0}, {"do": "tick", "at": 190}],
+      "expected": {
+        "train": {"tail": [8, 13], "legs": [["down", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "over", "ending": "crashed", "steppedAtMs": 0}
+      }
+    },
+    {
+      "name": "a crash keeps the time of the step before it",
+      "start": "atTheTopWall",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "tick", "at": 190},
+        {"do": "turn", "heading": "up", "at": 200},
+        {"do": "tick", "at": 380}
+      ],
+      "expected": {
+        "train": {"tail": [8, 2], "legs": [["up", 2], ["right", 1]]},
+        "leftCell": [8, 3],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "over", "ending": "crashed", "steppedAtMs": 190}
+      }
+    },
+    {
+      "name": "a turn queued behind a crash is dropped",
+      "start": "atTheTopWall",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "tick", "at": 190},
+        {"do": "turn", "heading": "up", "at": 200},
+        {"do": "turn", "heading": "left", "at": 210},
+        {"do": "tick", "at": 380}
+      ],
+      "expected": {
+        "train": {"tail": [8, 2], "legs": [["up", 2], ["right", 1]]},
+        "leftCell": [8, 3],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "over", "ending": "crashed", "steppedAtMs": 190}
+      }
+    },
+    {
+      "name": "the train itself ends a run",
+      "start": "twoRiders",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "left", "at": 10},
+        {"do": "tick", "at": 182},
+        {"do": "turn", "heading": "down", "at": 190},
+        {"do": "tick", "at": 364},
+        {"do": "tick", "at": 546}
+      ],
+      "expected": {
+        "train": {"tail": [5, 8], "legs": [["right", 3], ["up", 1], ["left", 1]]},
+        "leftCell": [4, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 2,
+        "phase": {"kind": "over", "ending": "crashed", "steppedAtMs": 364}
+      }
+    },
+    {
+      "name": "the cell the tail leaves is free",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "left", "at": 10},
+        {"do": "tick", "at": 190},
+        {"do": "turn", "heading": "down", "at": 200},
+        {"do": "tick", "at": 380},
+        {"do": "tick", "at": 570}
+      ],
+      "expected": {
+        "train": {"tail": [6, 8], "legs": [["up", 1], ["left", 1], ["down", 1]]},
+        "leftCell": [5, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 570}
+      }
+    },
+    {
+      "name": "that cell is taken where a pickup kept the tail back",
+      "start": "riderAboveTheTrain",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "left", "at": 10},
+        {"do": "tick", "at": 190},
+        {"do": "turn", "heading": "down", "at": 200},
+        {"do": "tick", "at": 380},
+        {"do": "tick", "at": 566}
+      ],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 2], ["up", 1], ["left", 1]]},
+        "leftCell": [4, 8],
+        "turns": [],
+        "platform": [5, 2],
+        "randomState": 1831565814,
+        "riders": 1,
+        "phase": {"kind": "over", "ending": "crashed", "steppedAtMs": 380}
+      }
+    },
+    {
+      "name": "the tail leaves the cell a pickup kept it in",
+      "start": "oneRiderAboveTheTrain",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "left", "at": 10},
+        {"do": "tick", "at": 186},
+        {"do": "tick", "at": 372},
+        {"do": "tick", "at": 558},
+        {"do": "turn", "heading": "down", "at": 560},
+        {"do": "tick", "at": 740}
+      ],
+      "expected": {
+        "train": {"tail": [5, 8], "legs": [["right", 1], ["up", 1], ["left", 2], ["down", 1]]},
+        "leftCell": [4, 8],
+        "turns": [],
+        "platform": [9, 1],
+        "randomState": 1831565814,
+        "riders": 2,
+        "phase": {"kind": "running", "steppedAtMs": 740}
+      }
+    }
+  ],
+  "gaps": [
+    {
+      "name": "a long gap makes one step",
+      "start": "first",
+      "steps": [{"do": "turn", "heading": "right", "at": 0}, {"do": "tick", "at": 60000}],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 3]]},
+        "leftCell": [3, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 60000}
+      }
+    },
+    {
+      "name": "the rest of a long gap is dropped",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "tick", "at": 60000},
+        {"do": "tick", "at": 60000, "refusal": "notDue"},
+        {"do": "tick", "at": 60189, "refusal": "notDue"},
+        {"do": "tick", "at": 60190}
+      ],
+      "expected": {
+        "train": {"tail": [5, 8], "legs": [["right", 3]]},
+        "leftCell": [4, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 60190}
+      }
+    },
+    {
+      "name": "a step made late puts the next one off",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "tick", "at": 200},
+        {"do": "tick", "at": 389, "refusal": "notDue"},
+        {"do": "tick", "at": 390}
+      ],
+      "expected": {
+        "train": {"tail": [5, 8], "legs": [["right", 3]]},
+        "leftCell": [4, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 390}
+      }
+    },
+    {
+      "name": "a time counts by its whole milliseconds",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0.9},
+        {"do": "tick", "at": 189.9, "refusal": "notDue"},
+        {"do": "tick", "at": 190.5}
+      ],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 3]]},
+        "leftCell": [3, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 190}
+      }
+    }
+  ],
+  "pauses": [
+    {
+      "name": "a run not started takes no pause, resume, or tick",
+      "start": "first",
+      "steps": [
+        {"do": "pause", "at": 0, "refusal": "ready"},
+        {"do": "resume", "at": 10, "refusal": "ready"},
+        {"do": "tick", "at": 1000, "refusal": "ready"}
+      ],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "ready"}
+      }
+    },
+    {
+      "name": "a pause holds the part of the interval waited",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "tick", "at": 190},
+        {"do": "pause", "at": 250}
+      ],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 3]]},
+        "leftCell": [3, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "paused", "waitedMs": 60}
+      }
+    },
+    {
+      "name": "a paused run takes no pause, turn, or tick",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "pause", "at": 100},
+        {"do": "pause", "at": 200, "refusal": "paused"},
+        {"do": "turn", "heading": "up", "at": 300, "refusal": "paused"},
+        {"do": "tick", "at": 1000, "refusal": "paused"}
+      ],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "paused", "waitedMs": 100}
+      }
+    },
+    {
+      "name": "a resume moves nothing",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "pause", "at": 100},
+        {"do": "resume", "at": 5000}
+      ],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 4900}
+      }
+    },
+    {
+      "name": "a resumed run waits out the rest of its interval",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "pause", "at": 100},
+        {"do": "resume", "at": 5000},
+        {"do": "tick", "at": 5089, "refusal": "notDue"},
+        {"do": "tick", "at": 5090}
+      ],
+      "expected": {
+        "train": {"tail": [4, 8], "legs": [["right", 3]]},
+        "leftCell": [3, 8],
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 5090}
+      }
+    },
+    {
+      "name": "a pause after a long gap holds one interval",
+      "start": "first",
+      "steps": [{"do": "turn", "heading": "right", "at": 0}, {"do": "pause", "at": 60000}],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "paused", "waitedMs": 190}
+      }
+    },
+    {
+      "name": "a pause keeps the queued turns",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "turn", "heading": "left", "at": 10},
+        {"do": "pause", "at": 100},
+        {"do": "resume", "at": 200}
+      ],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": ["up", "left"],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 100}
+      }
+    },
+    {
+      "name": "a running run takes no resume",
+      "start": "first",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "resume", "at": 100, "refusal": "running"}
+      ],
+      "expected": {
+        "train": {"tail": [3, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "running", "steppedAtMs": 0}
+      }
+    },
+    {
+      "name": "a run that is over takes nothing",
+      "start": "atTheRightWall",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "tick", "at": 190},
+        {"do": "pause", "at": 200, "refusal": "over"},
+        {"do": "resume", "at": 300, "refusal": "over"},
+        {"do": "turn", "heading": "up", "at": 400, "refusal": "over"},
+        {"do": "tick", "at": 1000, "refusal": "over"}
+      ],
+      "expected": {
+        "train": {"tail": [13, 8], "legs": [["right", 3]]},
+        "leftCell": null,
+        "turns": [],
+        "platform": [0, 0],
+        "randomState": 1,
+        "riders": 0,
+        "phase": {"kind": "over", "ending": "crashed", "steppedAtMs": 0}
+      }
+    }
+  ],
+  "fullBoards": [
+    {
+      "name": "the last free cell holds the last platform",
+      "start": "twoFreeCells",
+      "steps": [{"do": "turn", "heading": "right", "at": 0}, {"do": "tick", "at": 80}],
+      "expected": {
+        "train": {
+          "tail": [0, 0],
+          "legs": [
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 15]
+          ]
+        },
+        "leftCell": [0, 0],
+        "turns": [],
+        "platform": [16, 16],
+        "randomState": 1831565814,
+        "riders": 284,
+        "phase": {"kind": "running", "steppedAtMs": 80}
+      }
+    },
+    {
+      "name": "a full board wins the run",
+      "start": "oneFreeCell",
+      "steps": [{"do": "turn", "heading": "right", "at": 0}, {"do": "tick", "at": 80}],
+      "expected": {
+        "train": {
+          "tail": [0, 0],
+          "legs": [
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16]
+          ]
+        },
+        "leftCell": [0, 0],
+        "turns": [],
+        "platform": null,
+        "randomState": 1,
+        "riders": 285,
+        "phase": {"kind": "over", "ending": "boardFull", "steppedAtMs": 80}
+      }
+    },
+    {
+      "name": "a run that is won takes nothing",
+      "start": "oneFreeCell",
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "tick", "at": 80},
+        {"do": "pause", "at": 100, "refusal": "over"},
+        {"do": "resume", "at": 200, "refusal": "over"},
+        {"do": "turn", "heading": "up", "at": 300, "refusal": "over"},
+        {"do": "tick", "at": 1000, "refusal": "over"}
+      ],
+      "expected": {
+        "train": {
+          "tail": [0, 0],
+          "legs": [
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16],
+            ["down", 1],
+            ["left", 16],
+            ["down", 1],
+            ["right", 16]
+          ]
+        },
+        "leftCell": [0, 0],
+        "turns": [],
+        "platform": null,
+        "randomState": 1,
+        "riders": 285,
+        "phase": {"kind": "over", "ending": "boardFull", "steppedAtMs": 80}
+      }
+    }
+  ],
+  "seededRuns": [
+    {
+      "name": "seed 2026 to rider 6",
+      "seed": 2026,
+      "steps": [
+        {"do": "turn", "heading": "right", "at": 0},
+        {"do": "tick", "at": 190},
+        {"do": "turn", "heading": "down", "at": 190},
+        {"do": "tick", "at": 380},
+        {"do": "tick", "at": 570},
+        {"do": "tick", "at": 760},
+        {"do": "turn", "heading": "right", "at": 760},
+        {"do": "tick", "at": 946},
+        {"do": "turn", "heading": "up", "at": 946},
+        {"do": "tick", "at": 1132},
+        {"do": "tick", "at": 1318},
+        {"do": "tick", "at": 1500},
+        {"do": "turn", "heading": "left", "at": 1500},
+        {"do": "tick", "at": 1682},
+        {"do": "tick", "at": 1864},
+        {"do": "tick", "at": 2046},
+        {"do": "tick", "at": 2228},
+        {"do": "tick", "at": 2410},
+        {"do": "turn", "heading": "down", "at": 2410},
+        {"do": "tick", "at": 2592},
+        {"do": "tick", "at": 2774},
+        {"do": "tick", "at": 2952},
+        {"do": "tick", "at": 3130},
+        {"do": "tick", "at": 3308},
+        {"do": "tick", "at": 3486},
+        {"do": "tick", "at": 3664},
+        {"do": "turn", "heading": "right", "at": 3664},
+        {"do": "tick", "at": 3842},
+        {"do": "tick", "at": 4016},
+        {"do": "tick", "at": 4190},
+        {"do": "tick", "at": 4364},
+        {"do": "tick", "at": 4538},
+        {"do": "turn", "heading": "up", "at": 4538},
+        {"do": "tick", "at": 4712},
+        {"do": "tick", "at": 4886},
+        {"do": "tick", "at": 5060},
+        {"do": "tick", "at": 5234},
+        {"do": "tick", "at": 5408},
+        {"do": "tick", "at": 5582},
+        {"do": "tick", "at": 5752},
+        {"do": "tick", "at": 5922},
+        {"do": "tick", "at": 6092},
+        {"do": "tick", "at": 6262},
+        {"do": "tick", "at": 6432},
+        {"do": "tick", "at": 6602},
+        {"do": "tick", "at": 6772},
+        {"do": "tick", "at": 6942},
+        {"do": "tick", "at": 7112},
+        {"do": "turn", "heading": "left", "at": 7112},
+        {"do": "tick", "at": 7282},
+        {"do": "tick", "at": 7452},
+        {"do": "tick", "at": 7622},
+        {"do": "tick", "at": 7792},
+        {"do": "tick", "at": 7962},
+        {"do": "tick", "at": 8132}
+      ],
+      "expected": {
+        "train": {"tail": [8, 3], "legs": [["up", 3], ["left", 6]]},
+        "leftCell": [8, 3],
+        "turns": [],
+        "platform": [11, 9],
+        "randomState": 4231028125,
+        "riders": 6,
+        "phase": {"kind": "running", "steppedAtMs": 8132}
+      }
+    },
+    {
+      "name": "seed 4294967295 to rider 4",
+      "seed": 4294967295,
+      "steps": [
+        {"do": "turn", "heading": "up", "at": 0},
+        {"do": "tick", "at": 190},
+        {"do": "tick", "at": 380},
+        {"do": "tick", "at": 570},
+        {"do": "tick", "at": 760},
+        {"do": "tick", "at": 950},
+        {"do": "turn", "heading": "left", "at": 950},
+        {"do": "tick", "at": 1140},
+        {"do": "tick", "at": 1326},
+        {"do": "tick", "at": 1512},
+        {"do": "tick", "at": 1698},
+        {"do": "tick", "at": 1884},
+        {"do": "tick", "at": 2070},
+        {"do": "turn", "heading": "up", "at": 2070},
+        {"do": "tick", "at": 2256},
+        {"do": "turn", "heading": "right", "at": 2256},
+        {"do": "tick", "at": 2442},
+        {"do": "tick", "at": 2628},
+        {"do": "tick", "at": 2814},
+        {"do": "tick", "at": 3000},
+        {"do": "tick", "at": 3186},
+        {"do": "tick", "at": 3372},
+        {"do": "tick", "at": 3558},
+        {"do": "tick", "at": 3744},
+        {"do": "tick", "at": 3930},
+        {"do": "tick", "at": 4116},
+        {"do": "tick", "at": 4302},
+        {"do": "tick", "at": 4488},
+        {"do": "tick", "at": 4674},
+        {"do": "tick", "at": 4860},
+        {"do": "tick", "at": 5046},
+        {"do": "turn", "heading": "down", "at": 5046},
+        {"do": "tick", "at": 5232},
+        {"do": "tick", "at": 5414},
+        {"do": "tick", "at": 5596},
+        {"do": "tick", "at": 5778},
+        {"do": "tick", "at": 5960},
+        {"do": "tick", "at": 6142},
+        {"do": "tick", "at": 6324},
+        {"do": "tick", "at": 6506},
+        {"do": "tick", "at": 6688},
+        {"do": "tick", "at": 6870},
+        {"do": "tick", "at": 7052},
+        {"do": "tick", "at": 7234},
+        {"do": "turn", "heading": "left", "at": 7234},
+        {"do": "tick", "at": 7412},
+        {"do": "tick", "at": 7590},
+        {"do": "tick", "at": 7768},
+        {"do": "tick", "at": 7946},
+        {"do": "tick", "at": 8124},
+        {"do": "tick", "at": 8302},
+        {"do": "tick", "at": 8480},
+        {"do": "tick", "at": 8658},
+        {"do": "tick", "at": 8836},
+        {"do": "turn", "heading": "up", "at": 8836},
+        {"do": "tick", "at": 9014},
+        {"do": "tick", "at": 9192},
+        {"do": "tick", "at": 9370},
+        {"do": "tick", "at": 9548}
+      ],
+      "expected": {
+        "train": {"tail": [9, 14], "legs": [["left", 3], ["up", 4]]},
+        "leftCell": [9, 14],
+        "turns": [],
+        "platform": [10, 13],
+        "randomState": 567894472,
+        "riders": 4,
+        "phase": {"kind": "running", "steppedAtMs": 9548}
+      }
+    }
+  ],
+  "intervals": [
+    {
+      "riders": 0,
+      "intervalMs": 190,
+      "train": {"tail": [0, 0], "legs": [["right", 3]]},
+      "platform": [16, 16]
+    },
+    {
+      "riders": 1,
+      "intervalMs": 186,
+      "train": {"tail": [0, 0], "legs": [["right", 4]]},
+      "platform": [16, 16]
+    },
+    {
+      "riders": 10,
+      "intervalMs": 150,
+      "train": {"tail": [0, 0], "legs": [["right", 13]]},
+      "platform": [16, 16]
+    },
+    {
+      "riders": 27,
+      "intervalMs": 82,
+      "train": {"tail": [0, 0], "legs": [["right", 16], ["down", 1], ["left", 13]]},
+      "platform": [16, 16]
+    },
+    {
+      "riders": 28,
+      "intervalMs": 80,
+      "train": {"tail": [0, 0], "legs": [["right", 16], ["down", 1], ["left", 14]]},
+      "platform": [16, 16]
+    },
+    {
+      "riders": 29,
+      "intervalMs": 80,
+      "train": {"tail": [0, 0], "legs": [["right", 16], ["down", 1], ["left", 15]]},
+      "platform": [16, 16]
+    },
+    {
+      "riders": 284,
+      "intervalMs": 80,
+      "train": {
+        "tail": [0, 0],
+        "legs": [
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 16],
+          ["down", 1],
+          ["left", 16],
+          ["down", 1],
+          ["right", 15]
+        ]
+      },
+      "platform": [16, 16]
+    }
+  ],
+  "failures": [
+    {
+      "name": "a tick before the last step",
+      "steps": [{"do": "turn", "heading": "right", "at": 500}],
+      "failing": {"do": "tick", "at": 400},
+      "failure": "train snake: the time 400 is before the last step at 500"
+    },
+    {
+      "name": "a turn before the last step",
+      "steps": [{"do": "turn", "heading": "right", "at": 500}],
+      "failing": {"do": "turn", "heading": "up", "at": 400},
+      "failure": "train snake: the time 400 is before the last step at 500"
+    },
+    {
+      "name": "a pause before the last step",
+      "steps": [{"do": "turn", "heading": "right", "at": 500}],
+      "failing": {"do": "pause", "at": 499.9},
+      "failure": "train snake: the time 499 is before the last step at 500"
+    },
+    {
+      "name": "a start at a negative time",
+      "steps": [],
+      "failing": {"do": "turn", "heading": "right", "at": -1},
+      "failure": "train snake: the time -1 is not a count of milliseconds"
+    },
+    {
+      "name": "a tick at no number",
+      "steps": [{"do": "turn", "heading": "right", "at": 0}],
+      "failing": {"do": "tick", "at": "NaN"},
+      "failure": "train snake: the time NaN is not a count of milliseconds"
+    },
+    {
+      "name": "a resume at an endless time",
+      "steps": [{"do": "turn", "heading": "right", "at": 0}, {"do": "pause", "at": 10}],
+      "failing": {"do": "resume", "at": "Infinity"},
+      "failure": "train snake: the time Infinity is not a count of milliseconds"
+    }
+  ]
+}
