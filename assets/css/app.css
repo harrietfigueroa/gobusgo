@@ -2199,8 +2199,8 @@ a.inline-target {
   outline-offset: -2px;
 }
 
-/* Each game of the Games tab is one button: its icon, its title over its
-   status line, and a chevron, since it opens a window. */
+/* Each game of the Games tab is one button: its icon, its title, and a
+   chevron, since it opens a window. */
 .game-rows {
   display: flex;
   flex-direction: column;
@@ -2246,25 +2246,11 @@ a.inline-target {
   stroke-width: 2;
 }
 
-.game-row-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
 .game-row-title {
+  flex: 1;
+  min-width: 0;
   font-size: 1.0625rem;
   font-weight: 700;
-}
-
-.game-row-status {
-  color: var(--muted-text-color);
-}
-
-.game-row-status:empty {
-  display: none;
 }
 
 /* The window a game is played in covers a narrow viewport and stands in the

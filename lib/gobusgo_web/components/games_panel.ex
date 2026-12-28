@@ -8,10 +8,10 @@ defmodule GobusgoWeb.GamesPanel do
 
   Which games there are is the server's, from the games the list is given.
   The rest is the browser's, across patches: whether a game's row is hidden,
-  whether the line that asks for a reload is, the text of a game's status
-  line, whether the window is open, its name, and what it holds. The list's
-  `GameWindow` hook does all of it. Whether the prompt is shown is its
-  `GamesPrompt` hook's. No part sends the server an event.
+  whether the line that asks for a reload is, whether the window is open, its
+  name, and what it holds. The list's `GameWindow` hook does all of it.
+  Whether the prompt is shown is its `GamesPrompt` hook's. No part sends the
+  server an event.
   """
 
   use Phoenix.Component
@@ -20,9 +20,9 @@ defmodule GobusgoWeb.GamesPanel do
 
   @doc """
   The list of `games`, each a `GobusgoWeb.Games.game/0`, in display order. A
-  game named `name` has the row `game-row-<name>`, the button
-  `game-open-<name>`, whose `data-game` is the name, and in it the empty
-  status line `game-status-<name>`.
+  game named `name` has the row `game-row-<name>` and in it the button
+  `game-open-<name>`, whose `data-game` is the name and whose one text is the
+  game's title.
 
   The line `games-reload` under the list is hidden. The browser shows it on a
   page whose script holds none of the games, as one left open across a
@@ -47,10 +47,7 @@ defmodule GobusgoWeb.GamesPanel do
           <svg aria-hidden="true" class="game-row-icon" viewBox="0 0 24 24">
             <path d={game.icon_path} />
           </svg>
-          <span class="game-row-text">
-            <span class="game-row-title" data-game-title>{game.title}</span>
-            <span id={"game-status-" <> game.name} class="game-row-status" phx-update="ignore"></span>
-          </span>
+          <span class="game-row-title" data-game-title>{game.title}</span>
           <svg aria-hidden="true" class="game-row-chevron" viewBox="0 0 24 24">
             <path d="M9 5 L16 12 L9 19" />
           </svg>

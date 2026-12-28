@@ -21,7 +21,6 @@ const SESSIONS_ID = "game-window-sessions"
 const RELOAD_LINE_ID = "games-reload"
 const ROW_ID_PREFIX = "game-row-"
 const OPEN_BUTTON_ID_PREFIX = "game-open-"
-const STATUS_ID_PREFIX = "game-status-"
 const SESSION_ID_PREFIX = "game-session-"
 const OPEN_BUTTON_SELECTOR = "button[data-game]"
 const TITLE_SELECTOR = "[data-game-title]"
@@ -40,15 +39,6 @@ function reportFailure({name, call, message, stack}) {
 
 function isPageVisible() {
   return document.visibilityState === "visible"
-}
-
-// A patch can have removed the row of a game that has a session.
-function writeStatus({name, text}) {
-  const line = document.getElementById(STATUS_ID_PREFIX + name)
-
-  if (line !== null) {
-    line.textContent = text
-  }
 }
 
 export const GameWindow = {
@@ -75,7 +65,7 @@ export const GameWindow = {
       this.takeOver(handoff.state)
     } else {
       this.state = closedWindow({isPageVisible: isPageVisible()})
-      this.sessions = createGameSessions({games, reportFailure, writeStatus})
+      this.sessions = createGameSessions({games, reportFailure})
     }
 
     this.settleRows()
@@ -134,8 +124,8 @@ export const GameWindow = {
     return {kind: HandoffKind.found, state: {windowState: this.state, sessions: this.sessions, focused: document.activeElement}}
   },
 
-  // Shows the rows of the games this script holds, each with its status,
-  // or the line that asks for a reload where it holds none of them.
+  // Shows the rows of the games this script holds, or the line that asks
+  // for a reload where it holds none of them.
   settleRows() {
     const rowNames = []
 
@@ -144,10 +134,6 @@ export const GameWindow = {
       rowNames.push(name)
       const isShown = isRowShown({name, gameNames})
       document.getElementById(ROW_ID_PREFIX + name).hidden = !isShown
-
-      if (isShown) {
-        this.refreshStatus(name)
-      }
     }
 
     const line = document.getElementById(RELOAD_LINE_ID)
@@ -194,12 +180,9 @@ export const GameWindow = {
     }
   },
 
-  // A status can name the day, which can have changed while the page was
-  // hidden.
   followPage() {
     if (isPageVisible()) {
       this.apply({kind: WindowEventKind.pageVisible})
-      this.settleRows()
     } else {
       this.apply({kind: WindowEventKind.pageHidden})
     }
@@ -227,9 +210,6 @@ export const GameWindow = {
         break
       case EffectKind.pause:
         this.sessions.pause(effect.name)
-        break
-      case EffectKind.status:
-        this.refreshStatus(effect.name)
         break
       default:
         unreachable(effect.kind, "game window: an effect of unknown kind")
@@ -276,11 +256,6 @@ export const GameWindow = {
     writeMessage({element: failure, message: FAILURE_MESSAGE})
     document.getElementById(SESSION_ID_PREFIX + name).replaceChildren(failure)
     this.closeButton.focus()
-  },
-
-  refreshStatus(name) {
-    const text = this.sessions.statusOf(name)
-    writeStatus({name, text})
   },
 
   destroyed() {

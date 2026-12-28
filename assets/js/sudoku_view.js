@@ -29,7 +29,7 @@ import {
   openedView,
   transition
 } from "./sudoku_view_state.js"
-import {DIGITS, LEVELS, LEVEL_NAMES, NO_TEXT, SIDE_COUNT, cellLooks, dateText, restText, rowText, solvedText, timeText} from "./sudoku_view_text.js"
+import {DIGITS, LEVELS, LEVEL_NAMES, NO_TEXT, SIDE_COUNT, cellLooks, dateText, restText, solvedText, timeText} from "./sudoku_view_text.js"
 import {unreachable} from "#core/assert.js"
 
 const TITLE = "Sudoku"
@@ -478,7 +478,7 @@ function isGameKey(event) {
   return isViewKey(event.key) && !isShortcut
 }
 
-function start({container, refreshStatus}) {
+function start({container}) {
   const elements = viewElements()
   const date = today()
   const stored = storedSettings.openSudokuDay(date)
@@ -523,7 +523,6 @@ function start({container, refreshStatus}) {
   // Where another tab is ahead on the level, the board goes on from there.
   function store(value) {
     const change = storedSettings.writeSudokuLevel(value)
-    refreshStatus()
 
     if (change === ProgressChangeKind.behind) {
       reopenSession(value.date)
@@ -680,12 +679,5 @@ function start({container, refreshStatus}) {
   }
 }
 
-/** The Sudoku game: its `name`, its `status` call for the text of its row, and its `start` call, which returns the session. */
-export const sudoku = Object.freeze({
-  name: GameName.sudoku,
-  status() {
-    const stored = storedSettings.readSudokuProgress()
-    return rowText({stored, date: today()})
-  },
-  start
-})
+/** The Sudoku game: its `name` and its `start` call, which returns the session. */
+export const sudoku = Object.freeze({name: GameName.sudoku, start})
