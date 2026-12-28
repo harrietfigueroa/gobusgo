@@ -70,7 +70,7 @@ end
 - **Redirects** are followed by hand, at most three, over HTTPS alone and to the feed's `redirect_hosts` alone.
 - **Retries:** each address is asked at most three times, and again only for a 408, 429, 500, 502, 503, or 504 or a failed connection, a body shorter than its stated length included. `Retry-After` is honored, and where it passes the deadline the failure is returned at once.
 
-**A copy** is two files, and the region's own store holds them as it holds everything else (`lib/gobusgo/AGENTS.md`, "Storage"):
+**A copy** is two files, and the region's own store holds them as it holds everything else (`lib/gobusgo/AGENTS.md`, "Storage"). The three feeds are listed for Washington DC, whose store is `washington_dc/` in the data directory or under the key prefix, inside Puget Sound's, so the paths below are in there. A Puget Sound instance lists and deletes from `raw/gtfs/` of its own store and reaches none of them:
 
 - `raw/gtfs/dt=<UTC date>/<feed id>/<request id>.zip`, the archive as it was received.
 - `raw/gtfs/dt=<UTC date>/<feed id>/<request id>.json`, its sidecar, with the address, `ETag`, `Last-Modified`, time of the fetch, size, and SHA-256.

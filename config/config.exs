@@ -16,7 +16,7 @@ config :esbuild,
   # https://esbuild.github.io/api/#alias — checked 2026-11-23
   default: [
     args:
-      ~w(js/app.js --format=esm --outdir=../priv/static/assets/js --metafile=../_build/assets/app.meta.json --alias:fflate=./vendor/fflate/esm/browser.js --alias:#core/routing_snapshot.js=./js/core.js) ++
+      ~w(js/app.js --format=esm --outdir=../priv/static/assets/js --metafile=../_build/assets/app.meta.json --alias:fflate=./vendor/fflate/esm/browser.js --alias:#core/routing_snapshot.js=./js/core.js --alias:#core/routing_engine.js=./js/core.js) ++
         bundle_options,
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
@@ -28,6 +28,12 @@ config :esbuild,
     args:
       ~w(js/trip_app.js js/arrivals_board.js --format=iife --outdir=../priv/static/assets/js) ++
         bundle_options,
+    cd: Path.expand("../assets", __DIR__)
+  ],
+  # The games' worker, a module script a page opens as a dedicated worker
+  # when a game is first opened.
+  games_worker: [
+    args: ~w(js/games_worker.js --format=esm --outdir=../priv/static/assets/js) ++ bundle_options,
     cd: Path.expand("../assets", __DIR__)
   ],
   # The service worker is a script of its own at the root, so its scope is
@@ -229,9 +235,23 @@ if config_env() == :dev do
     watchers: [
       esbuild: {Esbuild, :install_and_run, [:default, ~w(--sourcemap=inline --watch)]},
       esbuild_mcp_apps: {Esbuild, :install_and_run, [:mcp_apps, ~w(--sourcemap=inline --watch)]},
+      esbuild_games_worker:
+        {Esbuild, :install_and_run, [:games_worker, ~w(--sourcemap=inline --watch)]},
       tailwind: {Tailwind, :install_and_run, [:default, ~w(--watch)]}
     ]
 end
+
+# The games of the vehicle page's Games tab, in the order it lists them. The
+# browser finds each by its name in `assets/js/games.js`.
+config :gobusgo, GobusgoWeb.Games,
+  games: [
+    %{
+      name: "sudoku",
+      title: "Sudoku",
+      icon_path:
+        "M5 3H19A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3Z M9 3V21 M15 3V21 M3 9H21 M3 15H21"
+    }
+  ]
 
 # With no public host name the socket accepts a page of every origin. A
 # production build requires the name, and the endpoint is started with the

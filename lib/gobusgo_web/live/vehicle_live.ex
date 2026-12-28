@@ -628,13 +628,15 @@ defmodule GobusgoWeb.VehicleLive do
         </:tab>
       </PanelSheet.sheet>
 
-      <%!-- Both dialogs stand before the map's elements: the first of them is
-      identified by its basemap, which a filter or a release can change, and
-      LiveView then moves every element after it. A dialog that is moved is
-      no longer modal, so the popup stands before the window of the games,
-      which a release can add. --%>
+      <%!-- Both dialogs and the prompt stand before the map's elements: the
+      first of them is identified by its basemap, which a filter or a release
+      can change, and LiveView then moves every element after it. A dialog
+      that is moved is no longer modal, and a button that is moved loses
+      focus, so the popup stands before the window of the games and their
+      prompt, which a release can add. --%>
       <CreditsDialog.dialog agencies={@agencies} region={@region} />
       <GamesPanel.window :if={@basemap != nil and @games != []} />
+      <GamesPanel.prompt :if={@basemap != nil and @games != []} />
 
       <.map_elements
         :if={@basemap != nil}
@@ -843,7 +845,7 @@ defmodule GobusgoWeb.VehicleLive do
       phx-update="ignore"
       role="status"
       aria-live="polite"
-      class="fixed bottom-[calc(var(--panel-sheet-inset-bottom,0px)+3.5rem)] left-1/2 z-30 w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 surface px-3 py-2 text-sm shadow pointer-events-none opacity-0 [&.map-live-region-shown]:pointer-events-auto [&.map-live-region-shown]:opacity-100"
+      class="fixed bottom-[calc(var(--panel-sheet-inset-bottom,0px)+var(--games-prompt-room,0px)+3.5rem)] md:bottom-14 left-1/2 z-30 w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 surface px-3 py-2 text-sm shadow pointer-events-none opacity-0 [&.map-live-region-shown]:pointer-events-auto [&.map-live-region-shown]:opacity-100"
     >
     </p>
     """

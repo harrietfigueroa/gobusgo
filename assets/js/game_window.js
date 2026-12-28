@@ -21,7 +21,6 @@ const SESSIONS_ID = "game-window-sessions"
 const RELOAD_LINE_ID = "games-reload"
 const ROW_ID_PREFIX = "game-row-"
 const OPEN_BUTTON_ID_PREFIX = "game-open-"
-const STATUS_ID_PREFIX = "game-status-"
 const SESSION_ID_PREFIX = "game-session-"
 const OPEN_BUTTON_SELECTOR = "button[data-game]"
 const TITLE_SELECTOR = "[data-game-title]"
@@ -125,8 +124,8 @@ export const GameWindow = {
     return {kind: HandoffKind.found, state: {windowState: this.state, sessions: this.sessions, focused: document.activeElement}}
   },
 
-  // Shows the rows of the games this script holds, each with its status,
-  // or the line that asks for a reload where it holds none of them.
+  // Shows the rows of the games this script holds, or the line that asks
+  // for a reload where it holds none of them.
   settleRows() {
     const rowNames = []
 
@@ -135,10 +134,6 @@ export const GameWindow = {
       rowNames.push(name)
       const isShown = isRowShown({name, gameNames})
       document.getElementById(ROW_ID_PREFIX + name).hidden = !isShown
-
-      if (isShown) {
-        this.writeStatus(name)
-      }
     }
 
     const line = document.getElementById(RELOAD_LINE_ID)
@@ -216,9 +211,6 @@ export const GameWindow = {
       case EffectKind.pause:
         this.sessions.pause(effect.name)
         break
-      case EffectKind.status:
-        this.writeStatus(effect.name)
-        break
       default:
         unreachable(effect.kind, "game window: an effect of unknown kind")
     }
@@ -264,15 +256,6 @@ export const GameWindow = {
     writeMessage({element: failure, message: FAILURE_MESSAGE})
     document.getElementById(SESSION_ID_PREFIX + name).replaceChildren(failure)
     this.closeButton.focus()
-  },
-
-  // A patch can have removed the row of the game the window shows.
-  writeStatus(name) {
-    const line = document.getElementById(STATUS_ID_PREFIX + name)
-
-    if (line !== null) {
-      line.textContent = this.sessions.statusOf(name)
-    }
   },
 
   destroyed() {

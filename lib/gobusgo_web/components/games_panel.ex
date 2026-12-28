@@ -1,16 +1,17 @@
 defmodule GobusgoWeb.GamesPanel do
   @moduledoc """
-  The two parts of a map page that offer the games: the list the Games tab
-  holds, one button per game, and the window a game is played in, a modal
+  The three parts of a map page that offer the games: the list the Games
+  tab holds, one button per game; the window a game is played in, a modal
   dialog that covers the viewport below the `md` breakpoint and stands in
-  the middle of it from that breakpoint up.
+  the middle of it from that breakpoint up; and the prompt that says once
+  that there are games.
 
   Which games there are is the server's, from the games the list is given.
   The rest is the browser's, across patches: whether a game's row is hidden,
-  whether the line that asks for a reload is, the text of a game's status
-  line, whether the window is open, its name, and what it holds. The list's
-  `GameWindow` hook does all of it, and neither part sends the server an
-  event.
+  whether the line that asks for a reload is, whether the window is open, its
+  name, and what it holds. The list's `GameWindow` hook does all of it.
+  Whether the prompt is shown is its `GamesPrompt` hook's. No part sends the
+  server an event.
   """
 
   use Phoenix.Component
@@ -19,9 +20,9 @@ defmodule GobusgoWeb.GamesPanel do
 
   @doc """
   The list of `games`, each a `GobusgoWeb.Games.game/0`, in display order. A
-  game named `name` has the row `game-row-<name>`, the button
-  `game-open-<name>`, whose `data-game` is the name, and in it the empty
-  status line `game-status-<name>`.
+  game named `name` has the row `game-row-<name>` and in it the button
+  `game-open-<name>`, whose `data-game` is the name and whose one text is the
+  game's title.
 
   The line `games-reload` under the list is hidden. The browser shows it on a
   page whose script holds none of the games, as one left open across a
@@ -46,10 +47,7 @@ defmodule GobusgoWeb.GamesPanel do
           <svg aria-hidden="true" class="game-row-icon" viewBox="0 0 24 24">
             <path d={game.icon_path} />
           </svg>
-          <span class="game-row-text">
-            <span class="game-row-title" data-game-title>{game.title}</span>
-            <span id={"game-status-" <> game.name} class="game-row-status" phx-update="ignore"></span>
-          </span>
+          <span class="game-row-title" data-game-title>{game.title}</span>
           <svg aria-hidden="true" class="game-row-chevron" viewBox="0 0 24 24">
             <path d="M9 5 L16 12 L9 19" />
           </svg>
@@ -79,6 +77,46 @@ defmodule GobusgoWeb.GamesPanel do
       ></button>
       <div id="game-window-sessions" class="game-window-sessions"></div>
     </dialog>
+    """
+  end
+
+  @doc """
+  The prompt that says games are available, hidden, with a button that opens
+  the Games tab and one that dismisses the prompt, and after it the empty
+  live region its text is read from, which is always in the page, since a
+  screen reader reads what is written into a region it already knows.
+  """
+  def prompt(assigns) do
+    ~H"""
+    <section
+      id="games-prompt"
+      class="surface games-prompt"
+      aria-labelledby="games-prompt-title"
+      data-announcer-id="games-prompt-live-region"
+      phx-hook="GamesPrompt"
+      phx-update="ignore"
+      hidden
+    >
+      <div class="games-prompt-text">
+        <p id="games-prompt-title" class="games-prompt-title">Games now available</p>
+        <p>Play one while you wait.</p>
+      </div>
+      <button id="games-prompt-open" type="button" class="games-prompt-open">See games</button>
+      <button
+        id="games-prompt-dismiss"
+        type="button"
+        class="close-button games-prompt-dismiss"
+        aria-label="Dismiss"
+      ></button>
+    </section>
+    <p
+      id="games-prompt-live-region"
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      phx-update="ignore"
+    >
+    </p>
     """
   end
 end

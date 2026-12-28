@@ -66,16 +66,18 @@ defmodule GobusgoWeb.VehicleLiveGamesTest do
     refute has_element?(view, "#panel-tab-games")
     refute has_element?(view, "#panel-games")
     refute has_element?(view, @window)
+    refute has_element?(view, "[id^=games-prompt]")
   end
 
-  test "a page with no registered game holds no tab, no panel, and no window", context do
+  test "a page with no registered game holds no tab, no panel, no window, and no prompt",
+       context do
     write_manifest(context)
     AppEnv.put(Games, games: [])
 
     refute_games(vehicle_page())
   end
 
-  test "a page with no basemap holds no tab, no panel, and no window" do
+  test "a page with no basemap holds no tab, no panel, no window, and no prompt" do
     AppEnv.put(Games, games: @games)
 
     refute_games(vehicle_page())
@@ -122,12 +124,13 @@ defmodule GobusgoWeb.VehicleLiveGamesTest do
       end
     end
 
-    test "each game's status line starts empty and is left to the browser" do
+    test "each game's button holds its title and no other text element" do
       view = vehicle_page()
 
-      for %{name: name} <- @games do
-        status = "#game-open-#{name} span#game-status-#{name}[phx-update=ignore]"
-        assert texts(view, status) == [""]
+      for %{name: name, title: title} <- @games do
+        [text] = texts(view, "#game-open-#{name}")
+        assert String.trim(text) == title
+        refute has_element?(view, "#game-open-#{name} :not(svg, svg *, [data-game-title])")
       end
     end
 
@@ -159,12 +162,14 @@ defmodule GobusgoWeb.VehicleLiveGamesTest do
 
     # The map's first element has an identifier of its basemap, and LiveView
     # moves the elements after one whose identifier changes.
-    test "the window stands before the map's elements" do
-      ids = main_ids(vehicle_page())
+    for id <- ["game-window", "games-prompt", "games-prompt-live-region"] do
+      test "##{id} stands before the map's elements" do
+        ids = main_ids(vehicle_page())
 
-      window_index = Enum.find_index(ids, &(&1 == "game-window"))
-      map_index = Enum.find_index(ids, &String.starts_with?(&1, "basemap-"))
-      assert window_index < map_index
+        index = Enum.find_index(ids, &(&1 == unquote(id)))
+        map_index = Enum.find_index(ids, &String.starts_with?(&1, "basemap-"))
+        assert index < map_index
+      end
     end
 
     # LiveView moves the elements after one a patch adds, as it adds the
@@ -196,12 +201,45 @@ defmodule GobusgoWeb.VehicleLiveGamesTest do
       assert texts(view, @window <> " > #game-window-sessions") == [""]
     end
 
+    test "the prompt is hidden and left to its hook across patches" do
+      assert has_element?(
+               vehicle_page(),
+               "section#games-prompt[hidden][phx-update=ignore][phx-hook=GamesPrompt]"
+             )
+    end
+
+    test "the prompt is named by its title and says what the games are for" do
+      view = vehicle_page()
+
+      assert attribute(view, "#games-prompt", "aria-labelledby") == "games-prompt-title"
+      assert texts(view, "#games-prompt p") == ["Games now available", "Play one while you wait."]
+    end
+
+    test "the prompt has a button to the games and one that dismisses it" do
+      view = vehicle_page()
+
+      assert texts(view, "#games-prompt > button#games-prompt-open[type=button]") == ["See games"]
+      dismiss = "#games-prompt > button#games-prompt-dismiss[type=button]"
+      assert attribute(view, dismiss, "aria-label") == "Dismiss"
+    end
+
+    test "the prompt is read from an empty live region outside it" do
+      view = vehicle_page()
+
+      region = "main > ##{attribute(view, "#games-prompt", "data-announcer-id")}"
+      assert attribute(view, region, "aria-live") == "polite"
+      assert has_element?(view, region <> "[role=status][phx-update=ignore]:not([hidden])")
+      assert [text] = texts(view, region)
+      assert String.trim(text) == ""
+    end
+
     test "no part of the games sends the server an event" do
       view = vehicle_page()
 
       refute has_element?(view, "#panel-tab-games[phx-click]")
       refute has_element?(view, "#games [phx-click]")
       refute has_element?(view, @window <> " [phx-click]")
+      refute has_element?(view, "#games-prompt [phx-click]")
     end
   end
 end

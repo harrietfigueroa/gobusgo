@@ -8,25 +8,14 @@
 // engine refuses throws the implementation's `AssertionError`.
 
 import {describe, expect, test} from "vitest"
-import {assertCondition, unreachable} from "../../../assets/js/core/assert.js"
+import {assertCondition} from "../../../assets/js/core/assert.js"
 import {engineCases} from "../../../test/scripts/routing_engine_cases.mjs"
+import {QueryKind, engineArguments, routed} from "../engine_queries.mjs"
 import {fixtureJson} from "../fixtures.mjs"
 import {bothImplementationsWith} from "../implementations.mjs"
 
 const DIRECTORY = "routing/engine-v1/"
 const ROUNDS_MAX = 6
-const QueryKind = Object.freeze({leaving: "leaving", arrivingBy: "arrivingBy"})
-const CONNECTION_COLUMNS = Object.freeze({
-  departureS: Int32Array,
-  arrivalS: Int32Array,
-  departureStop: Uint32Array,
-  arrivalStop: Uint32Array,
-  trip: Uint32Array,
-  sequence: Uint16Array,
-  boarding: Uint8Array,
-  alighting: Uint8Array
-})
-const TRANSFER_COLUMNS = Object.freeze({fromStop: Uint32Array, toStop: Uint32Array, durationS: Uint32Array})
 const FLAG_VALUES = Object.freeze([0, 1])
 const WALK_S_SHORTER = 60
 const WALK_S_LONGER = 120
@@ -63,36 +52,6 @@ const stopA = directCase.stopIds.indexOf("A")
 const stopC = directCase.stopIds.indexOf("C")
 assertCondition(stopA >= 0, "routing engine conformance: the direct case has no stop A")
 assertCondition(stopC >= 0, "routing engine conformance: the direct case has no stop C")
-
-function typedColumns({columns, types}) {
-  expect(Object.keys(columns)).toStrictEqual(Object.keys(types))
-  const result = {}
-
-  for (const [name, Column] of Object.entries(types)) {
-    result[name] = Column.from(columns[name])
-  }
-
-  return result
-}
-
-// The engine's arguments, each column a typed array.
-function engineArguments(engineCase) {
-  const {engine} = engineCase
-  const connections = typedColumns({columns: engine.connections, types: CONNECTION_COLUMNS})
-  const transfers = typedColumns({columns: engine.transfers, types: TRANSFER_COLUMNS})
-  return {stopCount: engine.stopCount, connections, transfers, minimumTransferS: engine.minimumTransferS}
-}
-
-function routed({routingEngine, engine, kind, query}) {
-  switch (kind) {
-    case QueryKind.leaving:
-      return routingEngine.route(engine, query)
-    case QueryKind.arrivingBy:
-      return routingEngine.routeArrivingBy(engine, query)
-    default:
-      return unreachable(kind, "routing engine conformance: a query of unknown kind")
-  }
-}
 
 function isOrdered(column) {
   for (let index = 1; index < column.length; index++) {

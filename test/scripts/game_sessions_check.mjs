@@ -41,10 +41,6 @@ function sampleGame({name, failing = []}) {
 
   const game = {
     name,
-    status() {
-      record("status")
-      return `${name} status`
-    },
     start({container}) {
       container.children.push(name)
       record("start")
@@ -74,13 +70,12 @@ function failureOf({name, call}) {
   const {game, calls} = sampleGame({name: "first"})
   const {sessions, failures} = sessionsOf(game)
   const container = new FakeContainer()
-  strictEqual(sessions.statusOf("first"), "first status", "a status is read before any start")
   strictEqual(sessions.start({name: "first", container}), SessionKind.started, "a start starts the game")
   strictEqual(sessions.resume("first"), SessionKind.started, "a resume keeps the session")
   sessions.pause("first")
   sessions.pause("first")
   sessions.destroyAll()
-  deepStrictEqual(calls, ["status", "start", "resume", "pause", "pause", "pause", "destroy"], "each call reaches the game in order, and a pause comes before the destroy")
+  deepStrictEqual(calls, ["start", "resume", "pause", "pause", "pause", "destroy"], "each call reaches the game in order, and a pause comes before the destroy")
   deepStrictEqual(container.children, ["first"], "a resume leaves what the game drew")
   strictEqual(sessions.start({name: "first", container}), SessionKind.started, "a destroyed game starts anew")
   deepStrictEqual(failures, [], "a game that keeps its contract reports no failure")
@@ -107,7 +102,7 @@ function failureOf({name, call}) {
 }
 
 // Any other call that throws is reported and ends nothing.
-for (const call of ["pause", "resume", "status", "destroy"]) {
+for (const call of ["pause", "resume", "destroy"]) {
   const broken = sampleGame({name: "broken", failing: [call]})
   const other = sampleGame({name: "other"})
   const {sessions, failures} = sessionsOf(broken.game, other.game)
@@ -115,21 +110,14 @@ for (const call of ["pause", "resume", "status", "destroy"]) {
   sessions.start({name: "other", container: new FakeContainer()})
   strictEqual(sessions.resume("broken"), SessionKind.started, `the session is kept where ${call} throws`)
   sessions.pause("broken")
-  const status = sessions.statusOf("broken")
   sessions.destroyAll()
 
-  const brokenCalls = ["start", "resume", "pause", "status", "pause", "destroy"]
+  const brokenCalls = ["start", "resume", "pause", "pause", "destroy"]
   const failedCalls = brokenCalls.filter((made) => made === call)
   const brokenFailures = Array.from(failedCalls, () => failureOf({name: "broken", call}))
   deepStrictEqual(broken.calls, brokenCalls, `every call is made where ${call} throws`)
   deepStrictEqual(failures, brokenFailures, `each ${call} that throws is reported`)
   deepStrictEqual(other.calls, ["start", "pause", "destroy"], `the other game is destroyed where ${call} throws`)
-
-  if (call === "status") {
-    strictEqual(status, "", "a status that throws reads as an empty text")
-  } else {
-    strictEqual(status, "broken status", `the status is read where ${call} throws`)
-  }
 }
 
 function noCall() {
@@ -150,17 +138,10 @@ const brokenSessions = [
 ]
 
 for (const {name, session} of brokenSessions) {
-  const game = {name: "first", status() { return "" }, start() { return session }}
+  const game = {name: "first", start() { return session }}
   const {sessions, failures} = sessionsOf(game)
   strictEqual(sessions.start({name: "first", container: new FakeContainer()}), SessionKind.failed, `${name} is a failed start`)
   deepStrictEqual(failures, [failureOf({name: "first", call: "start"})], `${name} is reported`)
-}
-
-{
-  const game = {name: "first", status() { return false }, start: noCall}
-  const {sessions, failures} = sessionsOf(game)
-  strictEqual(sessions.statusOf("first"), "", "a status that is no text reads as an empty one")
-  deepStrictEqual(failures, [failureOf({name: "first", call: "status"})], "a status that is no text is reported")
 }
 
 // A game can throw any value, and each is reported in words.
@@ -174,10 +155,10 @@ const thrownCases = [
 
 for (const {name, thrown, message} of thrownCases) {
   const reports = []
-  const game = {name: "first", status() { throw thrown }, start: noCall}
+  const game = {name: "first", start() { throw thrown }}
   const sessions = createGameSessions({games: [game], reportFailure(report) { reports.push(report) }})
-  strictEqual(sessions.statusOf("first"), "", `a status that throws ${name} reads as an empty text`)
-  deepStrictEqual(reports, [{name: "first", call: "status", message, stack: ""}], `${name} is reported`)
+  strictEqual(sessions.start({name: "first", container: new FakeContainer()}), SessionKind.failed, `a start that throws ${name} fails`)
+  deepStrictEqual(reports, [{name: "first", call: "start", message, stack: ""}], `${name} is reported`)
 }
 
 // Calls the window's rules never make.
@@ -186,7 +167,6 @@ const {game: refusedGame} = sampleGame({name: "first"})
 const refusedCases = [
   {name: "two games of one name", run() { sessionsOf(refusedGame, refusedGame) }},
   {name: "a start of a game that is not registered", run() { sessionsOf(refusedGame).sessions.start({name: "second", container: new FakeContainer()}) }},
-  {name: "a status of a game that is not registered", run() { sessionsOf(refusedGame).sessions.statusOf("second") }},
   {name: "a resume of a game that was never started", run() { sessionsOf(refusedGame).sessions.resume("first") }},
   {name: "a pause of a game that was never started", run() { sessionsOf(refusedGame).sessions.pause("first") }},
   {

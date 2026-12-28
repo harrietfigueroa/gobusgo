@@ -136,6 +136,21 @@ defmodule GobusgoWeb.LayoutsTest do
     assert LazyHTML.attribute(preload, "crossorigin") == []
   end
 
+  test "names the games' worker and module" do
+    worker = head(~s(meta[name="gobusgo:games-worker"]))
+    module = head(~s(meta[name="gobusgo:games-module"]))
+
+    assert LazyHTML.attribute(worker, "content") == ["/assets/js/games_worker.js"]
+    assert LazyHTML.attribute(module, "content") == ["/assets/games/gobusgo_games_bg.wasm"]
+  end
+
+  test "has no link or script the browser would fetch the games' files for" do
+    fetched =
+      LazyHTML.attribute(head("link"), "href") ++ LazyHTML.attribute(head("script"), "src")
+
+    refute Enum.any?(fetched, &(&1 =~ "games"))
+  end
+
   test "links the web app manifest" do
     assert head(~s(link[rel="manifest"])) |> LazyHTML.attribute("href") == [
              "/manifest.webmanifest"
@@ -181,5 +196,37 @@ defmodule GobusgoWeb.LayoutsTest do
     message = LazyHTML.query(document, "body #release-update[hidden] [data-release-message]")
 
     assert Enum.count(message) == 1
+  end
+
+  defp core_failure(selector) do
+    build_conn()
+    |> get("/")
+    |> html_response(200)
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("body > #core-failure" <> selector)
+  end
+
+  test "renders the alert of a core that does not load, never hidden" do
+    alert = core_failure(~s([role="alert"][aria-live="assertive"]))
+
+    assert Enum.count(alert) == 1
+    assert LazyHTML.attribute(alert, "hidden") == []
+  end
+
+  test "leaves the message of a core that does not load empty for the browser to write" do
+    message = core_failure(" [data-core-failure-notice][hidden] [data-core-failure-message]")
+
+    assert Enum.count(message) == 1
+    assert LazyHTML.text(message) == ""
+  end
+
+  test "hides the Reload of a core that does not load until the browser shows it" do
+    reload =
+      core_failure(
+        " [data-core-failure-notice] button[type=button][data-core-failure-reload][hidden]"
+      )
+
+    assert Enum.count(reload) == 1
+    assert reload |> LazyHTML.text() |> String.trim() == "Reload"
   end
 end
