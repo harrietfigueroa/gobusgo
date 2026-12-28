@@ -250,6 +250,12 @@ config :gobusgo, GobusgoWeb.Games,
       title: "Sudoku",
       icon_path:
         "M5 3H19A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3Z M9 3V21 M15 3V21 M3 9H21 M3 15H21"
+    },
+    %{
+      name: "train-snake",
+      title: "Train",
+      icon_path:
+        "M8 3H16A3 3 0 0 1 19 6V14A3 3 0 0 1 16 17H8A3 3 0 0 1 5 14V6A3 3 0 0 1 8 3Z M5 11H19 M12 3V11 M8.5 14H8.6 M15.5 14H15.6 M8 17L5.5 21 M16 17L18.5 21"
     }
   ]
 

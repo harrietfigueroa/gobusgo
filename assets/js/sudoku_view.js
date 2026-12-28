@@ -10,6 +10,20 @@
 // game, writes into it.
 
 import {button, element} from "./dom_element.js"
+import {
+  HIDDEN_TEXT_CLASS_NAME,
+  RESUME_TEXT,
+  drawClockButton,
+  focusOn,
+  gameHeader,
+  group,
+  hearPress,
+  isOutOfReach,
+  isShortcut,
+  keepFocusedInView,
+  writeAttribute,
+  writeText
+} from "./game_view_parts.js"
 import {startGame} from "./games_client.js"
 import {GameName, SudokuActionKind} from "./games_messages.js"
 import {writeMessage} from "./message.js"
@@ -35,77 +49,18 @@ import {unreachable} from "#core/assert.js"
 const TITLE = "Sudoku"
 const PREPARING_TEXT = "Preparing the puzzle"
 const PAUSED_TEXT = "Paused"
-const PAUSE_TEXT = "Pause"
-const RESUME_TEXT = "Resume"
 const RETRY_TEXT = "Try again"
 const SOLVED_MARK = " ✓"
 const SOLVED_MARK_TEXT = ", solved"
-const HIDDEN_TEXT_CLASS_NAME = "sr-only"
 const MESSAGE_CLASS_NAME = "sudoku-message"
 const TIME_NONE_MS = 0
 const TAB_STOP = "0"
 const NO_TAB_STOP = "-1"
-const SVG_NAMESPACE = "http://www.w3.org/2000/svg"
-const ICON_VIEW_BOX = "0 0 16 16"
-const PAUSE_ICON_PATH = "M3 1H6.5V15H3Z M9.5 1H13V15H9.5Z"
-const RESUME_ICON_PATH = "M3 1L14 8L3 15Z"
 const ENTRY_MODE_NAMES = Object.freeze({[EntryMode.numbers]: "Numbers", [EntryMode.notes]: "Notes"})
 const ENTRY_MODES = Object.freeze([EntryMode.numbers, EntryMode.notes])
 
 // What stands over the board, or nothing while the board is shown.
 const CoverKind = Object.freeze({none: "none", paused: "paused", preparing: "preparing", message: "message"})
-
-// Writes happen where a value differs, since a tick of the clock draws the
-// whole state again each second.
-function writeText({target, text}) {
-  if (target.textContent !== text) {
-    target.replaceChildren(text)
-  }
-}
-
-function writeAttribute({target, name, value}) {
-  const text = String(value)
-
-  if (target.getAttribute(name) !== text) {
-    target.setAttribute(name, text)
-  }
-}
-
-function group({className, label}) {
-  const created = element({tag: "div", className})
-  created.setAttribute("role", "group")
-  created.setAttribute("aria-label", label)
-  return created
-}
-
-function iconPath() {
-  return document.createElementNS(SVG_NAMESPACE, "path")
-}
-
-function iconOf(path) {
-  const icon = document.createElementNS(SVG_NAMESPACE, "svg")
-  icon.setAttribute("viewBox", ICON_VIEW_BOX)
-  icon.setAttribute("aria-hidden", "true")
-  icon.classList.add("sudoku-clock-icon")
-  icon.append(path)
-  return icon
-}
-
-function headerElements() {
-  const root = element({tag: "div", className: "sudoku-header"})
-  const titles = element({tag: "div", className: "sudoku-titles"})
-  const title = element({tag: "h2", className: "sudoku-title", text: TITLE})
-  const date = element({tag: "p", className: "sudoku-date"})
-  titles.append(title, date)
-  const clock = element({tag: "div", className: "sudoku-clock"})
-  const clockButton = button({className: "sudoku-clock-button"})
-  const clockIconPath = iconPath()
-  clockButton.append(iconOf(clockIconPath))
-  const time = element({tag: "span", className: "sudoku-time"})
-  clock.append(clockButton, time)
-  root.append(titles, clock)
-  return {root, date, clockButton, clockIconPath, time}
-}
 
 function levelElements() {
   const root = group({className: "sudoku-levels", label: "Level"})
@@ -153,7 +108,7 @@ function coverElements() {
   const root = element({tag: "div", className: "sudoku-cover"})
   root.tabIndex = -1
   const text = element({tag: "p", className: MESSAGE_CLASS_NAME})
-  const coverButton = button({className: "sudoku-primary"})
+  const coverButton = button({className: "game-view-primary"})
   root.append(text, coverButton)
   return {root, text, coverButton}
 }
@@ -196,7 +151,7 @@ function controlElements() {
 
 function viewElements() {
   const root = element({tag: "div", className: "sudoku"})
-  const header = headerElements()
+  const header = gameHeader({title: TITLE})
   const levels = levelElements()
   const board = boardElements()
   const cover = coverElements()
@@ -244,21 +199,13 @@ function elapsedMsOf(state) {
 }
 
 function drawHeader({elements, state}) {
-  const {date, clockButton, clockIconPath, time} = elements.header
+  const {header} = elements
   const elapsedMs = elapsedMsOf(state)
-  writeText({target: date, text: dateText(state.date)})
-  writeText({target: time, text: timeText(elapsedMs)})
+  writeText({target: header.caption, text: dateText(state.date)})
+  writeText({target: header.reading, text: timeText(elapsedMs)})
   const isStopped = isPaused(state)
   const isRunnable = isStopped || isPlaying(state)
-  clockButton.hidden = !isRunnable
-
-  if (isStopped) {
-    writeAttribute({target: clockIconPath, name: "d", value: RESUME_ICON_PATH})
-    writeAttribute({target: clockButton, name: "aria-label", value: RESUME_TEXT})
-  } else {
-    writeAttribute({target: clockIconPath, name: "d", value: PAUSE_ICON_PATH})
-    writeAttribute({target: clockButton, name: "aria-label", value: PAUSE_TEXT})
-  }
+  drawClockButton({header, isRunnable, isStopped})
 }
 
 function drawLevels({elements, state}) {
@@ -432,11 +379,6 @@ function draw({elements, state}) {
   drawSide({elements, state})
 }
 
-function isOutOfReach(target) {
-  const isLeftOut = target.closest("[hidden], [inert]") !== null
-  return isLeftOut || target.disabled === true
-}
-
 function focusTargetElement({elements, state}) {
   const target = focusTargetOf(state)
 
@@ -471,13 +413,6 @@ function withStored(action) {
   return action
 }
 
-// A key with Ctrl, Alt, or Meta is the browser's.
-function isGameKey(event) {
-  const isWithControl = event.ctrlKey || event.metaKey
-  const isShortcut = isWithControl || event.altKey
-  return isViewKey(event.key) && !isShortcut
-}
-
 function start({container}) {
   const elements = viewElements()
   const date = today()
@@ -510,10 +445,7 @@ function start({container}) {
 
   function takeFocus() {
     const target = focusTargetElement({elements, state})
-    // WebKit refuses focus to an element shown since the last layout, and
-    // reading a size makes one.
-    target.getBoundingClientRect()
-    target.focus()
+    focusOn(target)
   }
 
   function reopenSession(sessionDate) {
@@ -587,19 +519,11 @@ function start({container}) {
     }
   }
 
-  // Safari leaves focus off a button a pointer presses, and the keys are heard
-  // only while focus is in the game.
-  function hearPress(pressable, press) {
-    pressable.addEventListener("click", () => {
-      pressable.focus()
-      press()
-    })
-  }
-
   function pressKey(event) {
     const isArrow = event.key.startsWith("Arrow")
     const isStrayArrow = isArrow && !elements.board.root.contains(event.target)
-    const isUnheard = isStrayArrow || !isGameKey(event)
+    const isGameKey = isViewKey(event.key) && !isShortcut(event)
+    const isUnheard = isStrayArrow || !isGameKey
 
     if (isUnheard) {
       return
@@ -618,23 +542,9 @@ function start({container}) {
     }
   }
 
-  // The header stays over what scrolls, so a control stops below it by its
-  // height, which grows with the text.
-  const headerResizes = new ResizeObserver(() => {
-    elements.root.style.setProperty("--sudoku-header-height", `${elements.header.root.offsetHeight}px`)
-  })
-
-  // Firefox leaves a control that takes focus where it is while part of it
-  // shows, under the header too.
-  function showFocused(event) {
-    event.target.scrollIntoView({block: "nearest", inline: "nearest"})
-  }
-
   function listen() {
-    const {root, header, body, levels, board, cover, controls} = elements
+    const {root, header, levels, board, cover, controls} = elements
     root.addEventListener("keydown", pressKey)
-    body.addEventListener("focusin", showFocused)
-    headerResizes.observe(header.root)
     hearPress(header.clockButton, turnClock)
     hearPress(cover.coverButton, goOn)
     hearPress(controls.undo, () => { send({kind: ViewEventKind.undoPicked}) })
@@ -665,6 +575,7 @@ function start({container}) {
   }
 
   listen()
+  const endKeeping = keepFocusedInView({root: elements.root, header: elements.header.root, body: elements.body})
   container.append(elements.root)
   follow(opened)
   return {
@@ -673,7 +584,7 @@ function start({container}) {
     // Every listener is on an element of this session, which leaves the page
     // with it.
     destroy() {
-      headerResizes.disconnect()
+      endKeeping()
       session.destroy()
     }
   }
