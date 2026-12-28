@@ -4,13 +4,13 @@ import Config
 # as Puget Sound.
 region_name = System.get_env("GOBUSGO_REGION")
 
-# Each region keeps its own store, in a directory of the data directory and
-# under a key segment named after it, so an instance finds nothing an
-# instance of another region stored in the same data directory or bucket. A
-# name `fetch_region/1` refuses takes no segment.
+# Each region keeps its own store, below the data directory and the key
+# prefix by the segments its definition holds, so an instance finds nothing
+# an instance of another region stored in the same data directory or bucket.
+# A name `fetch_region/1` refuses takes no segment.
 store_segments =
   case Gobusgo.Config.fetch_region(name: region_name) do
-    {:ok, %Gobusgo.Region{name: name}} -> [Atom.to_string(name)]
+    {:ok, %Gobusgo.Region{store_segments: segments}} -> segments
     {:error, _reason} -> []
   end
 
