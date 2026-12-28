@@ -8,6 +8,10 @@
 // rider's position never reaches the caller's fetch: a start from a position
 // is decided here, from the snapshot's positions file.
 //
+// The caller also hands each call the engine the query routes with, which
+// the state never holds, so the state stays a plain value and one query runs
+// alike on any implementation of the engine.
+//
 // A query asks for the stops, trips, transfers, and positions files at once,
 // then for the connection chunks from the hour of its departure onward, one
 // at a time, routing over every chunk it holds after each. It stops before
@@ -371,10 +375,10 @@ function earliestArrivalS(frontier) {
 }
 
 // The frontier over the held chunks.
-function routeLoaded({tables, chunks, minimumTransferS, query}) {
+function routeLoaded({engine, tables, chunks, minimumTransferS, query}) {
   const connections = joinChunks(chunks)
-  const engine = createEngine({stopCount: tables.stops.length, connections, transfers: tables.transfers, minimumTransferS})
-  const frontier = route(engine, query)
+  const builtEngine = engine.createEngine({stopCount: tables.stops.length, connections, transfers: tables.transfers, minimumTransferS})
+  const frontier = engine.route(builtEngine, query)
   return {frontier, connections}
 }
 
@@ -561,14 +565,14 @@ function decodeHeldChunks({entry, part, files}) {
 // The scan of one snapshot over its held chunks in the direction `timeKind`
 // names, and the index of the chunk it asks for next, or NO_CHUNK_INDEX
 // where it needs none.
-function scanOf({entry, tables, timeKind, origin, target, part, chunks}) {
+function scanOf({engine, entry, tables, timeKind, origin, target, part, chunks}) {
   const transferSMin = entry.transferRules.minimumTransferS
   const connectionChunks = entry.connectionChunks
 
   switch (timeKind) {
     case TimeKind.leaving: {
       const query = {origin, target, departureS: part.seconds}
-      const scan = routeLoaded({tables, chunks, minimumTransferS: transferSMin, query})
+      const scan = routeLoaded({engine, tables, chunks, minimumTransferS: transferSMin, query})
       const index = nextChunkLeaving({chunks: connectionChunks, frontier: scan.frontier, part})
       let nextIndex = index
 
@@ -580,7 +584,7 @@ function scanOf({entry, tables, timeKind, origin, target, part, chunks}) {
     }
     case TimeKind.arrivingBy: {
       const query = {origin, target, arrivalS: part.seconds}
-      const scan = routeLoadedBack({tables, chunks, minimumTransferS: transferSMin, query})
+      const scan = routeLoadedBack({engine, tables, chunks, minimumTransferS: transferSMin, query})
       const nextIndex = nextChunkArrivingBy({chunks: connectionChunks, frontier: scan.frontier, part})
       return {scan, nextIndex}
     }
@@ -595,7 +599,7 @@ function scanOf({entry, tables, timeKind, origin, target, part, chunks}) {
 // snapshot's seconds, is a time already found elsewhere, which the window
 // counts from where it is better than this snapshot's own. The step is the
 // files it needs next, the routed candidates, or why it cannot route.
-function partStepOf({entry, timeKind, from, toStopId, part, files}) {
+function partStepOf({engine, entry, timeKind, from, toStopId, part, files}) {
   if (entry.connectionChunks.length > CHUNK_COUNT_MAX) {
     return failed({reason: FailureReason.tooManyChunks, path: ""})
   }
@@ -639,7 +643,7 @@ function partStepOf({entry, timeKind, from, toStopId, part, files}) {
     return heldChunks
   }
 
-  const {scan, nextIndex} = scanOf({entry, tables, timeKind, origin, target, part, chunks: heldChunks.records})
+  const {scan, nextIndex} = scanOf({engine, entry, tables, timeKind, origin, target, part, chunks: heldChunks.records})
 
   if (nextIndex !== NO_CHUNK_INDEX) {
     return {kind: PartStepKind.needFiles, files: [entry.connectionChunks[nextIndex]], chunkIndex: nextIndex}
@@ -678,10 +682,10 @@ function latestDepartureS(frontier) {
 }
 
 // The frontier arriving by a time over the held chunks.
-function routeLoadedBack({tables, chunks, minimumTransferS, query}) {
+function routeLoadedBack({engine, tables, chunks, minimumTransferS, query}) {
   const connections = joinChunks(chunks)
-  const engine = createEngine({stopCount: tables.stops.length, connections, transfers: tables.transfers, minimumTransferS})
-  const frontier = routeArrivingBy(engine, query)
+  const builtEngine = engine.createEngine({stopCount: tables.stops.length, connections, transfers: tables.transfers, minimumTransferS})
+  const frontier = engine.routeArrivingBy(builtEngine, query)
   return {frontier, connections}
 }
 
@@ -986,13 +990,13 @@ function heldEntry({manifest, serviceDate}) {
 
 // Routes the query as far as the held files take it: at most one step of
 // each part, stopping at the first file it lacks or at its answer.
-function advance({manifest, state, files}) {
+function advance({engine, manifest, state, files}) {
   let current = state
 
   for (let partIndex = 0; partIndex < PART_COUNT_MAX; partIndex++) {
     const {request, part} = current
     const entry = heldEntry({manifest, serviceDate: part.serviceDate})
-    const partStep = partStepOf({entry, timeKind: request.kind, from: request.from, toStopId: request.toStopId, part, files})
+    const partStep = partStepOf({engine, entry, timeKind: request.kind, from: request.from, toStopId: request.toStopId, part, files})
     const isFirstPart = current.first.kind === FirstPartKind.pending
 
     if (partStep.kind === PartStepKind.needFiles) {
@@ -1030,6 +1034,13 @@ function advance({manifest, state, files}) {
   return unreachable(current.part, "routing journeys: a query routed past its second service date")
 }
 
+function assertEngine(engine) {
+  assertCondition(engine !== undefined, "routing journeys: a query was handed no engine")
+  assertCondition(typeof engine.createEngine === "function", "routing journeys: the engine has no createEngine")
+  assertCondition(typeof engine.route === "function", "routing journeys: the engine has no route")
+  assertCondition(typeof engine.routeArrivingBy === "function", "routing journeys: the engine has no routeArrivingBy")
+}
+
 /**
  * Starts the journey query `request`: `{kind, serviceDate, seconds, from,
  * toStopId}`, leaving at or after `seconds` for `TimeKind.leaving` and
@@ -1040,6 +1051,11 @@ function advance({manifest, state, files}) {
  * of the stops a walk along the streets reaches: a snapshot that plans its
  * walks along the streets starts from those, and any other from the stops
  * within the walking radius in a straight line.
+ *
+ * `engine` is the connection scan the query routes with, `{createEngine,
+ * route, routeArrivingBy}` of one implementation, the last two taking what
+ * its own `createEngine` builds. The state holds none of it, so each resume
+ * is handed it again.
  *
  * Returns `{state, step}`: the state to resume with, and either
  * `{kind: StepKind.needFiles, files}`, the manifest entries of the files to
@@ -1063,7 +1079,8 @@ function advance({manifest, state, files}) {
  * day starts next (before), once and no further, and its journeys carry
  * that date.
  */
-export function startQuery({manifest, request}) {
+export function startQuery({manifest, request, engine}) {
+  assertEngine(engine)
   const isLeaving = request.kind === TimeKind.leaving
   const isArrivingBy = request.kind === TimeKind.arrivingBy
   const isKnownTime = isLeaving || isArrivingBy
@@ -1082,7 +1099,7 @@ export function startQuery({manifest, request}) {
 
   const part = partOf({serviceDate: request.serviceDate, seconds: request.seconds, boundS, shiftS: 0})
   const state = {request, roundCount: 0, part, first: {kind: FirstPartKind.pending}}
-  return advance({manifest, state, files: new Map()})
+  return advance({engine, manifest, state, files: new Map()})
 }
 
 /**
@@ -1091,11 +1108,13 @@ export function startQuery({manifest, request}) {
  * in the order asked: `{kind: FetchKind.fetched, buffer}` with an
  * ArrayBuffer, or `{kind: FetchKind.failed, reason}`. `files` maps the path
  * of every file the caller holds for the query to its ArrayBuffer, those of
- * `fetched` among them. Returns `{state, step}` as `startQuery` does; a
- * failed fetch or a file of another size than the manifest's is a done step
- * whose answer names the file.
+ * `fetched` among them, and `engine` is the engine `startQuery` was handed.
+ * Returns `{state, step}` as `startQuery` does; a failed fetch or a file of
+ * another size than the manifest's is a done step whose answer names the
+ * file.
  */
-export function resumeQuery({manifest, state, fetched, files}) {
+export function resumeQuery({manifest, state, fetched, files, engine}) {
+  assertEngine(engine)
   const {part} = state
   assertCondition(state.roundCount < ROUND_COUNT_MAX, "routing journeys: a query resumed past " + ROUND_COUNT_MAX + " rounds")
   assertCondition(fetched.length === part.requested.length, "routing journeys: " + fetched.length + " outcomes for " + part.requested.length + " files asked for")
@@ -1117,7 +1136,7 @@ export function resumeQuery({manifest, state, fetched, files}) {
 
   const resumed = {...part, loadedIndexes, requested: [], chunkIndex: NO_CHUNK_INDEX}
   const next = {...state, roundCount: state.roundCount + 1, part: resumed}
-  return advance({manifest, state: next, files})
+  return advance({engine, manifest, state: next, files})
 }
 
 function byIndex(left, right) {

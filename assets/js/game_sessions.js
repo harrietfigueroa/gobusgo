@@ -5,13 +5,13 @@
 // start.
 
 import {assertCondition} from "#core/assert.js"
+import {thrownReading} from "./thrown_reading.js"
 
 /** What a start or a resume leaves: a session, or none where the game's start failed. */
 export const SessionKind = Object.freeze({started: "started", failed: "failed"})
 
 const GameCall = Object.freeze({start: "start", pause: "pause", resume: "resume", destroy: "destroy"})
 const SESSION_CALLS = Object.freeze([GameCall.pause, GameCall.resume, GameCall.destroy])
-const NO_STACK_TEXT = ""
 
 function gamesByNameOf(games) {
   const gamesByName = new Map()
@@ -28,23 +28,6 @@ function assertSession({name, session}) {
   for (const call of SESSION_CALLS) {
     assertCondition(typeof session[call] === "function", `game sessions: the session of the game ${name} has no ${call}`)
   }
-}
-
-// The message and the stack of `thrown`, which is any value a game threw.
-// An object that is no error can have no text of its own, so it is named by
-// its kind.
-function readingOf(thrown) {
-  if (thrown instanceof Error) {
-    return {message: thrown.message, stack: thrown.stack}
-  }
-
-  const isObject = Object(thrown) === thrown
-
-  if (isObject) {
-    return {message: Object.prototype.toString.call(thrown), stack: NO_STACK_TEXT}
-  }
-
-  return {message: String(thrown), stack: NO_STACK_TEXT}
 }
 
 /**
@@ -66,7 +49,7 @@ export function createGameSessions({games, reportFailure}) {
   const entries = new Map()
 
   function report({name, call, thrown}) {
-    const {message, stack} = readingOf(thrown)
+    const {message, stack} = thrownReading(thrown)
     reportFailure({name, call, message, stack})
   }
 

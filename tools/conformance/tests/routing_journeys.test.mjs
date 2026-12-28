@@ -5,16 +5,17 @@
 // the walking radius, that no fetched path carries the position, that a
 // ride names the stops it passes and a journey the positions of its stops,
 // and which service date a departure is routed in. The driver is the web
-// shell's and runs the JavaScript core, so its cases run once; each
-// implementation then answers the same queries driven in memory, and its
-// answers are compared with the driver's.
+// shell's and routes with the engine it imports, so its cases run once; the
+// JavaScript journeys then answer the same queries driven in memory with the
+// engine of each implementation, and each answer is compared with the
+// driver's.
 
 import {beforeAll, describe, expect, test} from "vitest"
-import {unreachable} from "../../../assets/js/core/assert.js"
+import {AssertionError, unreachable} from "../../../assets/js/core/assert.js"
 import {FailureReason, FetchKind, FromKind, JourneysKind} from "../../../assets/js/core/routing_journeys.js"
 import {routeJourneys, routeJourneysArrivingBy} from "../../../assets/js/routing_driver.js"
 import {TRANSFER_RULES, clock, seconds, snapshotOf} from "../../../test/scripts/routing_timetable.js"
-import {IMPLEMENTATIONS, implementationsWith} from "../implementations.mjs"
+import {IMPLEMENTATIONS, bothImplementationsWith, implementationsWith} from "../implementations.mjs"
 
 // The driver's own vocabulary is the JavaScript core's.
 const {LegKind} = IMPLEMENTATIONS[0].routingEngine
@@ -618,7 +619,7 @@ describe("routing driver", () => {
 
 describe.for(implementationsWith("routingEngine", "routingJourneys"))("routing journeys ($name)", ({routingEngine, routingJourneys}) => {
   const {OriginKind} = routingEngine
-  const {ROUND_COUNT_MAX, ServiceDateKind, StepKind, TimeKind, WINDOW_SECONDS, loadEngine, resumeQuery, serviceDateAt, startQuery} = routingJourneys
+  const {ServiceDateKind, WINDOW_SECONDS, loadEngine, serviceDateAt} = routingJourneys
 
   function readableEngineLegs({snapshot, journey}) {
     const legs = []
@@ -675,44 +676,6 @@ describe.for(implementationsWith("routingEngine", "routingJourneys"))("routing j
     return result
   }
 
-  function pathOf(file) {
-    return file.path
-  }
-
-  // The core alone, with no fetch of its own: a query asks for files and is
-  // resumed with every file the caller holds.
-  function driveInMemory({manifest, request, snapshot}) {
-    const held = new Map()
-    const rounds = []
-    let {state, step} = startQuery({manifest, request})
-
-    for (let round = 0; round < ROUND_COUNT_MAX; round++) {
-      if (step.kind === StepKind.done) {
-        return {answer: step.answer, rounds}
-      }
-
-      const paths = Array.from(step.files, pathOf)
-      rounds.push(paths)
-      const fetched = []
-
-      for (const file of step.files) {
-        const buffer = snapshot.filesByPath.get(file.path)
-        held.set(file.path, buffer)
-        fetched.push({kind: FetchKind.fetched, buffer})
-      }
-
-      const resumed = resumeQuery({manifest, state, fetched, files: held})
-      state = resumed.state
-      step = resumed.step
-    }
-
-    return unreachable(step.kind, "routing journeys test: a query asked for files past the round bound")
-  }
-
-  function windowRequest() {
-    return {kind: TimeKind.leaving, serviceDate: windowFixture.serviceDate, seconds: windowQuery.departureS, from: windowQuery.from, toStopId: windowQuery.toStopId}
-  }
-
   test("the windowed journeys are the whole frontier cut at the cutoff", () => {
     const {windowed, windowSnapshot} = shared
     const whole = wholeFrontierByCutoff({snapshot: windowSnapshot, from: "A", to: "C", departureS: windowQuery.departureS})
@@ -756,6 +719,50 @@ describe.for(implementationsWith("routingEngine", "routingJourneys"))("routing j
     const departureMs = nextStartMs + (LAST_DEPARTURE_HOUR + 1) * HOUR_MS
     expect(serviceDateAt({manifest: days, departureMs})).toStrictEqual({kind: ServiceDateKind.none})
   })
+})
+
+describe.for(bothImplementationsWith("routingEngine"))("routing journeys over the $name engine", ({routingEngine}) => {
+  const {ROUND_COUNT_MAX, StepKind, TimeKind, resumeQuery, startQuery} = IMPLEMENTATIONS[0].routingJourneys
+  const {createEngine, route, routeArrivingBy} = routingEngine
+  const engine = {createEngine, route, routeArrivingBy}
+
+  function pathOf(file) {
+    return file.path
+  }
+
+  // The core alone, with no fetch of its own: a query asks for files and is
+  // resumed with every file the caller holds.
+  function driveInMemory({manifest, request, snapshot}) {
+    const held = new Map()
+    const rounds = []
+    let {state, step} = startQuery({manifest, request, engine})
+
+    for (let round = 0; round < ROUND_COUNT_MAX; round++) {
+      if (step.kind === StepKind.done) {
+        return {answer: step.answer, rounds}
+      }
+
+      const paths = Array.from(step.files, pathOf)
+      rounds.push(paths)
+      const fetched = []
+
+      for (const file of step.files) {
+        const buffer = snapshot.filesByPath.get(file.path)
+        held.set(file.path, buffer)
+        fetched.push({kind: FetchKind.fetched, buffer})
+      }
+
+      const resumed = resumeQuery({manifest, state, fetched, files: held, engine})
+      state = resumed.state
+      step = resumed.step
+    }
+
+    return unreachable(step.kind, "routing journeys test: a query asked for files past the round bound")
+  }
+
+  function windowRequest() {
+    return {kind: TimeKind.leaving, serviceDate: windowFixture.serviceDate, seconds: windowQuery.departureS, from: windowQuery.from, toStopId: windowQuery.toStopId}
+  }
 
   // Driven synchronously over the files in memory, a query asks for the four
   // tables at once, then one chunk a round, and ends with the answer the
@@ -796,6 +803,68 @@ describe.for(implementationsWith("routingEngine", "routingJourneys"))("routing j
     expect(isTomorrowAsked).toBe(true)
   })
 
+  // Into the previous date, a query arriving by a time gives the journey past
+  // midnight the driver gives.
+  test("into the previous date the core gives the driver's answer", async () => {
+    const {lateToday, tomorrow} = shared
+    const backRequest = {kind: TimeKind.arrivingBy, serviceDate: previousDayQuery.serviceDate, seconds: seconds("00:45"), from: previousDayQuery.from, toStopId: previousDayQuery.toStopId}
+    const backServed = served(lateToday, tomorrow)
+    const backManifest = manifestOf(lateToday, tomorrow)
+    const backDriven = driveInMemory({manifest: backManifest, request: backRequest, snapshot: backServed})
+    const backFetch = memoryFetch(backServed)
+    const backDriver = await routeJourneysArrivingBy({manifest: backManifest, fetchFile: backFetch.fetchFile, ...previousDayQuery, arrivalS: seconds("00:45")})
+    expect(backDriven.answer.kind).toBe(JourneysKind.found)
+    expect(backDriven.answer).toStrictEqual(backDriver)
+  })
+
+  // From a position, the engine starts from every stop within the walking
+  // radius, each with its walk.
+  test("a query from a position gives the driver's answer", () => {
+    const {located, positionSnapshot} = shared
+    const positionRequest = {kind: TimeKind.leaving, serviceDate: positionFixture.serviceDate, seconds: seconds("07:50"), from: fromRider, toStopId: "T"}
+    const positionDriven = driveInMemory({manifest: manifestOf(positionSnapshot), request: positionRequest, snapshot: positionSnapshot})
+    expect(positionDriven.answer).toStrictEqual(located)
+  })
+
+  test("a query from a position arriving by a time gives the driver's answer", async () => {
+    const {positionSnapshot} = shared
+    const positionManifest = manifestOf(positionSnapshot)
+    const positionRequest = {kind: TimeKind.arrivingBy, serviceDate: positionFixture.serviceDate, seconds: seconds("08:15"), from: fromRider, toStopId: "T"}
+    const positionDriven = driveInMemory({manifest: positionManifest, request: positionRequest, snapshot: positionSnapshot})
+    const positionFetch = memoryFetch(positionSnapshot)
+    const positionDriver = await routeJourneysArrivingBy({
+      manifest: positionManifest,
+      serviceDate: positionFixture.serviceDate,
+      fetchFile: positionFetch.fetchFile,
+      from: fromRider,
+      toStopId: "T",
+      arrivalS: seconds("08:15")
+    })
+    expect(positionDriven.answer.kind).toBe(JourneysKind.found)
+    expect(positionDriven.answer).toStrictEqual(positionDriver)
+  })
+
+  // A structured clone refuses a function, so a state that clones to itself
+  // holds no engine.
+  test("a query's state holds no engine", () => {
+    const startedWindow = startQuery({manifest: manifestOf(shared.windowSnapshot), request: windowRequest(), engine})
+    expect(structuredClone(startedWindow.state)).toStrictEqual(startedWindow.state)
+  })
+
+  // A query is refused at the call that lacks the engine, before it asks for
+  // a file.
+  test("a query started with no engine is refused", () => {
+    const windowManifest = manifestOf(shared.windowSnapshot)
+    expect(() => startQuery({manifest: windowManifest, request: windowRequest()})).toThrow(AssertionError)
+  })
+
+  test("a query resumed with no engine is refused", () => {
+    const windowManifest = manifestOf(shared.windowSnapshot)
+    const startedWindow = startQuery({manifest: windowManifest, request: windowRequest(), engine})
+    const failedOutcomes = Array.from(startedWindow.step.files, failedOutcome)
+    expect(() => resumeQuery({manifest: windowManifest, state: startedWindow.state, fetched: failedOutcomes, files: new Map()})).toThrow(AssertionError)
+  })
+
   function failedOutcome() {
     return {kind: FetchKind.failed, reason: FailureReason.timedOut}
   }
@@ -808,18 +877,18 @@ describe.for(implementationsWith("routingEngine", "routingJourneys"))("routing j
   // decided by the core from the outcome the caller hands it.
   test("a failed fetch handed to the core names the file", () => {
     const windowManifest = manifestOf(shared.windowSnapshot)
-    const startedWindow = startQuery({manifest: windowManifest, request: windowRequest()})
+    const startedWindow = startQuery({manifest: windowManifest, request: windowRequest(), engine})
     const failedOutcomes = Array.from(startedWindow.step.files, failedOutcome)
-    const failedStep = resumeQuery({manifest: windowManifest, state: startedWindow.state, fetched: failedOutcomes, files: new Map()}).step
+    const failedStep = resumeQuery({manifest: windowManifest, state: startedWindow.state, fetched: failedOutcomes, files: new Map(), engine}).step
     const answer = {kind: JourneysKind.failed, reason: FailureReason.timedOut, path: "/fixture/stops.bin"}
     expect(failedStep).toStrictEqual({kind: StepKind.done, answer})
   })
 
   test("a file of another size handed to the core names the file", () => {
     const windowManifest = manifestOf(shared.windowSnapshot)
-    const startedWindow = startQuery({manifest: windowManifest, request: windowRequest()})
+    const startedWindow = startQuery({manifest: windowManifest, request: windowRequest(), engine})
     const shortOutcomes = Array.from(startedWindow.step.files, shortOutcome)
-    const shortStep = resumeQuery({manifest: windowManifest, state: startedWindow.state, fetched: shortOutcomes, files: new Map()}).step
+    const shortStep = resumeQuery({manifest: windowManifest, state: startedWindow.state, fetched: shortOutcomes, files: new Map(), engine}).step
     const answer = {kind: JourneysKind.failed, reason: FailureReason.sizeMismatch, path: "/fixture/stops.bin"}
     expect(shortStep).toStrictEqual({kind: StepKind.done, answer})
   })

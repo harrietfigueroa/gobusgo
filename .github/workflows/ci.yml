@@ -119,6 +119,7 @@ jobs:
       - run: mix assets.setup
       - run: mix assets.build
       - run: node test/scripts/core_binding_check.mjs
+      - run: node test/scripts/routing_engine_bundle_check.mjs
       - run: node test/scripts/service_worker_release_check.mjs
       - run: node test/scripts/sudoku_session_check.mjs
       - run: node test/scripts/train_snake_session_check.mjs
@@ -215,7 +216,7 @@ jobs:
       core: ${{ steps.paths.outputs.core }}
     env:
       BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-      CONFORMANCE_PATHS: ^(assets/js/core/|core/|test/fixtures/(games|math|routing|packed/core-v1|one_bus_away/trip_path)/|test/scripts/routing_(engine_cases\.mjs|timetable\.js)$|tools/conformance/|lib/mix/tasks/gobusgo\.assets\.core\.ex$|mix\.(exs|lock)$|\.tool-versions$|mise\.toml$|\.github/workflows/ci\.yml$)
+      CONFORMANCE_PATHS: ^(assets/js/core/|assets/js/(core|message|routing_driver)\.js$|assets/package\.json$|core/|test/fixtures/(games|math|routing|packed/core-v1|one_bus_away/trip_path)/|test/scripts/routing_(engine_cases\.mjs|timetable\.js)$|tools/conformance/|lib/mix/tasks/gobusgo\.assets\.core\.ex$|mix\.(exs|lock)$|\.tool-versions$|mise\.toml$|\.github/workflows/ci\.yml$)
       CORE_PAGES_PATHS: ^(assets/js/|assets/package\.json$|core/|test/gobusgo_web/core_pages|test/support/core_pages/|tools/conformance/|lib/mix/tasks/gobusgo\.assets\.|config/|mix\.(exs|lock)$|\.tool-versions$|mise\.toml$|\.github/workflows/ci\.yml$)
       CORE_PATHS: ^(core/|test/fixtures/games/|test/fixtures/routing/(engine-v1|walk-v1)/|\.github/workflows/ci\.yml$)
     steps:
