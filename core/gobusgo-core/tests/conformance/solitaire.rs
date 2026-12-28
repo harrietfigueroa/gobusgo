@@ -53,7 +53,7 @@ fn card_of(text: &str) -> u8 {
     card.try_into().unwrap()
 }
 
-fn cards_of(text: &str) -> Vec<u8> {
+pub fn cards_of(text: &str) -> Vec<u8> {
     text.split_whitespace().map(card_of).collect()
 }
 
@@ -322,7 +322,7 @@ fn cards_that_can_be_lifted() {
 }
 
 /// The 52 cards by their numbers.
-fn numbered_deal() -> Deal {
+pub fn numbered_deal() -> Deal {
     let cards: Vec<u8> = (0..52).collect();
     cards.try_into().unwrap()
 }
@@ -740,7 +740,7 @@ impl Player {
 }
 
 /// Every move there is, of a run up to one card longer than a suit.
-fn every_move() -> Vec<Move> {
+pub fn every_move() -> Vec<Move> {
     let mut sources = vec![Source::Waste];
     sources.extend(Suit::ALL.map(Source::Foundation));
     for column in 0..7 {

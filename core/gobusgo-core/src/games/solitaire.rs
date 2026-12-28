@@ -31,7 +31,7 @@ pub const TICK_MS_MAX: f64 = 2_000.0;
 pub const ELAPSED_MS_MAX: f64 = 360_000_000.0;
 
 const RANK_COUNT: u8 = 13;
-const KING_RANK: u8 = RANK_COUNT - 1;
+pub(super) const KING_RANK: u8 = RANK_COUNT - 1;
 /// A bit for each card, by its number.
 const EVERY_CARD: u64 = (1 << CARD_COUNT) - 1;
 
@@ -78,8 +78,12 @@ impl Suit {
     }
 
     /// The number of the suit's ace.
-    const fn card_first(self) -> u8 {
+    pub(super) const fn card_first(self) -> u8 {
         self.number().saturating_mul(RANK_COUNT)
+    }
+
+    fn numbered(number: u8) -> Option<Self> {
+        Self::ALL.into_iter().find(|suit| suit.number() == number)
     }
 }
 
@@ -215,10 +219,7 @@ impl Place {
             return number.checked_sub(COLUMN_NUMBER_FIRST).map(Self::Column);
         }
         let suit_number = number.checked_sub(FOUNDATION_NUMBER_FIRST)?;
-        Suit::ALL
-            .into_iter()
-            .find(|suit| suit.number() == suit_number)
-            .map(Self::Foundation)
+        Suit::numbered(suit_number).map(Self::Foundation)
     }
 }
 
@@ -301,7 +302,7 @@ impl PlayRefusal {
 
 /// Up to `CAPACITY` cards in a pile, the lowest first. The slots past them hold
 /// 0, so two equal piles are equal values.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Cards<const CAPACITY: usize> {
     slots: [u8; CAPACITY],
     count: u8,
@@ -332,7 +333,7 @@ impl<const CAPACITY: usize> Cards<CAPACITY> {
 type Run = Cards<RUN_CARD_COUNT_MAX>;
 
 /// The cards of a column, the face-down ones first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Column {
     cards: Cards<COLUMN_CARD_COUNT_MAX>,
     face_down_count: u8,
@@ -544,7 +545,8 @@ impl Table {
         self.columns.iter().map(Column::face_down_count).sum()
     }
 
-    fn foundation_card(&self, suit: Suit) -> Option<u8> {
+    /// The top card of a suit's foundation.
+    pub(super) fn foundation_card(&self, suit: Suit) -> Option<u8> {
         let rank = self.foundation_count(suit).checked_sub(1)?;
         Some(suit.card_first().saturating_add(rank))
     }
@@ -599,9 +601,7 @@ impl Table {
                     Ok(())
                 }
                 Some(last) => {
-                    let is_next_rank = rank_of(card).saturating_add(1) == rank_of(*last);
-                    let is_other_color = is_red(card) != is_red(*last);
-                    if is_next_rank && is_other_color {
+                    if follows(card, *last) {
                         return Ok(());
                     }
                     Err(PlayRefusal::DoesNotFollow)
@@ -1056,7 +1056,7 @@ fn cut(cards: &[u8], count: u8) -> (&[u8], &[u8]) {
     parts
 }
 
-const fn rank_of(card: u8) -> u8 {
+pub(super) const fn rank_of(card: u8) -> u8 {
     card % RANK_COUNT
 }
 
@@ -1064,9 +1064,25 @@ const fn suit_number_of(card: u8) -> u8 {
     card / RANK_COUNT
 }
 
+#[track_caller]
+pub(super) fn suit_of(card: u8) -> Suit {
+    let Some(suit) = Suit::numbered(suit_number_of(card)) else {
+        assert::unreachable(&card, "solitaire: no such card is in a deck");
+    };
+    suit
+}
+
 /// Whether a card is a heart or a diamond.
-const fn is_red(card: u8) -> bool {
+pub(super) const fn is_red(card: u8) -> bool {
     suit_number_of(card) % 2 == 1
+}
+
+/// Whether `card` is a rank lower than `last` and of the other color, so that it
+/// goes on `last` in a column.
+pub(super) const fn follows(card: u8, last: u8) -> bool {
+    let is_next_rank = rank_of(card).saturating_add(1) == rank_of(last);
+    let is_other_color = is_red(card) != is_red(last);
+    is_next_rank && is_other_color
 }
 
 /// Whether a deal holds each card, and so each one once.

@@ -16,6 +16,7 @@ mod routing_engine;
 mod routing_snapshot;
 mod routing_walk;
 mod solitaire;
+mod solitaire_deal;
 mod sudoku_play;
 mod sudoku_puzzle;
 mod train_snake;
