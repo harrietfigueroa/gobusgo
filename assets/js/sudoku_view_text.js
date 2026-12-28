@@ -247,9 +247,3 @@ export function solvedLevelsOn({stored, date}) {
   const progress = progressOn({stored, date})
   return LEVELS.filter((level) => progress[level] === LevelProgress.solved)
 }
-
-/** The text of the game's row on `date` by `stored`, what storage holds. */
-export function rowText({stored, date}) {
-  const solvedLevels = solvedLevelsOn({stored, date})
-  return `${dateText(date)} · ${solvedLevels.length} of ${LEVELS.length} solved`
-}

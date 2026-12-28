@@ -21,8 +21,6 @@ const resumeChess = {kind: EffectKind.resume, name: CHESS}
 const resumeCheckers = {kind: EffectKind.resume, name: CHECKERS}
 const pauseChess = {kind: EffectKind.pause, name: CHESS}
 const pauseCheckers = {kind: EffectKind.pause, name: CHECKERS}
-const statusChess = {kind: EffectKind.status, name: CHESS}
-const statusCheckers = {kind: EffectKind.status, name: CHECKERS}
 
 const openChess = {kind: WindowEventKind.open, name: CHESS}
 const openCheckers = {kind: WindowEventKind.open, name: CHECKERS}
@@ -62,28 +60,28 @@ const transitionCases = [
   {name: "a page visible again under a closed window resumes nothing", state: closedPlayedHidden, event: pageVisible, next: closedPlayed, effects: []},
   {name: "an open of the game the window shows does nothing", state: chessOpen, event: openChess, next: chessOpen, effects: []},
   {
-    name: "a switch to a new game pauses the first, reads its status, then starts the new one",
+    name: "a switch to a new game pauses the first, then starts the new one",
     state: chessOpen,
     event: openCheckers,
     next: checkersOpenOfBoth,
-    effects: [pauseChess, statusChess, startCheckers]
+    effects: [pauseChess, startCheckers]
   },
   {
     name: "a switch to a game with a session resumes it",
     state: chessOpenOfBoth,
     event: openCheckers,
     next: checkersOpenOfBoth,
-    effects: [pauseChess, statusChess, resumeCheckers]
+    effects: [pauseChess, resumeCheckers]
   },
   {
     name: "a switch on a hidden page leaves the new game paused",
     state: chessOpenHidden,
     event: openCheckers,
     next: checkersOpenOfBothHidden,
-    effects: [pauseChess, statusChess, startCheckers, pauseCheckers]
+    effects: [pauseChess, startCheckers, pauseCheckers]
   },
-  {name: "a close pauses the game, then reads its status, and keeps its session", state: chessOpen, event: close, next: closedPlayed, effects: [pauseChess, statusChess]},
-  {name: "a close on a hidden page pauses the game again and keeps the page hidden", state: chessOpenHidden, event: close, next: closedPlayedHidden, effects: [pauseChess, statusChess]},
+  {name: "a close pauses the game and keeps its session", state: chessOpen, event: close, next: closedPlayed, effects: [pauseChess]},
+  {name: "a close on a hidden page pauses the game again and keeps the page hidden", state: chessOpenHidden, event: close, next: closedPlayedHidden, effects: [pauseChess]},
   {name: "a page hidden under a game pauses it", state: chessOpen, event: pageHidden, next: chessOpenHidden, effects: [pauseChess]},
   {name: "a page hidden twice pauses the game again", state: chessOpenHidden, event: pageHidden, next: chessOpenHidden, effects: [pauseChess]},
   {name: "a page visible again leaves the game paused", state: chessOpenHidden, event: pageVisible, next: chessOpen, effects: []},
@@ -97,12 +95,12 @@ for (const {name, state, event, next, effects} of transitionCases) {
 const run = [
   {event: openChess, effects: [show, startChess]},
   {event: pageHidden, effects: [pauseChess]},
-  {event: close, effects: [pauseChess, statusChess]},
+  {event: close, effects: [pauseChess]},
   {event: pageVisible, effects: []},
   {event: openCheckers, effects: [show, startCheckers]},
-  {event: close, effects: [pauseCheckers, statusCheckers]},
+  {event: close, effects: [pauseCheckers]},
   {event: openChess, effects: [show, resumeChess]},
-  {event: close, effects: [pauseChess, statusChess]},
+  {event: close, effects: [pauseChess]},
   {event: openCheckers, effects: [show, resumeCheckers]}
 ]
 

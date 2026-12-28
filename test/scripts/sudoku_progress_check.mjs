@@ -2,7 +2,7 @@
 // or a reopen on a date and after a level's record is stored, each over
 // whatever storage holds, for two tabs, for a date change in each direction,
 // and for a value that is damaged; which of two records is ahead; each level's
-// progress as a row shows it; and the rider's date. Records are stand-ins, as
+// progress on a date; and the rider's date. Records are stand-ins, as
 // these rules read of a record only how far it says it is. Run it with
 // `node test/scripts/sudoku_progress_check.mjs`; it exits non-zero on the
 // first case that differs.
