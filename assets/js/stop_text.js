@@ -91,3 +91,9 @@ export function arrivalsKey({ageMinutes, isScheduled}) {
     spoken: `Times with a dot are live; plain times are scheduled. Updated ${updated}.`
   }
 }
+
+/**
+ * The key under the departures of a region with no live arrival source, in
+ * the two forms `arrivalsKey` gives.
+ */
+export const SCHEDULED_KEY = Object.freeze({shown: "times are scheduled", spoken: "These times are scheduled."})

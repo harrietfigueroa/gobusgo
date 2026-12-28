@@ -1,12 +1,14 @@
 // Checks how the page counts a stop's arrivals down between the server's
 // events, as pure functions of arrivals and a clock written out by hand:
 // the minutes, "now", and a passed arrival at a given time, the rounding of
-// a part of a minute, and the most arrivals shown. Run it with
+// a part of a minute, the most arrivals shown, and what an answer of a
+// region with no live arrival source says as its departures pass and as its
+// day turns. Run it with
 // `node test/scripts/arrival_countdown_check.mjs`; it exits non-zero on the
 // first case that differs.
 
 import {deepStrictEqual, throws} from "node:assert/strict"
-import {ArrivalTimeKind, COUNTDOWN_INTERVAL_MS, arrivalTimeAt, shownAt} from "../../assets/js/arrival_countdown.js"
+import {ArrivalTimeKind, COUNTDOWN_INTERVAL_MS, ScheduleKind, arrivalTimeAt, isAnswerSpent, shownAt} from "../../assets/js/arrival_countdown.js"
 import {AssertionError} from "../../assets/js/core/assert.js"
 
 const NOW_MS = 1_794_250_000_000
@@ -122,5 +124,68 @@ for (const {name, countMax} of invalidCountCases) {
   throws(() => shownAt({shown, nowMs: NOW_MS, countMax}), AssertionError, name)
 }
 
-const caseCount = timeCases.length + invalidTimeCases.length + countdownCases.length + KEPT_CASE_COUNT + otherShownCases.length + invalidCountCases.length
+// The answers of a region with no live arrival source, at 11 pm on Monday
+// December 28 in its own zone, and at the times after it.
+const TIME_ZONE = "America/New_York"
+const MONDAY = "2026-12-28"
+const ELEVEN_PM_MS = Date.parse("2026-12-28T23:00:00-05:00")
+const TEN_PAST_MIDNIGHT_MS = Date.parse("2026-12-29T00:10:00-05:00")
+const FIVE_AM_MS = Date.parse("2026-12-29T05:00:00-05:00")
+const TWELVE_PAST_FIVE_MS = Date.parse("2026-12-29T05:12:00-05:00")
+const HALF_PAST_FIVE_MS = Date.parse("2026-12-29T05:30:00-05:00")
+const LAST_BUS_MS = Date.parse("2026-12-29T00:05:00-05:00")
+const LAST_BUS_MINUTES = 65
+const MINUTES_TO_FIRST = 12
+const MINUTES_FROM_MIDNIGHT = 302
+
+function departureAt(timeMs) {
+  return {route: "5", headsign: "Shoreline", minutes: 0, time_ms: timeMs, predicted: false}
+}
+
+function scheduled({schedule, departures}) {
+  return {stop_id: "ART_1", status: "arrivals", arrivals: departures, schedule: {time_zone: TIME_ZONE, date: MONDAY, ...schedule}}
+}
+
+const lastBus = departureAt(LAST_BUS_MS)
+const firstBus = departureAt(TWELVE_PAST_FIVE_MS)
+const listed = scheduled({schedule: {kind: ScheduleKind.departures}, departures: [lastBus]})
+const firstTomorrow = scheduled({schedule: {kind: ScheduleKind.firstTomorrow, departure: firstBus}, departures: []})
+const noneLeft = scheduled({schedule: {kind: ScheduleKind.noneLeft}, departures: []})
+const noRoute = scheduled({schedule: {kind: ScheduleKind.noRoute}, departures: []})
+const holiday = scheduled({schedule: {kind: "holiday"}, departures: []})
+
+function minutesOf({minutes}) {
+  return minutes
+}
+
+const scheduleCases = [
+  {name: "a departure left today", answer: listed, nowMs: ELEVEN_PM_MS, kind: ScheduleKind.departures, minutes: [LAST_BUS_MINUTES], isSpent: false},
+  {name: "the last departure passed", answer: listed, nowMs: TEN_PAST_MIDNIGHT_MS, kind: ScheduleKind.departures, minutes: [], isSpent: true},
+  {name: "tomorrow's first", answer: firstTomorrow, nowMs: ELEVEN_PM_MS, kind: ScheduleKind.firstTomorrow, minutes: [], isSpent: false},
+  {name: "tomorrow's first once its day has come", answer: firstTomorrow, nowMs: TEN_PAST_MIDNIGHT_MS, kind: ScheduleKind.departures, minutes: [MINUTES_FROM_MIDNIGHT], isSpent: false},
+  {name: "tomorrow's first a few minutes away", answer: firstTomorrow, nowMs: FIVE_AM_MS, kind: ScheduleKind.departures, minutes: [MINUTES_TO_FIRST], isSpent: false},
+  {name: "tomorrow's first passed", answer: firstTomorrow, nowMs: HALF_PAST_FIVE_MS, kind: ScheduleKind.departures, minutes: [], isSpent: true},
+  {name: "none today or tomorrow", answer: noneLeft, nowMs: ELEVEN_PM_MS, kind: ScheduleKind.noneLeft, minutes: [], isSpent: false},
+  {name: "none today or tomorrow once the day has turned", answer: noneLeft, nowMs: TEN_PAST_MIDNIGHT_MS, kind: ScheduleKind.departures, minutes: [], isSpent: true},
+  {name: "no route", answer: noRoute, nowMs: ELEVEN_PM_MS, kind: ScheduleKind.noRoute, minutes: [], isSpent: false},
+  {name: "no route on the next day", answer: noRoute, nowMs: TEN_PAST_MIDNIGHT_MS, kind: ScheduleKind.noRoute, minutes: [], isSpent: false}
+]
+
+for (const {name, answer, nowMs, kind, minutes, isSpent} of scheduleCases) {
+  const counted = shownAt({shown: answer, nowMs, countMax: VIEW_COUNT_MAX})
+  deepStrictEqual(counted.schedule.kind, kind, `kind: ${name}`)
+  deepStrictEqual(counted.schedule.now_ms, nowMs, `clock: ${name}`)
+  deepStrictEqual(counted.schedule.time_zone, TIME_ZONE, `zone: ${name}`)
+  deepStrictEqual(Array.from(counted.arrivals, minutesOf), minutes, `minutes: ${name}`)
+  deepStrictEqual(isAnswerSpent(counted), isSpent, `spent: ${name}`)
+}
+
+throws(() => shownAt({shown: holiday, nowMs: ELEVEN_PM_MS, countMax: VIEW_COUNT_MAX}), AssertionError, "a schedule of unknown kind")
+
+const liveEmptied = shownAt({shown, nowMs: NOW_MS + TEN_MINUTES_MS, countMax: VIEW_COUNT_MAX})
+deepStrictEqual(isAnswerSpent(liveEmptied), false, "live arrivals that have all passed are no spent answer")
+const OTHER_SCHEDULE_CASE_COUNT = 2
+
+const liveCaseCount = timeCases.length + invalidTimeCases.length + countdownCases.length + KEPT_CASE_COUNT + otherShownCases.length + invalidCountCases.length
+const caseCount = liveCaseCount + scheduleCases.length + OTHER_SCHEDULE_CASE_COUNT
 console.log(`${caseCount} arrival countdown cases passed`)

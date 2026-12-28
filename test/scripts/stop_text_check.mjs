@@ -7,7 +7,7 @@
 // case that differs.
 
 import {deepStrictEqual, throws} from "node:assert/strict"
-import {PillKind, arrivalsKey, codePill, directionPill, stopListRestText, stopListTitle} from "../../assets/js/stop_text.js"
+import {PillKind, SCHEDULED_KEY, arrivalsKey, codePill, directionPill, stopListRestText, stopListTitle} from "../../assets/js/stop_text.js"
 
 const directionCases = [
   {direction: "N", pill: {kind: PillKind.shown, mark: "↑", text: "North"}},
@@ -68,6 +68,8 @@ for (const {case: caseName, given, key} of keyCases) {
   deepStrictEqual(arrivalsKey(given), key, caseName)
 }
 
+deepStrictEqual(SCHEDULED_KEY, {shown: "times are scheduled", spoken: "These times are scheduled."}, "the key of a region with no live arrival source")
+
 const TWO_STOPS = 2
 const TWELVE_STOPS = 12
 const FOURTEEN_STOPS = 14
@@ -103,5 +105,7 @@ function restOfNone() {
 throws(restOfNone, "a list that leaves out no stop has no such line")
 
 const REFUSAL_COUNT = 2
-const caseCount = directionCases.length + codeCases.length + keyCases.length + titleCases.length + restCases.length + REFUSAL_COUNT
+const SCHEDULED_KEY_COUNT = 1
+const textCaseCount = directionCases.length + codeCases.length + keyCases.length + titleCases.length + restCases.length
+const caseCount = textCaseCount + SCHEDULED_KEY_COUNT + REFUSAL_COUNT
 console.log(`stop texts: ${caseCount} cases hold`)

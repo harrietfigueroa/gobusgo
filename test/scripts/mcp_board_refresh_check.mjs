@@ -19,6 +19,7 @@ const PARTWAY_MS = 4 * 1000
 const LONG_AFTER_MS = 50 * 1000
 const LIFETIME_REMAINING_MS = 20 * 1000
 const arrivals = {kind: AnswerKind.arrivals, stopId: "1_1", stopName: null, fetchedAtMs: OPENED_AT_MS, arrivals: []}
+const scheduled = {kind: AnswerKind.scheduled, stopId: "ART_1", stopName: null, arrivals: [], schedule: {kind: "none_left", time_zone: "America/New_York", date: "2026-12-28"}}
 const refused = {kind: AnswerKind.refused, text: ""}
 const invalid = {kind: AnswerKind.invalid}
 const unknownStop = {kind: AnswerKind.unknownStop, stopId: "9_9"}
@@ -33,6 +34,7 @@ deepStrictEqual(BOARD_LIFETIME_MS, TEN_MINUTES_MS, "the board's lifetime")
 
 // The interval never goes under the floor, and the answer's wait sets it above.
 deepStrictEqual(refreshIntervalMs(arrivals), REFRESH_INTERVAL_MS_MIN, "an arrivals answer")
+deepStrictEqual(refreshIntervalMs(scheduled), REFRESH_INTERVAL_MS_MIN, "a scheduled answer")
 deepStrictEqual(refreshIntervalMs(fetchingUnderFloor), REFRESH_INTERVAL_MS_MIN, "a wait under the floor")
 deepStrictEqual(refreshIntervalMs(fetchingOverFloor), WAIT_OVER_FLOOR_SECONDS * SECOND_MS, "a wait over the floor")
 deepStrictEqual(refreshIntervalMs(capacityReached), CAPACITY_WAIT_SECONDS * SECOND_MS, "a capacity_reached wait")

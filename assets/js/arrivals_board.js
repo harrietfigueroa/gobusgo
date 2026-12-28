@@ -16,11 +16,12 @@
 // parsed as HTML.
 
 import {startArrivalTicker} from "./arrival_ticker.js"
+import {isAnswerSpent} from "./arrival_countdown.js"
 import {assertCondition, unreachable} from "#core/assert.js"
 import {element} from "./dom_element.js"
 import {NO_YOUR_BUS} from "./journey_stop_marks.js"
 import {showDepartures} from "./board_departures.js"
-import {answerOfOutcome, answerOf, boardAfter, fetchedText, shownOf, statusText} from "./mcp_board_answer.js"
+import {AnswerKind, answerOfOutcome, answerOf, boardAfter, fetchedText, passedText, shownOf, statusText} from "./mcp_board_answer.js"
 import {BoardInputKind, boardInput} from "./mcp_board_input.js"
 import {StepKind, expiredText, stepOf} from "./mcp_board_refresh.js"
 import {applyTheme, reportSize} from "./mcp_frame.js"
@@ -60,11 +61,20 @@ function boardView(root) {
 
       setText(heading, headingText)
 
+      let isSpent = false
+
       if (board.arrivals === null) {
         arrivals.replaceChildren()
       } else {
         const shown = shownOf({answer: board.arrivals, nowMs, countMax: ARRIVALS_SHOWN_MAX})
-        writeArrivals({element: arrivals, shown, withKey: true, yourBus: NO_YOUR_BUS, canFollow: false})
+        isSpent = isAnswerSpent(shown) && isRefreshing === false
+
+        // No further answer comes, so nothing says it is waited for.
+        if (isSpent) {
+          arrivals.replaceChildren()
+        } else {
+          writeArrivals({element: arrivals, shown, withKey: true, yourBus: NO_YOUR_BUS, canFollow: false})
+        }
       }
 
       let statusLine = ""
@@ -73,13 +83,18 @@ function boardView(root) {
         statusLine = statusText({answer: board.latest, isRefreshing})
       }
 
+      if (isSpent) {
+        statusLine = passedText()
+      }
+
       if (isExpired) {
         statusLine = expiredText()
       }
 
       setText(status, statusLine)
 
-      const hasFetchTime = board.arrivals !== null && isRefreshing === false
+      const isLiveAnswer = board.arrivals !== null && board.arrivals.kind === AnswerKind.arrivals
+      const hasFetchTime = isLiveAnswer && isRefreshing === false
       let fetchedLine = ""
 
       if (hasFetchTime) {

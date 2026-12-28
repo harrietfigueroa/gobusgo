@@ -36,6 +36,7 @@ export function refreshIntervalMs(answer) {
     case AnswerKind.capacityReached:
       return Math.max(REFRESH_INTERVAL_MS_MIN, answer.retryAfterSeconds * SECOND_MS)
     case AnswerKind.arrivals:
+    case AnswerKind.scheduled:
     case AnswerKind.unknownStop:
     case AnswerKind.refused:
     case AnswerKind.invalid:

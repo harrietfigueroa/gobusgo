@@ -8,6 +8,7 @@ import {assertCondition, unreachable} from "#core/assert.js"
 import {DepartureLoadKind} from "./departure_files.js"
 import {ARRIVAL_HORIZON_SECONDS} from "#core/scheduled_service.js"
 import {ClockKind, TimeMode, clockText, wallClockMs} from "#core/trip_plan.js"
+import {dayText} from "./region_clock.js"
 
 /** The kinds of the instant a time asked for names. */
 export const FromKind = Object.freeze({found: "found", invalid: "invalid"})
@@ -53,24 +54,6 @@ export function fromMsOf({when, nowMs, timeZone}) {
 /** Whether a departure at `timeMs` falls in the window `arrivals` answers live, from `nowMs` to its horizon. */
 export function isInLiveWindow({timeMs, nowMs}) {
   return timeMs >= nowMs && timeMs <= nowMs + LIVE_WINDOW_MS
-}
-
-// The day of `ms` on the calendar of `timeZone`, as "YYYY-MM-DD".
-function dayKey({ms, timeZone}) {
-  return new Intl.DateTimeFormat("en-CA", {year: "numeric", month: "2-digit", day: "2-digit", timeZone}).format(new Date(ms))
-}
-
-function weekdayText({ms, timeZone}) {
-  return new Intl.DateTimeFormat("en-US", {weekday: "short", timeZone}).format(new Date(ms))
-}
-
-// The weekday of `ms` where its day is not the day of `referenceMs`, and an empty text on that day.
-function dayText({ms, referenceMs, timeZone}) {
-  if (dayKey({ms, timeZone}) === dayKey({ms: referenceMs, timeZone})) {
-    return ""
-  }
-
-  return weekdayText({ms, timeZone})
 }
 
 /**
