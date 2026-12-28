@@ -48,7 +48,8 @@ defmodule Gobusgo.Transit.SourceNeutralTest do
        OneBusAway.RawRoutePathResponse,
        OneBusAway.RawRouteResponse,
        OneBusAway.RawRouteScheduleResponse,
-       OneBusAway.RawVehicleResponse
+       OneBusAway.RawVehicleResponse,
+       Gtfs.RawFeed
      ], "names where the stored responses are"},
     {"lib/gobusgo/scheduled_sources.ex",
      [OneBusAway.RouteRebuild, OneBusAway.RouteScheduleRebuild, OneBusAway.Sources],

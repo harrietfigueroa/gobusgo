@@ -1,17 +1,22 @@
 # GTFS integration
 
-`lib/gobusgo/gtfs/`, the namespace `Gobusgo.Gtfs`, reads static GTFS feeds: an agency's routes, stops, and schedules, published as one zip archive of text files. It holds the table of the feeds, the readers of an archive and of its files, the rules for which services run on a date and when a service day starts, and the reading of a feed's trips with their stops and times, and of its agency, routes, stops, route paths, and schedules as the records of `lib/gobusgo/transit/AGENTS.md` have them. `Gobusgo.Gtfs.FeedRecords.read/1` turns a whole feed into the records that publish it, or refuses it ("What a feed publishes"). Nothing fetches a feed yet, and nothing in the application calls this code.
+`lib/gobusgo/gtfs/`, the namespace `Gobusgo.Gtfs`, reads static GTFS feeds: an agency's routes, stops, and schedules, published as one zip archive of text files. It holds the table of the feeds, the readers of an archive and of its files, the rules for which services run on a date and when a service day starts, and the reading of a feed's trips with their stops and times, and of its agency, routes, stops, route paths, and schedules as the records of `lib/gobusgo/transit/AGENTS.md` have them. `Gobusgo.Gtfs.FeedRecords.read/1` turns a whole feed into the records that publish it, or refuses it ("What a feed publishes"). `Gobusgo.Gtfs.FeedRecorder.record/2` asks for a feed and keeps a whole copy of it stored ("Fetching a feed"). Nothing in the application calls this code yet, so no feed is fetched.
 
 ## Documentation sources
 
 - GTFS Schedule reference, with the file requirements the CSV reader follows and the rules of agencies, routes, stops, calendars, trips, stop times, and shapes: <https://gtfs.org/documentation/schedule/reference/> (revised 2026-11-26, checked 2026-12-27)
 - The zip format, PKWARE's APPNOTE: <https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT> (checked 2026-12-27)
+- HTTP, with conditional requests, redirects, and `Retry-After`: <https://www.rfc-editor.org/rfc/rfc9110> (checked 2026-12-27)
 
 Where each feed's address comes from is cited beside it in `feeds.ex`.
 
 ## Files
 
 - `feeds.ex`, `Gobusgo.Gtfs.Feeds`, is the table of the feeds. Pure.
+- `client.ex`, `Gobusgo.Gtfs.Client`, asks for a feed over HTTP.
+- `raw_feed.ex`, `Gobusgo.Gtfs.RawFeed`, is the stored form of a fetched feed. Pure.
+- `stored_feeds.ex`, `Gobusgo.Gtfs.StoredFeeds`, stores the copies of a feed and finds the newest whole one.
+- `feed_recorder.ex`, `Gobusgo.Gtfs.FeedRecorder`, asks for a feed and stores what is new.
 - `feed_records.ex`, `Gobusgo.Gtfs.FeedRecords`, makes everything a feed publishes, or gives the one reason it is refused. Pure.
 - `feed_files.ex`, `Gobusgo.Gtfs.FeedFiles`, names the files that are read, bounds them, and expands them into a temporary directory for as long as a function reads them.
 - `zip_reader.ex`, `Gobusgo.Gtfs.ZipReader`, expands named members of an untrusted archive into a directory.
@@ -31,7 +36,7 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 - `position.ex`, `Gobusgo.Gtfs.Position`, reads the position a row gives. Pure.
 - `references.ex`, `Gobusgo.Gtfs.References`, checks that what one file names stands in another, and gives the line where it does not. Pure.
 
-`test/support/zip_fixture.ex` builds the archives of the tests, the broken ones included. No fixture is an agency's file or an excerpt of one.
+`test/support/zip_fixture.ex` builds the archives of the tests, the broken ones included, and `test/support/https_server.ex` answers the client's tests on this machine with the bytes a test writes. No fixture is an agency's file or an excerpt of one, and no test asks an agency for anything.
 
 ## Feeds
 
@@ -40,6 +45,41 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 - **The identifier is the provider's** in `Gobusgo.Credits.TransitProviders`, and a test fails when a feed names no listed provider. The table does not say whether a feed runs: the provider's entry decides that (`lib/gobusgo/AGENTS.md`, "Credits"), and none of the three names a `source_family`, so none is served.
 - **Fairfax Connector's address redirects** with a 307 to another path of its own host.
 - **vre.org refuses automated requests**, so no agent fetches its pages. The feed is on another host, gtfs.vre.org.
+
+## Fetching a feed
+
+```elixir
+case FeedRecorder.record(Feeds.feed("vre"), []) do
+  {:ok, %{kind: kind, copy: copy, content: content, faults: faults}} -> {kind, copy.sha256}
+  {:error, %{cause: cause, faults: faults}} -> cause
+end
+```
+
+`record/2` finds the newest whole copy stored, asks for the feed on the condition that it has changed since, and stores what is new. Every outcome is a value, described at the types of `FeedRecorder` and `Client`, and nothing is logged.
+
+**The request** has no credential, since no feed needs one, and names the application as `gobusgo`.
+
+- **The held copy's `ETag` and `Last-Modified` go back as the server wrote them.** Virginia Railway Express's entity tag lacks the quotes HTTP asks for. A copy of another address than the feed's gives no condition. A 304 to a request that gave none is a failure.
+- **Only a 200 and a 304 are answers.** Any other status is `{:http_status, status}`, and its body is not read. A 200 whose body does not end as a zip archive does is refused before it is stored: a page of HTML, or an archive cut short.
+- **Bounds:** 16 MiB for the body, counted while it arrives, which is the most one stored object holds; 5 s to connect, 15 s for each wait, and 120 s for the whole fetch.
+- **Redirects** are followed by hand, at most three, over HTTPS alone and to the feed's `redirect_hosts` alone.
+- **Retries:** each address is asked at most three times, and again only for a 408, 429, 500, 502, 503, or 504 or a failed connection, a body shorter than its stated length included. `Retry-After` is honored, and where it passes the deadline the failure is returned at once.
+
+**A copy** is two files, and the region's own store holds them as it holds everything else (`lib/gobusgo/AGENTS.md`, "Storage"):
+
+- `raw/gtfs/dt=<UTC date>/<feed id>/<request id>.zip`, the archive as it was received.
+- `raw/gtfs/dt=<UTC date>/<feed id>/<request id>.json`, its sidecar, with the address, `ETag`, `Last-Modified`, time of the fetch, size, and SHA-256.
+
+The archive is written first, so a crash between the two leaves an archive without a sidecar, which is no copy. `StoredFeeds.newest/2` looks from today back over every day the retention keeps, passes over a file without the other, and checks the size and the hash of the archive it returns. What it failed to read is in `:faults`, and an older copy is returned in its place.
+
+**The day's copy.** The retention is 14 days (`Gobusgo.RetentionPolicy`), and a feed can go unchanged for longer. So the first 304 of a UTC day stores the held copy again in that day's partition, under the same request identifier and with the same sidecar, and `:carry` says what became of it. A call that stopped between the two files is finished by the next. A feed that gives neither a 200 nor a 304 for 14 days loses its last copy.
+
+What a caller has to know:
+
+- **Compare `copy.sha256` with the one last processed**, whatever `:kind` is. A copy can be stored by a call that reported a failure, or by one that ended before it was processed, and the next call then returns it as `:unchanged`.
+- **Reading one copy again needs a new request identifier.** The views ignore a fetch with the identifier they hold (`lib/gobusgo/transit/AGENTS.md`, "Replacement"), and the copy's own is the same every day. Its `fetched_at` stays, since a fetch with the same time replaces the one held.
+- **A copy is an archive and need not be a feed that `FeedRecords` accepts.** The newest one can be refused, and `newest/2` offers no older one in its place.
+- **A call holds two archives at most**, the one held and the one fetched.
 
 ## Reading a feed
 

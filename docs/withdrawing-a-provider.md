@@ -23,6 +23,7 @@ Delete everything under each prefix that holds the provider's data. A file made 
 | `routing/snapshots/` | The routing snapshots, names, and trip paths, each of every transit provider served at its build | Any transit provider |
 | `paces/daily/` | The learned speeds. Puget Sound's tables mix every agency and name none, so they are deleted whole | Any transit provider whose vehicles are read |
 | `raw/gbfs/` | The shared vehicle responses | Lime |
+| `raw/gtfs/` | The archives of the agencies' static GTFS feeds, each with a sidecar that says where it came from. Each is one provider's, so only its directory of each day goes, `raw/gtfs/dt=<date>/<identifier>/`: `fairfax`, `art`, or `vre` | Fairfax Connector, Arlington Transit, or Virginia Railway Express |
 | `shared-vehicles/` | The shared vehicle files a page reads | Lime |
 | `addresses/` | The address shards and manifests of the counties | A county |
 
