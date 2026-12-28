@@ -30,7 +30,9 @@ pub const TICK_MS_MAX: f64 = 2_000.0;
 /// The most time a game counts, a hundred hours, where its clock stands.
 pub const ELAPSED_MS_MAX: f64 = 360_000_000.0;
 
-const RANK_COUNT: u8 = 13;
+/// How many cards a suit has, so a card's rank is what is left of its number
+/// after its suit's place times this.
+pub const RANK_COUNT: u8 = 13;
 pub(super) const KING_RANK: u8 = RANK_COUNT - 1;
 /// A bit for each card, by its number.
 const EVERY_CARD: u64 = (1 << CARD_COUNT) - 1;
@@ -77,6 +79,17 @@ impl Suit {
         }
     }
 
+    /// The suit's name.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Spades => "spades",
+            Self::Hearts => "hearts",
+            Self::Clubs => "clubs",
+            Self::Diamonds => "diamonds",
+        }
+    }
+
     /// The number of the suit's ace.
     pub(super) const fn card_first(self) -> u8 {
         self.number().saturating_mul(RANK_COUNT)
@@ -84,6 +97,53 @@ impl Suit {
 
     fn numbered(number: u8) -> Option<Self> {
         Self::ALL.into_iter().find(|suit| suit.number() == number)
+    }
+}
+
+/// The suit `name` names, which must be one of the suits' names.
+#[must_use]
+#[track_caller]
+pub fn suit_named(name: &str) -> Suit {
+    match name {
+        "spades" => Suit::Spades,
+        "hearts" => Suit::Hearts,
+        "clubs" => Suit::Clubs,
+        "diamonds" => Suit::Diamonds,
+        _ => assert::unreachable(&name, "solitaire: an unknown suit"),
+    }
+}
+
+/// The kind of a pile a move takes cards from or puts cards on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PileKind {
+    Waste,
+    Foundation,
+    Column,
+}
+
+impl PileKind {
+    pub const ALL: [Self; 3] = [Self::Waste, Self::Foundation, Self::Column];
+
+    /// The kind's name.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Waste => "waste",
+            Self::Foundation => "foundation",
+            Self::Column => "column",
+        }
+    }
+}
+
+/// The kind of a pile `name` names, which must be one of the kinds' names.
+#[must_use]
+#[track_caller]
+pub fn pile_kind_named(name: &str) -> PileKind {
+    match name {
+        "waste" => PileKind::Waste,
+        "foundation" => PileKind::Foundation,
+        "column" => PileKind::Column,
+        _ => assert::unreachable(&name, "solitaire: an unknown pile"),
     }
 }
 
@@ -129,6 +189,40 @@ impl Target {
             Self::Foundation(suit) => Place::Foundation(suit),
             Self::Column(column) => Place::Column(column),
         }
+    }
+}
+
+/// The kind of a move.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MoveKind {
+    TurnStock,
+    TurnWasteOver,
+    Carry,
+}
+
+impl MoveKind {
+    pub const ALL: [Self; 3] = [Self::TurnStock, Self::TurnWasteOver, Self::Carry];
+
+    /// The kind's name.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::TurnStock => "turnStock",
+            Self::TurnWasteOver => "turnWasteOver",
+            Self::Carry => "carry",
+        }
+    }
+}
+
+/// The kind of a move `name` names, which must be one of the kinds' names.
+#[must_use]
+#[track_caller]
+pub fn move_kind_named(name: &str) -> MoveKind {
+    match name {
+        "turnStock" => MoveKind::TurnStock,
+        "turnWasteOver" => MoveKind::TurnWasteOver,
+        "carry" => MoveKind::Carry,
+        _ => assert::unreachable(&name, "solitaire: an unknown move"),
     }
 }
 
@@ -389,9 +483,7 @@ impl Table {
     #[must_use]
     #[track_caller]
     pub fn dealt(deal: &Deal) -> Self {
-        assert::condition(holds_every_card(deal), || {
-            format!("solitaire: a deal holds each of {CARD_COUNT} cards once")
-        });
+        assert_deal(deal);
         let mut rest: &[u8] = deal;
         let columns = [0, 1, 2, 3, 4, 5, 6].map(|face_down_count: u8| {
             let (cards, after) = cut(rest, face_down_count.saturating_add(1));
@@ -456,6 +548,7 @@ impl Table {
     /// The rule the move breaks.
     #[track_caller]
     pub fn played(&self, made: Move) -> Result<Self, PlayRefusal> {
+        assert_move(made);
         if self.is_won() {
             return Err(PlayRefusal::Won);
         }
@@ -483,9 +576,6 @@ impl Table {
             }
             Move::Carry { source, target } => {
                 let card_count = source.card_count();
-                assert::condition(card_count != 0, || {
-                    "solitaire: a move takes at least one card".to_owned()
-                });
                 let run = self.lifted(source.place(), card_count)?;
                 if source.place() == target.place() {
                     return Err(PlayRefusal::SamePile);
@@ -804,6 +894,53 @@ impl StoredRefusal {
     }
 }
 
+/// A game as a caller holds it between two calls: what its piles and its history
+/// follow from, and its clock.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GameRecord {
+    pub deal: Vec<u8>,
+    /// The code of each change's move, the oldest first.
+    pub moves: Vec<u16>,
+    pub elapsed_ms: f64,
+    pub ticked_at_ms: Option<f64>,
+}
+
+/// A column as a player sees it: its face-down cards by their count alone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ColumnPile {
+    pub face_down_count: u8,
+    /// The face-up cards, the last one on top.
+    pub face_up_cards: Vec<u8>,
+}
+
+/// The piles of a game as a player sees them. No card that is face down is in
+/// them but by its count.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Piles {
+    /// The columns, the first one first.
+    pub columns: Vec<ColumnPile>,
+    /// The waste, its top card last.
+    pub waste: Vec<u8>,
+    pub stock_count: u8,
+    /// How many cards each foundation holds, from its ace up, in the order of
+    /// `Suit::ALL`.
+    pub foundation_counts: Vec<u8>,
+}
+
+/// `cards` as a deal, which must hold each card once.
+#[must_use]
+#[track_caller]
+pub fn whole_deal(cards: &[u8]) -> Deal {
+    let Ok(deal) = Deal::try_from(cards) else {
+        assert::unreachable(
+            &cards.len(),
+            &format!("solitaire: a deal holds {CARD_COUNT} cards"),
+        );
+    };
+    assert_deal(&deal);
+    deal
+}
+
 /// The game of a deal before its first change. The deal must hold each card
 /// once.
 #[must_use]
@@ -815,6 +952,64 @@ pub fn new_game(deal: &Deal) -> Game {
         history: Vec::new(),
         elapsed_ms: 0.0,
         ticked_at_ms: None,
+    }
+}
+
+/// What a caller holds of `game`.
+#[must_use]
+pub fn record_of(game: &Game) -> GameRecord {
+    GameRecord {
+        deal: game.deal.to_vec(),
+        moves: game
+            .history
+            .iter()
+            .map(|change| change.made.code())
+            .collect(),
+        elapsed_ms: game.elapsed_ms,
+        ticked_at_ms: game.ticked_at_ms,
+    }
+}
+
+/// The game whose record `record` is. Its moves are played again from its deal,
+/// so its piles follow the rules whatever the caller changed, and a record no
+/// game has is a programmer error.
+#[must_use]
+#[track_caller]
+pub fn game_of(record: &GameRecord) -> Game {
+    let deal = whole_deal(&record.deal);
+    assert_change_count(record.moves.len());
+    let codes = record.moves.iter().copied().map(Ok);
+    let game = match replayed(&deal, codes) {
+        Ok(game) => Game {
+            elapsed_ms: record.elapsed_ms,
+            ticked_at_ms: record.ticked_at_ms,
+            ..game
+        },
+        Err(refusal) => assert::unreachable(
+            &refusal.name(),
+            "solitaire: a game's moves do not follow from its deal",
+        ),
+    };
+    assert_game(&game);
+    game
+}
+
+/// The piles of `game` as a player sees them.
+#[must_use]
+pub fn piles(game: &Game) -> Piles {
+    let table = &game.table;
+    Piles {
+        columns: table.columns.iter().map(column_pile).collect(),
+        waste: table.waste().to_vec(),
+        stock_count: table.deck.count.saturating_sub(table.waste_count),
+        foundation_counts: table.foundation_counts.to_vec(),
+    }
+}
+
+fn column_pile(column: &Column) -> ColumnPile {
+    ColumnPile {
+        face_down_count: column.face_down_count,
+        face_up_cards: column.face_up_cards().to_vec(),
     }
 }
 
@@ -859,8 +1054,9 @@ pub fn liftable_cards(game: &Game) -> Vec<u8> {
     }
 }
 
-/// Plays a move. The first one of a game starts its clock, and the one that wins
-/// it stops the clock.
+/// Plays a move, which must take at least one card and name columns that are on
+/// the table. The first one of a game starts its clock, and the one that wins it
+/// stops the clock.
 ///
 /// # Errors
 ///
@@ -868,6 +1064,7 @@ pub fn liftable_cards(game: &Game) -> Vec<u8> {
 /// `MOVE_COUNT_MAX` changes.
 #[track_caller]
 pub fn play(game: &Game, act: Play) -> Result<Game, PlayRefusal> {
+    assert_move(act.made);
     let mut next = match phase(game) {
         Phase::Ready => started(game, act.now_ms),
         Phase::Running | Phase::Paused | Phase::Won => tick(game, act.now_ms)?,
@@ -971,21 +1168,27 @@ pub fn read_stored(stored: &StoredGame) -> Result<Game, StoredRefusal> {
         return Err(StoredRefusal::OutOfBounds);
     }
     let deal = stored_deal(&stored.deal)?;
-    let mut table = Table::dealt(&deal);
-    let mut history = Vec::with_capacity(stored.moves.len());
-    for number in &stored.moves {
-        let code = whole_number(*number)?;
-        let made = Move::of_code(code).ok_or(StoredRefusal::OutOfBounds)?;
-        let change = followed(&mut table, made).map_err(|_| StoredRefusal::IllegalMove)?;
-        history.push(change);
-    }
+    let codes = stored.moves.iter().copied().map(whole_number);
+    let game = replayed(&deal, codes)?;
     Ok(Game {
-        deal,
-        table,
-        history,
         elapsed_ms: stored.elapsed_ms,
-        ticked_at_ms: None,
+        ..game
     })
+}
+
+/// The game that plays each code's move from `deal`, with no time played.
+fn replayed(
+    deal: &Deal,
+    codes: impl ExactSizeIterator<Item = Result<u16, StoredRefusal>>,
+) -> Result<Game, StoredRefusal> {
+    let mut game = new_game(deal);
+    game.history.reserve_exact(codes.len());
+    for code in codes {
+        let made = Move::of_code(code?).ok_or(StoredRefusal::OutOfBounds)?;
+        let change = followed(&mut game.table, made).map_err(|_| StoredRefusal::IllegalMove)?;
+        game.history.push(change);
+    }
+    Ok(game)
 }
 
 fn stored_deal(column: &[f64]) -> Result<Deal, StoredRefusal> {
@@ -1106,11 +1309,41 @@ fn unknown_column(column: u8) -> ! {
 }
 
 #[track_caller]
-fn assert_game(game: &Game) {
-    let change_count = game.history.len();
+fn assert_deal(deal: &Deal) {
+    assert::condition(holds_every_card(deal), || {
+        format!("solitaire: a deal holds each of {CARD_COUNT} cards once")
+    });
+}
+
+#[track_caller]
+fn assert_change_count(change_count: usize) {
     assert::condition(change_count <= MOVE_COUNT_MAX, || {
         format!("solitaire: a game holds {change_count} changes, more than {MOVE_COUNT_MAX}")
     });
+}
+
+/// Checks that a move takes a card and that the columns it names are on the
+/// table.
+#[track_caller]
+fn assert_move(made: Move) {
+    let Move::Carry { source, target } = made else {
+        return;
+    };
+    assert::condition(source.card_count() != 0, || {
+        "solitaire: a move takes at least one card".to_owned()
+    });
+    for place in [source.place(), target.place()] {
+        if let Place::Column(column) = place {
+            if usize::from(column) >= COLUMN_COUNT {
+                unknown_column(column);
+            }
+        }
+    }
+}
+
+#[track_caller]
+fn assert_game(game: &Game) {
+    assert_change_count(game.history.len());
     assert::condition(is_time_played(game.elapsed_ms), || {
         format!(
             "solitaire: the time played {} is no whole count of milliseconds up to {}",

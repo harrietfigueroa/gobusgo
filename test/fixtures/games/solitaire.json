@@ -957,6 +957,18 @@
       "steps": [],
       "failing": {"do": "play", "moves": "c0:0>S", "at": 0},
       "failure": "solitaire: a move takes at least one card"
+    },
+    {
+      "name": "a column past the last of a paused game",
+      "steps": [{"do": "play", "moves": "stock", "at": 0}, {"do": "pause", "at": 0}],
+      "failing": {"do": "play", "moves": "c0>c255", "at": 0},
+      "failure": "solitaire: no such column is on the table: 255"
+    },
+    {
+      "name": "a move of no card of a paused game",
+      "steps": [{"do": "play", "moves": "stock", "at": 0}, {"do": "pause", "at": 0}],
+      "failing": {"do": "play", "moves": "c0:0>S", "at": 0},
+      "failure": "solitaire: a move takes at least one card"
     }
   ]
 }

@@ -11,7 +11,8 @@ use std::thread;
 
 use gobusgo_core::games::solitaire::{Deal, MOVE_COUNT_MAX, Table};
 use gobusgo_core::games::solitaire_deal::{
-    ATTEMPT_COUNT_MAX, Attempt, DEPTH_MAX, Miss, ProvedDeal, STATE_COUNT_MAX, attempt_deal, deal_of,
+    ATTEMPT_COUNT_MAX, Attempt, AttemptKind, DEPTH_MAX, Miss, ProvedDeal, STATE_COUNT_MAX,
+    attempt_deal, deal_of,
 };
 
 use crate::byte_count;
@@ -114,7 +115,12 @@ fn the_attempts_that_prove_a_deal() {
         println!("case: {} (seed {seed})", case.get("name").text());
         let attempt = attempt_deal(seed);
         let proved = proved_of(&attempt);
-        assert_eq!(proved.deal, deal_of(seed), "the deal of the seed");
+        assert_eq!(attempt.kind(), AttemptKind::Proved);
+        assert_eq!(
+            proved.deal.to_vec(),
+            cards_of(case.get("deck").text()),
+            "the deal of the seed"
+        );
         assert_eq!(proved.state_count, whole(case.get("states")), "states");
         assert_eq!(
             proved.solution.len(),
@@ -134,7 +140,16 @@ fn the_attempts_that_prove_none() {
             state_count: whole(case.get("states")),
         });
         assert_eq!(attempt_deal(seed), missed);
+        assert_eq!(missed.kind(), AttemptKind::Missed);
     }
+}
+
+#[test]
+fn the_names_of_the_kinds_of_an_attempt() {
+    assert_eq!(
+        AttemptKind::ALL.map(AttemptKind::name),
+        ["proved", "missed"]
+    );
 }
 
 /// Every table that legal moves reach from `deal`.

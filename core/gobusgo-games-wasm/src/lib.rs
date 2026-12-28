@@ -10,6 +10,7 @@
 //! `AssertionError`, which `assertionErrorClass` returns.
 
 mod columns;
+mod solitaire;
 mod sudoku;
 mod train_snake;
 

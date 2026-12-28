@@ -54,3 +54,29 @@ export const trainSnake = Object.freeze({
   pause: binding.trainSnakePause,
   resume: binding.trainSnakeResume
 })
+
+/** Solitaire, under the core's names, read as Sudoku is. */
+export const solitaire = Object.freeze({
+  ATTEMPT_COUNT_MAX: binding.solitaireAttemptCountMax(),
+  RANK_COUNT: binding.solitaireRankCount(),
+  TICK_MS_MAX: binding.solitaireTickMsMax(),
+  AttemptKind: binding.solitaireAttemptKindNames(),
+  MoveKind: binding.solitaireMoveKindNames(),
+  OutcomeKind: binding.solitaireOutcomeKindNames(),
+  Phase: binding.solitairePhaseNames(),
+  PileKind: binding.solitairePileKindNames(),
+  PlayRefusal: binding.solitairePlayRefusalNames(),
+  StoredRefusal: binding.solitaireStoredRefusalNames(),
+  Suit: binding.solitaireSuitNames(),
+  attemptDeal: binding.solitaireAttemptDeal,
+  newGame: binding.solitaireNewGame,
+  readStored: binding.solitaireReadStored,
+  phase: binding.solitairePhase,
+  piles: binding.solitairePiles,
+  liftableCards: binding.solitaireLiftableCards,
+  play: binding.solitairePlay,
+  undo: binding.solitaireUndo,
+  tick: binding.solitaireTick,
+  pause: binding.solitairePause,
+  resume: binding.solitaireResume
+})

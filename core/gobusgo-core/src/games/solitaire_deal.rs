@@ -45,6 +45,36 @@ pub enum Attempt {
     Missed(Miss),
 }
 
+impl Attempt {
+    #[must_use]
+    pub const fn kind(&self) -> AttemptKind {
+        match self {
+            Self::Proved(_) => AttemptKind::Proved,
+            Self::Missed(_) => AttemptKind::Missed,
+        }
+    }
+}
+
+/// The kind of an attempt's outcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AttemptKind {
+    Proved,
+    Missed,
+}
+
+impl AttemptKind {
+    pub const ALL: [Self; 2] = [Self::Proved, Self::Missed];
+
+    /// The kind's name.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Proved => "proved",
+            Self::Missed => "missed",
+        }
+    }
+}
+
 struct Shuffle {
     deal: Deal,
     next_seed: u32,

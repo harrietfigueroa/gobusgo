@@ -8,9 +8,11 @@
 // card is lost, that every run follows, and that a game undone is its deal.
 
 use gobusgo_core::games::solitaire::{
-    CARD_COUNT, COLUMN_COUNT, Deal, ELAPSED_MS_MAX, Game, MOVE_COUNT_MAX, Move, Phase, Play,
-    PlayRefusal, Source, StoredGame, StoredRefusal, Suit, TICK_MS_MAX, Table, Target,
-    liftable_cards, new_game, pause, phase, play, read_stored, resume, tick, undo,
+    CARD_COUNT, COLUMN_COUNT, ColumnPile, Deal, ELAPSED_MS_MAX, Game, GameRecord, MOVE_COUNT_MAX,
+    Move, MoveKind, Phase, PileKind, Piles as SeenPiles, Play, PlayRefusal, RANK_COUNT, Source,
+    StoredGame, StoredRefusal, Suit, TICK_MS_MAX, Table, Target, game_of, liftable_cards,
+    move_kind_named, new_game, pause, phase, pile_kind_named, piles, play, read_stored, record_of,
+    resume, suit_named, tick, undo, whole_deal,
 };
 
 use crate::assert_fails;
@@ -231,6 +233,23 @@ fn played(case: &Value) -> Game {
     game
 }
 
+/// `piles` as a player sees them.
+fn seen(piles: &Piles) -> SeenPiles {
+    SeenPiles {
+        columns: piles
+            .columns
+            .iter()
+            .map(|(cards, face_down_count)| ColumnPile {
+                face_down_count: *face_down_count,
+                face_up_cards: cards[usize::from(*face_down_count)..].to_vec(),
+            })
+            .collect(),
+        waste: piles.waste.clone(),
+        stock_count: piles.stock.len().try_into().unwrap(),
+        foundation_counts: piles.foundations.to_vec(),
+    }
+}
+
 /// The piles a case expects: its start's, with those it names in their place.
 fn expected_piles(case: &Value) -> Piles {
     let cases = cases();
@@ -261,6 +280,8 @@ fn assert_played(table: &str) {
         let expected = case.get("expected");
         let game = played(case);
         assert_eq!(piles_of(&game.table), expected_piles(case), "piles: {name}");
+        assert_eq!(piles(&game), seen(&expected_piles(case)), "seen: {name}");
+        assert_eq!(game_of(&record_of(&game)), game, "held: {name}");
         assert_eq!(
             phase(&game).name(),
             expected.get("phase").text(),
@@ -348,6 +369,25 @@ fn a_deal_fills_the_columns_and_then_the_stock() {
 }
 
 #[test]
+fn a_whole_deal_is_its_cards() {
+    let deal = numbered_deal();
+    assert_eq!(whole_deal(&deal), deal);
+}
+
+#[test]
+fn a_deal_of_too_few_or_too_many_cards_is_refused() {
+    let mut cards = numbered_deal().to_vec();
+    cards.push(0);
+    for (count, message) in [
+        (51, "solitaire: a deal holds 52 cards: 51"),
+        (53, "solitaire: a deal holds 52 cards: 53"),
+    ] {
+        let failure = failure_of(|| whole_deal(&cards[..count]));
+        assert_eq!(failure.message(), message);
+    }
+}
+
+#[test]
 fn a_new_game_of_a_deal_that_repeats_a_card_is_refused() {
     let mut deal = numbered_deal();
     deal[1] = 0;
@@ -384,6 +424,7 @@ fn the_bounds_of_a_game() {
         cases.get("elapsedMsMax").number().to_string(),
         "a game"
     );
+    assert_eq!(usize::from(RANK_COUNT), RANKS.len(), "ranks");
 }
 
 #[test]
@@ -392,6 +433,39 @@ fn the_names_of_the_phases() {
         Phase::ALL.map(Phase::name),
         ["ready", "running", "paused", "won"]
     );
+}
+
+#[test]
+fn each_name_names_its_own() {
+    assert_eq!(Suit::ALL.map(Suit::name).map(suit_named), Suit::ALL);
+    assert_eq!(
+        MoveKind::ALL.map(MoveKind::name).map(move_kind_named),
+        MoveKind::ALL
+    );
+    assert_eq!(
+        PileKind::ALL.map(PileKind::name).map(pile_kind_named),
+        PileKind::ALL
+    );
+}
+
+#[test]
+fn an_unknown_name_is_refused() {
+    for (failure, message) in [
+        (
+            failure_of(|| suit_named("stars")),
+            "solitaire: an unknown suit: stars",
+        ),
+        (
+            failure_of(|| move_kind_named("lift")),
+            "solitaire: an unknown move: lift",
+        ),
+        (
+            failure_of(|| pile_kind_named("stock")),
+            "solitaire: an unknown pile: stock",
+        ),
+    ] {
+        assert_eq!(failure.message(), message);
+    }
 }
 
 #[test]
@@ -617,6 +691,64 @@ fn refused_calls() {
             "case: {}",
             case.get("name").text()
         );
+    }
+}
+
+/// Records of no game, by what is wrong with each.
+fn broken_records() -> Vec<(&'static str, GameRecord)> {
+    let game = moved(&start_game("first"), move_of("c0>S"), 0.0).unwrap();
+    let record = record_of(&game);
+    let moves = |moves| GameRecord {
+        moves,
+        ..record.clone()
+    };
+    let deal = |deal| GameRecord {
+        deal,
+        ..record.clone()
+    };
+    let mut repeated = record.deal.clone();
+    repeated[1] = repeated[0];
+    vec![
+        ("a card missing", deal(record.deal[..51].to_vec())),
+        ("a card twice", deal(repeated)),
+        ("a code of no move", moves(vec![0])),
+        (
+            "a move the rules refuse",
+            moves(vec![Move::TurnWasteOver.code()]),
+        ),
+        (
+            "more moves than a game holds",
+            moves(vec![Move::TurnStock.code(); MOVE_COUNT_MAX + 1]),
+        ),
+        (
+            "a time that is no whole number",
+            GameRecord {
+                elapsed_ms: 0.5,
+                ..record.clone()
+            },
+        ),
+        (
+            "a last tick that is no number",
+            GameRecord {
+                ticked_at_ms: Some(f64::NAN),
+                ..record.clone()
+            },
+        ),
+        (
+            "a win whose clock runs",
+            GameRecord {
+                ticked_at_ms: Some(0.0),
+                ..record_of(&won_game())
+            },
+        ),
+    ]
+}
+
+#[test]
+fn a_broken_record_is_refused() {
+    for (name, record) in broken_records() {
+        println!("case: {name}");
+        assert_fails(|| game_of(&record));
     }
 }
 

@@ -14,6 +14,7 @@
 //! serialized on every call, a copy each way for a record as large as an
 //! engine, and a failure aborts the app, so no object outlives a failure.
 
+mod solitaire;
 mod sudoku;
 mod train_snake;
 

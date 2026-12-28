@@ -15,12 +15,9 @@ use gobusgo_core::games::sudoku_puzzle::{
 use gobusgo_wasm_values::{caught, count, names, number, number_property, property, refusal, text};
 use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
 
-use crate::columns::{byte_column, half_column};
+use crate::columns::{byte_column, half_column, stored_column, stored_number};
 
-// The objects a result crosses as, built from copies, and a column of a stored
-// game as numbers. A stored value comes from outside the application, so any of
-// them has an answer: an entry that is no number is NaN, and a column that is no
-// array is one NaN, a length no column has, which the core refuses.
+// The objects a result crosses as, built from copies.
 #[wasm_bindgen(inline_js = "
 export function search(date, level, attemptCount, randomState) {
   return Object.freeze({date, level, attemptCount, randomState})
@@ -34,20 +31,6 @@ export function game(givens, digits, notes, history, elapsedMs, tickedAtMs) {
   return Object.freeze({givens, digits, notes, history, elapsedMs, tickedAtMs})
 }
 export function accepted(kind, game) { return {kind, game} }
-function storedNumber(value) {
-  if (typeof value === 'number') {
-    return value
-  }
-  return Number.NaN
-}
-export function storedElapsed(stored) { return storedNumber(Object(stored).elapsedMs) }
-export function storedColumn(stored, key) {
-  const value = Object(stored)[key]
-  if (Array.isArray(value)) {
-    return Float64Array.from(value, storedNumber)
-  }
-  return Float64Array.of(Number.NaN)
-}
 ")]
 extern "C" {
     #[wasm_bindgen(catch, js_name = search)]
@@ -85,12 +68,6 @@ extern "C" {
 
     #[wasm_bindgen(catch, js_name = accepted)]
     fn try_accepted(kind: &str, game: JsValue) -> Result<JsValue, JsValue>;
-
-    #[wasm_bindgen(catch, js_name = storedElapsed)]
-    fn try_stored_elapsed(stored: &JsValue) -> Result<f64, JsValue>;
-
-    #[wasm_bindgen(catch, js_name = storedColumn)]
-    fn try_stored_column(stored: &JsValue, key: &str) -> Result<Vec<f64>, JsValue>;
 }
 
 /// The version of the puzzles: one date and level give one puzzle under it.
@@ -209,13 +186,12 @@ pub fn new_game(givens: &JsValue) -> JsValue {
 #[wasm_bindgen(js_name = sudokuReadStored)]
 #[must_use]
 pub fn read_stored(stored: &JsValue) -> JsValue {
-    let elapsed_ms = caught(try_stored_elapsed(stored), "reading a stored time");
     let read = sudoku_play::read_stored(&StoredGame {
         givens: stored_column(stored, "givens"),
         digits: stored_column(stored, "digits"),
         notes: stored_column(stored, "notes"),
         history: stored_column(stored, "history"),
-        elapsed_ms,
+        elapsed_ms: stored_number(stored, "elapsedMs"),
     });
     outcome_value(read.map_err(StoredRefusal::name))
 }
@@ -414,8 +390,4 @@ fn entry_of(value: &JsValue) -> Entry {
 
 fn time_of(now_ms: &JsValue) -> f64 {
     number(now_ms, "nowMs")
-}
-
-fn stored_column(stored: &JsValue, key: &str) -> Vec<f64> {
-    caught(try_stored_column(stored, key), "reading a stored column")
 }
