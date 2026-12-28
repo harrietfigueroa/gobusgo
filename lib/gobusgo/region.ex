@@ -2,9 +2,9 @@ defmodule Gobusgo.Region do
   @moduledoc """
   The regions an instance serves, one region per instance, each as data:
   its name, the name a page shows for it, the point a search ranks by
-  before it knows where the rider is, its magnetic declination, and the
+  before it knows where the rider is, its magnetic declination, the
   providers listed for it, from which `Gobusgo.Credits` derives the sources
-  it runs. Everything here is pure.
+  it runs, and the segments its store is under. Everything here is pure.
   """
 
   alias Gobusgo.Credits
@@ -16,15 +16,18 @@ defmodule Gobusgo.Region do
   @typedoc """
   A region: `magnetic_declination_degrees` is east of true north, so a
   westward declination is negative, `search_center` is in degrees of
-  WGS 84, and `providers` are the entries of `Gobusgo.Credits.listed/1`,
-  served or not.
+  WGS 84, `providers` are the entries of `Gobusgo.Credits.listed/1`,
+  served or not, and `store_segments` are the segments between the root of
+  the stored content and the region's store, none for a store at the root.
+  No two regions have the same.
   """
   @type t :: %__MODULE__{
           name: name(),
           display_name: String.t(),
           search_center: %{lat: float(), lon: float()},
           magnetic_declination_degrees: float(),
-          providers: [Entry.t()]
+          providers: [Entry.t()],
+          store_segments: [String.t()]
         }
 
   @enforce_keys [
@@ -32,7 +35,8 @@ defmodule Gobusgo.Region do
     :display_name,
     :search_center,
     :magnetic_declination_degrees,
-    :providers
+    :providers,
+    :store_segments
   ]
   defstruct @enforce_keys
 
@@ -66,7 +70,8 @@ defmodule Gobusgo.Region do
       # Downtown Seattle.
       search_center: %{lat: 47.6062, lon: -122.3321},
       magnetic_declination_degrees: @puget_sound_declination_degrees,
-      providers: Credits.listed(:puget_sound)
+      providers: Credits.listed(:puget_sound),
+      store_segments: []
     }
   end
 
@@ -77,7 +82,8 @@ defmodule Gobusgo.Region do
       # Downtown Washington DC.
       search_center: %{lat: 38.9072, lon: -77.0369},
       magnetic_declination_degrees: @washington_dc_declination_degrees,
-      providers: Credits.listed(:washington_dc)
+      providers: Credits.listed(:washington_dc),
+      store_segments: ["washington_dc"]
     }
   end
 end
