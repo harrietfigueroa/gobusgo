@@ -18,10 +18,10 @@ export const WindowKind = Object.freeze({closed: "closed", open: "open"})
 export const WindowEventKind = Object.freeze({open: "open", close: "close", pageHidden: "pageHidden", pageVisible: "pageVisible"})
 
 /**
- * What an event asks for: show the window; start, resume, or pause the
- * session of the game named; or read that game's status for its row.
+ * What an event asks for: show the window; or start, resume, or pause the
+ * session of the game named.
  */
-export const EffectKind = Object.freeze({show: "show", start: "start", resume: "resume", pause: "pause", status: "status"})
+export const EffectKind = Object.freeze({show: "show", start: "start", resume: "resume", pause: "pause"})
 
 const NO_EFFECTS = Object.freeze([])
 const NO_NAMES = Object.freeze([])
@@ -91,11 +91,6 @@ function closedState({isPageVisible, sessionNames}) {
   return {kind: WindowKind.closed, isPageVisible, sessionNames}
 }
 
-// A game's status can change until it is paused, so the pause comes first.
-function leaveEffects(name) {
-  return [{kind: EffectKind.pause, name}, {kind: EffectKind.status, name}]
-}
-
 // An element of a closed window takes no focus, so the window is shown
 // before the game starts or resumes and moves focus into itself.
 function onOpen({state, name}) {
@@ -109,7 +104,7 @@ function onOpen({state, name}) {
   let effects = [SHOW_EFFECT]
 
   if (isOpen) {
-    effects = leaveEffects(state.name)
+    effects = [{kind: EffectKind.pause, name: state.name}]
   }
 
   let {sessionNames} = state
@@ -134,7 +129,7 @@ function onClose(state) {
   }
 
   const {name, isPageVisible, sessionNames} = state
-  return {state: closedState({isPageVisible, sessionNames}), effects: leaveEffects(name)}
+  return {state: closedState({isPageVisible, sessionNames}), effects: [{kind: EffectKind.pause, name}]}
 }
 
 function onPageHidden(state) {

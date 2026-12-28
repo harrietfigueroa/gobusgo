@@ -119,12 +119,13 @@ defmodule GobusgoWeb.VehicleLiveGamesTest do
       end
     end
 
-    test "each game's status line starts empty and is left to the browser" do
+    test "each game's button holds its title and no other text element" do
       view = vehicle_page()
 
-      for %{name: name} <- @games do
-        status = "#game-open-#{name} span#game-status-#{name}[phx-update=ignore]"
-        assert texts(view, status) == [""]
+      for %{name: name, title: title} <- @games do
+        [text] = texts(view, "#game-open-#{name}")
+        assert String.trim(text) == title
+        refute has_element?(view, "#game-open-#{name} :not(svg, svg *, [data-game-title])")
       end
     end
 

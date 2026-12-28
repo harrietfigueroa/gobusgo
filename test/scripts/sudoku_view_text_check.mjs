@@ -1,14 +1,14 @@
 // Checks what the Sudoku view says and marks of a state the games' worker
 // sent: the date and the time played, each cell's spoken name and mark, what
-// a change is announced as, the words of a solved level, and the text of the
-// game's row. The boards are written out by hand. Run it with
+// a change is announced as, the words of a solved level, and the levels
+// solved on a date. The boards are written out by hand. Run it with
 // `node test/scripts/sudoku_view_text_check.mjs`; it exits non-zero on the
 // first case that differs.
 
-import {strictEqual} from "node:assert/strict"
-import {SudokuPhase} from "../../assets/js/games_messages.js"
+import {deepStrictEqual, strictEqual} from "node:assert/strict"
+import {SudokuLevel, SudokuPhase} from "../../assets/js/games_messages.js"
 import {NO_PROGRESS} from "../../assets/js/sudoku_progress.js"
-import {CellMark, cellLooks, changeText, dateText, notesOf, restText, rowText, timeText} from "../../assets/js/sudoku_view_text.js"
+import {CellMark, cellLooks, changeText, dateText, notesOf, restText, solvedLevelsOn, timeText} from "../../assets/js/sudoku_view_text.js"
 
 const CELL_COUNT = 81
 const DATE = "2026-12-25"
@@ -158,14 +158,14 @@ for (const {solvedLevels, text} of restCases) {
 }
 
 const solvedRecord = {isSolved: true}
-const rowCases = [
-  {name: "nothing stored", stored: NO_PROGRESS, text: "Friday, December 25 · 0 of 3 solved"},
-  {name: "one solved and one started", stored: {date: DATE, levels: {easy: solvedRecord, hard: {isSolved: false}}}, text: "Friday, December 25 · 1 of 3 solved"},
-  {name: "every level solved the day before", stored: {date: "2026-12-24", levels: {easy: solvedRecord, medium: solvedRecord, hard: solvedRecord}}, text: "Friday, December 25 · 0 of 3 solved"}
+const solvedCases = [
+  {name: "nothing stored", stored: NO_PROGRESS, solvedLevels: []},
+  {name: "one solved and one started", stored: {date: DATE, levels: {easy: solvedRecord, hard: {isSolved: false}}}, solvedLevels: [SudokuLevel.easy]},
+  {name: "every level solved the day before", stored: {date: "2026-12-24", levels: {easy: solvedRecord, medium: solvedRecord, hard: solvedRecord}}, solvedLevels: []}
 ]
 
-for (const {name, stored, text} of rowCases) {
-  strictEqual(rowText({stored, date: DATE}), text, `the row: ${name}`)
+for (const {name, stored, solvedLevels} of solvedCases) {
+  deepStrictEqual(solvedLevelsOn({stored, date: DATE}), solvedLevels, `the levels solved: ${name}`)
 }
 
 console.log("sudoku view text: all cases pass")
