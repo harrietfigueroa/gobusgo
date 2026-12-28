@@ -12,6 +12,8 @@ defmodule GobusgoWeb.VehicleLiveConnectionTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
+  alias Gobusgo.Test.Regions
+
   @moduletag :tmp_dir
 
   @endpoint GobusgoWeb.Endpoint
@@ -181,6 +183,7 @@ defmodule GobusgoWeb.VehicleLiveConnectionTest do
 
     test "the shared vehicle control says scooters and bikes need one", %{tmp_dir: tmp_dir} do
       write_manifest(tmp_dir)
+      Regions.put(Regions.puget_sound_with_lime())
       {:ok, view, _html} = live(build_conn(), "/vehicles")
 
       assert text(view, "#shared-vehicles .offline-note") ==

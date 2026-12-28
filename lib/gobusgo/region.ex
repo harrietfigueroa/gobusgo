@@ -1,50 +1,49 @@
 defmodule Gobusgo.Region do
   @moduledoc """
   The regions an instance serves, one region per instance, each as data:
-  its name, the name a page shows for it, the point a search ranks by
-  before it knows where the rider is, its magnetic declination, the
-  families of sources it runs, and the segments its store is under.
-  Everything here is pure.
+  its name, the name a page shows for it, its time zone, the point a search
+  ranks by before it knows where the rider is, its magnetic declination, the
+  providers listed for it, from which `Gobusgo.Credits` derives the sources
+  it runs, and the segments its store is under. Everything here is pure.
   """
+
+  alias Gobusgo.Credits
+  alias Gobusgo.Credits.Entry
 
   @typedoc "The name of a region."
   @type name :: :puget_sound | :washington_dc
 
   @typedoc """
-  A family of sources a region runs: `:one_bus_away`, the OneBusAway
-  requests; `:lime_seattle`, the Lime Seattle GBFS system; and
-  `:county_addresses`, the build of the counties' address points.
-  """
-  @type source_family :: :one_bus_away | :lime_seattle | :county_addresses
-
-  @typedoc """
-  A region: `magnetic_declination_degrees` is east of true north, so a
-  westward declination is negative, `search_center` is in degrees of
-  WGS 84, and `store_segments` are the segments between the root of the
-  stored content and the region's store, none for a store at the root. No
-  two regions have the same.
+  A region: `time_zone` is a name of the IANA time zone database,
+  `magnetic_declination_degrees` is east of true north, so a westward
+  declination is negative, `search_center` is in degrees of WGS 84,
+  `providers` are the entries of `Gobusgo.Credits.listed/1`, served or not,
+  and `store_segments` are the segments between the root of the stored
+  content and the region's store, none for a store at the root. No two
+  regions have the same.
   """
   @type t :: %__MODULE__{
           name: name(),
           display_name: String.t(),
+          time_zone: Calendar.time_zone(),
           search_center: %{lat: float(), lon: float()},
           magnetic_declination_degrees: float(),
-          source_families: [source_family()],
+          providers: [Entry.t()],
           store_segments: [String.t()]
         }
 
   @enforce_keys [
     :name,
     :display_name,
+    :time_zone,
     :search_center,
     :magnetic_declination_degrees,
-    :source_families,
+    :providers,
     :store_segments
   ]
   defstruct @enforce_keys
 
   @names [:puget_sound, :washington_dc]
-  @source_families [:one_bus_away, :lime_seattle, :county_addresses]
 
   # Magnetic declination at Seattle, 47.6062° N 122.3321° W, east of true
   # north: 14.86° ± 0.39° on 2026-11-08 by the World Magnetic Model of 2025,
@@ -63,10 +62,6 @@ defmodule Gobusgo.Region do
   @spec names() :: [name(), ...]
   def names, do: @names
 
-  @doc "Every source family a region can run."
-  @spec source_families() :: [source_family(), ...]
-  def source_families, do: @source_families
-
   @doc """
   The region named `name`, which must be one of `names/0`.
   """
@@ -75,10 +70,11 @@ defmodule Gobusgo.Region do
     %__MODULE__{
       name: :puget_sound,
       display_name: "Puget Sound",
+      time_zone: "America/Los_Angeles",
       # Downtown Seattle.
       search_center: %{lat: 47.6062, lon: -122.3321},
       magnetic_declination_degrees: @puget_sound_declination_degrees,
-      source_families: [:one_bus_away, :lime_seattle, :county_addresses],
+      providers: Credits.listed(:puget_sound),
       store_segments: []
     }
   end
@@ -87,10 +83,11 @@ defmodule Gobusgo.Region do
     %__MODULE__{
       name: :washington_dc,
       display_name: "Washington DC",
+      time_zone: "America/New_York",
       # Downtown Washington DC.
       search_center: %{lat: 38.9072, lon: -77.0369},
       magnetic_declination_degrees: @washington_dc_declination_degrees,
-      source_families: [],
+      providers: Credits.listed(:washington_dc),
       store_segments: ["washington_dc"]
     }
   end

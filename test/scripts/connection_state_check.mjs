@@ -198,6 +198,15 @@ function date({serviceDate, builtAgoMs, validForMs}) {
 // for each saved index.
 const signalCases = [
   {
+    name: "a saved index of the places file alone",
+    savedIndex: savedIndex({savedAgoMs: TWO_DAYS_MS, dates: []}),
+    expected: {
+      headline: "Offline",
+      caption: "No saved schedules",
+      label: "Offline. No saved schedules. Open offline use in Settings."
+    }
+  },
+  {
     name: "no saved index",
     savedIndex: {kind: IndexKind.none},
     expected: {

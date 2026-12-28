@@ -200,6 +200,8 @@ defmodule Gobusgo.Transit.RouteRecords do
     end
   end
 
-  defp color?(nil), do: true
-  defp color?(color), do: Regex.match?(@color_pattern, color)
+  @doc "Whether a route can have `color`: six hexadecimal digits, or `nil` for none."
+  @spec color?(String.t() | nil) :: boolean()
+  def color?(nil), do: true
+  def color?(color) when is_binary(color), do: Regex.match?(@color_pattern, color)
 end

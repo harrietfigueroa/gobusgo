@@ -25,6 +25,7 @@ defmodule Gobusgo.Routing.Snapshot do
 
   alias Gobusgo.Assert
   alias Gobusgo.Compression
+  alias Gobusgo.Credits.FileProvider
   alias Gobusgo.Routing.Names
   alias Gobusgo.Routing.SnapshotFormat
   alias Gobusgo.Routing.Timetable
@@ -62,13 +63,15 @@ defmodule Gobusgo.Routing.Snapshot do
   identifier, and `input.names`, the names `Gobusgo.Routing.Names.build/1`
   returns for it, built at `input.built_at` from fetches made from
   `input.fetched_at_oldest` to `input.fetched_at_newest`, and its manifest
-  entry. A stop `input.positions` leaves out has an unknown position.
+  entry, which names `input.providers`, those whose data the files hold. A
+  stop `input.positions` leaves out has an unknown position.
   """
   @spec build(%{
           timetable: Timetable.t(),
           walking_links: [SnapshotFormat.transfer()],
           positions: %{String.t() => Transfers.position()},
           names: map(),
+          providers: [FileProvider.t(), ...],
           built_at: DateTime.t(),
           fetched_at_oldest: DateTime.t(),
           fetched_at_newest: DateTime.t()
@@ -114,6 +117,7 @@ defmodule Gobusgo.Routing.Snapshot do
         "oldest" => DateTime.to_iso8601(input.fetched_at_oldest),
         "newest" => DateTime.to_iso8601(input.fetched_at_newest)
       },
+      "providers" => input.providers,
       "routeCount" => timetable.route_count,
       "stopCount" => length(timetable.stop_ids),
       "tripCount" => length(timetable.trips),

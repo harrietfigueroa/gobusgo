@@ -1,0 +1,11 @@
+gobusgo://api/agencies
+Every transit agency with coverage, with its identifier and its area. Transit data is provided on an "as is" basis by Fairfax Connector, under the Terms and Conditions of License Agreement to Use Transportation Data (https://www.fairfaxcounty.gov/connector/bustracker/data) of Fairfax County, Virginia. Visit fairfaxconnector.com for more information (http://www.fairfaxconnector.com). Transit data is provided by Arlington Transit. Transit data is provided on an "as is" basis by Virginia Railway Express, whose terms of use are in the VRE Mobile Developer's Guide (https://vre.org/assets/1/6/VRE_Mobile_Developer_2024.pdf) it publishes. Virginia Railway Express has not yet answered whether its data may be passed on.
+
+gobusgo://api/routing/manifest
+The snapshots of scheduled service that trip planning reads. Transit data is provided on an "as is" basis by Fairfax Connector, under the Terms and Conditions of License Agreement to Use Transportation Data (https://www.fairfaxcounty.gov/connector/bustracker/data) of Fairfax County, Virginia. Visit fairfaxconnector.com for more information (http://www.fairfaxconnector.com). Transit data is provided by Arlington Transit. Transit data is provided on an "as is" basis by Virginia Railway Express, whose terms of use are in the VRE Mobile Developer's Guide (https://vre.org/assets/1/6/VRE_Mobile_Developer_2024.pdf) it publishes. Virginia Railway Express has not yet answered whether its data may be passed on.
+
+ui://gobusgo/arrivals-board
+Shows a stop's next arrivals and keeps them current while the rider watches.
+
+ui://gobusgo/plan-trip
+Finds the places of a trip and shows its journeys for the rider to choose.

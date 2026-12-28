@@ -109,6 +109,7 @@ defmodule Gobusgo.ApplicationTest do
              Gobusgo.Gbfs.VehicleStatusView,
              Gobusgo.Gbfs.VehicleTypeView,
              Gobusgo.Gbfs.VehicleTiles,
+             Gobusgo.Gtfs.FeedProgress,
              Gobusgo.Demand,
              Gobusgo.OneBusAway.RequestGate,
              Gobusgo.IngestionTaskSupervisor,

@@ -6,6 +6,7 @@ defmodule Gobusgo.Routing.Snapshots.BuildWalkTest do
   # and that the straight line reads no walk graph at all.
   use ExUnit.Case, async: true
 
+  alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.OneBusAway.RouteSchedules
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
@@ -130,6 +131,7 @@ defmodule Gobusgo.Routing.Snapshots.BuildWalkTest do
   defp run(context, options) do
     defaults = [
       server: context.server,
+      providers: [TransitProviders.entry("onebusaway")],
       schedule_view: context.schedule_view,
       stop_view: context.stop_view,
       route_view: context.route_view,

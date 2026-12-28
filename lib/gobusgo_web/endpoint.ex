@@ -60,7 +60,9 @@ defmodule GobusgoWeb.Endpoint do
   The locally stored shared vehicle files are served under
   `/shared-vehicles`, from the shared vehicle directory, as the gzip
   streams they are stored as. Each file's name holds a hash of its
-  content, so a cache may keep it as immutable, for a minute.
+  content, so a cache may keep it as immutable, for a minute. They are
+  served only where the region serves the vehicles' provider, so a file
+  still stored after a permission is withdrawn is not found.
 
   The web app manifest's icons under `/icons` and the service worker are
   served at the root; the router answers the manifest. A cache has to
@@ -69,6 +71,8 @@ defmodule GobusgoWeb.Endpoint do
   """
 
   use Phoenix.Endpoint, otp_app: :gobusgo
+
+  alias GobusgoWeb.VehicleLive.SharedVehicles
 
   @json_content_type "application/json"
   # https://www.rfc-editor.org/rfc/rfc9457#section-3 — checked 2026-10-02
@@ -102,7 +106,8 @@ defmodule GobusgoWeb.Endpoint do
   @walk_graph_file_prefix "walk-graph-"
   @intersections_cache_seconds Gobusgo.Intersections.Publication.reader_keep_seconds()
   @walk_graph_cache_seconds Gobusgo.WalkGraph.Publication.reader_keep_seconds()
-  @shared_vehicles_path "/shared-vehicles"
+  @shared_vehicles_segment "shared-vehicles"
+  @shared_vehicles_path "/" <> @shared_vehicles_segment
   # Lime's terms allow what a fetch holds to be kept ten minutes (GOB-253),
   # so a cache keeps a shared vehicle file a minute, well inside them.
   @shared_vehicles_cache_seconds 60
@@ -202,11 +207,15 @@ defmodule GobusgoWeb.Endpoint do
     only_matching: [@walk_graph_file_prefix],
     cache_control_for_etags: "public, max-age=#{@walk_graph_cache_seconds}, immutable"
 
-  plug Plug.Static,
-    at: @shared_vehicles_path,
-    from: {__MODULE__, :shared_vehicles_dir, []},
-    gzip: false,
-    cache_control_for_etags: "public, max-age=#{@shared_vehicles_cache_seconds}, immutable"
+  @shared_vehicles_static_options Plug.Static.init(
+                                    at: @shared_vehicles_path,
+                                    from: {__MODULE__, :shared_vehicles_dir, []},
+                                    gzip: false,
+                                    cache_control_for_etags:
+                                      "public, max-age=#{@shared_vehicles_cache_seconds}, immutable"
+                                  )
+
+  plug :shared_vehicle_files
 
   plug Plug.Static,
     at: @places_path,
@@ -310,6 +319,20 @@ defmodule GobusgoWeb.Endpoint do
       end
     end)
   end
+
+  # A request no static file answers goes on to the router, which finds no
+  # route under the path.
+  defp shared_vehicle_files(%Plug.Conn{path_info: [@shared_vehicles_segment | _name]} = conn, _) do
+    {:ok, region} = Gobusgo.Config.region()
+
+    if SharedVehicles.offered?(region) do
+      Plug.Static.call(conn, @shared_vehicles_static_options)
+    else
+      conn
+    end
+  end
+
+  defp shared_vehicle_files(%Plug.Conn{} = conn, _options), do: conn
 
   defp mark_problem(conn) do
     case Plug.Conn.get_resp_header(conn, "content-type") do

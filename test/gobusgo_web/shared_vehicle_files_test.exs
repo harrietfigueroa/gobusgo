@@ -3,14 +3,17 @@ defmodule GobusgoWeb.SharedVehicleFilesTest do
   # through the endpoint with Phoenix.ConnTest. The files are written by
   # the local file writer into the test's temporary directory, as a build
   # writes them, and the test names that directory's shared vehicle
-  # directory as the one served, so the module runs apart from the others.
-  # A file's address is its destination, which a page reads from the index.
+  # directory as the one served and permits Lime, so the module runs apart
+  # from the others. A file's address is its destination, which a page reads
+  # from the index.
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
   import Plug.Conn
 
   alias Gobusgo.Gbfs.VehicleTileSet
+  alias Gobusgo.Region
+  alias Gobusgo.Test.Regions
 
   @moduletag :tmp_dir
   @moduletag capture_log: true
@@ -54,6 +57,7 @@ defmodule GobusgoWeb.SharedVehicleFilesTest do
     served_dir = Path.join(tmp_dir, VehicleTileSet.prefix())
     Application.put_env(:gobusgo, :shared_vehicle_tiles, dir: served_dir)
     on_exit(fn -> Application.put_env(:gobusgo, :shared_vehicle_tiles, configured) end)
+    Regions.put(Regions.puget_sound_with_lime())
     %{set: publish(tmp_dir)}
   end
 
@@ -81,6 +85,13 @@ defmodule GobusgoWeb.SharedVehicleFilesTest do
 
     test "answers 404 for a file that is not stored" do
       conn = get(build_conn(), "/shared-vehicles/dt=2026-11-08/absent.bin.gz")
+
+      assert conn.status == 404
+    end
+
+    test "answers 404 for a stored file while Lime's data is not permitted", %{set: set} do
+      Regions.put(Region.definition(:puget_sound))
+      conn = get(build_conn(), "/" <> set.index.destination)
 
       assert conn.status == 404
     end

@@ -21,7 +21,7 @@ The intersection files are the published files of the crossings of named roads t
 
 The source is OpenStreetMap through Geofabrik's Washington extract, `https://download.geofabrik.de/north-america/us/washington-latest.osm.pbf`, which the places file reads too (`lib/gobusgo/places/AGENTS.md`): the date of its replication timestamp is the build's `sourceDate`.
 
-OpenStreetMap's data is under the Open Database License 1.0, <https://opendatacommons.org/licenses/odbl/1-0/> — checked 2026-11-10. These files are a derivative database that the site makes public, so they are offered to everyone under the same license: the manifest names the license and the credit "© OpenStreetMap contributors", `GobusgoWeb.AppInfo.intersection_source/0` credits OpenStreetMap in the info panel's credits and says the files are offered under the ODbL, and the files are served from `/intersections/` for anyone to fetch. The county address shards hold no OpenStreetMap data and stay under the counties' terms.
+OpenStreetMap's data is under the Open Database License 1.0, <https://opendatacommons.org/licenses/odbl/1-0/> — checked 2026-11-10. These files are a derivative database that the site makes public, so they are offered to everyone under the same license: the manifest names the license and the credit "© OpenStreetMap contributors", `GobusgoWeb.AppInfo.intersection_source/0` credits OpenStreetMap in the credits popup and says the files are offered under the ODbL, and the files are served from `/intersections/` for anyone to fetch. The county address shards hold no OpenStreetMap data and stay under the counties' terms.
 
 ## Selection
 

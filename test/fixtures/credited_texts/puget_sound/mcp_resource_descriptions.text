@@ -1,0 +1,11 @@
+gobusgo://api/agencies
+Every transit agency with coverage, with its identifier and its area. Transit data is provided on an "as is" basis by the transit agencies of the Puget Sound region, under the Transit Data Terms of Use (https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use) of Sound Transit's Open Transit Data program, and served by OneBusAway.
+
+gobusgo://api/routing/manifest
+The snapshots of scheduled service that trip planning reads. Transit data is provided on an "as is" basis by the transit agencies of the Puget Sound region, under the Transit Data Terms of Use (https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use) of Sound Transit's Open Transit Data program, and served by OneBusAway.
+
+ui://gobusgo/arrivals-board
+Shows a stop's next arrivals and keeps them current while the rider watches.
+
+ui://gobusgo/plan-trip
+Finds the places of a trip and shows its journeys for the rider to choose.

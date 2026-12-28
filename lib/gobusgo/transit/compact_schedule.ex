@@ -178,7 +178,7 @@ defmodule Gobusgo.Transit.CompactSchedule do
   def pack(%{stop_ids: stop_ids, trips: trips} = listed) do
     case violation(listed) do
       nil ->
-        trips = Enum.map(trips, &packed_trip/1)
+        trips = Enum.map(trips, &pack_trip/1)
 
         {:ok,
          %{
@@ -255,7 +255,13 @@ defmodule Gobusgo.Transit.CompactSchedule do
 
   defp ordered?(_arrivals, _departures, _time_s_before), do: false
 
-  defp packed_trip(trip) do
+  @doc """
+  Returns one trip packed into binaries, without the checks `pack/1` makes.
+  Its stop indexes are into whatever stops the caller holds, at most
+  `stop_count_max/0` of them.
+  """
+  @spec pack_trip(listed_trip()) :: trip()
+  def pack_trip(trip) do
     enabled = Enum.zip(trip.arrival_enabled, trip.departure_enabled)
 
     %{
@@ -331,10 +337,10 @@ defmodule Gobusgo.Transit.CompactSchedule do
   end
 
   @doc """
-  Returns the stop times of `trip`, a trip of `schedule`, as maps, in the
-  order the trip serves them.
+  Returns the stop times of `trip`, whose stop indexes are into the
+  `stop_ids` beside it, as maps, in the order the trip serves them.
   """
-  @spec stop_times(t(), trip()) :: [stop_time()]
+  @spec stop_times(%{:stop_ids => tuple(), optional(atom()) => term()}, trip()) :: [stop_time()]
   def stop_times(%{stop_ids: stop_ids}, trip) do
     indexes = for <<index::16 <- trip.stop_indexes>>, do: index
     arrivals = for <<time_s::32 <- trip.arrival_s>>, do: time_s

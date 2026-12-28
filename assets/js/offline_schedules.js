@@ -11,11 +11,18 @@
 // the manifest names the dates of the bundle that index describes. A file
 // the browser evicted is missing from the store and is fetched again by the
 // next save.
+//
+// A save that reads a manifest that lists no snapshot, as where the region
+// serves no transit provider, deletes the transit data of a bundle whose
+// service dates have all ended, and keeps its places file, which holds
+// none. A manifest whose every date has ended deletes nothing, since it can
+// be the bundle's own, read without a network after its dates ended.
 
 import {
   BUNDLE_MANIFEST_PATH,
   INDEX_PATH,
   IndexKind,
+  KeptCopyKind,
   NO_PLACES_FILE,
   OFFLINE_SCHEDULES_CACHE_NAME,
   PlanKind,
@@ -24,6 +31,7 @@ import {
   TRIP_PATH_INDEX_EXPANDED_BYTES_MAX,
   bundleStatus,
   bundleWithTripPaths,
+  keptCopy,
   keptPlacesFile,
   placesFileOf,
   planBundle,
@@ -33,13 +41,14 @@ import {
   statusMessage,
   tripPathShardPlan
 } from "#core/offline_bundle.js"
-import {AssertionError} from "#core/assert.js"
+import {AssertionError, assertCondition, unreachable} from "#core/assert.js"
 import {PackedOutcome} from "#core/packed_container.js"
 import {expandStream} from "./packed_stream.js"
 import {decodeTripPathIndex, indexEntries} from "#core/trip_path_shard.js"
 
 const MANIFEST_PATH = "/api/routing/manifest"
 const PLACES_MANIFEST_PATH = "/places/manifest.json"
+const JSON_HEADERS = Object.freeze({"content-type": "application/json"})
 
 /** The outcomes of one save. */
 const SaveKind = Object.freeze({saved: "saved", nothingToSave: "nothingToSave", stopped: "stopped", failed: "failed"})
@@ -264,6 +273,46 @@ async function fetchManifest(signal) {
   return {kind: ManifestKind.found, manifest}
 }
 
+async function putJson({cache, path, value}) {
+  const text = JSON.stringify(value)
+  const response = new Response(text, {headers: JSON_HEADERS})
+  await cache.put(path, response)
+}
+
+// Deletes every file of the store that `keptPaths` does not name.
+async function deleteOthers({cache, keptPaths}) {
+  const present = await storedPaths(cache)
+  const stale = stalePaths({index: {paths: keptPaths}, storedPaths: present})
+
+  for (const path of stale) {
+    await cache.delete(path)
+  }
+}
+
+// Cuts the store down to what stays of a saved bundle while nothing is
+// published. The index is changed before any file goes, so a deletion that
+// stops part way leaves no index naming a file the store lacks, and the next
+// save deletes the rest.
+async function deleteEnded({cache, deadline}) {
+  const savedIndex = await readIndex(cache)
+  const kept = keptCopy({savedIndex, nowMs: Date.now()})
+
+  switch (kept.kind) {
+    case KeptCopyKind.whole:
+      return
+    case KeptCopyKind.places:
+      await deadline.withinBound(() => putJson({cache, path: INDEX_PATH, value: kept.index}))
+      await deleteOthers({cache, keptPaths: [INDEX_PATH, ...kept.index.paths]})
+      return
+    case KeptCopyKind.nothing:
+      await cache.delete(INDEX_PATH)
+      await deleteOthers({cache, keptPaths: []})
+      return
+    default:
+      unreachable(kept.kind, "offline schedules: what stays of a saved bundle")
+  }
+}
+
 async function save(deadline) {
   const {signal} = deadline
   const manifestRead = await deadline.withinBound(() => fetchManifest(signal))
@@ -279,6 +328,11 @@ async function save(deadline) {
   const cache = await caches.open(OFFLINE_SCHEDULES_CACHE_NAME)
   const placesFile = await currentPlacesFile({cache, deadline})
   const plan = planBundle({manifest, nowMs: Date.now(), tileArchivePath: tileArchivePath(), placesFile})
+
+  if (plan.kind === PlanKind.nothingPublished) {
+    await deleteEnded({cache, deadline})
+    return {kind: SaveKind.nothingToSave}
+  }
 
   if (plan.kind === PlanKind.nothingToSave) {
     return {kind: SaveKind.nothingToSave}
@@ -308,22 +362,13 @@ async function save(deadline) {
     return shardsOutcome
   }
 
-  const jsonHeaders = {"content-type": "application/json"}
-  const manifestText = JSON.stringify(bundle.manifest)
-  const manifestCopy = new Response(manifestText, {headers: jsonHeaders})
-  await deadline.withinBound(() => cache.put(BUNDLE_MANIFEST_PATH, manifestCopy))
+  // A later save made offline reads this manifest, and one that lists no
+  // snapshot would read as a server that publishes nothing.
+  assertCondition(bundle.manifest.snapshots.length > 0, "offline schedules: a bundle's own manifest must list a snapshot")
+  await deadline.withinBound(() => putJson({cache, path: BUNDLE_MANIFEST_PATH, value: bundle.manifest}))
   const index = savedIndex({plan: bundle, savedAtMs: Date.now()})
-  const indexText = JSON.stringify(index)
-  const indexResponse = new Response(indexText, {headers: jsonHeaders})
-  await deadline.withinBound(() => cache.put(INDEX_PATH, indexResponse))
-  const present = await storedPaths(cache)
-  const keptPaths = [INDEX_PATH, BUNDLE_MANIFEST_PATH, ...bundle.paths]
-  const stale = stalePaths({index: {paths: keptPaths}, storedPaths: present})
-
-  for (const path of stale) {
-    await cache.delete(path)
-  }
-
+  await deadline.withinBound(() => putJson({cache, path: INDEX_PATH, value: index}))
+  await deleteOthers({cache, keptPaths: [INDEX_PATH, BUNDLE_MANIFEST_PATH, ...bundle.paths]})
   return {kind: SaveKind.saved}
 }
 

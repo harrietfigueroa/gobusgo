@@ -7,8 +7,9 @@ defmodule GobusgoWeb.Mcp.TripAppDocumentTest do
   # no endpoint and no setting takes part.
   use ExUnit.Case, async: true
 
+  alias Gobusgo.Credits
+  alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.Region
-  alias GobusgoWeb.AppInfo
   alias GobusgoWeb.Mcp.TripAppDocument
 
   defp render(region) do
@@ -22,7 +23,7 @@ defmodule GobusgoWeb.Mcp.TripAppDocumentTest do
 
   # Each credit a source family brings, as text of the rendered document.
   @family_texts [
-    one_bus_away: AppInfo.terms().url,
+    one_bus_away: TransitProviders.entry("onebusaway").links.usage_agreement.url,
     one_bus_away: "Sound Transit",
     county_addresses: "King County",
     county_addresses: "Pierce County",
@@ -36,7 +37,7 @@ defmodule GobusgoWeb.Mcp.TripAppDocumentTest do
       region = Region.definition(unquote(region_name))
 
       assert String.contains?(render(region), unquote(text)) ==
-               unquote(family) in region.source_families
+               Credits.serves?(region, unquote(family))
     end
   end
 

@@ -57,10 +57,15 @@ defmodule GobusgoWeb.VehicleLiveGamesTest do
     view |> query(selector) |> Enum.map(&LazyHTML.text/1)
   end
 
+  # The identifiers of the page's top-level elements, in document order.
+  defp main_ids(view) do
+    view |> query("main > *") |> Enum.flat_map(&LazyHTML.attribute(&1, "id"))
+  end
+
   defp refute_games(view) do
     refute has_element?(view, "#panel-tab-games")
     refute has_element?(view, "#panel-games")
-    refute has_element?(view, "dialog")
+    refute has_element?(view, @window)
     refute has_element?(view, "[id^=games-prompt]")
   end
 
@@ -159,13 +164,22 @@ defmodule GobusgoWeb.VehicleLiveGamesTest do
     # moves the elements after one whose identifier changes.
     for id <- ["game-window", "games-prompt", "games-prompt-live-region"] do
       test "##{id} stands before the map's elements" do
-        ids =
-          vehicle_page() |> query("main > *") |> Enum.flat_map(&LazyHTML.attribute(&1, "id"))
+        ids = main_ids(vehicle_page())
 
         index = Enum.find_index(ids, &(&1 == unquote(id)))
         map_index = Enum.find_index(ids, &String.starts_with?(&1, "basemap-"))
         assert index < map_index
       end
+    end
+
+    # LiveView moves the elements after one a patch adds, as it adds the
+    # window to a page left open across the release of the first game.
+    test "the window stands after the credits popup" do
+      ids = main_ids(vehicle_page())
+
+      popup_index = Enum.find_index(ids, &(&1 == "credits-dialog"))
+      window_index = Enum.find_index(ids, &(&1 == "game-window"))
+      assert popup_index < window_index
     end
 
     test "the window stands outside the sheet" do

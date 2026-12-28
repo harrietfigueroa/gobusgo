@@ -97,6 +97,8 @@ The shared fixtures are in `test/fixtures/routing/trip-paths-v1/`: `shard.bin`, 
 
 The names file left `formatVersion` at 2: no packed file changed, and the entry gained one key under `files`, which a deployed page ignores, since `routing_journeys.js` fetches the four tables by name and the offline bundle of a page loaded before the change saves the files it names.
 
+Each entry's `providers` lists the transit providers whose data its files hold, those the region served when the snapshot was built, in the form of `Gobusgo.Credits.FileProvider` (GOB-546; `lib/gobusgo/AGENTS.md`, "Credits"). It is in the manifest alone: it is in no file and in no hash, so it changes no file's name or bytes and never makes a date build again, and `formatVersion` stays 2, since a page ignores a key it does not read. The offline bundle keeps the entry whole, so a saved copy names its providers too. The providers of a running instance never change, and the manifest starts empty on every start, so no entry names a provider the region no longer serves.
+
 The files are served under `/routing`: locally from `<base directory>/routing` by a `Plug.Static` plug, and with a bucket from the bucket through CloudFront, both cacheable for a year as immutable, since a file's address never holds other content. Binary payloads never travel over the LiveView socket; a page may hand a reader the manifest's address.
 
 ## Routing in the browser
@@ -144,7 +146,7 @@ Measured on 2026-11-08 with the 272 live schedules of 2026-11-07 standing in for
 
 ## Puget Sound's snapshots
 
-`test/gobusgo/routing/puget_sound_snapshots_test.exs` pins the snapshots of two service dates built from the synthetic stored responses under `test/fixtures/puget_sound/`, with a fixed clock and straight walks (GOB-503). It compares each file expanded, by its decoded records and the SHA-256 of its expanded bytes, with the files under `test/fixtures/puget_sound/expected/` whose names start with `snapshot_`, and the manifest and the trip path indexes without `path`, `byteSize`, and `sha256`, since a gzip stream's bytes depend on the zlib that wrote it. Two stretches of route `40_100511` are as long along one polyline as along another, so its trip paths change with the order in which the route's own polylines and its directions' are matched. A refactor changes none of the expected files; `lib/gobusgo_web/AGENTS.md` ("Tests") says how a change meant to alter them writes them anew.
+`test/gobusgo/routing/puget_sound_snapshots_test.exs` pins the snapshots of two service dates built from the synthetic stored responses under `test/fixtures/puget_sound/`, with a fixed clock and straight walks (GOB-503). It compares each file expanded, by its decoded records and the SHA-256 of its expanded bytes, with the files under `test/fixtures/puget_sound/expected/` whose names start with `snapshot_`, and the manifest and the trip path indexes without `path`, `byteSize`, and `sha256`, since a gzip stream's bytes depend on the zlib that wrote it. The manifest is compared without `providers`, which a test of its own checks. Two stretches of route `40_100511` are as long along one polyline as along another, so its trip paths change with the order in which the route's own polylines and its directions' are matched. A refactor changes none of the expected files; `lib/gobusgo_web/AGENTS.md` ("Tests") says how a change meant to alter them writes them anew.
 
 ## Live-routing overlay
 

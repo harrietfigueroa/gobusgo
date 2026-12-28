@@ -1,17 +1,23 @@
 defmodule GobusgoWeb.VehicleLiveInfoTest do
   # Mounts the vehicle page with Phoenix.LiveViewTest and reads the info
-  # panel of the Settings tab, with and without a basemap manifest in the
-  # test's temporary directory, which the test names as the basemap
-  # directory. The agency view fills the panel's credits. Both are global
-  # state, hence the non-async case. The browser opens the tab, so these
+  # panel of the Settings tab and the credits popup its button opens, with
+  # and without a basemap manifest in the test's temporary directory, which
+  # the test names as the basemap directory. The agency view fills the
+  # popup's credits. Both are global state, hence the non-async case. The
+  # browser opens the tab and the popup, so these
   # tests observe what the server renders: the tab and the panel's sections.
+  # The region has Lime permitted, so the panel holds every section it has.
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
+  alias Gobusgo.Credits.Providers
+  alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.OneBusAway.RouteSchedule
   alias Gobusgo.OneBusAway.Sources
+  alias Gobusgo.Region
+  alias Gobusgo.Test.Regions
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
   alias GobusgoWeb.AppInfo
@@ -25,6 +31,7 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
   @endpoint GobusgoWeb.Endpoint
   @tab "#panel-tab-settings"
   @panel "#app-info"
+  @popup "#credits-dialog"
   @fetched_at ~U[2026-10-02 03:15:00Z]
   @bounds %{"south" => 47.0, "west" => -123.0, "north" => 48.0, "east" => -122.0}
   @manifest %{
@@ -49,10 +56,13 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
     "agencies" => []
   }
 
+  defp address_sources, do: AppInfo.address_sources(Region.definition(:puget_sound))
+
   setup %{tmp_dir: tmp_dir} do
     configured = Application.fetch_env!(:gobusgo, :basemap)
     configured_revision = Application.get_env(:gobusgo, :revision)
     Application.put_env(:gobusgo, :basemap, dir: tmp_dir)
+    Regions.put(Regions.puget_sound_with_lime())
     restart_agency_view()
 
     on_exit(fn ->
@@ -111,6 +121,20 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
       |> LazyHTML.attribute(name)
 
     value
+  end
+
+  defp license_text(%{name: name, covers: nil}), do: name
+  defp license_text(%{name: name, covers: covers}), do: "#{name} for #{covers}"
+
+  # The text of the first link to `url` under `selector`.
+  defp linked(html, selector, url) do
+    [link | _rest] =
+      html
+      |> LazyHTML.from_document()
+      |> LazyHTML.query(selector <> ~s( a[href="#{url}"]))
+      |> Enum.to_list()
+
+    LazyHTML.text(link)
   end
 
   # The ids of the elements `selector` matches, in document order.
@@ -295,7 +319,6 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
           {"app-info-location-more", "How your location is used"},
           {"app-info-favorite-stop-more", "How favorites are kept"},
           {"app-info-recorded-more", "What a record holds, and the cookie"},
-          {"app-info-credits-more", "Credits and data terms"},
           {"app-info-licenses-more", "Licenses"}
         ] do
       test "holds the full sentences of #{disclosure} behind a closed disclosure" do
@@ -307,29 +330,49 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
       end
     end
 
-    test "holds the transit data terms and the credits behind their disclosure" do
+    test "holds every provider's details behind a closed disclosure of the popup" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
-      %{url: url} = AppInfo.terms()
+      disclosures = ids(view, @popup <> " details")
 
-      assert has_element?(view, ~s(#app-info-credits-more a[href="#{url}"]))
-      assert text(view, "#app-info-credits-more") =~ "OpenStreetMap contributors"
+      assert "credits-provider-onebusaway" in disclosures
+      assert ids(view, @popup <> ~s{ details[name="credits-provider"]:not([open])}) == disclosures
     end
 
-    test "credits each address source and links its terms behind the credits' disclosure" do
+    test "renders the popup closed, named, and opened by the credits section's button" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
 
-      for %{terms: %{url: url}, operator: operator, id: id} <- AppInfo.address_sources() do
-        assert has_element?(view, ~s(#app-info-credits-more a[href="#{url}"]))
-        assert text(view, "#app-info-address-source-#{id}") =~ operator
+      assert has_element?(view, "dialog" <> @popup <> ":not([open])")
+      assert attribute(view, @popup, "aria-labelledby") == "credits-dialog-title"
+      assert text(view, "#credits-dialog-title") == "Credits and licenses"
+
+      opener = ~s(#app-info-credits button[phx-hook="CreditsDialog"])
+      assert view |> text(opener) |> String.trim() == "Credits and licenses"
+      assert attribute(view, opener, "aria-controls") == "credits-dialog"
+    end
+
+    test "holds the transit data terms and the credits in the popup" do
+      {:ok, view, _html} = live(build_conn(), "/vehicles")
+      %{url: url} = TransitProviders.entry("onebusaway").links.usage_agreement
+
+      assert has_element?(view, @popup <> ~s( a[href="#{url}"]))
+      assert text(view, @popup) =~ "OpenStreetMap contributors"
+    end
+
+    test "credits each address source and links its terms in the popup" do
+      {:ok, view, _html} = live(build_conn(), "/vehicles")
+
+      for %{terms: %{url: url}, operator: operator, id: id} <- address_sources() do
+        assert has_element?(view, @popup <> ~s( a[href="#{url}"]))
+        assert text(view, "#credits-provider-#{id}") =~ operator
       end
     end
 
-    test "passes each county's disclaimers on in the credits' disclosure" do
+    test "passes each county's disclaimers on in the popup" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
 
-      for %{id: id, disclaimers: disclaimers} <- AppInfo.address_sources(),
+      for %{id: id, disclaimers: disclaimers} <- address_sources(),
           %{title: title, text: disclaimer_text} <- disclaimers do
-        credit = text(view, "#app-info-address-source-#{id}")
+        credit = text(view, "#credits-provider-#{id}")
         assert credit =~ title
         assert credit =~ disclaimer_text
       end
@@ -337,17 +380,17 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
 
     test "the credits show no county's logo" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
-      refute has_element?(view, "#app-info-credits-more img")
+      refute has_element?(view, @popup <> " img")
     end
 
     test "credits OpenStreetMap for the intersections and links the license they are offered under" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
       %{license: %{url: url}, credit: credit} = AppInfo.intersection_source()
 
-      assert has_element?(view, ~s(#app-info-credits-more a[href="#{url}"]))
-      assert text(view, "#app-info-intersection-source") =~ credit
-      assert text(view, "#app-info-intersection-source") =~ "Open Database License"
-      assert text(view, "#app-info-intersection-source") =~ "/intersections/"
+      assert has_element?(view, @popup <> ~s( a[href="#{url}"]))
+      assert text(view, "#credits-intersection-source") =~ credit
+      assert text(view, "#credits-intersection-source") =~ "Open Database License"
+      assert text(view, "#credits-intersection-source") =~ "/intersections/"
     end
 
     test "holds every field of the usage record, what it never holds, and the cookie behind their disclosure" do
@@ -362,22 +405,26 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
       assert has_element?(view, "#app-info-recorded-more #app-info-session-cookie")
     end
 
-    test "holds every license behind its disclosure" do
+    test "holds every component's licenses, linked, behind its disclosure" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
-      disclosure = text(view, "#app-info-licenses-more")
 
-      for %{name: name, license: license} <- AppInfo.components() do
-        assert disclosure =~ name
-        assert disclosure =~ license
+      for %{id: id, name: name, links: %{licenses: licenses}} <- Providers.of_kind(:software) do
+        selector = "#credits-provider-#{id}"
+        assert text(view, selector <> " > summary") == name
+
+        for license <- licenses do
+          assert view |> render() |> linked(selector, license.url) == license.name
+          assert text(view, selector) =~ license_text(license)
+        end
       end
     end
   end
 
-  describe "the info panel's places license" do
-    test "names the places file's license among the licenses" do
+  describe "the credits popup's places license" do
+    test "names the places file's license among OpenStreetMap's details" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
 
-      assert view |> text("#app-info-places-license") |> String.trim() ==
+      assert view |> text("#credits-places-license") |> String.trim() ==
                "Places: ODbL 1.0, © OpenStreetMap contributors"
     end
 
@@ -386,7 +433,7 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
 
       hrefs =
         view
-        |> element("#app-info-places-license-links")
+        |> element("#credits-places-license-links")
         |> render()
         |> LazyHTML.from_fragment()
         |> LazyHTML.query("a")
@@ -621,7 +668,7 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
 
       %{works: works, needs_connection: needs_connection} =
-        AppInfo.offline(Gobusgo.Region.definition(:puget_sound))
+        AppInfo.offline(Regions.puget_sound_with_lime())
 
       items = fn list ->
         view
@@ -866,15 +913,15 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
 
     test "links the terms the data is provided under" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
-      %{name: name, url: url} = AppInfo.terms()
+      %{name: name, url: url} = TransitProviders.entry("onebusaway").links.usage_agreement
 
-      assert view |> element(@panel <> ~s( a[href="#{url}"])) |> render() =~ name
+      assert view |> element(@popup <> ~s( a[href="#{url}"])) |> render() =~ name
     end
 
     test "credits the agencies of the agency view" do
       apply_agencies([{"40", "Sound Transit"}, {"1", "Metro Transit"}])
       {:ok, view, _html} = live(build_conn(), "/vehicles")
-      text = panel_text(view)
+      text = text(view, @popup)
 
       assert text =~ "Sound Transit"
       assert text =~ "Metro Transit"
@@ -882,11 +929,29 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
 
     test "credits agencies that arrive after the page is open" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
-      refute panel_text(view) =~ "Metro Transit"
+      refute text(view, @popup) =~ "Metro Transit"
 
       apply_agencies([{"1", "Metro Transit"}])
 
-      assert panel_text(view) =~ "Metro Transit"
+      assert text(view, @popup) =~ "Metro Transit"
+    end
+
+    test "lists an agency that arrives after the page is open, with its links" do
+      {:ok, view, _html} = live(build_conn(), "/vehicles")
+      entry = "#credits-provider-agency-1"
+      refute has_element?(view, entry)
+
+      apply_agencies([{"1", "Metro Transit"}])
+
+      assert text(view, entry <> " > summary") == "Metro Transit"
+      %{url: terms_url} = TransitProviders.entry("onebusaway").links.usage_agreement
+
+      assert view
+             |> element(entry)
+             |> render()
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("a")
+             |> LazyHTML.attribute("href") == ["https://agency-1.example.test", terms_url]
     end
 
     test "credits OneBusAway and OpenStreetMap" do
@@ -908,11 +973,11 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
 
     test "names every component with its license" do
       {:ok, view, _html} = live(build_conn(), "/vehicles")
-      text = panel_text(view)
+      text = text(view, @popup)
 
-      for %{name: name, license: license} <- AppInfo.components() do
+      for %{name: name, links: %{licenses: licenses}} <- Providers.of_kind(:software) do
         assert text =~ name
-        assert text =~ license
+        for license <- licenses, do: assert(text =~ license_text(license))
       end
     end
 

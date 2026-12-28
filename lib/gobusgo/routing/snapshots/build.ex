@@ -19,6 +19,11 @@ defmodule Gobusgo.Routing.Snapshots.Build do
   files are not all written keeps the entry it had. Entries of dates the
   view no longer holds are dropped.
 
+  A date's entry names the providers of the run that wrote its files, in the
+  form of `Gobusgo.Credits.FileProvider`. They are in no file and in no
+  hash, so they change neither a file's name nor which dates are passed
+  over.
+
   ## Logs
 
   One line per run that builds or fails: `Routing snapshots built` at
@@ -58,6 +63,8 @@ defmodule Gobusgo.Routing.Snapshots.Build do
   ## Options
 
     * `:server` (required): the `Gobusgo.Routing.Snapshots` process.
+    * `:providers` (required): the entries of the transit providers the
+      region serves, at least one where the schedule view holds a date.
     * `:schedule_view`, `:stop_view`, `:route_view`, and `:agency_view`:
       the views read. Default to `Gobusgo.Transit.RouteScheduleView`,
       `Gobusgo.Transit.StopView`, `Gobusgo.Transit.RouteView`, and
@@ -76,6 +83,7 @@ defmodule Gobusgo.Routing.Snapshots.Build do
   require Logger
 
   alias Gobusgo.Assert
+  alias Gobusgo.Credits.FileProvider
   alias Gobusgo.Routing.Names
   alias Gobusgo.Routing.Snapshot
   alias Gobusgo.Routing.Snapshots
@@ -108,6 +116,7 @@ defmodule Gobusgo.Routing.Snapshots.Build do
     options =
       Keyword.validate!(options, [
         :server,
+        :providers,
         schedule_view: RouteScheduleView,
         stop_view: StopView,
         route_view: Gobusgo.Transit.RouteView,
@@ -125,6 +134,7 @@ defmodule Gobusgo.Routing.Snapshots.Build do
 
     started_ms = System.monotonic_time(:millisecond)
     server = Keyword.fetch!(options, :server)
+    providers = Keyword.fetch!(options, :providers)
     schedule_view = Keyword.fetch!(options, :schedule_view)
     now = Keyword.fetch!(options, :clock).()
     today = DateTime.to_date(now)
@@ -151,6 +161,7 @@ defmodule Gobusgo.Routing.Snapshots.Build do
           walk: walk,
           sources: sources,
           today: today,
+          providers: providers,
           now: now,
           options: options
         })
@@ -323,6 +334,7 @@ defmodule Gobusgo.Routing.Snapshots.Build do
           inputs_sha256: inputs_sha256,
           other_sha256: other_sha256,
           now: input.now,
+          providers: input.providers,
           options: input.options
         })
     end
@@ -478,6 +490,7 @@ defmodule Gobusgo.Routing.Snapshots.Build do
         walk_basis: Walk.entry_basis(input.walk),
         positions: input.positions,
         names: names,
+        providers: FileProvider.list(input.providers),
         built_at: now,
         fetched_at_oldest: Enum.min(fetch_times, DateTime),
         fetched_at_newest: Enum.max(fetch_times, DateTime)

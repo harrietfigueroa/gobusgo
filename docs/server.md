@@ -1,6 +1,6 @@
 # How the server works
 
-The server is one Elixir application. It fetches transit and bike data, stores every response, holds the processed records in memory, serves the live map, and publishes the files the browser plans and searches with. It needs no database and no message broker.
+The server is one Elixir application. It fetches transit data, stores every response, holds the processed records in memory, serves the live map, and publishes the files the browser plans and searches with. It needs no database and no message broker.
 
 ## The data flow
 
@@ -37,7 +37,7 @@ Because the raw response is stored first, any view can be rebuilt from storage, 
 | Routes and route paths | Once a day per item, each at its own minute |
 | Route schedules | Once a day per route, for the next day, so yesterday, today, and tomorrow are always held |
 | Arrivals | Only for the stops someone has open, one request every 5 seconds shared among them |
-| Shared bikes and scooters | Only while a page shows them |
+| Shared bikes and scooters, switched off | Never, until permission to use Lime's data is settled |
 
 A demand registry tracks what pages and assistant tools are looking at, such as their open stops, and the schedulers read it to decide what to fetch. A failed run backs off for 1, 3, 7, then 15 intervals, and a run that passes its deadline is stopped.
 
@@ -51,7 +51,7 @@ From its views the server builds the files the browser reads:
 - **Places, address, and intersection files**, built by hand from OpenStreetMap and county data. [How the browser searches them](algorithms.md#search).
 - **The basemap**, regional PMTiles archives cut from a Protomaps build, read by the map with HTTP range requests.
 
-A file's name carries the hash of its contents, so a browser caches it for as long as it likes, and a manifest names the current set.
+A file's name carries the hash of its contents, so a browser caches it for as long as it likes, and a manifest names the current set. A routing snapshot's entry in its manifest, and the tile archive in its own metadata, name the transit providers it was built from. [Withdrawing a provider](withdrawing-a-provider.md) says how the files made from a provider's data are deleted.
 
 ## Endpoints
 
@@ -64,7 +64,7 @@ A file's name carries the hash of its contents, so a browser caches it for as lo
 | `/health`, `/ready` | Whether the server is up, and whether its views are filled |
 | `/mcp` | The Model Context Protocol endpoint |
 
-`priv/openapi.json` describes the public endpoints and `priv/openapi.private.json` the operational ones. An agency endpoint answers `503` until the first agency fetch is processed, and a fresh start takes about ten minutes to answer `/ready` with success.
+`priv/openapi.json` describes the public endpoints and `priv/openapi.private.json` the operational ones. An agency endpoint answers `503` until the first agency fetch is processed, and a fresh start of a Puget Sound instance takes about ten minutes to answer `/ready` with success. A Washington DC instance answers once each agency's feed has been asked for or read from the store, and after ten minutes at the latest: 11 seconds after a first start and 5 after a restart, measured on 2026-12-28.
 
 ## AI assistant tools
 

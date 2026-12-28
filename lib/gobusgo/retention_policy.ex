@@ -12,6 +12,7 @@ defmodule Gobusgo.RetentionPolicy do
   @shared_vehicle_day_count 1
   @address_day_count 7
   @pace_day_count 30
+  @gtfs_feed_day_count 14
   @cleanup_interval_ms 3_600_000
   @cleanup_deadline_ms 600_000
 
@@ -52,6 +53,12 @@ defmodule Gobusgo.RetentionPolicy do
       days, longer than a file the manifest names goes unwritten, since a
       build writes every file again each day it runs.
     * the daily pace tables, #{@pace_day_count} days.
+    * the archives of the static GTFS feeds with their sidecars,
+      #{@gtfs_feed_day_count} days. A feed that has not changed is stored
+      again each day, and so is an older copy that is in use because the
+      newest one cannot be, so both outlive the rule for as long as the feed
+      answers. The notes of the requests made for a feed before its first
+      copy have the same rule.
 
   The places file and its manifest under `places/` have no rule: nothing
   deletes them, and an old file stays until it is removed by hand.
@@ -63,6 +70,7 @@ defmodule Gobusgo.RetentionPolicy do
   alias Gobusgo.Cleanup
   alias Gobusgo.Gbfs.RawVehicleStatus
   alias Gobusgo.Gbfs.VehicleTileSet
+  alias Gobusgo.Gtfs.RawFeed
   alias Gobusgo.OneBusAway.RawAgencyResponse
   alias Gobusgo.OneBusAway.RawArrivalResponse
   alias Gobusgo.OneBusAway.RawRoutePathResponse
@@ -92,7 +100,8 @@ defmodule Gobusgo.RetentionPolicy do
       %{prefix: RawVehicleStatus.destination_prefix(), day_count: @shared_vehicle_day_count},
       %{prefix: VehicleTileSet.prefix(), day_count: @shared_vehicle_day_count},
       %{prefix: Gobusgo.Addresses.prefix(), day_count: @address_day_count},
-      %{prefix: Gobusgo.Pace.Aggregate.prefix(), day_count: @pace_day_count}
+      %{prefix: Gobusgo.Pace.Aggregate.prefix(), day_count: @pace_day_count},
+      %{prefix: RawFeed.destination_prefix(), day_count: @gtfs_feed_day_count}
     ]
 
     Enum.each(rules, &Retention.assert_rule/1)
@@ -102,6 +111,10 @@ defmodule Gobusgo.RetentionPolicy do
   @doc "The days a usage record is kept."
   @spec usage_day_count() :: pos_integer()
   def usage_day_count, do: @usage_day_count
+
+  @doc "The days a copy of a static GTFS feed is kept."
+  @spec gtfs_feed_day_count() :: pos_integer()
+  def gtfs_feed_day_count, do: @gtfs_feed_day_count
 
   @doc "The days a route and stop tile archive is kept."
   @spec route_stop_tiles_day_count() :: pos_integer()

@@ -16,6 +16,11 @@
 // departure, which can be past midnight. A bundle also holds a manifest of
 // its own, which names its dates alone, so that a page reading it offline
 // asks for no file the bundle lacks.
+//
+// A saved bundle whose dates have all ended while the routing manifest lists
+// no snapshot is cut down to its places file, which `keptCopy` decides. A
+// manifest whose every date has ended cuts nothing, since the bundle's own
+// manifest is one once its dates have ended.
 
 import {unreachable} from "./assert.js"
 
@@ -57,8 +62,12 @@ export const ShardPlanKind = Object.freeze({shards: "shards", refused: "refused"
 /** Why a date's trip paths are not saved. */
 export const ShardRefusal = Object.freeze({tooManyShards: "tooManyShards", badPath: "badPath", unreadable: "unreadable"})
 
-/** The kinds of a bundle plan. */
-export const PlanKind = Object.freeze({bundle: "bundle", nothingToSave: "nothingToSave"})
+/**
+ * The kinds of a bundle plan: a bundle to save, nothing to save from a
+ * manifest whose every date has ended, or nothing published, from a manifest
+ * that lists no snapshot.
+ */
+export const PlanKind = Object.freeze({bundle: "bundle", nothingToSave: "nothingToSave", nothingPublished: "nothingPublished"})
 
 /**
  * The kinds of the places file a bundle saves: a file the places manifest
@@ -167,9 +176,15 @@ function summaryOf(entry) {
  * holds, `sizedFiles`, the files it holds whose size it knows apart from
  * the trip path indexes, the tile archive's and the places file's
  * addresses, and its own manifest, `manifest` with the chosen snapshots
- * alone.
+ * alone, at least one. A manifest that lists no snapshot and one whose every
+ * date has ended are kinds of their own, since only the first says that the
+ * server publishes nothing.
  */
 export function planBundle({manifest, nowMs, tileArchivePath, placesFile}) {
+  if (manifest.snapshots.length === 0) {
+    return {kind: PlanKind.nothingPublished}
+  }
+
   const current = []
 
   for (const entry of manifest.snapshots) {
@@ -348,6 +363,53 @@ export function savedIndex({plan, savedAtMs}) {
   }
 }
 
+// The dates of `index`, a saved index, that have not ended at `nowMs`.
+function currentDatesOf({index, nowMs}) {
+  const current = []
+
+  for (const date of index.dates) {
+    if (date.validUntilMs > nowMs) {
+      current.push(date)
+    }
+  }
+
+  return current
+}
+
+/** The kinds of what stays of a saved bundle: all of it, its places file alone, or nothing. */
+export const KeptCopyKind = Object.freeze({whole: "whole", places: "places", nothing: "nothing"})
+
+/**
+ * What stays of a saved bundle at `nowMs` once a routing manifest that lists
+ * no snapshot was read. `savedIndex` is a read of the saved index. The
+ * bundle stays whole while one of its service dates has not ended, since a
+ * server that has just started publishes an empty manifest too. After that
+ * the places file stays, the one file of a bundle that holds no transit
+ * data, with `index`, the index to save for it alone; nothing stays of a
+ * bundle that names no places file, nor of files no index names.
+ */
+export function keptCopy({savedIndex, nowMs}) {
+  if (savedIndex.kind === IndexKind.none) {
+    return {kind: KeptCopyKind.nothing}
+  }
+
+  const {index} = savedIndex
+  const currentDates = currentDatesOf({index, nowMs})
+
+  if (currentDates.length > 0) {
+    return {kind: KeptCopyKind.whole}
+  }
+
+  const {placesPath} = index
+  const isPlacesNamed = typeof placesPath === "string" && placesPath !== ""
+
+  if (isPlacesNamed) {
+    return {kind: KeptCopyKind.places, index: {...index, dates: [], paths: [placesPath], tileArchivePath: ""}}
+  }
+
+  return {kind: KeptCopyKind.nothing}
+}
+
 /**
  * What a rider is told about a saved bundle: `savedIndex` is a read of the
  * saved index, and `presentPaths` the paths the browser still holds, which
@@ -369,13 +431,7 @@ export function bundleStatus({savedIndex, presentPaths, nowMs}) {
     }
   }
 
-  const validDates = []
-
-  for (const date of index.dates) {
-    if (date.validUntilMs > nowMs) {
-      validDates.push(date)
-    }
-  }
+  const validDates = currentDatesOf({index, nowMs})
 
   if (validDates.length === 0) {
     return {kind: StatusKind.notSaved}
