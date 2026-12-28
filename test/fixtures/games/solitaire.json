@@ -1,0 +1,962 @@
+{
+  "moveCountMax": 20000,
+  "tickMsMax": 2000,
+  "elapsedMsMax": 360000000,
+  "newGame": {
+    "columns": [
+      {"faceDown": [], "faceUp": 0},
+      {"faceDown": [1], "faceUp": 2},
+      {"faceDown": [3, 4], "faceUp": 5},
+      {"faceDown": [6, 7, 8], "faceUp": 9},
+      {"faceDown": [10, 11, 12, 13], "faceUp": 14},
+      {"faceDown": [15, 16, 17, 18, 19], "faceUp": 20},
+      {"faceDown": [21, 22, 23, 24, 25, 26], "faceUp": 27}
+    ],
+    "stock": [28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51]
+  },
+  "starts": {
+    "first": {
+      "columns": [
+        "| AS",
+        "3C | KH",
+        "9D 10S | QS",
+        "6C 7D 8C | JH",
+        "5S 8H JC 9H | KD",
+        "3S 6D 10C 2C JS | 5C",
+        "7S 8D 9C AD 6H 4C | 2H"
+      ],
+      "stock": "2S 4S 4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD"
+    },
+    "inOrder": {
+      "columns": [
+        "| 7S",
+        "7C | 7H",
+        "8H 8S | 7D",
+        "9H 9S 8D | 8C",
+        "10C 10H 10S 9D | 9C",
+        "QS JD JC JH JS | 10D",
+        "KD KC KH KS QD QC | QH"
+      ],
+      "stock": "AS AH AC AD 2S 2H 2C 2D 3S 3H 3C 3D 4S 4H 4C 4D 5S 5H 5C 5D 6S 6H 6C 6D"
+    },
+    "longestGame": {
+      "columns": [
+        "| AS",
+        "3C | KH",
+        "9D 10S | QS",
+        "6C 7D 8C | JH",
+        "5S 8H JC 9H | KD",
+        "3S 6D 10C 2C JS | 5C",
+        "7S 8D 9C AD 6H 4C | 2H"
+      ],
+      "stock": "2S 4S 4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD",
+      "elapsedMs": 359999999
+    }
+  },
+  "stockTurns": [
+    {
+      "name": "a turn of the stock puts its next card on the waste",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "stock", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "waste": "2S",
+        "stock": "4S 4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD"
+      }
+    },
+    {
+      "name": "the stock turns to its end",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "stock", "times": 24, "at": 0},
+        {"do": "play", "moves": "stock", "at": 0, "refusal": "emptySource"}
+      ],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 24,
+        "waste": "2S 4S 4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD",
+        "stock": ""
+      }
+    },
+    {
+      "name": "the waste turns over once the stock is empty",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "stock", "times": 24, "at": 0},
+        {"do": "play", "moves": "over", "at": 0}
+      ],
+      "expected": {"phase": "running", "elapsedMs": 0, "moveCount": 25}
+    },
+    {
+      "name": "the waste stays while the stock holds a card",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "stock", "times": 23, "at": 0},
+        {"do": "play", "moves": "over", "at": 0, "refusal": "stockLeft"}
+      ],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 23,
+        "waste": "2S 4S 4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D",
+        "stock": "JD"
+      }
+    },
+    {
+      "name": "an empty waste stays while the stock holds a card",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "over", "at": 0, "refusal": "stockLeft"}],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "the stock turns through twice",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "stock", "times": 24, "at": 0},
+        {"do": "play", "moves": "over", "at": 0},
+        {"do": "play", "moves": "stock", "times": 24, "at": 0},
+        {"do": "play", "moves": "over", "at": 0}
+      ],
+      "expected": {"phase": "running", "elapsedMs": 0, "moveCount": 50}
+    },
+    {
+      "name": "a card taken from the waste is gone from the second pass",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "stock stock stock w>c5", "at": 0},
+        {"do": "play", "moves": "stock", "times": 21, "at": 0},
+        {"do": "play", "moves": "over stock stock stock", "at": 0}
+      ],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 29,
+        "columns": {"5": "3S 6D 10C 2C JS | 5C 4H"},
+        "waste": "2S 4S QD",
+        "stock": "KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD"
+      }
+    },
+    {
+      "name": "an empty stock and an empty waste have nothing to turn",
+      "start": "inOrder",
+      "steps": [
+        {"do": "play", "moves": "stock w>S stock w>H stock w>C stock w>D", "times": 6, "at": 0},
+        {"do": "play", "moves": "stock", "at": 0, "refusal": "emptySource"},
+        {"do": "play", "moves": "over", "at": 0, "refusal": "emptySource"}
+      ],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 48,
+        "waste": "",
+        "stock": "",
+        "foundations": {"S": 6, "H": 6, "C": 6, "D": 6}
+      }
+    }
+  ],
+  "foundations": [
+    {
+      "name": "an ace goes to its foundation and empties its column",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "the waste's top card goes to its foundation",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S stock w>S", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 3,
+        "columns": {"0": "|"},
+        "waste": "",
+        "stock": "4S 4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD",
+        "foundations": {"S": 2}
+      }
+    },
+    {
+      "name": "a column's last card goes to its foundation and uncovers the next",
+      "start": "inOrder",
+      "steps": [
+        {"do": "play", "moves": "stock w>S stock w>H stock w>C stock w>D", "times": 6, "at": 0},
+        {"do": "play", "moves": "c1>H c1>C", "at": 0},
+        {"do": "play", "moves": "c2>D", "at": 0}
+      ],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 51,
+        "columns": {"1": "|", "2": "8H | 8S"},
+        "waste": "",
+        "stock": "",
+        "foundations": {"S": 6, "H": 7, "C": 7, "D": 7}
+      }
+    },
+    {
+      "name": "a foundation refuses a two before its ace",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "stock w>S", "at": 0, "refusal": "notNext"}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "waste": "2S",
+        "stock": "4S 4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD"
+      }
+    },
+    {
+      "name": "a foundation refuses a card two past its last",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S stock stock w>S", "at": 0, "refusal": "notNext"}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 3,
+        "columns": {"0": "|"},
+        "waste": "2S 4S",
+        "stock": "4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD",
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "the hearts refuse the ace of spades",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>H", "at": 0, "refusal": "otherSuit"}],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "the clubs refuse the ace of spades",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>C", "at": 0, "refusal": "otherSuit"}],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "a foundation refuses two cards at once",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c2>c1 c1:2>H", "at": 0, "refusal": "severalCards"}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "columns": {"1": "3C | KH QS", "2": "9D | 10S"}
+      }
+    },
+    {
+      "name": "an empty waste gives a foundation nothing",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "w>S", "at": 0, "refusal": "emptySource"}],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    }
+  ],
+  "foundationReturns": [
+    {
+      "name": "a foundation's top card goes back to a column",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S S>c6", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 2,
+        "columns": {"0": "|", "6": "7S 8D 9C AD 6H 4C | 2H AS"}
+      }
+    },
+    {
+      "name": "a foundation's king goes back to an empty column",
+      "start": "inOrder",
+      "steps": [
+        {"do": "play", "moves": "stock w>S stock w>H stock w>C stock w>D", "times": 6, "at": 0},
+        {
+          "do": "play",
+          "moves": "c0>S c1>H c1>C c2>D c2>S c2>H c3>C c3>D c3>S c3>H c4>C c4>D c4>S c4>H c4>C",
+          "at": 0
+        },
+        {"do": "play", "moves": "c5>D c5>S c5>H c5>C c5>D c5>S c6>H c6>C c6>D c6>S S>c3", "at": 0}
+      ],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 74,
+        "columns": {"0": "|", "1": "|", "2": "|", "3": "| KS", "4": "|", "5": "|", "6": "KD KC | KH"},
+        "waste": "",
+        "stock": "",
+        "foundations": {"S": 12, "H": 12, "C": 12, "D": 12}
+      }
+    },
+    {
+      "name": "a column refuses a foundation's card that does not follow",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S stock w>S S>c6", "at": 0, "refusal": "doesNotFollow"}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 3,
+        "columns": {"0": "|"},
+        "waste": "",
+        "stock": "4S 4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD",
+        "foundations": {"S": 2}
+      }
+    },
+    {
+      "name": "an empty column refuses a foundation's ace",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S S>c0", "at": 0, "refusal": "notKing"}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "another foundation refuses a foundation's card",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S S>H", "at": 0, "refusal": "otherSuit"}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "a foundation's card put back on it is no move",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S S>S", "at": 0, "refusal": "samePile"}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "an empty foundation gives nothing back",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "S>c6", "at": 0, "refusal": "emptySource"}],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    }
+  ],
+  "columns": [
+    {
+      "name": "a card goes on one of the other color a rank higher, and the card under it turns up",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c2>c1", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "columns": {"1": "3C | KH QS", "2": "9D | 10S"}
+      }
+    },
+    {
+      "name": "cards moved one after another empty a column",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c2>c1 c3>c1 c2>c1 c2>c1 c3>c1", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 5,
+        "columns": {"1": "3C | KH QS JH 10S 9D 8C", "2": "|", "3": "6C | 7D"}
+      }
+    },
+    {
+      "name": "a run from the middle of a column goes with the cards on it",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c2>c1 c3>c1 c1:2>c4", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 3,
+        "columns": {
+          "1": "3C | KH",
+          "2": "9D | 10S",
+          "3": "6C 7D | 8C",
+          "4": "5S 8H JC 9H | KD QS JH"
+        }
+      }
+    },
+    {
+      "name": "a column refuses a run whose first card does not follow",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c2>c1 c3>c1 c1:2>c5", "at": 0, "refusal": "doesNotFollow"}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 2,
+        "columns": {"1": "3C | KH QS JH", "2": "9D | 10S", "3": "6C 7D | 8C"}
+      }
+    },
+    {
+      "name": "a king goes to an empty column",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S c1>c0", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 2,
+        "columns": {"0": "| KH", "1": "| 3C"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "a king goes to an empty column with the cards on it",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S c2>c1 c1:2>c0", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 3,
+        "columns": {"0": "| KH QS", "1": "| 3C", "2": "9D | 10S"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "the waste's king goes to an empty column",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S stock stock stock stock stock w>c0", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 7,
+        "columns": {"0": "| KC"},
+        "waste": "2S 4S 4H QD",
+        "stock": "AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD",
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "an empty column refuses a queen",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S c2>c0", "at": 0, "refusal": "notKing"}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "the waste's top card goes to a column",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "stock stock stock w>c5", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 4,
+        "columns": {"5": "3S 6D 10C 2C JS | 5C 4H"},
+        "waste": "2S 4S",
+        "stock": "QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD"
+      }
+    },
+    {
+      "name": "a column refuses a black card on a black one",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "stock stock w>c5", "at": 0, "refusal": "doesNotFollow"}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 2,
+        "waste": "2S 4S",
+        "stock": "4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD"
+      }
+    },
+    {
+      "name": "a column refuses a red card on a red one",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "stock stock stock stock w>c1", "at": 0, "refusal": "doesNotFollow"}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 4,
+        "waste": "2S 4S 4H QD",
+        "stock": "KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD"
+      }
+    },
+    {
+      "name": "a column refuses a card a rank higher than its last",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c1>c2", "at": 0, "refusal": "doesNotFollow"}],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "a column refuses a card several ranks lower than its last",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c5>c4", "at": 0, "refusal": "doesNotFollow"}],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "an ace takes no king",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c1>c0", "at": 0, "refusal": "doesNotFollow"}],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "a face-down card stays in its column",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c2:2>c3", "at": 0, "refusal": "notFaceUp"}],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "a run longer than its column stays",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0:2>c6", "at": 0, "refusal": "notFaceUp"}],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "an empty column gives nothing",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S c0>c6", "at": 0, "refusal": "emptySource"}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "a card put back on its column is no move",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c1>c1", "at": 0, "refusal": "samePile"}],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    }
+  ],
+  "undone": [
+    {
+      "name": "an undo turns a card down again",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c2>c1", "at": 0}, {"do": "undo", "at": 0}],
+      "expected": {"phase": "running", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "an undo puts a run back on a card that was face up before",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c2>c1 c3>c1 c1:2>c4", "at": 0}, {"do": "undo", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 2,
+        "columns": {"1": "3C | KH QS JH", "2": "9D | 10S", "3": "6C 7D | 8C"}
+      }
+    },
+    {
+      "name": "an undo puts a card back on the waste",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "stock stock stock w>c5", "at": 0}, {"do": "undo", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 3,
+        "waste": "2S 4S 4H",
+        "stock": "QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD"
+      }
+    },
+    {
+      "name": "an undo puts a turned card back on the stock",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "stock stock", "at": 0}, {"do": "undo", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "waste": "2S",
+        "stock": "4S 4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD"
+      }
+    },
+    {
+      "name": "an undo turns the waste back",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "stock", "times": 24, "at": 0},
+        {"do": "play", "moves": "over", "at": 0},
+        {"do": "undo", "at": 0}
+      ],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 24,
+        "waste": "2S 4S 4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD",
+        "stock": ""
+      }
+    },
+    {
+      "name": "an undo takes a card back from its foundation",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S stock w>S", "at": 0}, {"do": "undo", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 2,
+        "columns": {"0": "|"},
+        "waste": "2S",
+        "stock": "4S 4H QD KC AH 3H 5H 7H 10H QH 6S 8S 9S KS AC 7C QC 2D 3D 4D 5D 10D JD",
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "an undo puts a card back on its foundation",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S S>c6", "at": 0}, {"do": "undo", "at": 0}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "undos lead back to the deal and no further",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "c0>S c2>c1 c3>c1 c1:3>c0 stock stock stock w>c5 S>c6", "at": 0},
+        {"do": "undo", "times": 9, "at": 0},
+        {"do": "undo", "at": 0, "refusal": "nothingToUndo"}
+      ],
+      "expected": {"phase": "running", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "another move follows an undo",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "c2>c1", "at": 0},
+        {"do": "undo", "at": 0},
+        {"do": "play", "moves": "c2>c4", "at": 0}
+      ],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "columns": {"2": "9D | 10S", "4": "5S 8H JC 9H | KD QS"}
+      }
+    },
+    {
+      "name": "a game with no change has nothing to undo",
+      "start": "first",
+      "steps": [{"do": "undo", "at": 0, "refusal": "nothingToUndo"}],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    }
+  ],
+  "clocks": [
+    {
+      "name": "the clock of a game with no change stands",
+      "start": "first",
+      "steps": [
+        {"do": "tick", "at": 1000, "refusal": "ready"},
+        {"do": "pause", "at": 2000, "refusal": "ready"},
+        {"do": "resume", "at": 3000, "refusal": "ready"}
+      ],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "a refused move does not start the clock",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "c0>H", "at": 1000, "refusal": "otherSuit"},
+        {"do": "tick", "at": 2000, "refusal": "ready"}
+      ],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "the clock starts at the first change",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c2>c1", "at": 5000}, {"do": "tick", "at": 6000}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 1000,
+        "moveCount": 1,
+        "columns": {"1": "3C | KH QS", "2": "9D | 10S"}
+      }
+    },
+    {
+      "name": "a change moves the clock",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S", "at": 5000}, {"do": "play", "moves": "S>c6", "at": 5400}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 400,
+        "moveCount": 2,
+        "columns": {"0": "|", "6": "7S 8D 9C AD 6H 4C | 2H AS"}
+      }
+    },
+    {
+      "name": "a refused move leaves the clock where it was",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "c0>S", "at": 5000},
+        {"do": "play", "moves": "c2>c0", "at": 5400, "refusal": "notKing"}
+      ],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "the time of a pause does not count",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "c0>S", "at": 0},
+        {"do": "pause", "at": 1000},
+        {"do": "resume", "at": 100000},
+        {"do": "tick", "at": 100700}
+      ],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 1700,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "a paused game takes no change",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "c0>S", "at": 0},
+        {"do": "pause", "at": 1000},
+        {"do": "play", "moves": "stock", "at": 1100, "refusal": "paused"},
+        {"do": "play", "moves": "S>H", "at": 1200, "refusal": "paused"},
+        {"do": "undo", "at": 1300, "refusal": "paused"},
+        {"do": "tick", "at": 1400, "refusal": "paused"},
+        {"do": "pause", "at": 1500, "refusal": "paused"}
+      ],
+      "expected": {
+        "phase": "paused",
+        "elapsedMs": 1000,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "a running game does not resume",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "c0>S", "at": 0},
+        {"do": "resume", "at": 500, "refusal": "running"}
+      ],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 0,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "an undo to the deal keeps the time played",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "c0>S", "at": 0},
+        {"do": "undo", "at": 700},
+        {"do": "tick", "at": 900}
+      ],
+      "expected": {"phase": "running", "elapsedMs": 900, "moveCount": 0}
+    },
+    {
+      "name": "a game paused at its deal after an undo keeps its time",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "c0>S", "at": 0},
+        {"do": "undo", "at": 700},
+        {"do": "pause", "at": 900}
+      ],
+      "expected": {"phase": "paused", "elapsedMs": 900, "moveCount": 0}
+    },
+    {
+      "name": "a game paused at its deal with no time played is as good as new",
+      "start": "first",
+      "steps": [
+        {"do": "play", "moves": "c0>S", "at": 0},
+        {"do": "undo", "at": 0},
+        {"do": "pause", "at": 0}
+      ],
+      "expected": {"phase": "ready", "elapsedMs": 0, "moveCount": 0}
+    },
+    {
+      "name": "the time a device sleeps counts for two seconds",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S", "at": 0}, {"do": "tick", "at": 3600000}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 2000,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "a time counts by its whole milliseconds",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S", "at": 0.9}, {"do": "tick", "at": 1000.2}],
+      "expected": {
+        "phase": "running",
+        "elapsedMs": 1000,
+        "moveCount": 1,
+        "columns": {"0": "|"},
+        "foundations": {"S": 1}
+      }
+    },
+    {
+      "name": "the clock stands at a hundred hours",
+      "start": "longestGame",
+      "steps": [{"do": "resume", "at": 0}, {"do": "tick", "at": 1000}],
+      "expected": {"phase": "running", "elapsedMs": 360000000, "moveCount": 0}
+    },
+    {
+      "name": "the win stops the clock and ends the game",
+      "start": "inOrder",
+      "steps": [
+        {"do": "play", "moves": "stock w>S stock w>H stock w>C stock w>D", "times": 6, "at": 0},
+        {
+          "do": "play",
+          "moves": "c0>S c1>H c1>C c2>D c2>S c2>H c3>C c3>D c3>S c3>H c4>C c4>D c4>S c4>H c4>C",
+          "at": 0
+        },
+        {"do": "play", "moves": "c5>D c5>S c5>H c5>C c5>D c5>S c6>H c6>C c6>D c6>S c6>H c6>C", "at": 0},
+        {"do": "play", "moves": "c6>D", "at": 1500},
+        {"do": "tick", "at": 1600, "refusal": "won"},
+        {"do": "pause", "at": 1700, "refusal": "won"},
+        {"do": "resume", "at": 1800, "refusal": "won"},
+        {"do": "undo", "at": 1900, "refusal": "won"},
+        {"do": "play", "moves": "S>c0", "at": 2000, "refusal": "won"}
+      ],
+      "expected": {
+        "phase": "won",
+        "elapsedMs": 1500,
+        "moveCount": 76,
+        "columns": {"0": "|", "1": "|", "2": "|", "3": "|", "4": "|", "5": "|", "6": "|"},
+        "waste": "",
+        "stock": "",
+        "foundations": {"S": 13, "H": 13, "C": 13, "D": 13}
+      }
+    }
+  ],
+  "liftable": [
+    {"name": "each column's face-up card", "start": "first", "steps": [], "cards": "AS KH QS JH KD 5C 2H"},
+    {
+      "name": "the waste's and the foundation's top cards and every card of a run",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S stock c2>c1 stock", "at": 0}],
+      "cards": "4S AS KH QS 10S JH KD 5C 2H"
+    },
+    {
+      "name": "no card of a paused game",
+      "start": "first",
+      "steps": [{"do": "play", "moves": "c0>S", "at": 0}, {"do": "pause", "at": 0}],
+      "cards": ""
+    },
+    {
+      "name": "no card of a game that is won",
+      "start": "inOrder",
+      "steps": [
+        {"do": "play", "moves": "stock w>S stock w>H stock w>C stock w>D", "times": 6, "at": 0},
+        {
+          "do": "play",
+          "moves": "c0>S c1>H c1>C c2>D c2>S c2>H c3>C c3>D c3>S c3>H c4>C c4>D c4>S c4>H c4>C",
+          "at": 0
+        },
+        {"do": "play", "moves": "c5>D c5>S c5>H c5>C c5>D c5>S c6>H c6>C c6>D c6>S c6>H c6>C c6>D", "at": 0}
+      ],
+      "cards": ""
+    }
+  ],
+  "moveCodes": [
+    {"move": "stock", "code": 257},
+    {"move": "over", "code": 272},
+    {"move": "w>S", "code": 274},
+    {"move": "w>D", "code": 277},
+    {"move": "w>c5", "code": 283},
+    {"move": "S>c6", "code": 300},
+    {"move": "C>c0", "code": 326},
+    {"move": "c0>H", "code": 355},
+    {"move": "c6>c0", "code": 454},
+    {"move": "c1:2>c4", "code": 634},
+    {"move": "c1:13>c0", "code": 3446}
+  ],
+  "unknownMoveCodes": [
+    {"name": "no code", "code": 0},
+    {"name": "the stock to a foundation", "code": 258},
+    {"name": "the waste to itself", "code": 273},
+    {"name": "two cards of the waste", "code": 530},
+    {"name": "two cards of a foundation", "code": 550},
+    {"name": "no card of a column", "code": 103},
+    {"name": "a column to the stock", "code": 352},
+    {"name": "a column to the waste", "code": 353},
+    {"name": "a target past the columns", "code": 365},
+    {"name": "a source past the columns", "code": 466}
+  ],
+  "storedRefusals": [
+    {"name": "a missing card", "edits": [{"field": "deal", "length": 51}], "refusal": "invalidShape"},
+    {"name": "a card too many", "edits": [{"field": "deal", "length": 53}], "refusal": "invalidShape"},
+    {"name": "a repeated card", "edits": [{"field": "deal", "index": 1, "value": 0}], "refusal": "repeatedCard"},
+    {"name": "a card past the last", "edits": [{"field": "deal", "index": 1, "value": 52}], "refusal": "outOfBounds"},
+    {"name": "a card past every number of a card", "edits": [{"field": "deal", "index": 1, "value": 256}], "refusal": "outOfBounds"},
+    {"name": "a card below none", "edits": [{"field": "deal", "index": 0, "value": -1}], "refusal": "outOfBounds"},
+    {"name": "a card that is no whole number", "edits": [{"field": "deal", "index": 0, "value": 0.5}], "refusal": "outOfBounds"},
+    {"name": "a time below none", "edits": [{"field": "elapsedMs", "value": -1}], "refusal": "outOfBounds"},
+    {"name": "a time that is no whole number", "edits": [{"field": "elapsedMs", "value": 0.5}], "refusal": "outOfBounds"},
+    {"name": "a time past a hundred hours", "edits": [{"field": "elapsedMs", "value": 360000001}], "refusal": "outOfBounds"},
+    {"name": "a move the rules refuse", "edits": [{"field": "moves", "index": 1, "value": 272}], "refusal": "illegalMove"},
+    {"name": "a move of a card that is gone", "edits": [{"field": "moves", "index": 1, "value": 354}], "refusal": "illegalMove"},
+    {"name": "a code of no move", "edits": [{"field": "moves", "index": 0, "value": 0}], "refusal": "outOfBounds"},
+    {"name": "a code past every number of a move", "edits": [{"field": "moves", "index": 0, "value": 65793}], "refusal": "outOfBounds"},
+    {"name": "a code that is no whole number", "edits": [{"field": "moves", "index": 0, "value": 354.5}], "refusal": "outOfBounds"},
+    {"name": "more moves than a game holds", "edits": [{"field": "moves", "length": 20001}], "refusal": "tooManyMoves"}
+  ],
+  "failures": [
+    {
+      "name": "a time before the last tick",
+      "steps": [{"do": "play", "moves": "c0>S", "at": 1000}],
+      "failing": {"do": "play", "moves": "stock", "at": 999},
+      "failure": "solitaire: the time 999 is before the last tick at 1000"
+    },
+    {
+      "name": "a negative time",
+      "steps": [],
+      "failing": {"do": "play", "moves": "c0>S", "at": -1},
+      "failure": "solitaire: the time -1 is not a count of milliseconds"
+    },
+    {
+      "name": "a negative time of an undo",
+      "steps": [],
+      "failing": {"do": "undo", "at": -1},
+      "failure": "solitaire: the time -1 is not a count of milliseconds"
+    },
+    {
+      "name": "a source past the last column",
+      "steps": [],
+      "failing": {"do": "play", "moves": "c7>S", "at": 0},
+      "failure": "solitaire: no such column is on the table: 7"
+    },
+    {
+      "name": "a target past the last column",
+      "steps": [],
+      "failing": {"do": "play", "moves": "c0>c7", "at": 0},
+      "failure": "solitaire: no such column is on the table: 7"
+    },
+    {
+      "name": "a move of no card",
+      "steps": [],
+      "failing": {"do": "play", "moves": "c0:0>S", "at": 0},
+      "failure": "solitaire: a move takes at least one card"
+    }
+  ]
+}
