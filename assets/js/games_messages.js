@@ -4,7 +4,7 @@
 // a session that has ended is known by its number.
 //
 // A game defines what its own `options`, `action`, `state`, and `value`
-// hold; Sudoku's and then Train Snake's are at the end.
+// hold; Sudoku's, Train Snake's, and then Solitaire's are at the end.
 //
 // A time never crosses as a reading of a clock. The worker's clock and the
 // page's each count from their own start, and the time origins they give do
@@ -16,7 +16,7 @@
 // https://developer.mozilla.org/en-US/docs/Web/API/Performance/timeOrigin — checked 2026-12-27
 
 /** The games the worker plays, by the name a page registers each under. */
-export const GameName = Object.freeze({sudoku: "sudoku", trainSnake: "train-snake"})
+export const GameName = Object.freeze({sudoku: "sudoku", trainSnake: "train-snake", solitaire: "solitaire"})
 
 /**
  * What the page sends:
@@ -161,3 +161,118 @@ export const TrainSnakeActionKind = Object.freeze({
  * the best one the session knows of. The run is never stored.
  */
 export const TrainSnakeStateKind = Object.freeze({ready: "ready", running: "running", paused: "paused", over: "over"})
+
+/**
+ * How many cards a suit of Solitaire has, the core's number. A card is a
+ * number from 0 to 51: its suit's place in `SolitaireSuit` times this, plus its
+ * rank, 0 for the ace.
+ */
+export const SOLITAIRE_RANK_COUNT = 13
+
+/** The suits of Solitaire, under the core's names and in the order of their cards' numbers. */
+export const SolitaireSuit = Object.freeze({spades: "spades", hearts: "hearts", clubs: "clubs", diamonds: "diamonds"})
+
+/**
+ * The moves of Solitaire, under the core's names: `{kind: turnStock}`,
+ * `{kind: turnWasteOver}`, and `{kind: carry, source, target}`, whose ends are
+ * piles.
+ */
+export const SolitaireMoveKind = Object.freeze({turnStock: "turnStock", turnWasteOver: "turnWasteOver", carry: "carry"})
+
+/**
+ * The piles cards are carried between, under the core's names:
+ * `{kind: waste}`, which is only a source, `{kind: foundation, suit}`, and
+ * `{kind: column, column}`, whose `column` is an index from 0. A source column
+ * holds `cardCount` too, how many of its last cards are carried.
+ */
+export const SolitairePileKind = Object.freeze({waste: "waste", foundation: "foundation", column: "column"})
+
+/** Whether a game of Solitaire waits for its first move, runs, is paused, or is won, under the core's names. */
+export const SolitairePhase = Object.freeze({ready: "ready", running: "running", paused: "paused", won: "won"})
+
+/** Why a move or an undo is refused: the core's names, and `noBoard`, where the session draws no board. */
+export const SolitaireRefusal = Object.freeze({
+  noBoard: "noBoard",
+  ready: "ready",
+  running: "running",
+  paused: "paused",
+  won: "won",
+  emptySource: "emptySource",
+  stockLeft: "stockLeft",
+  notFaceUp: "notFaceUp",
+  samePile: "samePile",
+  severalCards: "severalCards",
+  otherSuit: "otherSuit",
+  notNext: "notNext",
+  notKing: "notKing",
+  doesNotFollow: "doesNotFollow",
+  nothingToUndo: "nothingToUndo",
+  historyFull: "historyFull"
+})
+
+/**
+ * What a rider does in a session of Solitaire, whose start takes `{stored}`:
+ *
+ * - `{kind: play, number, move}` and `{kind: undo, number}`: change the game.
+ *   The first change of a game starts its clock. `number` is the page's own,
+ *   and the `reply` of the state that answers the action holds it.
+ * - `{kind: newDeal, stored}`: looks for another deal, also after a search that
+ *   found none. The game in play is paused and kept until a deal is found.
+ * - `{kind: pause}`: stops the clock, or ends a search for a deal.
+ * - `{kind: resume, stored}`: starts the clock of a paused game, or searches
+ *   again where a deal is still to be found.
+ * - `{kind: reopen, stored}`: as `resume`, and leaves a clock that stands.
+ * - `{kind: catchUp, stored}`: takes a stored game that is ahead of the
+ *   session's, and starts neither a clock nor a search.
+ *
+ * Each `stored` is what storage holds at that moment, `{kind: none}` or
+ * `{kind: found, record}`. Where its record is ahead of the session's game, that
+ * record is played on. Each action is answered with a state.
+ */
+export const SolitaireActionKind = Object.freeze({
+  play: "play",
+  undo: "undo",
+  newDeal: "newDeal",
+  pause: "pause",
+  resume: "resume",
+  reopen: "reopen",
+  catchUp: "catchUp"
+})
+
+/**
+ * What a session of Solitaire draws:
+ *
+ * - `dealing`: a deal that can be won is searched for.
+ * - `dealPaused`: a pause ended that search, and `resume` starts another.
+ * - `unavailable`: the search made every attempt it has and found none.
+ * - `board`: a game, with:
+ *   - `dealNumber`, which each new deal raises, its `phase`, its `elapsedMs`,
+ *     and `canUndo`. A stored game opens paused, and its clock starts at
+ *     `resume`.
+ *   - `columns`, seven of `{faceDownCount, faceUpCards}`, `waste`,
+ *     `stockCount`, and `foundationCounts`, how many cards each suit's
+ *     foundation holds from its ace up. Cards are in lists, the top one last.
+ *   - `liftableCards`, each card a move can take, with the cards on it: none in
+ *     a game that is paused or won.
+ *
+ * Each holds a `reply`, of a `SolitaireReplyKind`. No state names a card that
+ * lies face down.
+ *
+ * Its value to store is `{record, refused}`, which is for storage and not for
+ * drawing, since a record holds the whole deal. It is sent at a new deal, after
+ * each change, and at each pause of a running clock. `refused` is what storage
+ * held, as it was read, where the rules refuse it, and `{kind: none}` otherwise.
+ */
+export const SolitaireStateKind = Object.freeze({
+  dealing: "dealing",
+  dealPaused: "dealPaused",
+  unavailable: "unavailable",
+  board: "board"
+})
+
+/**
+ * What a state of Solitaire says of a play or an undo: `{kind: none}` where it
+ * answers neither, as one the clock sends, `{kind: accepted, number}`, or
+ * `{kind: refused, number, reason}`, whose `reason` is of `SolitaireRefusal`.
+ */
+export const SolitaireReplyKind = Object.freeze({none: "none", accepted: "accepted", refused: "refused"})

@@ -10,6 +10,7 @@ import initialize, * as binding from "../../priv/static/assets/games/gobusgo_gam
 import {assertCondition} from "#core/assert.js"
 import {AnswerKind, GAME_START_MS_MAX, GameName, RequestKind} from "./games_messages.js"
 import {createWorkerSessions} from "./games_worker_sessions.js"
+import {solitaireGame} from "./solitaire_session.js"
 import {sudokuGame} from "./sudoku_session.js"
 import {trainSnakeGame} from "./train_snake_session.js"
 
@@ -56,7 +57,11 @@ async function load(moduleAddress) {
   // The loader takes the response as it comes, and refuses one that is no success.
   const response = fetch(moduleAddress, {signal})
   await initialize({module_or_path: response})
-  const games = {[GameName.sudoku]: sudokuGame(binding), [GameName.trainSnake]: trainSnakeGame(binding, drawSeed)}
+  const games = {
+    [GameName.sudoku]: sudokuGame(binding),
+    [GameName.trainSnake]: trainSnakeGame(binding, drawSeed),
+    [GameName.solitaire]: solitaireGame(binding, drawSeed)
+  }
   stage = {kind: StageKind.ready, sessions: createWorkerSessions({games, post, now, setTimer, clearTimer})}
   post({kind: AnswerKind.ready})
 }

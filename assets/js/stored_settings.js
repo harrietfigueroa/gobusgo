@@ -92,9 +92,26 @@
 //   lower one, read at that moment, so of two tabs the higher count stays. No
 //   key, and any text that is not a whole number, read as none, which is the
 //   same as 0 riders. Losing it loses the best run.
+// - `gobusgo:solitaire`: the latest deal of Solitaire and how far it is
+//   played, as JSON, `{"version":1,"dealNumber":3,"deal":"…","moves":"…",
+//   "revision":12,"elapsedMs":48000,"isWon":false}`: the version of this
+//   shape; the deal's number, one more than that of the deal before it; the 52
+//   cards in the order they were dealt, a character each; the moves from the
+//   deal on, the oldest first, two characters each; how many moves and undos
+//   made it; the milliseconds played; and whether it is won, which the rules
+//   work out anew. The characters are the 64 digits of base 64, `A` for 0. A
+//   card is its suit, of spades, hearts, clubs, and diamonds, times 13 plus its
+//   rank from 0, and a move is the core's code of it. A write reads the key
+//   again and stores nothing over a record that is ahead: of a later deal, or
+//   won where it is not, or of a higher revision, or of as high a one and more
+//   time played. A record that the rules refuse, or whose `isWon` they do not
+//   bear out, is written over whatever its numbers are. A won game stays until
+//   the next deal. No key, text that is not JSON, and a value of another shape
+//   or version read as no game, which deals a new one, and so does a record the
+//   rules refuse. Losing it loses the game in play.
 // - `gobusgo:stored-settings-version`: the schema version of the keys
 //   above, as decimal text, now "2". A key added whose absence reads as its
-//   default, as the recent trips and the last six are, leaves the stored
+//   default, as the recent trips and the last seven are, leaves the stored
 //   values as they are and needs no migration, so it keeps the version.
 //
 // The retired keys, which only a migration reads, and which it removes:
@@ -121,6 +138,7 @@
 
 import contract from "./stored_settings.json" with {type: "json"}
 import {assertCondition} from "#core/assert.js"
+import {GameWriteKind, NO_STORED_GAME, isBehind, storedGameOf} from "./solitaire_progress.js"
 import {NO_PROGRESS, ProgressChangeKind, progressAfter, progressOpened} from "./sudoku_progress.js"
 import {Theme, ThemeSetting, parseSetting} from "./theme.js"
 
@@ -289,6 +307,10 @@ export function openStoredSettings({storage, warn}) {
 
   function readTrainSnakeBest() {
     return guarded({description: "Best run of Train Snake not readable", fallback: NO_RIDERS, operation: readTrainSnakeBestFrom})
+  }
+
+  function readSolitaireGame() {
+    return guarded({description: "Solitaire game not readable", fallback: NO_STORED_GAME, operation: readSolitaireGameFrom})
   }
 
   // Stores the favorites of `change` when it changed them, and returns it.
@@ -463,6 +485,29 @@ export function openStoredSettings({storage, warn}) {
         operation: (reached) => { reached.setItem(StorageKey.trainSnakeBest, String(riderCount)) }
       })
       return riderCount
+    },
+
+    /** What this browser keeps of Solitaire, of a `StoredGameKind`: the record of its latest deal, or none. */
+    readSolitaireGame,
+
+    /**
+     * Stores the record of `value`, `{record, refused}`, a value to store of a
+     * Solitaire session, and returns the `GameWriteKind` of what became of it.
+     * It is `behind`, and not stored, where the record storage holds now is
+     * ahead of it and is not the `refused` one.
+     */
+    writeSolitaireGame(value) {
+      const stored = readSolitaireGame()
+
+      if (isBehind({stored, value})) {
+        return GameWriteKind.behind
+      }
+
+      return guarded({
+        description: "Solitaire game not stored",
+        fallback: GameWriteKind.failed,
+        operation: (reached) => writeSolitaireGameTo({reached, record: value.record})
+      })
     },
 
     /** The stored favorites, each once, at most `countMax` of them. */
@@ -665,6 +710,19 @@ function writeSudokuProgressTo({reached, progress}) {
 function readTrainSnakeBestFrom(reached) {
   const text = reached.getItem(StorageKey.trainSnakeBest)
   return wholeNumberOf({text, fallback: NO_RIDERS})
+}
+
+// No key is null, which parses as the null it is and reads as no game.
+function readSolitaireGameFrom(reached) {
+  const text = reached.getItem(StorageKey.solitaire)
+  const value = JSON.parse(text)
+  return storedGameOf(value)
+}
+
+function writeSolitaireGameTo({reached, record}) {
+  const text = JSON.stringify(record)
+  reached.setItem(StorageKey.solitaire, text)
+  return GameWriteKind.stored
 }
 
 function migrateStorage(reached) {

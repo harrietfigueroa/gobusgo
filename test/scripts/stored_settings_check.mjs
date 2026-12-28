@@ -6,6 +6,7 @@
 // anew; the recent trips' shapes, order, and limit; the day's Sudoku read,
 // and stored by two tabs, across a change of date, and over a value that is
 // damaged; the best run of Train Snake read, refused, and stored by two tabs;
+// the game of Solitaire read, and stored by two tabs and over a damaged value;
 // whether the prompt about the games was shown, stored and read back; and
 // storage that is full and that throws. It also runs the theme
 // script of the service
@@ -28,6 +29,7 @@ import {
   migrateValues,
   openStoredSettings
 } from "../../assets/js/stored_settings.js"
+import {GameWriteKind, NO_STORED_GAME, StoredGameKind} from "../../assets/js/solitaire_progress.js"
 import {NO_PROGRESS, ProgressChangeKind} from "../../assets/js/sudoku_progress.js"
 import {OFFLINE_SCREEN} from "../../assets/js/offline_screen.js"
 
@@ -35,9 +37,10 @@ const COUNT_MAX = 6
 const COUNT_PAST_MAX = COUNT_MAX + 1
 const VERSION_TEXT = String(SCHEMA_VERSION)
 // Under storage that throws: one warning for the migration, one per read
-// and per write, and the adds, the remove, the two Sudoku writes, and the
-// write of the best run each read before they write.
-const THROWING_WARNING_COUNT = 31
+// and per write, and the adds, the remove, the two Sudoku writes, the write of
+// the best run, and the write of the Solitaire game each read before they
+// write.
+const THROWING_WARNING_COUNT = 34
 
 // Every key the module reads, the retired keys its migrations read among
 // them, each held as null until it is written, since Storage's getItem
@@ -290,6 +293,7 @@ deepStrictEqual(StorageKey.motionPermission, "gobusgo:motion-permission", "the m
 deepStrictEqual(StorageKey.sudoku, "gobusgo:sudoku", "the Sudoku progress's key")
 deepStrictEqual(StorageKey.gamesPrompt, "gobusgo:games-prompt", "the games prompt's key")
 deepStrictEqual(StorageKey.trainSnakeBest, "gobusgo:train-snake-best", "the key of Train Snake's best run")
+deepStrictEqual(StorageKey.solitaire, "gobusgo:solitaire", "the key of the Solitaire game")
 
 for (const denialCase of motionDenialCases) {
   const {settings} = settingsOver(new MemoryStorage(denialCase.entries))
@@ -733,6 +737,41 @@ for (const {name, entries, riderCount} of trainSnakeReadCases) {
   strictEqual(second.readTrainSnakeBest(), TRAIN_SNAKE_RIDERS_MORE, "train snake: the higher best run stays")
 }
 
+// The game of Solitaire. A record is a stand-in, since storing one judges only
+// its shape.
+const solitaireRecord = {version: 1, dealNumber: 3, deal: "AB", moves: "EB", revision: 1, elapsedMs: 300, isWon: false}
+const solitaireValue = {record: solitaireRecord, refused: NO_STORED_GAME}
+const solitaireFound = {kind: StoredGameKind.found, record: solitaireRecord}
+const solitaireReadCases = [
+  {name: "a game", entries: {[StorageKey.solitaire]: JSON.stringify(solitaireRecord)}, stored: solitaireFound, warningCount: 0},
+  {name: "a missing key", entries: {}, stored: NO_STORED_GAME, warningCount: 0},
+  {name: "a value of another shape", entries: {[StorageKey.solitaire]: "[1]"}, stored: NO_STORED_GAME, warningCount: 0},
+  {name: "a later deal of another version", entries: {[StorageKey.solitaire]: JSON.stringify({...solitaireRecord, version: 2, dealNumber: 9})}, stored: NO_STORED_GAME, warningCount: 0},
+  {name: "text that is not JSON", entries: {[StorageKey.solitaire]: "{game"}, stored: NO_STORED_GAME, warningCount: 1}
+]
+
+for (const {name, entries, stored, warningCount} of solitaireReadCases) {
+  const {settings, warnings} = settingsOver(new MemoryStorage(entries))
+  deepStrictEqual(settings.readSolitaireGame(), stored, `solitaire read: ${name}`)
+  strictEqual(warnings.length, warningCount, `solitaire read, warnings: ${name}`)
+  strictEqual(settings.writeSolitaireGame(solitaireValue), GameWriteKind.stored, `solitaire stored over: ${name}`)
+  deepStrictEqual(settings.readSolitaireGame(), solitaireFound, `solitaire stored over, read back: ${name}`)
+}
+
+// Two tabs over one storage keep the game that is ahead.
+{
+  const storage = new MemoryStorage({})
+  const {settings: first} = settingsOver(storage)
+  const {settings: second} = settingsOver(storage)
+  const later = {...solitaireRecord, dealNumber: 4, revision: 0}
+  second.writeSolitaireGame({...solitaireValue, record: later})
+  const writeCount = storage.writeCounts.get(StorageKey.solitaire)
+  strictEqual(first.writeSolitaireGame(solitaireValue), GameWriteKind.behind, "solitaire: a tab on an earlier deal is behind")
+  strictEqual(storage.writeCounts.get(StorageKey.solitaire), writeCount, "solitaire: and writes nothing")
+  strictEqual(first.writeSolitaireGame({...solitaireValue, refused: {kind: StoredGameKind.found, record: later}}), GameWriteKind.stored, "solitaire: a stored game the rules refused is written over")
+  deepStrictEqual(second.readSolitaireGame(), solitaireFound, "solitaire: with the game")
+}
+
 // The prompt about the games: its key is stored before it is shown, and by
 // an opening of the Games tab.
 const gamesPromptReadCases = [
@@ -775,6 +814,8 @@ for (const {name, storage, refusals} of unheldGamesPromptCases) {
   deepStrictEqual(warnings, ["Sudoku progress not stored"], "sudoku: a write a full storage refuses is warned of")
   strictEqual(settings.storeTrainSnakeBest(TRAIN_SNAKE_RIDERS), TRAIN_SNAKE_RIDERS, "train snake: a full storage leaves the run the best the page knows")
   deepStrictEqual(warnings, ["Sudoku progress not stored", "Best run of Train Snake not stored"], "train snake: a write a full storage refuses is warned of")
+  strictEqual(settings.writeSolitaireGame(solitaireValue), GameWriteKind.failed, "solitaire: a write a full storage refuses says so")
+  strictEqual(warnings.pop(), "Solitaire game not stored", "solitaire: and is warned of")
 }
 
 for (const throwingCase of throwingCases) {
@@ -800,6 +841,8 @@ for (const throwingCase of throwingCases) {
   const sudokuOpened = settings.openSudokuDay(SUDOKU_DATE)
   const trainSnakeRead = settings.readTrainSnakeBest()
   const trainSnakeStored = settings.storeTrainSnakeBest(TRAIN_SNAKE_RIDERS)
+  const solitaireRead = settings.readSolitaireGame()
+  const solitaireWritten = settings.writeSolitaireGame(solitaireValue)
   const wasPromptShown = settings.readGamesPromptShown()
   const isPromptStored = settings.storeGamesPromptShown()
   const removed = settings.removeFavorite({stopId: favoriteA.stopId, countMax: COUNT_MAX})
@@ -811,6 +854,8 @@ for (const throwingCase of throwingCases) {
   deepStrictEqual(sudokuOpened, {date: SUDOKU_DATE, levels: {}}, `${throwingCase.name}: sudoku opened`)
   deepStrictEqual(trainSnakeRead, 0, `${throwingCase.name}: train snake`)
   deepStrictEqual(trainSnakeStored, TRAIN_SNAKE_RIDERS, `${throwingCase.name}: train snake stored`)
+  deepStrictEqual(solitaireRead, NO_STORED_GAME, `${throwingCase.name}: solitaire`)
+  strictEqual(solitaireWritten, GameWriteKind.failed, `${throwingCase.name}: solitaire not stored`)
   deepStrictEqual(recentAdded, [tripA], `${throwingCase.name}: recent trip added`)
   deepStrictEqual(wasPromptShown, true, `${throwingCase.name}: games prompt reads as shown`)
   deepStrictEqual(isPromptStored, false, `${throwingCase.name}: games prompt not stored`)
