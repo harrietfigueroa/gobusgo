@@ -94,6 +94,17 @@
   --sudoku-control-height-min: 44px;
   --sudoku-board-size-min: 288px;
   --sudoku-board-size-max: 486px;
+  --train-snake-land-fill: #e2dfda;
+  --train-snake-street-color: #ffffff;
+  --train-snake-platform-fill: #fde68a;
+  --train-snake-car-fill: #15803d;
+  --train-snake-locomotive-fill: #14532d;
+  --train-snake-casing-color: #ffffff;
+  --train-snake-window-color: #dcfce7;
+  --train-snake-lamp-fill: #fde047;
+  --train-snake-board-size-min: 200px;
+  --train-snake-board-size-max: 486px;
+  --train-snake-steer-height-min: 48px;
   --trip-origin-color: #16a34a;
   --trip-destination-color: #dc2626;
   /* MapLibre's location dot is #1da1f2, which the cone repeats. */
@@ -160,6 +171,10 @@
   --sudoku-same-entry-color: #4ade80;
   --sudoku-repeated-color: #fca5a5;
   --sudoku-repeated-fill: #4c1d1d;
+  --train-snake-land-fill: #1f1f1f;
+  --train-snake-street-color: #3a3a3a;
+  --train-snake-platform-fill: #92400e;
+  --train-snake-casing-color: #e2e8f0;
   --trip-origin-color: #22c55e;
   --trip-destination-color: #f87171;
   --rider-heading-color: rgb(56 189 248);
@@ -2191,6 +2206,9 @@ a.inline-target {
 .game-row:focus-visible,
 .sudoku button:focus-visible,
 .sudoku-cover:focus-visible,
+.train-snake button:focus-visible,
+.train-snake-board:focus-visible,
+.train-snake-cover:focus-visible,
 .trip-strip-main:focus-visible,
 .trip-strip-end:focus-visible,
 .trip-strip-all:focus-visible,
@@ -2315,32 +2333,9 @@ a.inline-target {
   }
 }
 
-/* The board is as wide as its window and as high as leaves the pad in view,
-   between a least and a greatest size: `--sudoku-rest-height` is all the
-   window holds above and below the board, its padding included. A window
-   shorter than the least board needs scrolls. */
-.sudoku {
-  --sudoku-gap: 16px;
-  --sudoku-controls-gap: 12px;
-  --sudoku-digit-height: 54px;
-  --sudoku-header-height: var(--game-window-close-room);
-  --sudoku-rest-height: 404px;
-  --sudoku-room: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--sudoku-rest-height));
-  --sudoku-board-size: min(100%, var(--sudoku-board-size-max), max(var(--sudoku-board-size-min), var(--sudoku-room)));
-  isolation: isolate;
-}
-
-.sudoku,
-.sudoku-body,
-.sudoku-main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sudoku-gap);
-}
-
 /* The window's close button stands over the end of this line, which stays at
-   the top while the rest scrolls under it. */
-.sudoku-header {
+   the top while the rest of the game scrolls under it. */
+.game-view-header {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -2354,29 +2349,32 @@ a.inline-target {
 }
 
 .sudoku-body button,
-.sudoku-cover {
-  scroll-margin-top: calc(var(--sudoku-header-height) + 4px);
+.sudoku-cover,
+.train-snake-body button,
+.train-snake-board,
+.train-snake-cover {
+  scroll-margin-top: calc(var(--game-view-header-height) + 4px);
 }
 
-.sudoku-titles {
+.game-view-titles {
   flex: 1 1 0;
   min-width: min-content;
 }
 
-.sudoku-title {
+.game-view-title {
   font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.3;
 }
 
-.sudoku-date {
+.game-view-caption {
   color: var(--muted-text-color);
   line-height: 1.43;
 }
 
-/* The button lies over the whole of the clock, the time included, which shows
-   through it. */
-.sudoku-clock {
+/* The button lies over the whole of the clock, its reading included, which
+   shows through it. */
+.game-view-clock {
   position: relative;
   display: flex;
   align-items: center;
@@ -2387,7 +2385,7 @@ a.inline-target {
   font-variant-numeric: tabular-nums;
 }
 
-.sudoku-clock-button {
+.game-view-clock-button {
   position: absolute;
   inset: 0;
   display: flex;
@@ -2398,14 +2396,48 @@ a.inline-target {
   cursor: pointer;
 }
 
-.sudoku-clock-button:not([hidden]) + .sudoku-time {
+.game-view-clock-button:not([hidden]) + .game-view-reading {
   padding-left: 22px;
 }
 
-.sudoku-clock-icon {
+.game-view-clock-icon {
   width: 14px;
   height: 14px;
   fill: currentColor;
+}
+
+.game-view-primary {
+  min-height: var(--sudoku-control-height-min);
+  padding: 0 24px;
+  border-radius: var(--surface-radius);
+  background-color: var(--sudoku-primary-fill);
+  color: var(--sudoku-primary-color);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The board is as wide as its window and as high as leaves the pad in view,
+   between a least and a greatest size: `--sudoku-rest-height` is all the
+   window holds above and below the board, its padding included. A window
+   shorter than the least board needs scrolls. */
+.sudoku {
+  --sudoku-gap: 16px;
+  --sudoku-controls-gap: 12px;
+  --sudoku-digit-height: 54px;
+  --game-view-header-height: var(--game-window-close-room);
+  --sudoku-rest-height: 404px;
+  --sudoku-room: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--sudoku-rest-height));
+  --sudoku-board-size: min(100%, var(--sudoku-board-size-max), max(var(--sudoku-board-size-min), var(--sudoku-room)));
+  isolation: isolate;
+}
+
+.sudoku,
+.sudoku-body,
+.sudoku-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sudoku-gap);
 }
 
 /* Equal parts of one line, which wrap where a larger text needs it. */
@@ -2549,7 +2581,8 @@ a.inline-target {
   font-weight: 600;
 }
 
-.sudoku-cover {
+.sudoku-cover,
+.train-snake-cover {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2566,12 +2599,13 @@ a.inline-target {
   font-weight: 700;
 }
 
-/* A puzzle is most often made within a few frames, which the words sit out. */
-.sudoku-cover[data-cover="preparing"] .sudoku-message {
-  animation: sudoku-message-appear 1ms 300ms both;
+/* A game is most often ready within a few frames, which the words sit out. */
+.sudoku-cover[data-cover="preparing"] .sudoku-message,
+.train-snake-cover[data-cover="preparing"] .train-snake-message {
+  animation: game-view-message-appear 1ms 300ms both;
 }
 
-@keyframes sudoku-message-appear {
+@keyframes game-view-message-appear {
   from {
     visibility: hidden;
   }
@@ -2582,20 +2616,10 @@ a.inline-target {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sudoku-cover[data-cover="preparing"] .sudoku-message {
+  .sudoku-cover[data-cover="preparing"] .sudoku-message,
+  .train-snake-cover[data-cover="preparing"] .train-snake-message {
     animation: none;
   }
-}
-
-.sudoku-primary {
-  min-height: var(--sudoku-control-height-min);
-  padding: 0 24px;
-  border-radius: var(--surface-radius);
-  background-color: var(--sudoku-primary-fill);
-  color: var(--sudoku-primary-color);
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .sudoku-solved {
@@ -2625,7 +2649,8 @@ a.inline-target {
 
 /* Under a cover nothing can be entered. */
 .sudoku-controls[inert],
-.sudoku-edit[aria-disabled="true"] {
+.sudoku-edit[aria-disabled="true"],
+.train-snake-steering[inert] {
   opacity: 0.5;
 }
 
@@ -2728,6 +2753,294 @@ a.inline-target {
       --sudoku-controls-gap: 8px;
       --sudoku-digit-height: var(--sudoku-control-height-min);
     }
+  }
+}
+
+/* The whole of the game shows without a scroll wherever the window has room
+   for the least board, since a rider has no hand free for one: the board is as
+   high as the header, whose height the view writes, and the arrows leave. The
+   arrows stand under the board, and beside it where that is what fits. */
+.train-snake {
+  --train-snake-gap: 16px;
+  --train-snake-column-gap: 28px;
+  --train-snake-steer-gap: 6px;
+  --train-snake-steer-width: 72px;
+  --train-snake-steer-height: 60px;
+  --train-snake-steering-width: calc(3 * var(--train-snake-steer-width) + 2 * var(--train-snake-steer-gap));
+  --train-snake-steering-height: calc(3 * var(--train-snake-steer-height) + 2 * var(--train-snake-steer-gap));
+  --train-snake-window-frame: calc(2 * var(--game-window-padding));
+  --game-view-header-height: var(--game-window-close-room);
+  --train-snake-room: calc(
+    100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--train-snake-window-frame) -
+      var(--game-view-header-height) - var(--train-snake-gap)
+  );
+  --train-snake-board-height: max(var(--train-snake-board-size-min), var(--train-snake-room) - var(--train-snake-steering-height) - var(--train-snake-gap));
+  --train-snake-board-width: 100%;
+  isolation: isolate;
+}
+
+.train-snake:focus {
+  outline: none;
+}
+
+/* Where the window covers the viewport the game does too, so a press under the
+   arrows is one in the game, which keeps hearing keys after it. */
+@variant max-md {
+  .train-snake {
+    min-height: calc(var(--train-snake-room) + var(--game-view-header-height) + var(--train-snake-gap));
+  }
+}
+
+.train-snake,
+.train-snake-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--train-snake-gap);
+}
+
+/* A finger that steers on the board scrolls nothing and selects nothing. */
+.train-snake-stage {
+  position: relative;
+  flex: none;
+  width: min(var(--train-snake-board-width), var(--train-snake-board-size-max), var(--train-snake-board-height));
+  min-height: 0;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  overflow: clip;
+  border: 2px solid var(--panel-sheet-text-color);
+  border-radius: var(--route-chip-radius);
+  container-type: inline-size;
+  touch-action: none;
+  user-select: none;
+}
+
+.train-snake-board {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.train-snake-land {
+  fill: var(--train-snake-land-fill);
+}
+
+.train-snake-streets,
+.train-snake-couplings,
+.train-snake-windows,
+.train-snake-roof {
+  fill: none;
+}
+
+.train-snake-streets {
+  stroke: var(--train-snake-street-color);
+  stroke-width: 0.08;
+}
+
+.train-snake-platform {
+  fill: var(--train-snake-platform-fill);
+  stroke: var(--panel-sheet-text-color);
+  stroke-width: 0.07;
+}
+
+.train-snake-rider {
+  fill: var(--panel-sheet-text-color);
+}
+
+.train-snake-couplings {
+  stroke: var(--panel-sheet-text-color);
+  stroke-linejoin: round;
+  stroke-width: 0.16;
+}
+
+/* A car's outline is drawn twice, the wider one under it. */
+.train-snake-casings {
+  fill: var(--train-snake-casing-color);
+  stroke: var(--train-snake-casing-color);
+  stroke-linejoin: round;
+  stroke-width: 0.27;
+}
+
+.train-snake-cars {
+  fill: var(--train-snake-car-fill);
+  stroke: var(--train-snake-car-fill);
+  stroke-linejoin: round;
+  stroke-width: 0.13;
+}
+
+/* Each line is 0.54 long: a window, the gap, and a window. */
+.train-snake-windows {
+  stroke: var(--train-snake-window-color);
+  stroke-dasharray: 0.2 0.14;
+  stroke-width: 0.13;
+}
+
+.train-snake-locomotive {
+  fill: var(--train-snake-locomotive-fill);
+  stroke: var(--train-snake-casing-color);
+  stroke-linejoin: round;
+  stroke-width: 0.07;
+}
+
+.train-snake-windshield {
+  fill: var(--train-snake-window-color);
+}
+
+.train-snake-roof {
+  stroke: var(--train-snake-window-color);
+  stroke-width: 0.12;
+}
+
+.train-snake-lamp {
+  fill: var(--train-snake-lamp-fill);
+}
+
+/* A run that stands shows behind its words, which take the lower part of the
+   board and follow the text size the rider sets as far as the board has room.
+   With no run to show, the words take the whole of it. */
+.train-snake-cover:not([data-cover="preparing"], [data-cover="failed"]) {
+  position: absolute;
+  right: 0;
+  bottom: 5cqi;
+  left: 0;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  height: auto;
+  max-height: calc(100% - 10cqi);
+  margin-inline: auto;
+  padding: min(16px, 4cqi) min(24px, 6cqi);
+  border: var(--surface-border-width) solid var(--surface-border-color);
+  border-radius: var(--surface-radius);
+  background-color: var(--surface-fill);
+}
+
+.train-snake-cover:not([data-cover="preparing"], [data-cover="failed"]) .train-snake-message {
+  font-size: min(1.25rem, 9cqi);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* These words can scroll, and a touch takes no touch-action from beyond a
+   scroll container, so a swipe that begins on them needs one of theirs. */
+.train-snake-cover:not([data-cover="preparing"], [data-cover="failed"]),
+.train-snake-cover:not([data-cover="preparing"], [data-cover="failed"]) * {
+  touch-action: none;
+}
+
+.train-snake-best {
+  font-size: min(1rem, 8cqi);
+  line-height: 1.3;
+}
+
+.train-snake-cover .game-view-primary {
+  font-size: min(1rem, 9cqi);
+}
+
+.train-snake-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--train-snake-gap);
+}
+
+/* The keys are said where a keyboard is likely, and the board is described by
+   them everywhere. */
+.train-snake-hint {
+  display: none;
+  color: var(--muted-text-color);
+  font-size: 0.9375rem;
+}
+
+.train-snake-steering {
+  display: grid;
+  grid-template-areas:
+    ". up ."
+    "left . right"
+    ". down .";
+  grid-template-rows: repeat(3, var(--train-snake-steer-height));
+  grid-template-columns: repeat(3, var(--train-snake-steer-width));
+  gap: var(--train-snake-steer-gap);
+  user-select: none;
+}
+
+.train-snake-steer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--surface-border-width) solid var(--panel-sheet-rule-color);
+  border-radius: var(--surface-radius);
+  background-color: var(--panel-detail-action-fill);
+  cursor: pointer;
+}
+
+.train-snake-steer[data-heading="up"] {
+  grid-area: up;
+}
+
+.train-snake-steer[data-heading="left"] {
+  grid-area: left;
+}
+
+.train-snake-steer[data-heading="right"] {
+  grid-area: right;
+}
+
+.train-snake-steer[data-heading="down"] {
+  grid-area: down;
+}
+
+.train-snake-steer:active {
+  background-color: var(--panel-detail-action-pressed-fill);
+}
+
+.train-snake-steer-icon {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+
+@media (max-height: 700px) {
+  .train-snake {
+    --train-snake-gap: 10px;
+    --train-snake-steer-height: var(--train-snake-steer-height-min);
+  }
+}
+
+@media (width >= 48rem), (max-height: 540px) and (min-width: 480px) {
+  .train-snake {
+    --train-snake-board-height: max(var(--train-snake-board-size-min), var(--train-snake-room));
+    --train-snake-board-width: calc(100% - var(--train-snake-steering-width) - var(--train-snake-column-gap));
+  }
+
+  .train-snake-body {
+    flex-direction: row;
+    gap: var(--train-snake-column-gap);
+  }
+
+  .train-snake-stage {
+    align-self: flex-start;
+    margin-inline: 0;
+  }
+
+  .train-snake-side {
+    flex: 1 1 0;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+}
+
+@variant md {
+  .train-snake {
+    --train-snake-window-frame: calc(
+      2 * (var(--game-window-padding) + var(--game-window-margin) + var(--surface-border-width))
+    );
+  }
+
+  .train-snake-hint {
+    display: block;
   }
 }
 
@@ -2898,8 +3211,21 @@ a.inline-target {
   }
 
   .games-prompt-open,
-  .sudoku-primary {
+  .game-view-primary {
     border: 1px solid ButtonText;
+  }
+
+  /* Forced colors leave the colors of a drawing, which are the theme's. */
+  .train-snake-board {
+    --panel-sheet-text-color: CanvasText;
+    --train-snake-land-fill: Canvas;
+    --train-snake-street-color: GrayText;
+    --train-snake-platform-fill: Canvas;
+    --train-snake-car-fill: CanvasText;
+    --train-snake-locomotive-fill: Highlight;
+    --train-snake-casing-color: Canvas;
+    --train-snake-window-color: Canvas;
+    --train-snake-lamp-fill: Canvas;
   }
 
   .panel-sheet[data-expanded="true"] .panel-sheet-tab[aria-selected="true"] {

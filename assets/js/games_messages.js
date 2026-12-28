@@ -4,10 +4,19 @@
 // a session that has ended is known by its number.
 //
 // A game defines what its own `options`, `action`, `state`, and `value`
-// hold; Sudoku's are at the end.
+// hold; Sudoku's and then Train Snake's are at the end.
+//
+// A time never crosses as a reading of a clock. The worker's clock and the
+// page's each count from their own start, and the time origins they give do
+// not tell the two apart once the computer has slept between the starts, since
+// most browsers stop the clock while it does. So a state says how long ago
+// something was when it was sent, and the page takes that from its own clock as
+// the state arrives. What it places is late by as long as the message waited
+// for the page's thread.
+// https://developer.mozilla.org/en-US/docs/Web/API/Performance/timeOrigin — checked 2026-12-27
 
 /** The games the worker plays, by the name a page registers each under. */
-export const GameName = Object.freeze({sudoku: "sudoku"})
+export const GameName = Object.freeze({sudoku: "sudoku", trainSnake: "train-snake"})
 
 /**
  * What the page sends:
@@ -94,3 +103,61 @@ export const SudokuActionKind = Object.freeze({
  * out from its digits, and `isSolved` is for a reader that has no rules.
  */
 export const SudokuStateKind = Object.freeze({preparing: "preparing", board: "board", unavailable: "unavailable"})
+
+/** How many cells a side of Train Snake's board has, the core's number. A cell is its index, row by row. */
+export const TRAIN_SNAKE_BOARD_SIDE = 17
+
+/** The headings a train moves in, under the core's names. */
+export const TrainSnakeHeading = Object.freeze({up: "up", down: "down", left: "left", right: "right"})
+
+/** How a run of Train Snake ends, under the core's names: at a wall or the train itself, or with the train on every cell, which wins. */
+export const TrainSnakeEnding = Object.freeze({crashed: "crashed", boardFull: "boardFull"})
+
+/**
+ * What a rider does in a session of Train Snake, whose start takes
+ * `{bestRiderCount}`:
+ *
+ * - `{kind: turn, heading}`: steers the train, and starts a run that waits.
+ * - `{kind: pause}` and `{kind: resume}`.
+ * - `{kind: newRun, bestRiderCount}`: a run after one that is over.
+ * - `{kind: reopen, bestRiderCount}`: draws the run again, as it is.
+ *
+ * Each `bestRiderCount` is how many riders the best run in storage has at that
+ * moment, a whole number, 0 for none. An action the run's phase refuses
+ * changes nothing and is not answered with a state, and neither is a turn of a
+ * running train, which its next step shows.
+ */
+export const TrainSnakeActionKind = Object.freeze({
+  turn: "turn",
+  pause: "pause",
+  resume: "resume",
+  newRun: "newRun",
+  reopen: "reopen"
+})
+
+/**
+ * What a session of Train Snake draws, by the phase of its run, under the
+ * core's names: `ready`, which waits for a first turn, `running`, `paused`, and
+ * `over`. Each holds:
+ *
+ * - `train`, the cell of each part, the locomotive's first, and
+ *   `previousTrain`, the cell each was in before the last step, in the same
+ *   order. A car the step added, and every part before the first step, was
+ *   where it is.
+ * - `heading`, of the last step, and `platform`, the cell where the next rider
+ *   waits, `null` on a full board.
+ * - `stepIntervalMs`, from the last step to the next, and `stepAgeMs`, from the
+ *   last step to the sending of the state, 0 to `stepIntervalMs`. The train is
+ *   `stepAgeMs / stepIntervalMs` of the way from `previousTrain` to `train`. In
+ *   a `running` or `over` state it goes on from there by the page's clock until
+ *   it is in its cells, where it waits for the next state. In a `ready` or
+ *   `paused` one it stands there.
+ * - `riderCount`, of this run, `bestRiderCount`, of the best run, this one
+ *   included, and `isBestRun`, whether this run set it.
+ *
+ * An `over` state holds the run's `ending` too.
+ *
+ * Its value to store is `{riderCount}`, sent at each rider that makes the run
+ * the best one the session knows of. The run is never stored.
+ */
+export const TrainSnakeStateKind = Object.freeze({ready: "ready", running: "running", paused: "paused", over: "over"})

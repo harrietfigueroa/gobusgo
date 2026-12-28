@@ -5,8 +5,9 @@
 // and their order, moved to each index and read again by a page loaded
 // anew; the recent trips' shapes, order, and limit; the day's Sudoku read,
 // and stored by two tabs, across a change of date, and over a value that is
-// damaged; whether the prompt about the games was shown, stored and read
-// back; and storage that is full and that throws. It also runs the theme
+// damaged; the best run of Train Snake read, refused, and stored by two tabs;
+// whether the prompt about the games was shown, stored and read back; and
+// storage that is full and that throws. It also runs the theme
 // script of the service
 // worker's offline screen against the same double, so the screen reads the
 // key and accepts the values the module does, and sets the theme color of
@@ -34,9 +35,9 @@ const COUNT_MAX = 6
 const COUNT_PAST_MAX = COUNT_MAX + 1
 const VERSION_TEXT = String(SCHEMA_VERSION)
 // Under storage that throws: one warning for the migration, one per read
-// and per write, and the adds, the remove, and the two Sudoku writes each read
-// before they write.
-const THROWING_WARNING_COUNT = 28
+// and per write, and the adds, the remove, the two Sudoku writes, and the
+// write of the best run each read before they write.
+const THROWING_WARNING_COUNT = 31
 
 // Every key the module reads, the retired keys its migrations read among
 // them, each held as null until it is written, since Storage's getItem
@@ -288,6 +289,7 @@ const motionDenialCases = [
 deepStrictEqual(StorageKey.motionPermission, "gobusgo:motion-permission", "the motion denial's key")
 deepStrictEqual(StorageKey.sudoku, "gobusgo:sudoku", "the Sudoku progress's key")
 deepStrictEqual(StorageKey.gamesPrompt, "gobusgo:games-prompt", "the games prompt's key")
+deepStrictEqual(StorageKey.trainSnakeBest, "gobusgo:train-snake-best", "the key of Train Snake's best run")
 
 for (const denialCase of motionDenialCases) {
   const {settings} = settingsOver(new MemoryStorage(denialCase.entries))
@@ -693,6 +695,44 @@ for (const {name, text, stored, warningCount} of sudokuReadCases) {
   deepStrictEqual(second.readSudokuProgress(), {date: SUDOKU_DATE, levels: {hard: sudokuRecord}}, "sudoku: a start on an earlier date saves again")
 }
 
+// The best run of Train Snake.
+const TRAIN_SNAKE_RIDERS = 12
+const TRAIN_SNAKE_RIDERS_MORE = 30
+const trainSnakeReadCases = [
+  {name: "a count of riders", entries: {[StorageKey.trainSnakeBest]: "12"}, riderCount: TRAIN_SNAKE_RIDERS},
+  {name: "no rider", entries: {[StorageKey.trainSnakeBest]: "0"}, riderCount: 0},
+  {name: "a missing key", entries: {}, riderCount: 0},
+  {name: "no text", entries: {[StorageKey.trainSnakeBest]: ""}, riderCount: 0},
+  {name: "a word", entries: {[StorageKey.trainSnakeBest]: "best"}, riderCount: 0},
+  {name: "a negative count", entries: {[StorageKey.trainSnakeBest]: "-3"}, riderCount: 0},
+  {name: "a fraction", entries: {[StorageKey.trainSnakeBest]: "1.5"}, riderCount: 0},
+  {name: "an exponent", entries: {[StorageKey.trainSnakeBest]: "1e3"}, riderCount: 0},
+  {name: "a count past the whole numbers a double holds", entries: {[StorageKey.trainSnakeBest]: "9007199254740993"}, riderCount: 0},
+  {name: "JSON", entries: {[StorageKey.trainSnakeBest]: "{\"riderCount\":12}"}, riderCount: 0}
+]
+
+for (const {name, entries, riderCount} of trainSnakeReadCases) {
+  const storage = new MemoryStorage(entries)
+  const {settings, warnings} = settingsOver(storage)
+  deepStrictEqual(settings.readTrainSnakeBest(), riderCount, `train snake read: ${name}`)
+  deepStrictEqual(settings.storeTrainSnakeBest(TRAIN_SNAKE_RIDERS_MORE), TRAIN_SNAKE_RIDERS_MORE, `train snake stored over: ${name}`)
+  deepStrictEqual(storage.entries()[StorageKey.trainSnakeBest], "30", `train snake stored as text over: ${name}`)
+  deepStrictEqual(warnings, [], `train snake read, warnings: ${name}`)
+}
+
+// Two tabs over one storage keep the higher of their best runs.
+{
+  const storage = new MemoryStorage({})
+  const {settings: first} = settingsOver(storage)
+  const {settings: second} = settingsOver(storage)
+  first.storeTrainSnakeBest(TRAIN_SNAKE_RIDERS_MORE)
+  const writeCount = storage.writeCounts.get(StorageKey.trainSnakeBest)
+  strictEqual(second.storeTrainSnakeBest(TRAIN_SNAKE_RIDERS), TRAIN_SNAKE_RIDERS_MORE, "train snake: a tab behind is told the higher best run")
+  strictEqual(second.storeTrainSnakeBest(TRAIN_SNAKE_RIDERS_MORE), TRAIN_SNAKE_RIDERS_MORE, "train snake: an equal run is no better")
+  strictEqual(storage.writeCounts.get(StorageKey.trainSnakeBest), writeCount, "train snake: a run that is no better writes nothing")
+  strictEqual(second.readTrainSnakeBest(), TRAIN_SNAKE_RIDERS_MORE, "train snake: the higher best run stays")
+}
+
 // The prompt about the games: its key is stored before it is shown, and by
 // an opening of the Games tab.
 const gamesPromptReadCases = [
@@ -733,6 +773,8 @@ for (const {name, storage, refusals} of unheldGamesPromptCases) {
   settings.writeSudokuLevel(sudokuHard)
   deepStrictEqual(settings.readSudokuProgress(), sudokuStored, "sudoku: a full storage keeps what it held")
   deepStrictEqual(warnings, ["Sudoku progress not stored"], "sudoku: a write a full storage refuses is warned of")
+  strictEqual(settings.storeTrainSnakeBest(TRAIN_SNAKE_RIDERS), TRAIN_SNAKE_RIDERS, "train snake: a full storage leaves the run the best the page knows")
+  deepStrictEqual(warnings, ["Sudoku progress not stored", "Best run of Train Snake not stored"], "train snake: a write a full storage refuses is warned of")
 }
 
 for (const throwingCase of throwingCases) {
@@ -756,6 +798,8 @@ for (const throwingCase of throwingCases) {
   const sudokuRead = settings.readSudokuProgress()
   settings.writeSudokuLevel(sudokuEasy)
   const sudokuOpened = settings.openSudokuDay(SUDOKU_DATE)
+  const trainSnakeRead = settings.readTrainSnakeBest()
+  const trainSnakeStored = settings.storeTrainSnakeBest(TRAIN_SNAKE_RIDERS)
   const wasPromptShown = settings.readGamesPromptShown()
   const isPromptStored = settings.storeGamesPromptShown()
   const removed = settings.removeFavorite({stopId: favoriteA.stopId, countMax: COUNT_MAX})
@@ -765,6 +809,8 @@ for (const throwingCase of throwingCases) {
   deepStrictEqual(recents, [], `${throwingCase.name}: recent trips`)
   deepStrictEqual(sudokuRead, NO_PROGRESS, `${throwingCase.name}: sudoku`)
   deepStrictEqual(sudokuOpened, {date: SUDOKU_DATE, levels: {}}, `${throwingCase.name}: sudoku opened`)
+  deepStrictEqual(trainSnakeRead, 0, `${throwingCase.name}: train snake`)
+  deepStrictEqual(trainSnakeStored, TRAIN_SNAKE_RIDERS, `${throwingCase.name}: train snake stored`)
   deepStrictEqual(recentAdded, [tripA], `${throwingCase.name}: recent trip added`)
   deepStrictEqual(wasPromptShown, true, `${throwingCase.name}: games prompt reads as shown`)
   deepStrictEqual(isPromptStored, false, `${throwingCase.name}: games prompt not stored`)

@@ -4,5 +4,6 @@
 // under.
 
 import {sudoku} from "./sudoku_view.js"
+import {trainSnake} from "./train_snake_view.js"
 
-export const games = Object.freeze([sudoku])
+export const games = Object.freeze([sudoku, trainSnake])

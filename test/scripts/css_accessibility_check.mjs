@@ -95,6 +95,12 @@ const pairs = [
   {kind: PairKind.nonText, foreground: "--surface-border-color", background: "--panel-detail-action-fill"},
   {kind: PairKind.nonText, foreground: "--surface-border-color", background: "--panel-detail-action-pressed-fill"},
   {kind: PairKind.nonText, foreground: "--sudoku-primary-fill", background: "--surface-fill"},
+  {kind: PairKind.nonText, foreground: "--panel-sheet-text-color", background: "--train-snake-land-fill"},
+  {kind: PairKind.nonText, foreground: "--panel-sheet-text-color", background: "--train-snake-platform-fill"},
+  {kind: PairKind.nonText, foreground: "--train-snake-car-fill", background: "--train-snake-land-fill"},
+  {kind: PairKind.nonText, foreground: "--train-snake-car-fill", background: "--train-snake-casing-color"},
+  {kind: PairKind.nonText, foreground: "--train-snake-window-color", background: "--train-snake-car-fill"},
+  {kind: PairKind.nonText, foreground: "--train-snake-window-color", background: "--train-snake-locomotive-fill"},
   {kind: PairKind.nonText, foreground: "--panel-sheet-grip-color", background: "--surface-fill"},
   {kind: PairKind.nonText, foreground: "--close-button-fill", background: "--surface-fill"},
   {kind: PairKind.nonText, foreground: "--close-button-focus-color", background: "--surface-fill"},
@@ -113,7 +119,8 @@ const targetSizes = [
   {property: "--filter-bar-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
   {property: "--filter-suggestion-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
   {property: "--game-row-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
-  {property: "--sudoku-control-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN}
+  {property: "--sudoku-control-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
+  {property: "--train-snake-steer-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN}
 ]
 
 const fillNames = ["background-color", "background"]
