@@ -51,6 +51,8 @@ defmodule Gobusgo.Gtfs.FeedProgress.State do
 
   @typedoc """
     * `asked_at`: when the feed was last asked for.
+    * `attempted?`: whether the views were filled with a copy or a check did
+      what was due of the feed, however that ended.
     * `unanswered_count`: the requests since a copy was last stored, 0 where
       one is.
     * `processed`: the last processing.
@@ -66,6 +68,7 @@ defmodule Gobusgo.Gtfs.FeedProgress.State do
   """
   @type t :: %{
           asked_at: DateTime.t() | nil,
+          attempted?: boolean(),
           unanswered_count: non_neg_integer(),
           processed: processed() | nil,
           accepted: RawFeed.copy() | nil,
@@ -89,6 +92,7 @@ defmodule Gobusgo.Gtfs.FeedProgress.State do
   def new do
     %{
       asked_at: nil,
+      attempted?: false,
       unanswered_count: 0,
       processed: nil,
       accepted: nil,

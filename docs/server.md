@@ -64,7 +64,7 @@ A file's name carries the hash of its contents, so a browser caches it for as lo
 | `/health`, `/ready` | Whether the server is up, and whether its views are filled |
 | `/mcp` | The Model Context Protocol endpoint |
 
-`priv/openapi.json` describes the public endpoints and `priv/openapi.private.json` the operational ones. An agency endpoint answers `503` until the first agency fetch is processed, and a fresh start takes about ten minutes to answer `/ready` with success.
+`priv/openapi.json` describes the public endpoints and `priv/openapi.private.json` the operational ones. An agency endpoint answers `503` until the first agency fetch is processed, and a fresh start of a Puget Sound instance takes about ten minutes to answer `/ready` with success. A Washington DC instance answers once each agency's feed has been asked for or read from the store, a few seconds after a start, and after ten minutes at the latest.
 
 ## AI assistant tools
 

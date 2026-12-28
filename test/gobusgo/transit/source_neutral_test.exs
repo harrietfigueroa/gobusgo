@@ -21,7 +21,8 @@ defmodule Gobusgo.Transit.SourceNeutralTest do
 
   # {file, the modules it may refer to, why}
   @allowed [
-    {"lib/gobusgo/application.ex", [OneBusAway.RequestGate], "starts the request gate"},
+    {"lib/gobusgo/application.ex", [OneBusAway.RequestGate, Gtfs.FeedProgress],
+     "starts the request gate and what holds the feeds' progress"},
     {"lib/gobusgo/basemap/extract_plan.ex", [OneBusAway.AgencyCoverage],
      "plans the archives from a stored response's coverage"},
     {"lib/gobusgo/basemap/extractor.ex",
@@ -52,8 +53,14 @@ defmodule Gobusgo.Transit.SourceNeutralTest do
        Gtfs.RawFeed
      ], "names where the stored responses are"},
     {"lib/gobusgo/scheduled_sources.ex",
-     [OneBusAway.RouteRebuild, OneBusAway.RouteScheduleRebuild, OneBusAway.Sources],
-     "plans the sources and the rebuilds"},
+     [
+       OneBusAway.RouteRebuild,
+       OneBusAway.RouteScheduleRebuild,
+       OneBusAway.Sources,
+       Gtfs.FeedCycle,
+       Gtfs.FeedRebuild,
+       Gtfs.Feeds
+     ], "plans the sources and the rebuilds"},
     {"lib/gobusgo/start_memory/fixture.ex",
      [
        OneBusAway.RawResponse,
@@ -66,8 +73,8 @@ defmodule Gobusgo.Transit.SourceNeutralTest do
      ], "writes stored responses for a start to read"},
     {"lib/gobusgo_web/components/app_info_panel.ex",
      [OneBusAway.RouteSchedule, OneBusAway.Sources], "states how often the source is asked"},
-    {"lib/gobusgo_web/controllers/readiness_controller.ex", [OneBusAway.Readiness],
-     "answers whether the source has filled the views"},
+    {"lib/gobusgo_web/controllers/readiness_controller.ex",
+     [OneBusAway.Readiness, Gtfs.Readiness], "answers whether the sources have filled the views"},
     {"lib/gobusgo_web/mcp/stop_holds.ex", [OneBusAway.Sources],
      "holds a stop as long as the source's cadence holds"},
     {"lib/gobusgo_web/mcp/tools/arrivals.ex", [OneBusAway.Sources],

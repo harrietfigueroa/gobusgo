@@ -27,7 +27,7 @@ set -a; source .env; set +a
 
 | Variable | Meaning |
 | --- | --- |
-| `ONEBUSAWAY_BASE_URL`, `ONEBUSAWAY_API_KEY` | The transit data source. Without them the server starts and fetches nothing. |
+| `ONEBUSAWAY_BASE_URL`, `ONEBUSAWAY_API_KEY` | The transit data source of a Puget Sound instance. Without them that instance starts and fetches no transit data; a Washington DC instance needs neither. |
 | `GOBUSGO_HTTP_HOST`, `GOBUSGO_HTTP_PORT` | Where the server listens, `127.0.0.1` and `4000` by default. `0.0.0.0` lets a phone on the same network connect. |
 | `GOBUSGO_DATA_DIR` | The data directory, `data/` by default. A Puget Sound instance stores responses, usage records, and published files in it, and a Washington DC instance in its `washington_dc/` directory, and neither reads what the other stored. |
 | `GOBUSGO_REGION` | The region the instance serves, `puget_sound` or `washington_dc`; `puget_sound` when unset or blank. Any other value stops the start. |

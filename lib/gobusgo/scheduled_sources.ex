@@ -20,6 +20,9 @@ defmodule Gobusgo.ScheduledSources do
   alias Gobusgo.Gbfs.VehicleStatusView
   alias Gobusgo.Gbfs.VehicleTiles
   alias Gobusgo.Gbfs.VehicleTypesCycle
+  alias Gobusgo.Gtfs.FeedCycle
+  alias Gobusgo.Gtfs.FeedRebuild
+  alias Gobusgo.Gtfs.Feeds
   alias Gobusgo.OneBusAway.RouteRebuild
   alias Gobusgo.OneBusAway.RouteScheduleRebuild
   alias Gobusgo.OneBusAway.Sources
@@ -38,6 +41,9 @@ defmodule Gobusgo.ScheduledSources do
   @type one_bus_away_outcome ::
           :scheduled | :not_scheduled | {:missing_setting, :base_url | :api_key}
 
+  @typedoc "A rebuild's module, with the options it takes beside those every rebuild takes."
+  @type rebuild :: module() | {module(), Keyword.t()}
+
   @type input :: %{
           region: Region.t(),
           scheduled: boolean(),
@@ -48,14 +54,14 @@ defmodule Gobusgo.ScheduledSources do
 
   @doc """
   The specs of every source `input` schedules, in the order their
-  schedulers start, the rebuild modules that fill the OneBusAway views from
-  the stored responses, in the order they start, and what became of the
-  OneBusAway sources. The providers the region serves, as `Gobusgo.Credits`
-  decides, say whether the OneBusAway sources and rebuilds and the Lime
-  Seattle GBFS sources run, and which counties' addresses are built; the
+  schedulers start, the rebuilds that fill the views from what is stored, in
+  the order they start, and what became of the OneBusAway sources. The
+  providers the region serves, as `Gobusgo.Credits` decides, say whether the
+  OneBusAway sources and rebuilds, the GTFS feeds and their rebuild, and the
+  Lime Seattle GBFS sources run, and which counties' addresses are built; the
   route and stop tiles, the routing snapshots, and the cleanup of local
-  content run in every region. The rebuilds run in a region that serves
-  OneBusAway whether or not its settings are present. A region that lists
+  content run in every region. The OneBusAway rebuilds run in a region that
+  serves OneBusAway whether or not its settings are present. A region that lists
   the provider of the shared vehicles and does not serve it runs one source
   for it, which deletes every file stored of it. Nothing runs where the
   sources are not scheduled.
@@ -65,7 +71,7 @@ defmodule Gobusgo.ScheduledSources do
   """
   @spec plan(input()) :: %{
           specs: [Scheduler.spec()],
-          rebuilds: [module()],
+          rebuilds: [rebuild()],
           one_bus_away: one_bus_away_outcome()
         }
   def plan(%{region: %Region{} = region, scheduled: false}) do
@@ -80,8 +86,11 @@ defmodule Gobusgo.ScheduledSources do
     %{specs: one_bus_away_specs, outcome: one_bus_away} =
       one_bus_away_specs(is_one_bus_away_served, input.one_bus_away)
 
+    is_gtfs_served = Credits.serves?(region, :gtfs)
+
     specs =
       one_bus_away_specs ++
+        gtfs_specs(is_gtfs_served, region) ++
         gbfs_specs(shared_vehicle_use(region), input.shared_vehicles) ++
         [tile_spec(region), routing_spec(region)] ++
         address_specs(address_sources(region)) ++ cleanup_specs(input.storage)
@@ -95,7 +104,8 @@ defmodule Gobusgo.ScheduledSources do
 
     %{
       specs: specs,
-      rebuilds: one_bus_away_rebuilds(is_one_bus_away_served),
+      rebuilds:
+        one_bus_away_rebuilds(is_one_bus_away_served) ++ gtfs_rebuilds(is_gtfs_served, region),
       one_bus_away: one_bus_away
     }
   end
@@ -107,6 +117,7 @@ defmodule Gobusgo.ScheduledSources do
 
     %{
       one_bus_away: [@one_bus_away_provider_id],
+      gtfs: Enum.map(Feeds.all(), & &1.id),
       lime_seattle: Enum.uniq(system_provider_ids),
       county_addresses: Build.county_ids()
     }
@@ -144,6 +155,19 @@ defmodule Gobusgo.ScheduledSources do
 
   defp one_bus_away_rebuilds(false), do: []
   defp one_bus_away_rebuilds(true), do: [RouteRebuild, RouteScheduleRebuild]
+
+  # The feeds are public downloads, so they need no setting. The cycle and the
+  # rebuild ask the region which of them it serves.
+  defp gtfs_specs(false, _region), do: []
+
+  defp gtfs_specs(true, region) do
+    [
+      FeedCycle.spec(region: region, task_supervisor: Gobusgo.IngestionTaskSupervisor)
+    ]
+  end
+
+  defp gtfs_rebuilds(false, _region), do: []
+  defp gtfs_rebuilds(true, region), do: [{FeedRebuild, region: region}]
 
   defp shared_vehicle_use(%Region{providers: providers} = region) do
     is_served = Credits.serves?(region, :lime_seattle)

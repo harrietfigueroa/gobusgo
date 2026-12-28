@@ -1,9 +1,9 @@
 defmodule GobusgoWeb.Mcp.ServerInfoTest do
   # Reads the instructions the server gives a client for each region, as a
-  # pure function of the region: they name the region, and carry the
-  # transit data terms only where the region runs OneBusAway, whose data
-  # those terms cover. The invitation to pass data on covers only the
-  # providers that are not still to answer whether it may be.
+  # pure function of the region: they name the region, credit each transit
+  # provider it serves, and carry OneBusAway's terms only where the region
+  # runs OneBusAway. The invitation to pass data on covers only the providers
+  # that are not still to answer whether it may be.
   use ExUnit.Case, async: true
 
   alias Gobusgo.Credits.TransitProviders
@@ -59,9 +59,13 @@ defmodule GobusgoWeb.Mcp.ServerInfoTest do
     refute instructions =~ @invitation
   end
 
-  for word <- [@terms_url, "Sound Transit", "OneBusAway", "Puget Sound", "terms"] do
+  for word <- [@terms_url, "Sound Transit", "OneBusAway", "Puget Sound"] do
     test "the Washington DC region's instructions never say #{word}" do
       refute ServerInfo.instructions(Region.definition(:washington_dc)) =~ unquote(word)
     end
+  end
+
+  test "the instructions never say terms on a region that serves no transit provider" do
+    refute serving([]) =~ "terms"
   end
 end

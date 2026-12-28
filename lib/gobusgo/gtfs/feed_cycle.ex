@@ -50,29 +50,8 @@ defmodule Gobusgo.Gtfs.FeedCycle do
 
   ## Logs
 
-  One line for each feed something was done with: `GTFS feed asked for`, with
-  the `outcome` `:fetched`, `:unchanged`, `:refused`, or `:failed`, or `GTFS
-  stored feed processed`, with `:published`, `:refused`, or `:failed`. It is
-  an `error` for a feed refused or failed, a `warning` where a stored copy
-  could not be read or the day's copy could not be stored, and `info`
-  otherwise. Its properties are those that apply of:
-
-    * `agency_id` and `elapsed_ms`.
-    * `processing`, what became of the first copy gone through, the newest
-      unless it was passed over before: `:published`, `:publish_failed`,
-      `:refused`, `:failed`, `:no_copy`, or, for a copy that was settled
-      before, `:already_published` or `:already_refused`.
-    * `older_processing`, what became of the last older copy gone through
-      after it, `older_cause`, why that one failed, and `tried_count`, the
-      copies processed.
-    * `byte_count`, `route_count`, and `record_count` of the copy and of what
-      was published.
-    * `ask_cause` and `process_cause`, why each failed, with the `file_name`
-      and the `line_number` of a refusal, and `err` for a process that
-      crashed. They name a reason and never hold a text of the feed.
-    * `fault_count`, the stored copies that could not be read, and `carry`,
-      why the day's copy was not stored. `older_carry` says the same of the
-      older copy in use.
+  One line for each feed something was done with, that of
+  `Gobusgo.Gtfs.FeedOutcome`.
 
   A check that leaves feeds out logs `GTFS feeds left to the next check` at
   `warning` with `skipped_count`.
@@ -101,7 +80,7 @@ defmodule Gobusgo.Gtfs.FeedCycle do
 
   alias Gobusgo.Credits
   alias Gobusgo.Gtfs.CopyWalk
-  alias Gobusgo.Gtfs.FeedFiles
+  alias Gobusgo.Gtfs.FeedOutcome
   alias Gobusgo.Gtfs.FeedProgress
   alias Gobusgo.Gtfs.FeedProgress.State
   alias Gobusgo.Gtfs.FeedRecorder
@@ -147,6 +126,7 @@ defmodule Gobusgo.Gtfs.FeedCycle do
     feeds = for %{id: id} <- Credits.served_by(region, @source_family), do: Feeds.feed(id)
     Enum.each(feeds, &recall(&1, context))
     due = due(feeds, context)
+    note_waiting(feeds, due, context)
 
     outcomes =
       for {step, feed} <- due do
@@ -178,6 +158,16 @@ defmodule Gobusgo.Gtfs.FeedCycle do
 
     context = CopyWalk.context(region, walk_options)
     Map.put(context, :record_options, Keyword.put(record_options, :now, context.moment.now))
+  end
+
+  # A feed held back for the requests made before a restart was attempted by
+  # them.
+  defp note_waiting(feeds, due, %{progress: progress}) do
+    due_ids = for {_step, %{id: id}} <- due, do: id
+
+    for %{id: id} <- feeds, id not in due_ids do
+      :ok = FeedProgress.note_attempted(progress, id)
+    end
   end
 
   # Takes up the delay of a feed that nothing is known of and that no copy is
@@ -218,7 +208,7 @@ defmodule Gobusgo.Gtfs.FeedCycle do
     Logger.warning("GTFS feed requests recalled",
       agency_id: feed_id,
       unanswered_count: 1,
-      cause: cause(reason)
+      cause: FeedOutcome.cause(reason)
     )
   end
 
@@ -254,17 +244,14 @@ defmodule Gobusgo.Gtfs.FeedCycle do
   defp check(step, feed, context) do
     started_ms = now_ms()
     report = step(step, feed, context)
-    outcome = outcome(report)
+    :ok = FeedProgress.note_attempted(context.progress, feed.id)
 
-    log(%{
+    FeedOutcome.log(%{
       step: step,
-      outcome: outcome,
       report: report,
       agency_id: feed.id,
       elapsed_ms: now_ms() - started_ms
     })
-
-    outcome
   end
 
   defp step(:process_stored, feed, context) do
@@ -350,90 +337,6 @@ defmodule Gobusgo.Gtfs.FeedCycle do
   defp limits(deadline_ms, %{task_supervisor: task_supervisor}) do
     %{task_supervisor: task_supervisor, deadline_ms: deadline_ms, heap_bytes_max: :none}
   end
-
-  # A feed that was asked for and cannot be had has failed, whatever became
-  # of the copy that took its place, and so has one whose newest copy cannot
-  # be used, whatever became of an older one.
-  defp outcome(%{asked: :failed}), do: :failed
-  defp outcome(%{results: [first | _older]} = report), do: outcome(first.processing, report)
-
-  defp outcome(:refused, _report), do: :refused
-
-  defp outcome(processing, _report) when processing in [:failed, :publish_failed, :no_copy],
-    do: :failed
-
-  defp outcome(_processing, %{asked: kind}), do: kind
-  defp outcome(:already_refused, _report), do: :refused
-  defp outcome(_published, _report), do: :published
-
-  defp log(%{step: step, outcome: outcome, report: report} = check) do
-    %{results: [first | older]} = report
-    process_error = first[:process_error]
-    last_older = List.last(older, %{})
-    published = List.last(report.results)
-    fault_count = length(report.faults)
-
-    properties = [
-      agency_id: check.agency_id,
-      outcome: outcome,
-      processing: first.processing,
-      older_processing: last_older[:processing],
-      tried_count: if(older != [], do: report.processed_count),
-      elapsed_ms: check.elapsed_ms,
-      byte_count: first[:byte_count],
-      route_count: published[:route_count],
-      record_count: published[:record_count],
-      ask_cause: cause(report[:ask_error]),
-      process_cause: cause(process_error),
-      older_cause: cause(last_older[:process_error]),
-      file_name: file_name(process_error),
-      line_number: line_number(process_error),
-      err: err(process_error) || err(report[:ask_error]) || err(last_older[:process_error]),
-      fault_count: fault_count,
-      carry: report[:carry],
-      older_carry: cause(report[:older_carry])
-    ]
-
-    applying = Enum.reject(properties, fn {_name, value} -> value == nil end)
-    Logger.log(level(outcome, report), message(step), applying)
-  end
-
-  defp message(:ask), do: "GTFS feed asked for"
-  defp message(:process_stored), do: "GTFS stored feed processed"
-
-  defp level(outcome, _report) when outcome in [:refused, :failed], do: :error
-
-  defp level(_outcome, report) do
-    degraded? = report.faults != [] or report[:carry] != nil or report[:older_carry] != nil
-    if degraded?, do: :warning, else: :info
-  end
-
-  # A reason by its name, with a detail that is a number or a name of its
-  # own. A detail that is a text is left out, since it can be one of the feed.
-  defp cause(nil), do: nil
-  defp cause(%{reason: reason}), do: cause(reason)
-  defp cause(name) when is_atom(name), do: Atom.to_string(name)
-
-  defp cause({stage, reason}) when stage in [:fetch, :write], do: "#{stage}:#{cause(reason)}"
-
-  defp cause({name, detail}) when is_atom(name) and (is_atom(detail) or is_integer(detail)),
-    do: "#{name}:#{detail}"
-
-  defp cause({name, _detail}) when is_atom(name), do: Atom.to_string(name)
-
-  defp file_name(%{file: file_name}), do: file_name
-
-  defp file_name({_name, detail}) when is_binary(detail) do
-    if detail in FeedFiles.names(), do: detail
-  end
-
-  defp file_name(_reason), do: nil
-
-  defp line_number(%{line: line_number}), do: line_number
-  defp line_number(_reason), do: nil
-
-  defp err({:crashed, err}), do: err
-  defp err(_reason), do: nil
 
   defp now_ms, do: System.monotonic_time(:millisecond)
 end

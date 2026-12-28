@@ -13,9 +13,9 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
   alias Gobusgo.Cleanup
   alias Gobusgo.Credits.Permission
   alias Gobusgo.Deleter
-  alias Gobusgo.Gtfs.CopyWalk
   alias Gobusgo.Gtfs.FeedCycle
   alias Gobusgo.Gtfs.FeedProgress
+  alias Gobusgo.Gtfs.FeedRebuild
   alias Gobusgo.Gtfs.Feeds
   alias Gobusgo.Publisher
   alias Gobusgo.Reader
@@ -194,7 +194,7 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     end
   end
 
-  defp check(%{region: region, storage: storage, tmp_dir: tmp_dir}, now, changes \\ []) do
+  defp check(%{region: region, storage: storage} = context, now, changes \\ []) do
     {subscribers, changes} = Keyword.pop_lazy(changes, :subscribers, &subscribers/0)
     {limits, changes} = Keyword.pop(changes, :limits, [])
     {reader, changes} = Keyword.pop(changes, :read_options, backend: Reader.LocalFile)
@@ -213,21 +213,44 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
           clock: fn -> now end
         ]
       ],
-      process_options:
-        [
-          working_directory: Path.join(tmp_dir, "work"),
-          publish_options: [backend: Publisher.InProcess, subscribers: subscribers]
-        ] ++ limits
+      process_options: process_options(context, subscribers) ++ limits
     ]
 
     {:ok, counts} = FeedCycle.run(region, Keyword.merge(options, changes))
     counts
   end
 
+  # What an instance does with the copies stored before its first check.
+  defp rebuild(%{region: region} = context, now, changes \\ []) do
+    FeedRebuild.run(region, Keyword.merge(rebuild_options(context, now), changes))
+  end
+
+  defp rebuild_options(context, now) do
+    [
+      task_supervisor: @tasks,
+      progress: @progress,
+      views: @views,
+      clock: fn -> now end,
+      read_options: [backend: Reader.LocalFile] ++ context.storage,
+      process_options: process_options(context, subscribers())
+    ]
+  end
+
+  defp process_options(%{tmp_dir: tmp_dir}, subscribers) do
+    [
+      working_directory: Path.join(tmp_dir, "work"),
+      publish_options: [backend: Publisher.InProcess, subscribers: subscribers]
+    ]
+  end
+
   defp logged(context, now, changes \\ []) do
+    logged_by(fn -> check(context, now, changes) end)
+  end
+
+  defp logged_by(fun) do
     lines =
       [metadata: :all, format: "$level $message $metadata\n", colors: [enabled: false]]
-      |> capture_log(fn -> check(context, now, changes) end)
+      |> capture_log(fun)
       |> String.split("\n", trim: true)
 
     Enum.filter(lines, &(&1 =~ "GTFS"))
@@ -583,27 +606,9 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
       assert trip_counts("art_1") == Enum.map(@dates, &{&1, 1})
     end
 
-    test "a walk before the first check fills them, and leaves that check to ask", context do
+    test "the rebuild at a start fills them, and leaves the first check to ask", context do
       restart_all()
-      reader = [backend: Reader.LocalFile] ++ context.storage
-
-      walk =
-        CopyWalk.context(context.region,
-          task_supervisor: @tasks,
-          progress: @progress,
-          views: @views,
-          clock: fn -> minutes_after(@noon, 65) end,
-          budget_ms: 280_000,
-          read_options: reader,
-          process_options: [
-            working_directory: Path.join(context.tmp_dir, "work"),
-            publish_options: [backend: Publisher.InProcess, subscribers: subscribers()]
-          ]
-        )
-
-      assert %{results: [%{processing: :refused}, %{processing: :published}]} =
-               CopyWalk.run(%{feed_id: "art", held: nil, asked?: false}, walk)
-
+      assert %{published_count: 1, failed_count: 0} = rebuild(context, minutes_after(@noon, 65))
       assert trip_counts("art_1") == Enum.map(@dates, &{&1, 1})
       request_id = FetchView.request_id(@routes, "art")
       check(context, minutes_after(@noon, 65))
@@ -739,6 +744,141 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     if Enum.any?(values, &(&1 =~ "art_C")), do: raise("route 3")
     FetchView.apply_records(@paths, values)
   end
+
+  describe "the rebuild at a start" do
+    setup context do
+      region = Regions.washington_dc_serving(["fairfax", "art"])
+      answer(%{"art" => feed([1]), "fairfax" => feed([1, 2])})
+      check(%{context | region: region}, @noon)
+      restart_all()
+      asked()
+      %{region: region}
+    end
+
+    test "fills the views from every feed's stored copy with no request", context do
+      result = rebuild(context, minutes_after(@noon, 5))
+
+      assert result == %{
+               feed_count: 2,
+               published_count: 2,
+               failed_count: 0,
+               absent_count: 0,
+               skipped_count: 0
+             }
+
+      assert {route_ids("art"), route_ids("fairfax")} == {["art_1"], ["fairfax_1", "fairfax_2"]}
+      assert trip_counts("fairfax_2") == Enum.map(@dates, &{&1, 1})
+      assert asked() == []
+    end
+
+    test "leaves the first check a request that names the stored copy", context do
+      rebuild(context, minutes_after(@noon, 5))
+      conditions()
+      assert %{failed_count: 0} = check(context, minutes_after(@noon, 5))
+
+      assert conditions() == [[etag(feed([1, 2]))], [etag(feed([1]))]]
+    end
+
+    test "reads no copy of a provider that is not permitted", context do
+      region =
+        Regions.with_permissions(%{
+          region: context.region,
+          id: "fairfax",
+          permissions: Permission.every_use({:refused, ~D[2026-12-25]})
+        })
+
+      reader = [backend: ReportingReader, reports_to: self()] ++ context.storage
+      result = rebuild(%{context | region: region}, minutes_after(@noon, 5), read_options: reader)
+
+      assert %{feed_count: 1, published_count: 1} = result
+      assert [archive] = archives_read()
+      assert archive =~ "/art/"
+      assert route_ids("fairfax") == nil
+    end
+
+    test "begins no feed there is no time left for", context do
+      result = rebuild(context, minutes_after(@noon, 5), budget_ms: 1_000)
+      assert %{published_count: 0, skipped_count: 2} = result
+      assert route_ids("art") == nil
+    end
+
+    test "leaves a feed with no copy to the first check", context do
+      region = Regions.washington_dc_serving(["art", "vre"])
+      context = %{context | region: region}
+      result = rebuild(context, minutes_after(@noon, 5))
+
+      assert %{published_count: 1, absent_count: 1, failed_count: 0} = result
+      answer(%{"art" => feed([1]), "vre" => feed([1])})
+      check(context, minutes_after(@noon, 5))
+      assert route_ids("vre") == ["vre_1"]
+    end
+
+    test "has attempted the feeds it published and no other", context do
+      region = Regions.washington_dc_serving(["art", "vre"])
+      rebuild(%{context | region: region}, minutes_after(@noon, 5))
+
+      assert {attempted?("art"), attempted?("vre")} == {true, false}
+    end
+
+    test "logs a line for each feed it read and one for the whole", context do
+      region = Regions.washington_dc_serving(["art", "vre"])
+      now = minutes_after(@noon, 5)
+      lines = logged_by(fn -> rebuild(%{context | region: region}, now) end)
+
+      assert [feed_line, whole] = lines
+      assert feed_line =~ "info GTFS stored feed processed"
+      assert feed_line =~ "agency_id=art"
+      assert whole =~ "info GTFS feeds rebuilt"
+      assert whole =~ "published_count=1"
+    end
+
+    test "runs as a child that ends before the next one starts", context do
+      options = [region: context.region] ++ rebuild_options(context, minutes_after(@noon, 5))
+      assert start_supervised({FeedRebuild, options}) == {:ok, :undefined}
+      assert route_ids("art") == ["art_1"]
+    end
+
+    test "a rebuild that crashes lets the start go on", context do
+      options = [region: context.region] ++ rebuild_options(context, minutes_after(@noon, 5))
+      options = Keyword.put(options, :progress, __MODULE__.NoProgress)
+
+      lines =
+        logged_by(fn -> assert start_supervised({FeedRebuild, options}) == {:ok, :undefined} end)
+
+      assert [line] = lines
+      assert line =~ "error GTFS feed rebuild stopped"
+    end
+  end
+
+  describe "a check has attempted a feed" do
+    for {answer, answered} <- [{"that answers", quote(do: feed([1]))}, {"that fails", 503}] do
+      test answer, context do
+        answer(%{"art" => unquote(answered)})
+        refute attempted?("art")
+        check(context, @noon)
+        assert attempted?("art")
+      end
+    end
+
+    test "that it holds back for the requests before the restart", context do
+      answer(%{"art" => 503})
+      check(context, @noon)
+      restart_all()
+      asked()
+      check(context, minutes_after(@noon, 1))
+
+      assert asked() == []
+      assert attempted?("art")
+    end
+
+    test "but not where it had no time for it", context do
+      answer(%{"art" => feed([1])})
+      check(context, @noon, budget_ms: 1_000)
+      refute attempted?("art")
+    end
+  end
+
+  defp attempted?(feed_id), do: FeedProgress.state(@progress, feed_id).attempted?
 
   describe "a feed with no copy that cannot be had" do
     setup do

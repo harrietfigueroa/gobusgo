@@ -1,6 +1,6 @@
 # GTFS integration
 
-`lib/gobusgo/gtfs/`, the namespace `Gobusgo.Gtfs`, reads static GTFS feeds: an agency's routes, stops, and schedules, published as one zip archive of text files. It holds the table of the feeds, the readers of an archive and of its files, the rules for which services run on a date and when a service day starts, and the reading of a feed's trips with their stops and times, and of its agency, routes, stops, route paths, and schedules as the records of `lib/gobusgo/transit/AGENTS.md` have them. `Gobusgo.Gtfs.FeedRecords.read/1` turns a whole feed into the records that publish it, or refuses it ("What a feed publishes"). `Gobusgo.Gtfs.FeedRecorder.record/2` asks for a feed and keeps a whole copy of it stored ("Fetching a feed"). `Gobusgo.Gtfs.FeedCycle` does both for the feeds a region serves, once an hour and when the service dates move ("The cycle"). Nothing in the application starts the cycle yet, so no feed is fetched.
+`lib/gobusgo/gtfs/`, the namespace `Gobusgo.Gtfs`, reads static GTFS feeds: an agency's routes, stops, and schedules, published as one zip archive of text files. It holds the table of the feeds, the readers of an archive and of its files, the rules for which services run on a date and when a service day starts, and the reading of a feed's trips with their stops and times, and of its agency, routes, stops, route paths, and schedules as the records of `lib/gobusgo/transit/AGENTS.md` have them. `Gobusgo.Gtfs.FeedRecords.read/1` turns a whole feed into the records that publish it, or refuses it ("What a feed publishes"). `Gobusgo.Gtfs.FeedRecorder.record/2` asks for a feed and keeps a whole copy of it stored ("Fetching a feed"). `Gobusgo.Gtfs.FeedCycle` does both for the feeds a region serves, once an hour and when the service dates move ("The cycle"). A Washington DC instance runs it, after `Gobusgo.Gtfs.FeedRebuild` has filled the views from what is stored ("The start"). Puget Sound serves no provider of the family, so it asks for no feed.
 
 ## Documentation sources
 
@@ -13,7 +13,10 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 ## Files
 
 - `feeds.ex`, `Gobusgo.Gtfs.Feeds`, is the table of the feeds. Pure.
-- `feed_cycle.ex`, `Gobusgo.Gtfs.FeedCycle`, is one check of the feeds a region serves, with its scheduler spec and its log lines.
+- `feed_cycle.ex`, `Gobusgo.Gtfs.FeedCycle`, is one check of the feeds a region serves, with its scheduler spec.
+- `feed_outcome.ex`, `Gobusgo.Gtfs.FeedOutcome`, tells what became of a feed and writes its log line.
+- `feed_rebuild.ex`, `Gobusgo.Gtfs.FeedRebuild`, fills the views from the stored copies at a start.
+- `readiness.ex`, `Gobusgo.Gtfs.Readiness`, says whether every feed has been attempted since the start.
 - `feed_progress.ex`, `Gobusgo.Gtfs.FeedProgress`, is the process that holds what has become of each feed, and `feed_progress/state.ex` decides from it what is due. The second is pure.
 - `copy_walk.ex`, `Gobusgo.Gtfs.CopyWalk`, goes through a feed's copies from the newest to older ones until one is published.
 - `feed_processor.ex`, `Gobusgo.Gtfs.FeedProcessor`, expands, reads, and publishes one stored copy in a process with bounds.
@@ -47,7 +50,7 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 
 `Feeds.all/0` lists three feeds, and `Feeds.feed/1` returns one by its identifier: `fairfax` (Fairfax Connector), `art` (Arlington Transit), and `vre` (Virginia Railway Express). Each holds the address, the hosts a redirect may lead to, and the format, one zip archive of the schedule. None needs a key.
 
-- **The identifier is the provider's** in `Gobusgo.Credits.TransitProviders`, and a test fails when a feed names no listed provider. The table does not say whether a feed runs: the provider's entry decides that (`lib/gobusgo/AGENTS.md`, "Credits"), and none of the three names a `source_family`, so none is served.
+- **The identifier is the provider's** in `Gobusgo.Credits.TransitProviders`, and a test fails when a feed names no listed provider. The table does not say whether a feed runs: the provider's entry decides that (`lib/gobusgo/AGENTS.md`, "Credits"). The three name the `source_family` `:gtfs` and are permitted, so a Washington DC instance serves them; an entry whose permission is withdrawn has its feed neither fetched, rebuilt from the store, credited, nor waited for.
 - **Fairfax Connector's address redirects** with a 307 to another path of its own host.
 - **vre.org refuses automated requests**, so no agent fetches its pages. The feed is on another host, gtfs.vre.org.
 
@@ -141,16 +144,30 @@ context =
 - **A process of its own, one at a time**, with a heap cap of 128 MiB that counts shared binaries, the archive among them, and a deadline of 60 s. Fairfax Connector, the largest of the three, finishes under 48 MiB and not under 32, and took 4.9 s at most, so the cap is 2.7 times what it needs and the deadline 12 times. A larger feed needs both measured again.
 - **It publishes batch by batch and stops at the first call that fails.** A copy that is refused, or whose process is killed before it publishes, leaves the last good records in the views. One that ends midway leaves some new records beside old ones until it is processed again.
 - **A new request identifier for every processing**, with the copy's own `fetched_at`.
-- **The routes are noted before the first record is published** (`FeedProgress.note_route_ids/3`), so those of a publication that ends midway are given to the next read as `published_route_ids`. `route_ids` holds the earlier ones as well, so they are never fewer.
+- **The routes are noted before the first record is published** (`FeedProgress.note_publication/3`), so those of a publication that ends midway are given to the next read as `published_route_ids`. `route_ids` holds the earlier ones as well, so they are never fewer.
 - **The working directory is the instance's own**, `gobusgo-gtfs-<process number>` under the system's directory for temporary files. It is removed after each processing, a killed one included. A virtual machine that is stopped during one leaves it, and an instance with the same process number, as a restarted container has, removes the feed's files at its next processing.
 
 **The bounds.** A feed that is asked for takes at most 230 s up to the first copy processed: 150 s to be asked for and stored, 20 s to read a stored copy, and 60 s to be processed. One whose stored copy is processed takes the last two, 80 s. A check begins no feed with less than that of its 280 s left, and the feed is still due at the next one. A further copy takes 80 s and storing the copy in use again 20 s, and neither is begun without that time left. A run returns `{:ok, counts}` even where every feed failed, since the scheduler's backoff would hold back the dates.
 
-**The log.** One line for each feed a check did something with, and none for a route or a stop. `GTFS feed asked for` is one for each request, with `outcome` `fetched`, `unchanged`, `refused`, or `failed`, and `GTFS stored feed processed` one for each processing without a request, with `published`, `refused`, or `failed`. Both have `agency_id`, `elapsed_ms`, and `processing`, which says what became of the copy, and the counts and causes the module lists. A feed refused or failed is an `error`, a stored copy that could not be read or stored again a `warning`, and the rest `info`. A cause is the name of a reason, with the file and the line of a refusal, and never a text of the feed.
+**The log.** One line for each feed a check did something with, and none for a route or a stop. `GTFS feed asked for` is one for each request, with `outcome` `fetched`, `unchanged`, `refused`, or `failed`, and `GTFS stored feed processed` one for each processing without a request, with `published`, `refused`, or `failed`. Both have `agency_id`, `elapsed_ms`, and `processing`, which says what became of the copy, and the counts and causes `FeedOutcome` lists. A feed refused or failed is an `error`, a stored copy that could not be read or stored again a `warning`, and the rest `info`. A cause is the name of a reason, with the file and the line of a refusal, and never a text of the feed.
 
 To follow a feed, search its `agency_id`: an hour without a `GTFS feed asked for` line is a cycle that does not run, and `processing` `already_refused` on an `unchanged` line is an agency whose newest feed is still the one refused.
 
 `GTFS older copy in use`, a `warning`, says that riders see a copy that is not the newest, with `fetched_at`, the time that one was fetched, and `newest_fetched_at`. It is logged when that copy takes the newest one's place, not at each check, and again only for another copy, after a newest one was used, or after a restart. Where one check went through older copies, its feed line has `tried_count`, `older_processing`, and `older_cause` as well, and `older_carry` says why the copy in use was not stored again.
+
+## The start
+
+`Gobusgo.ScheduledSources` gives the cycle's spec and the rebuild to every region that serves a provider of the family, and the application starts `FeedProgress` after the views and the rebuild before the schedulers.
+
+**The rebuild** walks each feed's stored copies with `CopyWalk.run/2`, one feed after another, so a start holds the tables of one feed at a time, and makes no request. Its budget is 120 s, and it begins a feed only with the 80 s that one copy takes left. It ends the wait after 130 s whatever happens, and the schedulers start then. A feed it has no time for, one with no stored copy, and one whose copies cannot be used are left to the cycle's first check, which asks for every feed. With the three real feeds stored it took 3 to 4 s (2026-12-27, on an Apple silicon laptop), and with every request failing the views still held the three agencies.
+
+It logs a `GTFS stored feed processed` line for each feed it found a copy of and `GTFS feeds rebuilt` for the whole, with `feed_count`, `published_count`, `failed_count`, `absent_count`, `skipped_count`, and `elapsed_ms`, at `info`, or at `warning` where the budget left feeds out. `GTFS feed rebuild stopped`, an `error`, says that it crashed or was cut off.
+
+**Readiness.** `/ready` waits until each feed the region serves has been attempted: the rebuild or a check published a copy of it, or a check did what was due of it, whether or not the agency answered and the feed was accepted. A feed a check had no time for has not been attempted. The wait ends 10 minutes after the start whatever became of the feeds. Production's load balancer replaces an instance that has not become healthy within 15 minutes, a bound held in the infrastructure repository, so the two are kept in that order by hand. `/health` reads nothing of the feeds.
+
+A start with nothing stored fills the views from the first check, and the routing snapshots and the route and stop tile archive, whose first checks find the views empty, follow at their next one, 10 minutes later.
+
+**What the feeds leave empty.** They are schedules, so no vehicle, arrival, or alert record is published. Online, a stop opened on the page keeps saying that it waits for arrivals, and the MCP tools `arrivals`, `vehicles`, and `alerts` answer that nothing has been fetched yet. The scheduled times of a stop are shown offline, from the saved schedules, and on the arrivals board for a time the rider names, from the routing snapshots.
 
 ## Reading a feed
 

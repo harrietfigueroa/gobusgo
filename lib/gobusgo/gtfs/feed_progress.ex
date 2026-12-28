@@ -1,8 +1,8 @@
 defmodule Gobusgo.Gtfs.FeedProgress do
   @moduledoc """
   Holds what has become of each feed, a `Gobusgo.Gtfs.FeedProgress.State` by
-  feed identifier, for as long as the node runs. A restart begins with
-  nothing known, as the views begin empty.
+  feed identifier, for as long as the node runs, and when it started. A
+  restart begins with nothing known, as the views begin empty.
 
   What each value means is said at `t:Gobusgo.Gtfs.FeedProgress.State.t/0`.
   """
@@ -23,14 +23,24 @@ defmodule Gobusgo.Gtfs.FeedProgress do
   @spec start_link(Keyword.t()) :: Agent.on_start()
   def start_link(options) when is_list(options) do
     options = Keyword.validate!(options, [:name])
-    Agent.start_link(&Map.new/0, name: Keyword.fetch!(options, :name))
+    Agent.start_link(&new/0, name: Keyword.fetch!(options, :name))
   end
+
+  defp new, do: %{started_ms: System.monotonic_time(:millisecond), states: %{}}
+
+  @doc "The monotonic time in milliseconds at which the process started."
+  @spec started_ms(Agent.agent()) :: integer()
+  def started_ms(server), do: Agent.get(server, & &1.started_ms)
 
   @doc "What has become of the feed `feed_id`."
   @spec state(Agent.agent(), String.t()) :: State.t()
   def state(server, feed_id) when is_binary(feed_id) do
-    Agent.get(server, &Map.get_lazy(&1, feed_id, fn -> State.new() end))
+    Agent.get(server, &Map.get_lazy(&1.states, feed_id, fn -> State.new() end))
   end
+
+  @doc "Notes that the feed was attempted, however that ended."
+  @spec note_attempted(Agent.agent(), String.t()) :: :ok
+  def note_attempted(server, feed_id), do: put(server, feed_id, %{attempted?: true})
 
   @doc "Notes that the feed was asked for at `asked_at`."
   @spec note_asked(Agent.agent(), String.t(), DateTime.t()) :: :ok
@@ -73,9 +83,9 @@ defmodule Gobusgo.Gtfs.FeedProgress do
   end
 
   defp put(server, feed_id, changes) when is_binary(feed_id) do
-    Agent.update(server, fn states ->
+    Agent.update(server, fn %{states: states} = held ->
       state = Map.get_lazy(states, feed_id, &State.new/0)
-      Map.put(states, feed_id, Map.merge(state, changes))
+      %{held | states: Map.put(states, feed_id, Map.merge(state, changes))}
     end)
   end
 end

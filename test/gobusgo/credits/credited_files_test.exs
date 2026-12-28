@@ -44,6 +44,24 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
     |> String.trim()
   end
 
+  # A credit as Markdown says it: its sentence with the terms linked, what the
+  # provider requires, linked, and that it has not answered, where it has not.
+  defp markdown(%{lead: lead, terms: terms, trail: trail} = credit) do
+    sentence =
+      case terms do
+        nil -> lead
+        %{name: name, url: url} -> "#{lead} [#{name}](#{url}) #{trail}"
+      end
+
+    required =
+      case credit.required_credit do
+        nil -> nil
+        %{text: text, url: url} -> "[#{text}](#{url})."
+      end
+
+    Enum.reject([sentence, required, credit.unanswered], &is_nil/1)
+  end
+
   describe "README.md" do
     test "links Lime's terms at their address and at no other address of Lime's" do
       %{url: url} = Providers.entry("lime").links.usage_agreement
@@ -64,6 +82,25 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
     test "links the terms of the Puget Sound region's transit data" do
       %{name: name, url: url} = TransitProviders.entry("onebusaway").links.usage_agreement
       assert readme_row("Transit schedules, vehicles") =~ "[#{name}](#{url})"
+    end
+
+    for %{id: id, name: name} <- Credits.served_transit(Region.definition(:washington_dc)) do
+      test "links the site, the terms, and the required credit of #{name}" do
+        %{links: links, credit: credit} = entry = TransitProviders.entry(unquote(id))
+        row = readme_row("| #{unquote(name)}")
+
+        for %{url: url} <-
+              [%{url: links.site}, links.usage_agreement, credit] |> Enum.reject(&is_nil/1),
+            do: assert(row =~ "](#{url})")
+
+        assert row =~ "has not yet answered" == Credits.unanswered?(entry)
+      end
+    end
+
+    for name <- ["Metrorail", "Metrobus"] do
+      test "has no row for #{name}, which is not served" do
+        refute @readme =~ unquote(name)
+      end
     end
 
     test "credits OpenStreetMap with its credit, linked" do
@@ -162,6 +199,15 @@ defmodule Gobusgo.Credits.CreditedFilesTest do
 
       assert @openapi["info"]["description"] =~
                String.trim_leading(lead, "Transit data ") <> " [#{name}](#{url}) #{trail}"
+    end
+
+    for %{id: id, name: name} <- Credits.served_transit(Region.definition(:washington_dc)) do
+      test "states the credit of #{name}" do
+        credits = AppInfo.transit_credits(Region.definition(:washington_dc), [])
+        credit = Enum.find(credits, &(&1.id == unquote(id)))
+
+        for text <- markdown(credit), do: assert(@openapi["info"]["description"] =~ text)
+      end
     end
 
     for {place, path} <- [

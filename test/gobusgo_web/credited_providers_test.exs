@@ -69,7 +69,7 @@ defmodule GobusgoWeb.CreditedProvidersTest do
     end
 
     test "lists no transit heading on a region that serves no transit provider" do
-      assert names(Region.definition(:washington_dc)) == [
+      assert names(Regions.washington_dc_serving([])) == [
                {"Other data providers", ["OpenStreetMap", "Protomaps"]},
                {"Software", @software},
                {"Algorithms", @algorithms}
