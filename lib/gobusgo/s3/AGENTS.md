@@ -57,7 +57,7 @@ Every call answers `:io_failure` for a transient status that outlasts the retrie
 
 - `PutObject` stores a request's `Cache-Control` with the object, and `GetObject` answers with it. The route and stop tile archives are written with a year (GOB-221). Neither page says whether a ranged `GetObject` or an error for a key carries the header; both are unverified.
 - S3 answers 403 in place of 404 for a key that holds no object when the role may not list the bucket, so a role without `s3:ListBucket` turns every `:not_found` into `:permission_denied`.
-- S3 lists keys in ascending order only. A descending discovery lists the whole prefix first, at most 100 requests of 100 keys, and answers `:discovery_too_large` past that. Nothing in the application discovers in descending order.
+- S3 lists keys in ascending order only. A descending discovery lists the whole prefix first, at most 100 requests of 100 keys, and answers `:discovery_too_large` past that. `Gobusgo.Gtfs.StoredFeeds` discovers in descending order, one feed's files of one day at a time.
 - A listing is one lazy stream of pages; discovery takes pages until its own page of destinations is full. A key whose remainder after the key prefix is no valid destination is left out.
 - The role needs `s3:PutObject`, `s3:GetObject`, and `s3:DeleteObject` on the keys under the prefix, and `s3:ListBucket` on the bucket.
 

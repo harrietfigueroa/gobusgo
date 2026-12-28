@@ -6,9 +6,10 @@ defmodule GobusgoWeb.ReadinessController do
   Answers whether the views of the source families the instance's region
   runs, as `Gobusgo.Credits` derives them from its providers, hold what a
   start fills them with. Where the region runs `:one_bus_away`, that is the
-  answer of `Gobusgo.OneBusAway.Readiness`; no other source family has
-  views a start waits for, so a region that runs no OneBusAway is ready
-  once started. It reads the views and starts no fetch.
+  answer of `Gobusgo.OneBusAway.Readiness`, and where it runs `:gtfs` that of
+  `Gobusgo.Gtfs.Readiness`, which waits for a bounded time. No other source
+  family has views a start waits for, so a region that runs neither is ready
+  once started. It starts no fetch.
 
   The statuses, headers, and bodies are described in
   `priv/openapi.private.json`; while the views are filling the answer asks
@@ -33,6 +34,7 @@ defmodule GobusgoWeb.ReadinessController do
 
   alias Gobusgo.Config
   alias Gobusgo.Credits
+  alias Gobusgo.Gtfs.Readiness, as: FeedReadiness
   alias Gobusgo.OneBusAway.Readiness
   alias Gobusgo.Region
   alias GobusgoWeb.ErrorJSON
@@ -63,6 +65,10 @@ defmodule GobusgoWeb.ReadinessController do
   end
 
   defp readiness(%Region{} = region) do
+    with :ready <- one_bus_away_readiness(region), do: FeedReadiness.read(region, [])
+  end
+
+  defp one_bus_away_readiness(region) do
     if Credits.serves?(region, :one_bus_away), do: Readiness.read([]), else: :ready
   end
 
@@ -88,5 +94,11 @@ defmodule GobusgoWeb.ReadinessController do
 
   defp detail({:route_items_unattempted, count}) when count > 1 do
     "#{count} route items have not been fetched yet."
+  end
+
+  defp detail({:feeds_unattempted, 1}), do: "1 transit feed has not been attempted yet."
+
+  defp detail({:feeds_unattempted, count}) when count > 1 do
+    "#{count} transit feeds have not been attempted yet."
   end
 end

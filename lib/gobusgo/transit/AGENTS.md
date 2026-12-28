@@ -1,6 +1,6 @@
 # Transit
 
-`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, the agency, vehicle, arrival, alert, route, route path, stop, and schedule records with the views that hold them, the vehicle filter, the keys under which arrivals and vehicles are in demand, the packed form a schedule is held in, and the paths of trips. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source. `test/gobusgo/transit/source_neutral_test.exs` fails when a module here names one, in code or in prose, and when a module outside the OneBusAway integration refers to that integration without an entry on the test's list.
+`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, the agency, vehicle, arrival, alert, route, route path, stop, and schedule records with the views that hold them, the vehicle filter, the keys under which arrivals and vehicles are in demand, the packed form a schedule is held in, and the paths of trips. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source. `test/gobusgo/transit/source_neutral_test.exs` fails when a module here names one, in code or in prose, and when a module outside the OneBusAway integration or the GTFS one refers to that integration without an entry on the test's list.
 
 To write a processor of another source, read "Records" for what every record shares, "What every build checks" and the section of each dataset for its keys, fields, and the rules `build/1` raises for, and "What no code checks" for the rules the processor alone keeps.
 
@@ -11,7 +11,7 @@ To write a processor of another source, read "Records" for what every record sha
 - `agency_view/state.ex`, `Gobusgo.Transit.AgencyView.State`, holds the rules that decide which fetch of each feed is current and how the feeds are merged, and is pure.
 - `alert_records.ex`, `Gobusgo.Transit.AlertRecords`, owns the alert records' topic, keys, and types, and builds and decodes them, one scope at a time; it is pure.
 - `arrival_records.ex`, `Gobusgo.Transit.ArrivalRecords`, owns the arrival records' topic, key, type, and horizon, and builds and decodes them; it is pure.
-- `compact_schedule.ex`, `Gobusgo.Transit.CompactSchedule`, holds the types of a schedule and packs one into the form the route schedule view holds; it is pure.
+- `compact_schedule.ex`, `Gobusgo.Transit.CompactSchedule`, holds the types of a schedule and packs one, or a trip alone, into the form the route schedule view holds; it is pure.
 - `demand_key.ex`, `Gobusgo.Transit.DemandKey`, names the keys under which the arrivals at a stop and the vehicles are in demand; it is pure.
 - `fetch_view.ex`, `Gobusgo.Transit.FetchView`, owns a view's process and its two tables, the fetches and the attempts, and announces the switches.
 - `fetch_view/state.ex`, `Gobusgo.Transit.FetchView.State`, holds the rules that decide which fetch is current and which attempts are kept, and is pure.
@@ -85,7 +85,7 @@ Neither `build/1` nor `decode/1` checks the rules here; most need another record
 
 - **The calendar is applied.** Every trip in a schedule runs on its service date, with calendar exceptions applied. No reader reads a calendar.
 - **One start per service date.** Every schedule of a service date has the same `serviceDayStartMs`, whatever the route or the agency; the timetable raises on two. It is the same instant as the `serviceDayStartMs` of the vehicles and the arrivals of that date, by which a page finds a trip's service date, and its date in UTC is the service date, by which the pace table does. Two dates' starts are 23 or 25 hours apart across a change of daylight saving time.
-- **The dates are the day before the UTC date, the UTC date, and the day after.** The view keeps each route's three latest dates, so a schedule published for a later date pushes the running one out.
+- **The dates are the day before the current date, the current date, and the day after.** The current date is the UTC date or the date in the region's zone (`Gobusgo.Region`), reckoned one way for every route of a region. Either set holds the local date, the one after it, and the one before it while its trips past midnight run. The view keeps each route's three latest dates, so a schedule published for a later date pushes the running one out.
 - **A trip's `routeId` names the route that owns it.** The schedule of a route may list a trip another route owns, so one trip can be in two routes' schedules, with the same stop times; the timetable keeps the listing of the owner (`lib/gobusgo/routing/AGENTS.md`, "Format, version 2").
 
 **Vehicles**
@@ -303,7 +303,7 @@ A reader that joins the two takes the agency view's fetches and then the stop vi
 
 - The routes are in identifier order, each identifier once. The agency that lists a route is read from the route view, never from the identifier.
 - A route's own `agencyId` is the agency whose route it is, by which a page finds the agency's name. `shortName`, `longName`, and `color` are `null` where the source has none.
-- A `color` is six hexadecimal digits with no `#`; `build/1` raises on another text, and `decode/1` refuses it.
+- A `color` is six hexadecimal digits with no `#`; `build/1` raises on another text, and `decode/1` refuses it. `RouteRecords.color?/1` is the rule, by which a processor judges what a source sends.
 
 The application starts one fetch view over these records, registered as `Gobusgo.Transit.RouteView`, for at most 64 agencies.
 

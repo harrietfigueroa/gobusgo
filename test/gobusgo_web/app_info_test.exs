@@ -65,7 +65,9 @@ defmodule GobusgoWeb.AppInfoTest do
   describe "credits_summary/1" do
     for {region_name, caption} <- [
           puget_sound: "Served by OneBusAway · map data © OpenStreetMap contributors",
-          washington_dc: "Map data © OpenStreetMap contributors"
+          washington_dc:
+            "Fairfax Connector · Arlington Transit · Virginia Railway Express · " <>
+              "map data © OpenStreetMap contributors"
         ] do
       test "gives the credits of the #{region_name} region their headline and caption" do
         assert AppInfo.credits_summary(Region.definition(unquote(region_name))) == %{
@@ -73,6 +75,11 @@ defmodule GobusgoWeb.AppInfoTest do
                  caption: unquote(caption)
                }
       end
+    end
+
+    test "names the map data alone on a region that serves no transit provider" do
+      assert AppInfo.credits_summary(Regions.washington_dc_serving([])).caption ==
+               "Map data © OpenStreetMap contributors"
     end
   end
 
@@ -311,7 +318,7 @@ defmodule GobusgoWeb.AppInfoTest do
     end
 
     test "credits nobody on a region that serves no transit provider" do
-      assert AppInfo.transit_credits(Region.definition(:washington_dc), []) == []
+      assert AppInfo.transit_credits(Regions.washington_dc_serving([]), []) == []
     end
 
     test "names an agency that provides its own data, whatever agencies are given" do

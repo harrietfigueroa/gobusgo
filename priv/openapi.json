@@ -4,7 +4,7 @@
     "title": "Gobusgo API",
     "version": "1.0.0",
     "summary": "The public HTTP endpoints of Gobusgo.",
-    "description": "The JSON endpoints a client outside the application's own pages may call: the agency API, the manifests of the published routing, address, intersection, and walk graph files, this document at `/api/openapi.json`, the web app manifest at `/manifest.webmanifest`, and the MCP endpoint at `/mcp`. Every error is RFC 9457 problem details, except the JSON-RPC errors of `/mcp`. Static files, the browser pages, and the LiveView socket are not described; `GET /health` and `GET /ready` are in the operational document, `openapi.private.json`. Any method on a path under `/api` that no operation here names is answered `404` problem details, and any method but POST on `/mcp` is answered `405` (see `x-fallbacks`). This document is maintained by hand and a test checks only that its operations and catch-alls match the router, not that bodies match its schemas. On an instance of the Puget Sound region, the transit data of the agency API, of the routing files, and of `/mcp` is provided on an \"as is\" basis by the transit agencies of the Puget Sound region, under the [Transit Data Terms of Use](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use) of Sound Transit's Open Transit Data program, and served by OneBusAway. Provide these terms to anyone you give the data to."
+    "description": "The JSON endpoints a client outside the application's own pages may call: the agency API, the manifests of the published routing, address, intersection, and walk graph files, this document at `/api/openapi.json`, the web app manifest at `/manifest.webmanifest`, and the MCP endpoint at `/mcp`. Every error is RFC 9457 problem details, except the JSON-RPC errors of `/mcp`. Static files, the browser pages, and the LiveView socket are not described; `GET /health` and `GET /ready` are in the operational document, `openapi.private.json`. Any method on a path under `/api` that no operation here names is answered `404` problem details, and any method but POST on `/mcp` is answered `405` (see `x-fallbacks`). This document is maintained by hand and a test checks only that its operations and catch-alls match the router, not that bodies match its schemas. On an instance of the Puget Sound region, the transit data of the agency API, of the routing files, and of `/mcp` is provided on an \"as is\" basis by the transit agencies of the Puget Sound region, under the [Transit Data Terms of Use](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use) of Sound Transit's Open Transit Data program, and served by OneBusAway. Provide these terms to anyone you give the data to. On an instance of the Washington DC region, the transit data comes from the agencies' own feeds. Transit data is provided on an \"as is\" basis by Fairfax Connector, under the [Terms and Conditions of License Agreement to Use Transportation Data](https://www.fairfaxcounty.gov/connector/bustracker/data) of Fairfax County, Virginia. [Visit fairfaxconnector.com for more information](http://www.fairfaxconnector.com). Transit data is provided by Arlington Transit. Transit data is provided on an \"as is\" basis by Virginia Railway Express, whose terms of use are in the [VRE Mobile Developer's Guide](https://vre.org/assets/1/6/VRE_Mobile_Developer_2024.pdf) it publishes. Virginia Railway Express has not yet answered whether its data may be passed on. Provide the terms of Fairfax Connector to anyone you give their data to. Display each provider's statement and its link wherever you show its data."
   },
   "servers": [
     {
@@ -16,7 +16,7 @@
   "tags": [
     {
       "name": "Agencies",
-      "description": "The agencies of the current OneBusAway fetch.",
+      "description": "The agencies the instance serves, from the current fetch of each of its transit sources. The terms linked here are those of a Puget Sound instance's data.",
       "externalDocs": {
         "description": "Transit Data Terms of Use",
         "url": "https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use"
@@ -1088,7 +1088,7 @@
           },
           "timezone": {
             "type": "string",
-            "description": "An IANA time zone name as the OneBusAway server reports it."
+            "description": "An IANA time zone name as the agency's source reports it."
           },
           "coverage": {
             "type": "object",

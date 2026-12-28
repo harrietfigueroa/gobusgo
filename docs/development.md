@@ -27,7 +27,7 @@ set -a; source .env; set +a
 
 | Variable | Meaning |
 | --- | --- |
-| `ONEBUSAWAY_BASE_URL`, `ONEBUSAWAY_API_KEY` | The transit data source. Without them the server starts and fetches nothing. |
+| `ONEBUSAWAY_BASE_URL`, `ONEBUSAWAY_API_KEY` | The transit data source of a Puget Sound instance. Without them that instance starts and fetches no transit data; a Washington DC instance needs neither. |
 | `GOBUSGO_HTTP_HOST`, `GOBUSGO_HTTP_PORT` | Where the server listens, `127.0.0.1` and `4000` by default. `0.0.0.0` lets a phone on the same network connect. |
 | `GOBUSGO_DATA_DIR` | The data directory, `data/` by default. A Puget Sound instance stores responses, usage records, and published files in it, and a Washington DC instance in its `washington_dc/` directory, and neither reads what the other stored. |
 | `GOBUSGO_REGION` | The region the instance serves, `puget_sound` or `washington_dc`; `puget_sound` when unset or blank. Any other value stops the start. |
@@ -45,7 +45,7 @@ A value that is not valid stops the application at start, naming the setting. Ne
 mix phx.server
 ```
 
-Open <http://127.0.0.1:4000/vehicles>. The server rebuilds the assets when a file under `assets/` or `lib/gobusgo_web/` changes. A fresh start fills its views within about ten minutes; the map needs a [basemap](#basemap) to draw anything.
+Open <http://127.0.0.1:4000/vehicles>. The server rebuilds the assets when a file under `assets/` or `lib/gobusgo_web/` changes. A fresh start of a Puget Sound instance fills its views within about ten minutes; the map needs a [basemap](#basemap) to draw anything. [A Washington DC instance](#a-washington-dc-instance) has its own section.
 
 ## Checks
 
@@ -78,6 +78,64 @@ docker run --detach --init --name gobusgo \
 ```
 
 The image is a production build, so it needs `SECRET_KEY_BASE` (generate one with `mix phx.gen.secret` and put it in `.env`) and `GOBUSGO_PUBLIC_HOST`. Open <http://localhost:4000/>; a page opened as `127.0.0.1` has its live connection refused, because that is not the configured host. `docker logs gobusgo` shows the output, `docker exec -it gobusgo /app/bin/gobusgo remote` opens a shell in the running server, and `docker stop gobusgo && docker rm gobusgo` ends it. Pass variables by name as above rather than with `--env-file .env`, whose `127.0.0.1` host leaves the published port unreachable.
+
+## A Washington DC instance
+
+The region is a setting, so either way of running takes `GOBUSGO_REGION=washington_dc` and neither OneBusAway variable. With `mix phx.server`, set it in the environment. The image, with the limits production has and the data in the checkout's `data/`:
+
+```sh
+docker run --detach --init --name gobusgo-dc \
+  --memory 1536m --memory-swap 1536m --cpus 2 --env ERL_FLAGS="+S 2:2" \
+  --publish 127.0.0.1:4001:4000 \
+  --volume "$PWD/data:/data" \
+  --env SECRET_KEY_BASE \
+  --env GOBUSGO_PUBLIC_HOST=localhost \
+  --env GOBUSGO_REGION=washington_dc \
+  gobusgo:local
+```
+
+Open <http://localhost:4001/>. On Linux the directory has to be writable by the image's user, 10001. The instance asks Fairfax Connector, Arlington Transit, and Virginia Railway Express for their feeds at its start and once an hour, and needs no key. Do not start it over and over with an empty directory: each such start downloads all three.
+
+What to expect, as measured on 2026-12-28 (`lib/gobusgo/gtfs/AGENTS.md`, "Measurements"):
+
+- **A first start** serves the agencies, routes, stops, and schedules after 11 seconds. Trips can be planned, and the map's routes and stops are drawn, 10 minutes later, once the routing snapshots and the tile archive are built.
+- **A restart** serves them from the stored feeds after 5 seconds, and new snapshots 5 seconds later, whether or not the agencies answer.
+- **Memory** peaks at about 350 MiB and settles at about 190 MiB.
+- **No live data.** The page has no vehicles, and a stop keeps waiting for its arrivals. The search finds stops and no addresses, places, or intersections, whose files no one has built for this region, and the browser's console says so.
+
+The image's log prints each line's message without its properties, so it does not say which feed `GTFS feed asked for` was about. This writes every line with them to `data/properties.log`, until the container stops:
+
+```sh
+docker exec gobusgo-dc /app/bin/gobusgo rpc '
+  formatter = Logger.default_formatter(metadata: :all, colors: [enabled: false])
+  config = %{level: :info, formatter: formatter, config: %{file: ~c"/data/properties.log"}}
+  :logger.add_handler(:properties, :logger_std_h, config)
+'
+```
+
+The [basemap](#basemap) of this region is cut by hand, since `mix gobusgo.basemap.extract` reads a response of OneBusAway's. The bounds are those of the three agencies' stops with a margin:
+
+```sh
+mkdir -p data/washington_dc/basemap
+mise exec -- pmtiles extract https://build.protomaps.com/<YYYYMMDD>.pmtiles \
+  data/washington_dc/basemap/basemap-<YYYYMMDD>-01.pmtiles \
+  --bbox=-77.95,38.2,-76.95,39.15 --maxzoom=14
+```
+
+Beside the archive, of about 53 MB, goes a `manifest.json` that names it, in the form `Gobusgo.Basemap.Manifest` reads:
+
+```json
+{
+  "snapshot": "<YYYYMMDD>",
+  "archives": [
+    {
+      "name": "basemap-<YYYYMMDD>-01.pmtiles",
+      "bounds": { "south": 38.2, "west": -77.95, "north": 39.15, "east": -76.95 }
+    }
+  ],
+  "agencies": []
+}
+```
 
 ## Basemap
 

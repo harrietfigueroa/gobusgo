@@ -99,7 +99,7 @@ defmodule Gobusgo.CreditsTest do
 
     for {region_name, served_ids} <- [
           puget_sound: ["onebusaway", "king", "pierce", "snohomish"],
-          washington_dc: []
+          washington_dc: ["fairfax", "art", "vre"]
         ] do
       test "gives #{inspect(served_ids)} for the #{region_name} region" do
         region = Region.definition(unquote(region_name))
@@ -141,7 +141,8 @@ defmodule Gobusgo.CreditsTest do
     end
 
     test "leaves out a transit provider no source reads" do
-      assert Credits.credited(Region.definition(:washington_dc), :transit) == []
+      credited = Credits.credited(Region.definition(:washington_dc), :transit)
+      assert ids(credited) == ["fairfax", "art", "vre"]
     end
 
     for kind <- [:software, :algorithm] do
@@ -155,7 +156,7 @@ defmodule Gobusgo.CreditsTest do
   describe "source_families/1" do
     for {region_name, families} <- [
           puget_sound: [:one_bus_away, :county_addresses],
-          washington_dc: []
+          washington_dc: [:gtfs]
         ] do
       test "gives #{inspect(families)} for the #{region_name} region" do
         assert Credits.source_families(Region.definition(unquote(region_name))) ==

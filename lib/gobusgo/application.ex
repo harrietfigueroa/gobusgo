@@ -11,6 +11,7 @@ defmodule Gobusgo.Application do
   alias Gobusgo.Gbfs.VehicleStatusView
   alias Gobusgo.Gbfs.VehicleTiles
   alias Gobusgo.Gbfs.VehicleTypeRecords
+  alias Gobusgo.Gtfs.FeedProgress
   alias Gobusgo.OneBusAway.RequestGate
   alias Gobusgo.Region
   alias Gobusgo.S3.Credentials
@@ -101,9 +102,9 @@ defmodule Gobusgo.Application do
       # A scheduler starts its runs under the task supervisor, so the task
       # supervisor starts before the schedulers and stops after them. Every
       # run's requests take their permits from the gate, which starts first.
-      # The rebuild fills the route views before the first route cycle reads
-      # them, and the endpoint starts before it, so the health check answers
-      # while it runs.
+      # The rebuilds fill the views before the first cycles read them, and the
+      # endpoint starts before them, so the health check answers while they
+      # run.
       children =
         [{Phoenix.PubSub, name: Gobusgo.PubSub}] ++
           storage_children(storage) ++
@@ -154,6 +155,7 @@ defmodule Gobusgo.Application do
              records: VehicleTypeRecords,
              id_count_max: @vehicle_type_view_id_count_max},
             {VehicleTiles, name: VehicleTiles, pubsub: Gobusgo.PubSub},
+            {FeedProgress, name: FeedProgress},
             {Demand,
              name: Demand,
              datasets: DemandKey.datasets() ++ Gobusgo.Gbfs.DemandKey.datasets(),
@@ -207,8 +209,13 @@ defmodule Gobusgo.Application do
   end
 
   defp rebuild_children(rebuilds) do
-    for rebuild <- rebuilds, do: {rebuild, task_supervisor: Gobusgo.IngestionTaskSupervisor}
+    for rebuild <- rebuilds, do: rebuild_child(rebuild)
   end
+
+  defp rebuild_child({module, options}),
+    do: {module, [task_supervisor: Gobusgo.IngestionTaskSupervisor] ++ options}
+
+  defp rebuild_child(module), do: rebuild_child({module, []})
 
   # The recorder starts before the endpoint and stops after it, so the
   # connections the endpoint's shutdown ends are in the recorder's last file.

@@ -26,6 +26,7 @@ defmodule Gobusgo.ScheduledSourcesTest do
     Gobusgo.Gbfs.VehicleStatusScheduler,
     Gobusgo.Gbfs.VehicleStatusRetentionScheduler
   ]
+  @gtfs_names [Gobusgo.Gtfs.FeedScheduler]
   @retention_names [Gobusgo.Gbfs.VehicleStatusRetentionScheduler]
   @view_names [GobusgoWeb.RouteStopTilesScheduler, Gobusgo.Routing.SnapshotScheduler]
   @address_names [Gobusgo.AddressScheduler]
@@ -62,7 +63,7 @@ defmodule Gobusgo.ScheduledSourcesTest do
         puget_sound:
           @one_bus_away_names ++
             @retention_names ++ @view_names ++ @address_names ++ @cleanup_names,
-        washington_dc: @view_names ++ @cleanup_names
+        washington_dc: @gtfs_names ++ @view_names ++ @cleanup_names
       ] do
     test "the #{region_name} region schedules the sources of its source families and every region's" do
       region = Region.definition(unquote(region_name))
@@ -85,9 +86,7 @@ defmodule Gobusgo.ScheduledSourcesTest do
 
   for {region_name, one_bus_away, expected} <- [
         {:puget_sound, {:ok, @settings}, @one_bus_away_rebuilds},
-        {:puget_sound, {:error, {:missing, :api_key}}, @one_bus_away_rebuilds},
-        {:washington_dc, {:ok, @settings}, []},
-        {:washington_dc, {:error, {:missing, :base_url}}, []}
+        {:puget_sound, {:error, {:missing, :api_key}}, @one_bus_away_rebuilds}
       ] do
     test "the #{region_name} region with OneBusAway settings #{inspect(elem(one_bus_away, 0))} rebuilds #{inspect(expected)}" do
       region = Region.definition(unquote(region_name))
@@ -95,6 +94,40 @@ defmodule Gobusgo.ScheduledSourcesTest do
 
       assert plan(%{region: region, one_bus_away: one_bus_away}).rebuilds == unquote(expected)
     end
+  end
+
+  for one_bus_away <- [{:ok, @settings}, {:error, {:missing, :base_url}}] do
+    test "the washington_dc region with OneBusAway settings #{inspect(elem(one_bus_away, 0))} rebuilds its feeds" do
+      region = Region.definition(:washington_dc)
+      one_bus_away = unquote(Macro.escape(one_bus_away))
+
+      assert plan(%{region: region, one_bus_away: one_bus_away}).rebuilds ==
+               [{Gobusgo.Gtfs.FeedRebuild, region: region}]
+    end
+  end
+
+  describe "the permissions of the agencies with feeds of their own" do
+    test "run the feeds while one of them is permitted" do
+      region = refusing(["fairfax", "vre"])
+      result = plan(%{region: region})
+
+      assert {names(result), result.rebuilds} ==
+               {@gtfs_names ++ @view_names ++ @cleanup_names,
+                [{Gobusgo.Gtfs.FeedRebuild, region: region}]}
+    end
+
+    test "stop the feeds and their rebuild once none is" do
+      result = plan(%{region: refusing(["fairfax", "art", "vre"])})
+      assert {names(result), result.rebuilds} == {@view_names ++ @cleanup_names, []}
+    end
+  end
+
+  defp refusing(ids) do
+    refused = Permission.every_use({:refused, ~D[2026-12-25]})
+
+    Enum.reduce(ids, Region.definition(:washington_dc), fn id, region ->
+      Regions.with_permissions(%{region: region, id: id, permissions: refused})
+    end)
   end
 
   for {region_name, one_bus_away, expected} <- [
@@ -186,7 +219,7 @@ defmodule Gobusgo.ScheduledSourcesTest do
 
   for scheduled <- [true, false] do
     test "raises for a served provider no source reads, with the sources scheduled #{scheduled}" do
-      region = Regions.washington_dc_with_fairfax()
+      region = Regions.washington_dc_reading_metrorail()
 
       assert_raise AssertionError, fn ->
         plan(%{region: region, scheduled: unquote(scheduled)})

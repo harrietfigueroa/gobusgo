@@ -13,6 +13,7 @@ defmodule GobusgoWeb.ReadinessControllerTest do
   import Plug.Conn
 
   alias Gobusgo.Credits.Permission
+  alias Gobusgo.Gtfs.FeedProgress
   alias Gobusgo.OneBusAway.AgencyBatch
   alias Gobusgo.OneBusAway.RawAgencyResponse
   alias Gobusgo.Transit.RoutePathView
@@ -48,10 +49,14 @@ defmodule GobusgoWeb.ReadinessControllerTest do
   end
 
   defp restart_views do
-    for view <- [AgencyView, RouteView, RoutePathView, RouteStopTiles] do
-      :ok = Supervisor.terminate_child(Gobusgo.Supervisor, view)
-      {:ok, _pid} = Supervisor.restart_child(Gobusgo.Supervisor, view)
+    for child <- [AgencyView, RouteView, RoutePathView, RouteStopTiles, FeedProgress] do
+      :ok = Supervisor.terminate_child(Gobusgo.Supervisor, child)
+      {:ok, _pid} = Supervisor.restart_child(Gobusgo.Supervisor, child)
     end
+  end
+
+  defp note_attempted(feed_ids) do
+    for feed_id <- feed_ids, do: :ok = FeedProgress.note_attempted(FeedProgress, feed_id)
   end
 
   defp record_tiles(age_seconds) do
@@ -230,14 +235,43 @@ defmodule GobusgoWeb.ReadinessControllerTest do
       assert GobusgoWeb.Endpoint.log_level(%Plug.Conn{request_path: "/ready"}) == false
     end
 
-    for {region_name, status} <- [puget_sound: 503, washington_dc: 200] do
-      test "answers #{status} under #{region_name} while no view holds a fetch" do
+    for {region_name, detail} <- [
+          puget_sound: "No agency fetch is available yet.",
+          washington_dc: "3 transit feeds have not been attempted yet."
+        ] do
+      test "answers 503 under #{region_name} while no view holds a fetch" do
         AppEnv.put(:region, name: Atom.to_string(unquote(region_name)))
 
         conn = get(build_conn(), "/ready")
 
-        assert conn.status == unquote(status)
+        assert json_response(conn, 503)["detail"] == unquote(detail)
+        assert get_resp_header(conn, "retry-after") == ["5"]
       end
+    end
+
+    test "names the one feed of washington_dc that is left" do
+      AppEnv.put(:region, name: "washington_dc")
+      note_attempted(["fairfax", "art"])
+
+      conn = get(build_conn(), "/ready")
+
+      assert json_response(conn, 503)["detail"] == "1 transit feed has not been attempted yet."
+    end
+
+    test "waits for no feed of washington_dc whose provider is not permitted" do
+      Regions.put(
+        Regions.with_permissions(%{
+          region: Region.definition(:washington_dc),
+          id: "vre",
+          permissions: Permission.every_use({:refused, ~D[2026-12-25]})
+        })
+      )
+
+      note_attempted(["fairfax", "art"])
+
+      conn = get(build_conn(), "/ready")
+
+      assert json_response(conn, 200)["status"] == "ready"
     end
 
     test "answers ready under puget_sound while OneBusAway's data is not permitted" do
@@ -254,8 +288,9 @@ defmodule GobusgoWeb.ReadinessControllerTest do
       assert json_response(conn, 200)["status"] == "ready"
     end
 
-    test "answers ready under washington_dc with the tile fields beside the status" do
+    test "answers ready under washington_dc once every feed was attempted, with the tile fields beside the status" do
       AppEnv.put(:region, name: "washington_dc")
+      note_attempted(["fairfax", "art", "vre"])
 
       conn = get(build_conn(), "/ready")
 

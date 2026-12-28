@@ -23,12 +23,24 @@ defmodule Gobusgo.Test.Regions do
     })
   end
 
-  @doc "The Washington DC region serving Fairfax Connector alone, as read from its own feed."
+  @doc "The Washington DC region serving Fairfax Connector alone."
   def washington_dc_with_fairfax, do: washington_dc_serving(["fairfax"])
 
   @doc """
+  The Washington DC region with Metrorail permitted and read by the agencies'
+  own feeds, which hold none of it.
+  """
+  def washington_dc_reading_metrorail do
+    with_permissions(%{
+      region: washington_dc_serving(["metrorail"]),
+      id: "metrorail",
+      permissions: Permission.every_use({:granted, @granted_on})
+    })
+  end
+
+  @doc """
   The Washington DC region with `ids` alone as its transit providers, each as
-  read from its own feed.
+  read from its own feed, or none of them.
   """
   def washington_dc_serving(ids) when is_list(ids) do
     transit = for id <- ids, do: %{TransitProviders.entry(id) | source_family: :gtfs}

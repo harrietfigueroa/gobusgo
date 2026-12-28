@@ -62,6 +62,7 @@ defmodule Gobusgo.Credits.TransitProviders do
     kind: :transit,
     name: "Fairfax Connector",
     used_for: "The routes, stops, and schedules of Fairfax Connector's buses.",
+    source_family: :gtfs,
     regions: [:washington_dc],
     links: %{
       site: "https://www.fairfaxcounty.gov/connector",
@@ -97,6 +98,7 @@ defmodule Gobusgo.Credits.TransitProviders do
     kind: :transit,
     name: "Arlington Transit",
     used_for: "The routes, stops, and schedules of Arlington Transit's buses.",
+    source_family: :gtfs,
     regions: [:washington_dc],
     links: %{site: "https://www.arlingtontransit.com", usage_agreement: nil, licenses: []},
     provision: %{agencies: nil, terms_lead: nil, trail: nil},
@@ -124,6 +126,7 @@ defmodule Gobusgo.Credits.TransitProviders do
     kind: :transit,
     name: "Virginia Railway Express",
     used_for: "The routes, stops, and schedules of Virginia Railway Express's trains.",
+    source_family: :gtfs,
     regions: [:washington_dc],
     links: %{
       site: "https://www.vre.org",

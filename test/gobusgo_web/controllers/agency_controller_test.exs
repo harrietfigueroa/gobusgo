@@ -109,7 +109,7 @@ defmodule GobusgoWeb.AgencyControllerTest do
              }
     end
 
-    test "answers 503 under washington_dc, whose region runs no OneBusAway source" do
+    test "answers 503 under washington_dc before an agency's feed fills the view" do
       Gobusgo.Test.AppEnv.put(:region, name: "washington_dc")
 
       conn = get(build_conn(), "/api/agencies")

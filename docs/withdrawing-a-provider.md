@@ -23,6 +23,7 @@ Delete everything under each prefix that holds the provider's data. A file made 
 | `routing/snapshots/` | The routing snapshots, names, and trip paths, each of every transit provider served at its build | Any transit provider |
 | `paces/daily/` | The learned speeds. Puget Sound's tables mix every agency and name none, so they are deleted whole | Any transit provider whose vehicles are read |
 | `raw/gbfs/` | The shared vehicle responses | Lime |
+| `raw/gtfs/` | The archives of the agencies' static GTFS feeds, each with a sidecar that says where it came from, and notes of the requests made while no copy was stored. Each is one provider's, so only its directory of each day goes, `raw/gtfs/dt=<date>/<identifier>/`: `fairfax`, `art`, or `vre` | Fairfax Connector, Arlington Transit, or Virginia Railway Express |
 | `shared-vehicles/` | The shared vehicle files a page reads | Lime |
 | `addresses/` | The address shards and manifests of the counties | A county |
 
@@ -53,14 +54,17 @@ A published file is cached for up to a year under an address that never changes 
 Steps 2 to 4 reach the store the instances read. Where the terms require that all of the provider's data is deleted, these go too:
 
 1. **The data directory of every development machine.** A server run locally stores what production does, in the data directory: `data/` of the checkout, or the directory `GOBUSGO_DATA_DIR` names. Git ignores `data/`, so no commit removes it. On each machine, stop the local server, bring the checkout to the release of step 1 or later, and delete the prefixes of step 2 in the region's store there: directly under the data directory for Puget Sound, and under its `washington_dc/` for Washington DC. For Puget Sound, delete them under `puget_sound/` of the data directory too, where the versions between GOB-502 and GOB-563 stored them and nothing reads or cleans them now. Do the same in every other clone and in each worktree `git worktree list` names, and in the volume mounted at `/data` of a container run locally.
-2. **Copies made from a store**, such as one kept for a replay or a measurement, wherever they were saved.
-3. **The recorded fixtures.** Delete each file that holds the provider's data, or replace it with a synthetic one of the same shape, and change the tests that read it in the same commit. The recorded ones are:
+2. **The expanded files of a GTFS feed**, for Fairfax Connector, Arlington Transit, or Virginia Railway Express. A server that was stopped while it processed a feed leaves the feed's text files in `gobusgo-gtfs-<process number>/gobusgo-gtfs-<identifier>/` under the system's directory for temporary files, and a later server with another process number does not remove them.
+   - On a development machine, stop every local server and run `find "${TMPDIR:-/tmp}/" -maxdepth 1 -name 'gobusgo-gtfs-*'` as the user who ran them, with the `TMPDIR` they were started with. Delete each directory listed with `rm -r`; none holds anything but expanded feeds.
+   - In a container run locally, the directory is under `/tmp` of the container's own files and not in the volume at `/data`, so it goes with the container: `docker ps --all` lists the containers, the stopped ones included, and `docker rm --force <container>` deletes one. To keep the container, run `docker exec <container> find /tmp -maxdepth 1 -name 'gobusgo-gtfs-*'` while it runs, and delete each directory listed with `docker exec <container> rm -r <directory>`.
+3. **Copies made from a store**, such as one kept for a replay or a measurement, wherever they were saved.
+4. **The recorded fixtures.** Delete each file that holds the provider's data, or replace it with a synthetic one of the same shape, and change the tests that read it in the same commit. The recorded ones are:
    - OneBusAway: `test/fixtures/one_bus_away/`, cut from its responses; `test/fixtures/vehicle_prediction/`, vehicle reports of King County Metro; `test/fixtures/routing/trip-paths-v1/`, the paths of one of its routes; and `test/fixtures/route_colors/`, the colors of its routes.
    - Lime: `test/fixtures/gbfs/`.
    - King County: `test/fixtures/addresses/king_pages/`.
 
    Search `test/` and `tools/` for the provider's name and its identifiers as well, since a test can hold a recorded value in its own text.
-4. **The history of the repository.** A fixture deleted by a commit stays in the commits before it, in every clone and on GitHub. Removing it there rewrites history, which only the owner decides; until then, report that the data is still there.
+5. **The history of the repository.** A fixture deleted by a commit stays in the commits before it, in every clone and on GitHub. Removing it there rewrites history, which only the owner decides; until then, report that the data is still there.
 
 ## What stays
 
