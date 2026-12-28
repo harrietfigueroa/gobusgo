@@ -23,7 +23,6 @@ defmodule Gobusgo.Test.PugetSound do
   alias Gobusgo.OneBusAway.RouteScheduleBatch
   alias Gobusgo.OneBusAway.VehicleBatch
   alias Gobusgo.Test.TransitSeeds
-  alias Gobusgo.Transit.RouteScheduleView
 
   @directory Path.expand("../fixtures/puget_sound", __DIR__)
   @responses_directory Path.join(@directory, "responses")
@@ -52,8 +51,8 @@ defmodule Gobusgo.Test.PugetSound do
   """
   @spec fill_views() :: :ok
   def fill_views do
-    :ok = restart_views()
-    ExUnit.Callbacks.on_exit(&restart_views/0)
+    :ok = TransitSeeds.restart_views()
+    ExUnit.Callbacks.on_exit(&TransitSeeds.restart_views/0)
     :ok = fix_clocks()
     process_all(@responses_directory)
   end
@@ -97,13 +96,6 @@ defmodule Gobusgo.Test.PugetSound do
   @spec assert_same(term(), String.t()) :: true
   def assert_same(value, name) do
     assert value |> JSON.encode!() |> JSON.decode!() === JSON.decode!(read_expected(name))
-  end
-
-  defp restart_views do
-    :ok = TransitSeeds.restart_views()
-    :ok = Supervisor.terminate_child(Gobusgo.Supervisor, RouteScheduleView)
-    {:ok, _pid} = Supervisor.restart_child(Gobusgo.Supervisor, RouteScheduleView)
-    :ok
   end
 
   defp process_all(directory) do

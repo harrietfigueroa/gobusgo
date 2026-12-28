@@ -6,7 +6,7 @@ defmodule GobusgoWeb.Mcp.Tools.ArrivalsBoard do
   that time.
 
   The tool answers what the `arrivals` tool answers for the stop, holding
-  the stop through `GobusgoWeb.Mcp.StopHolds` as that tool does, and adds
+  the stop through `GobusgoWeb.Mcp.StopHolds` where that tool does, and adds
   `data.stopName` where the stop view holds the stop's name, so the app's
   first render needs no further call.
 
@@ -39,19 +39,7 @@ defmodule GobusgoWeb.Mcp.Tools.ArrivalsBoard do
       "name" => "arrivals_board",
       "title" => "Arrivals board",
       "description" =>
-        Answer.description(
-          region,
-          "Shows the next arrivals at a stop on a board that updates itself while the rider " <>
-            "watches, and answers what the arrivals tool answers for the stop. Find the stop " <>
-            "identifier with the find tool. Use it when the rider wants to watch a stop; " <>
-            "use arrivals to read the arrivals once. With when, the board lists the " <>
-            "scheduled departures from that time instead, a bounded list, and does not update: " <>
-            "use it for what the arrivals tool cannot answer, such as the last bus tonight " <>
-            "or the first bus tomorrow, with when.mode departAt, and route identifiers from " <>
-            "the find tool to keep one route. A departure within the next 35 minutes carries " <>
-            "a note that the live time comes from the arrivals tool. The departures reach the " <>
-            "model as context where the host takes it."
-        ),
+        Answer.description(region, purpose(%{live: TransitQuery.live_arrivals?()})),
       "inputSchema" => input_schema(),
       "outputSchema" => output_schema(),
       "_meta" => %{"ui" => %{"resourceUri" => ArrivalsBoard.uri()}}
@@ -67,6 +55,31 @@ defmodule GobusgoWeb.Mcp.Tools.ArrivalsBoard do
        "when" => PlanTrip.when_arguments_schema(),
        "route" => {:optional, {:list, :string}}
      })}
+  end
+
+  defp purpose(%{live: true}) do
+    "Shows the next arrivals at a stop on a board that updates itself while the rider " <>
+      "watches, and answers what the arrivals tool answers for the stop. Find the stop " <>
+      "identifier with the find tool. Use it when the rider wants to watch a stop; " <>
+      "use arrivals to read the arrivals once. With when, the board lists the " <>
+      "scheduled departures from that time instead, a bounded list, and does not update: " <>
+      "use it for what the arrivals tool cannot answer, such as the last bus tonight " <>
+      "or the first bus tomorrow, with when.mode departAt, and route identifiers from " <>
+      "the find tool to keep one route. A departure within the next 35 minutes carries " <>
+      "a note that the live time comes from the arrivals tool. The departures reach the " <>
+      "model as context where the host takes it."
+  end
+
+  defp purpose(%{live: false}) do
+    "Shows the next departures at a stop on a board that updates itself while the rider " <>
+      "watches, and answers what the arrivals tool answers for the stop. This region has " <>
+      "no live arrivals, so every time is scheduled. Find the stop identifier with the " <>
+      "find tool. Use it when the rider wants to watch a stop; use arrivals to read the " <>
+      "departures once. With when, the board lists the scheduled departures from that time " <>
+      "instead, a bounded list, and does not update: use it for what the arrivals tool " <>
+      "cannot answer, such as the last bus tonight or a bus on a later day, with when.mode " <>
+      "departAt, and route identifiers from the find tool to keep one route. The " <>
+      "departures reach the model as context where the host takes it."
   end
 
   @impl GobusgoWeb.Mcp.Tool

@@ -114,6 +114,11 @@ defmodule GobusgoWeb.VehicleLive do
   vehicle view switches and what it shows for the stop differs from what it
   last sent, of which it keeps a hash and no arrival.
 
+  In a region with no live arrival source the `arrivals` are the stop's
+  scheduled departures. While a stop is open there, a timer has the page
+  check its open stops each `OpenStops.check_interval_ms/0` and send those
+  that changed; the timer ends with the last open stop.
+
   A connected page registers the vehicles key of
   `Gobusgo.Transit.DemandKey` in `Gobusgo.Demand`, so it counts as one
   viewer of vehicles until its process exits; the static render registers
@@ -248,6 +253,7 @@ defmodule GobusgoWeb.VehicleLive do
         tile_archive_url: nil,
         kept_route_ids: :every,
         open_stops: %{},
+        open_stops_timer: nil,
         viewer_monitor: nil,
         service_alerts: %{current: [], upcoming: [], routes: %{}},
         shared_vehicles: @shared_vehicles_hidden,
@@ -367,6 +373,12 @@ defmodule GobusgoWeb.VehicleLive do
 
   def handle_info({:vehicle_tiles_switched, VehicleTiles}, socket) do
     {:noreply, refresh_shared_vehicles(socket)}
+  end
+
+  # A check can be in the mailbox when its timer is canceled, so the timer
+  # that runs is canceled before the page starts its next one.
+  def handle_info(:open_stops_check, socket) do
+    {:noreply, socket |> cancel_open_stops_timer() |> push_open_stops() |> time_open_stops()}
   end
 
   # A check of an earlier showing of the layer, or of a layer turned off,
@@ -506,7 +518,8 @@ defmodule GobusgoWeb.VehicleLive do
         {:noreply,
          socket
          |> update(:open_stops, &Map.put(&1, stop_id, nil))
-         |> push_open_stops([stop_id])}
+         |> push_open_stops([stop_id])
+         |> time_open_stops()}
 
       refusal ->
         {:noreply, push_event(socket, @stop_arrivals_event, %{stop_id: stop_id, status: refusal})}
@@ -518,7 +531,8 @@ defmodule GobusgoWeb.VehicleLive do
     case is_map_key(socket.assigns.open_stops, stop_id) do
       true ->
         :ok = OpenStops.release(stop_id)
-        {:noreply, update(socket, :open_stops, &Map.delete(&1, stop_id))}
+
+        {:noreply, socket |> update(:open_stops, &Map.delete(&1, stop_id)) |> time_open_stops()}
 
       false ->
         {:noreply, socket}
@@ -998,6 +1012,31 @@ defmodule GobusgoWeb.VehicleLive do
       |> update(:open_stops, &Map.delete(&1, stop_id))
       |> push_event(@stop_arrivals_event, %{stop_id: stop_id, status: :busy})
     end)
+    |> time_open_stops()
+  end
+
+  # Has a timer run for the open stops exactly while they are checked on one.
+  defp time_open_stops(socket) do
+    %{open_stops: open_stops, open_stops_timer: timer} = socket.assigns
+
+    case {OpenStops.checked?(open_stops), timer} do
+      {true, nil} ->
+        timer = Process.send_after(self(), :open_stops_check, OpenStops.check_interval_ms())
+        assign(socket, open_stops_timer: timer)
+
+      {true, _running_timer} ->
+        socket
+
+      {false, _timer} ->
+        cancel_open_stops_timer(socket)
+    end
+  end
+
+  defp cancel_open_stops_timer(%{assigns: %{open_stops_timer: nil}} = socket), do: socket
+
+  defp cancel_open_stops_timer(%{assigns: %{open_stops_timer: timer}} = socket) do
+    _ms_left = Process.cancel_timer(timer)
+    assign(socket, open_stops_timer: nil)
   end
 
   # A directory with no manifest is the state before any extraction and

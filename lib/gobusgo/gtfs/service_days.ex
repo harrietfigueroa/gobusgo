@@ -10,6 +10,7 @@ defmodule Gobusgo.Gtfs.ServiceDays do
   """
 
   alias Gobusgo.Assert
+  alias Gobusgo.Region
 
   @database Tz.TimeZoneDatabase
   @half_day_ms 12 * 60 * 60 * 1000
@@ -34,10 +35,7 @@ defmodule Gobusgo.Gtfs.ServiceDays do
   """
   @spec wanted(DateTime.t(), Calendar.time_zone()) :: [service_day(), ...]
   def wanted(%DateTime{} = now, time_zone) when is_binary(time_zone) do
-    local = DateTime.shift_zone(now, time_zone, @database)
-    Assert.condition(match?({:ok, _local}, local), "no time zone is named #{time_zone}")
-    {:ok, local} = local
-    today = DateTime.to_date(local)
+    today = Region.local_date(now, time_zone)
 
     for day_offset <- -1..1 do
       date = Date.add(today, day_offset)

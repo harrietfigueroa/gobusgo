@@ -71,6 +71,124 @@ defmodule GobusgoWeb.StopArrivalsTest do
     end
   end
 
+  describe "scheduled/1" do
+    defp scheduled(
+           next,
+           routes \\ %{"art_41" => %{"shortName" => "41", "longName" => "Columbia Pike"}}
+         ) do
+      StopArrivals.scheduled(%{
+        stop_id: "art_7",
+        next: next,
+        routes: routes,
+        route_colors: %{"art_41" => "#0A5C36"},
+        time_zone: "America/New_York",
+        today: ~D[2026-10-06],
+        now: @now
+      })
+    end
+
+    defp departure(fields \\ %{}) do
+      Map.merge(
+        %{
+          trip_id: "art_t1",
+          route_id: "art_41",
+          headsign: "Ballston",
+          time_ms: in_minutes(12) + 30_000,
+          service_date: ~D[2026-10-06]
+        },
+        fields
+      )
+    end
+
+    defp row(fields, routes) do
+      next = %{kind: :departures, departures: [departure(fields)]}
+      assert %{arrivals: [row]} = scheduled(next, routes)
+      row
+    end
+
+    @row %{
+      route: "41",
+      color: "#0A5C36",
+      headsign: "Ballston",
+      minutes: 12,
+      time_ms: @now_ms + 12 * 60_000 + 30_000,
+      predicted: false,
+      trip_id: "art_t1",
+      vehicle_id: nil,
+      scheduled_ms: @now_ms + 12 * 60_000 + 30_000
+    }
+
+    test "lists the departures left today as rows of a live answer's shape" do
+      next = %{kind: :departures, departures: [departure()]}
+
+      assert scheduled(next) == %{
+               stop_id: "art_7",
+               status: :arrivals,
+               arrivals: [@row],
+               schedule: %{
+                 kind: :departures,
+                 time_zone: "America/New_York",
+                 date: "2026-10-06"
+               }
+             }
+    end
+
+    test "names tomorrow's first departure in its schedule and lists none" do
+      assert scheduled(%{kind: :first_tomorrow, departure: departure()}) == %{
+               stop_id: "art_7",
+               status: :arrivals,
+               arrivals: [],
+               schedule: %{
+                 kind: :first_tomorrow,
+                 time_zone: "America/New_York",
+                 date: "2026-10-06",
+                 departure: @row
+               }
+             }
+    end
+
+    for kind <- [:none_left, :no_route] do
+      test "lists none and says #{kind}" do
+        assert scheduled(%{kind: unquote(kind)}) == %{
+                 stop_id: "art_7",
+                 status: :arrivals,
+                 arrivals: [],
+                 schedule: %{
+                   kind: unquote(kind),
+                   time_zone: "America/New_York",
+                   date: "2026-10-06"
+                 }
+               }
+      end
+    end
+
+    test "awaits the arrivals where a schedule is not held" do
+      assert scheduled(%{kind: :not_held}) == StopArrivals.waiting("art_7")
+    end
+
+    test "names a route without a short name by its long name" do
+      routes = %{"art_41" => %{"shortName" => nil, "longName" => "Fredericksburg Line"}}
+
+      assert %{route: "Fredericksburg Line", headsign: "Ballston"} = row(%{}, routes)
+    end
+
+    test "leaves the route's short name out of the headsign it starts" do
+      routes = %{"art_41" => %{"shortName" => "41", "longName" => nil}}
+
+      assert row(%{headsign: "41 Ballston"}, routes).headsign == "Ballston"
+    end
+
+    test "keeps a departure without a headsign" do
+      routes = %{"art_41" => %{"shortName" => "41", "longName" => nil}}
+
+      assert row(%{headsign: nil}, routes).headsign == nil
+    end
+
+    test "gives a route the route view lacks no name and no color" do
+      assert %{route: nil, color: nil} = row(%{route_id: "art_99"}, %{})
+    end
+  end
+
   describe "arrivals/1" do
     test "names the stop and holds the arrival's route, its color, headsign, minutes, time, kind, trip, and scheduled time" do
       assert shown([arrival(%{})]) == %{

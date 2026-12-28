@@ -39,6 +39,15 @@ defmodule GobusgoWeb.Mcp.AnswerCacheTest do
     assert AnswerCache.fetch(newer, compute(counter)) == 2
   end
 
+  test "computes an answer again that its caller does not keep", %{counter: counter} do
+    key = unique_key()
+    keep_even = &(rem(&1, 2) == 0)
+
+    assert AnswerCache.fetch(key, compute(counter), keep_even) == 1
+    assert AnswerCache.fetch(key, compute(counter), keep_even) == 2
+    assert AnswerCache.fetch(key, compute(counter), keep_even) == 2
+  end
+
   test "holds no more answers than its bound", %{counter: counter} do
     for _index <- 1..(AnswerCache.entry_count_max() * 2) do
       AnswerCache.fetch(unique_key(), compute(counter))

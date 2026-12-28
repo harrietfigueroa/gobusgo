@@ -381,9 +381,9 @@ The application starts one view, registered as `Gobusgo.Transit.StopView`, for a
 `Gobusgo.Transit.RouteScheduleView` holds the decoded fetches in a table keyed `{route id, service date}`, and `Gobusgo.Transit.RouteScheduleView.State` holds its rules.
 
 - **Current fetch.** Each route keeps the newest fetch of each of its three latest service dates. A later date makes the earliest leave, and an earlier date than all of them is ignored.
-- **Reading.** `schedule/3` returns one route's fetch of one date, `schedules_on/2` every route's fetch of a date, `route_ids_on/2`, `service_dates/2`, and `held_dates/1` what is held without reading a schedule, and `counts/1` the totals. They read the table without calling the process, and return nothing while the view is not running.
+- **Reading.** `schedule/3` returns one route's fetch of one date, `request_id/3` the request of that fetch without reading the schedule, `schedules_on/2` every route's fetch of a date, `route_ids_on/2`, `service_dates/2`, and `held_dates/1` what is held without reading a schedule, and `counts/1` the totals. They read the table without calling the process, and return nothing while the view is not running.
 - **Attempts.** `note_attempt/2` notes a date of a route that need not be fetched again, a recorded fetch or a date without service, in a second table, by the same three-date rule, and `known_dates/1` returns, per route, the dates held or attempted.
-- **Announcement.** The view announces nothing; no reader subscribes yet.
+- **Announcement.** The view announces nothing. A vehicle page with a stop open in a region with no live arrival source reads it again every 30 seconds (`lib/gobusgo_web/live/AGENTS.md`, "Arrivals").
 - **Start.** The view starts empty and holds nothing across a restart.
 
 The application starts one view, registered as `Gobusgo.Transit.RouteScheduleView`, for at most 5,000 routes, the bound of the route path view.
@@ -394,7 +394,7 @@ Measured on 2026-12-24 with 264 stored schedules of 93 routes, 22,185 trips, in 
 
 ## Stop departures
 
-`Gobusgo.Transit.StopDepartures.next/1` gives a stop's next departures by the schedules of the routes that serve it, and is pure (GOB-569). No page or endpoint calls it yet. It takes the stop's identifier, the routes that serve it, what the route schedule view holds of them for the day before `today`, for `today`, and for the day after it, `today` itself, which is the date in the region's zone, the time, and the most departures to give, at most 100.
+`Gobusgo.Transit.StopDepartures.next/1` gives a stop's next departures by the schedules of the routes that serve it, and is pure (GOB-569). `GobusgoWeb.TransitQuery.stop_answer/2` calls it in a region with no live arrival source, for the vehicle page and the MCP `arrivals` tool. It takes the stop's identifier, the routes that serve it, what the route schedule view holds of them for the day before `today`, for `today`, and for the day after it, `today` itself, which is the date in the region's zone, the time, and the most departures to give, at most 100.
 
 | `kind` | What it says | Beside it |
 | --- | --- | --- |

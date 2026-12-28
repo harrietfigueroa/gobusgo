@@ -174,16 +174,17 @@ function rowOf(time) {
   return {route: "5", color: null, headsign: "Shoreline", time, isLive: false, vehicleId: null}
 }
 
+const afterMidnight = departureAt("2026-12-29T00:40:00-05:00")
 const lateDepartures = [
   departureAt("2026-12-28T15:07:00-05:00"),
   departureAt("2026-12-28T16:00:00-05:00"),
   departureAt("2026-12-28T16:01:00-05:00"),
-  departureAt("2026-12-29T00:40:00-05:00")
+  afterMidnight
 ]
 const tomorrowsFirst = departureAt("2026-12-29T05:12:00-05:00")
 const waitingRows = {kind: ArrivalRowsKind.note, text: "Waiting for this stop's arrivals"}
 const listedAnswer = scheduleAnswer({kind: ScheduleKind.departures, departures: lateDepartures})
-const afterMidnightAnswer = scheduleAnswer({kind: ScheduleKind.departures, departures: lateDepartures.slice(-1)})
+const afterMidnightAnswer = scheduleAnswer({kind: ScheduleKind.departures, departures: [afterMidnight]})
 const tomorrowAnswer = scheduleAnswer({kind: ScheduleKind.firstTomorrow, departures: [], departure: tomorrowsFirst})
 const passedAnswer = scheduleAnswer({kind: ScheduleKind.departures, departures: [departureAt("2026-12-28T14:59:00-05:00")]})
 const noneLeftAnswer = scheduleAnswer({kind: ScheduleKind.noneLeft, departures: []})

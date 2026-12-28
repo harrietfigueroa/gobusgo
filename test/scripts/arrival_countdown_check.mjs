@@ -173,14 +173,19 @@ const scheduleCases = [
 
 for (const {name, answer, nowMs, kind, minutes, isSpent} of scheduleCases) {
   const counted = shownAt({shown: answer, nowMs, countMax: VIEW_COUNT_MAX})
+  const countedMinutes = Array.from(counted.arrivals, minutesOf)
   deepStrictEqual(counted.schedule.kind, kind, `kind: ${name}`)
   deepStrictEqual(counted.schedule.now_ms, nowMs, `clock: ${name}`)
   deepStrictEqual(counted.schedule.time_zone, TIME_ZONE, `zone: ${name}`)
-  deepStrictEqual(Array.from(counted.arrivals, minutesOf), minutes, `minutes: ${name}`)
+  deepStrictEqual(countedMinutes, minutes, `minutes: ${name}`)
   deepStrictEqual(isAnswerSpent(counted), isSpent, `spent: ${name}`)
 }
 
-throws(() => shownAt({shown: holiday, nowMs: ELEVEN_PM_MS, countMax: VIEW_COUNT_MAX}), AssertionError, "a schedule of unknown kind")
+function countHoliday() {
+  shownAt({shown: holiday, nowMs: ELEVEN_PM_MS, countMax: VIEW_COUNT_MAX})
+}
+
+throws(countHoliday, AssertionError, "a schedule of unknown kind")
 
 const liveEmptied = shownAt({shown, nowMs: NOW_MS + TEN_MINUTES_MS, countMax: VIEW_COUNT_MAX})
 deepStrictEqual(isAnswerSpent(liveEmptied), false, "live arrivals that have all passed are no spent answer")

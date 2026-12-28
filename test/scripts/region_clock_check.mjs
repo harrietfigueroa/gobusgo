@@ -52,8 +52,16 @@ const summerMs = Date.parse("2027-07-05T17:12:00-04:00")
 const summerText = regionTimeText({ms: summerMs, nowMs: summerNowMs, timeZone: EASTERN, deviceTimeZone: "America/Cancun"})
 deepStrictEqual(summerText, "5:12 pm EDT", "a zone whose clock agrees in winter alone, in summer")
 
-throws(() => localDateOf({ms: Number.NaN, timeZone: EASTERN}), AssertionError, "a time that is no number")
-throws(() => localDateOf({ms: MONDAY_3_PM_MS, timeZone: undefined}), AssertionError, "a region with no time zone")
+function dateOfNoNumber() {
+  localDateOf({ms: Number.NaN, timeZone: EASTERN})
+}
+
+function dateInNoZone() {
+  localDateOf({ms: MONDAY_3_PM_MS, timeZone: undefined})
+}
+
+throws(dateOfNoNumber, AssertionError, "a time that is no number")
+throws(dateInNoZone, AssertionError, "a region with no time zone")
 
 const OTHER_CASE_COUNT = 3
 const caseCount = dateCases.length + dayCases.length + timeCases.length + OTHER_CASE_COUNT

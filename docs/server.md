@@ -82,7 +82,7 @@ A file's name carries the hash of its contents, so a browser caches it for as lo
 | `route` | A route's directions and the stops of each |
 | `plan_trip` | A trip plan, computed by the same in-browser planner inside the assistant's app frame |
 
-The server keeps no session. An `arrivals` call holds its stop in the demand registry for 60 seconds, at most ten stops at once, so assistant requests share the arrival source's one request stream and never raise the request rate to the data provider.
+The server keeps no session. Where the region has live arrivals, an `arrivals` call holds its stop in the demand registry for 60 seconds, at most ten stops at once, so assistant requests share the arrival source's one request stream and never raise the request rate to the data provider.
 
 ## Usage records
 

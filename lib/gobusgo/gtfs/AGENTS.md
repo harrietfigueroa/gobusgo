@@ -31,7 +31,7 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 - `zip_directory.ex`, `Gobusgo.Gtfs.ZipDirectory`, reads an archive's directory and decides whether its members may be expanded. Pure.
 - `csv.ex`, `Gobusgo.Gtfs.Csv`, reads the rows of one file. Pure.
 - `service_calendar.ex`, `Gobusgo.Gtfs.ServiceCalendar`, reads a feed's calendar and gives the services that run on a date, and checks that it has those the trips name. Pure.
-- `service_days.ex`, `Gobusgo.Gtfs.ServiceDays`, gives the service dates wanted at a moment and the instant each starts, and checks a feed's time zone. Pure.
+- `service_days.ex`, `Gobusgo.Gtfs.ServiceDays`, gives the service dates wanted at a moment, around the date `Gobusgo.Region.local_date/2` gives, and the instant each starts, and checks a feed's time zone. Pure.
 - `trips.ex`, `Gobusgo.Gtfs.Trips`, reads a feed's trips and refuses a feed that repeats them at a frequency. Pure.
 - `stop_times.ex`, `Gobusgo.Gtfs.StopTimes`, reads the stops each trip serves and the times of the trips that are wanted. Pure.
 - `identifiers.ex`, `Gobusgo.Gtfs.Identifiers`, makes every identifier a feed's records are published under. Pure.
@@ -170,7 +170,7 @@ It logs a `GTFS stored feed processed` line for each feed it found a copy of and
 
 A start with nothing stored fills the views from the first check, and the routing snapshots and the route and stop tile archive, whose first checks find the views empty, follow at their next one, 10 minutes later ("A run against the agencies").
 
-**What the feeds leave empty.** They are schedules, so no vehicle, arrival, or alert record is published. Online, a stop opened on the page keeps saying that it waits for arrivals, and the MCP tools `arrivals`, `vehicles`, and `alerts` answer that nothing has been fetched yet. The scheduled times of a stop are shown offline, from the saved schedules, and on the arrivals board for a time the rider names, from the routing snapshots.
+**What the feeds leave empty.** They are schedules, so no vehicle, arrival, or alert record is published. The MCP tools `vehicles` and `alerts` answer that nothing has been fetched yet. A stop's scheduled departures stand in for its arrivals (GOB-569): online on the page and in the MCP tools `arrivals` and `arrivals_board`, from the route schedule view (`lib/gobusgo/transit/AGENTS.md`, "Stop departures"); offline, from the saved schedules; and on the arrivals board for a time the rider names, from the routing snapshots.
 
 **A stop without service today is not found.** The page's destination search lists the stops served on the day it is opened, whatever day the trip is planned for. So on a Sunday no station of Virginia Railway Express is found, for a trip on Monday either.
 

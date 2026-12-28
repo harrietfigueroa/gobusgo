@@ -8,9 +8,9 @@ defmodule Gobusgo.Transit.RouteScheduleView do
   A view is a process registered under a name and a table of the same name.
   `apply_records/2` hands it record values, each one route's schedule on one
   service date as `Gobusgo.Transit.RouteScheduleRecords` builds
-  it; `schedule/3`, `service_dates/2`, `known_dates/1`, and `counts/1` read
-  the tables and never wait on the process. The table holds each route's
-  fetch of one date as one entry, its schedule in the form
+  it; `schedule/3`, `request_id/3`, `service_dates/2`, `known_dates/1`, and
+  `counts/1` read the tables and never wait on the process. The table holds
+  each route's fetch of one date as one entry, its schedule in the form
   `Gobusgo.Transit.CompactSchedule` packs, so a reader sees a whole schedule
   or the one before it.
 
@@ -83,6 +83,27 @@ defmodule Gobusgo.Transit.RouteScheduleView do
       table ->
         case :ets.lookup(table, key) do
           [{^key, fetch}] -> fetch
+          [] -> nil
+        end
+    end
+  end
+
+  @doc """
+  Returns the request identifier of the fetch `schedule/3` returns for the
+  same arguments, reading no schedule, or `nil` where that returns `nil`.
+  """
+  @spec request_id(atom(), String.t(), Date.t()) :: String.t() | nil
+  def request_id(view, route_id, %Date{} = service_date)
+      when is_atom(view) and is_binary(route_id) do
+    case :ets.whereis(view) do
+      :undefined ->
+        nil
+
+      table ->
+        pattern = {{route_id, service_date}, %{request_id: :"$1"}}
+
+        case :ets.select(table, [{pattern, [], [:"$1"]}]) do
+          [request_id] -> request_id
           [] -> nil
         end
     end

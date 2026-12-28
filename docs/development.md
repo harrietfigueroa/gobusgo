@@ -101,7 +101,7 @@ What to expect, as measured on 2026-12-28 (`lib/gobusgo/gtfs/AGENTS.md`, "Measur
 - **A first start** serves the agencies, routes, stops, and schedules after 11 seconds. Trips can be planned, and the map's routes and stops are drawn, 10 minutes later, once the routing snapshots and the tile archive are built.
 - **A restart** serves them from the stored feeds after 5 seconds, and new snapshots 5 seconds later, whether or not the agencies answer.
 - **Memory** peaks at about 350 MiB and settles at about 190 MiB.
-- **No live data.** The page has no vehicles, and a stop keeps waiting for its arrivals. The search finds stops and no addresses, places, or intersections, whose files no one has built for this region, and the browser's console says so.
+- **No live data.** The page has no vehicles, and a stop shows its scheduled departures, which say that they are scheduled. The search finds stops and no addresses, places, or intersections, whose files no one has built for this region, and the browser's console says so.
 
 The image's log prints each line's message without its properties, so it does not say which feed `GTFS feed asked for` was about. This writes every line with them to `data/properties.log`, until the container stops:
 

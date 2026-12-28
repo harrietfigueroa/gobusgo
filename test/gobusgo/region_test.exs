@@ -7,6 +7,31 @@ defmodule Gobusgo.RegionTest do
   alias Gobusgo.Credits
   alias Gobusgo.Region
 
+  describe "local_date/2" do
+    # The United States change their clocks on 2027-03-14 at 07:00 UTC in the
+    # east.
+    for {name, now, time_zone, date} <- [
+          {"the last second of a day", ~U[2026-12-29 04:59:59Z], "America/New_York",
+           ~D[2026-12-28]},
+          {"midnight", ~U[2026-12-29 05:00:00Z], "America/New_York", ~D[2026-12-29]},
+          {"that midnight further west", ~U[2026-12-29 05:00:00Z], "America/Los_Angeles",
+           ~D[2026-12-28]},
+          {"midnight in summer", ~U[2027-07-05 04:00:00Z], "America/New_York", ~D[2027-07-05]}
+        ] do
+      test "is the date on the zone's calendar at #{name}" do
+        now = unquote(Macro.escape(now))
+
+        assert Region.local_date(now, unquote(time_zone)) == unquote(Macro.escape(date))
+      end
+    end
+
+    test "raises for a zone the database lacks" do
+      assert_raise Gobusgo.Assert.AssertionError, ~r/Nowhere/, fn ->
+        Region.local_date(~U[2026-12-29 05:00:00Z], "America/Nowhere")
+      end
+    end
+  end
+
   test "names the two regions" do
     assert Region.names() == [:puget_sound, :washington_dc]
   end
