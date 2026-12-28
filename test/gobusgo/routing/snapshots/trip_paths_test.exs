@@ -6,6 +6,7 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   # contents the double receives and from the manifest.
   use ExUnit.Case, async: true
 
+  alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
@@ -158,6 +159,7 @@ defmodule Gobusgo.Routing.Snapshots.TripPathsTest do
   defp build(context, overrides \\ []) do
     defaults = [
       server: context.server,
+      providers: [TransitProviders.entry("onebusaway")],
       schedule_view: context.schedule_view,
       stop_view: context.stop_view,
       route_view: context.route_view,

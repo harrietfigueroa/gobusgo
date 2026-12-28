@@ -8,10 +8,13 @@ defmodule GobusgoWeb.Mcp.RegionTextsTest do
   # from the concurrent tests and put the setting back.
   use ExUnit.Case, async: false
 
+  alias Gobusgo.Credits
+  alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.Region
-  alias GobusgoWeb.AppInfo
   alias GobusgoWeb.Mcp.Resources
   alias GobusgoWeb.Mcp.Tools
+
+  @terms_url TransitProviders.entry("onebusaway").links.usage_agreement.url
 
   @live_data_modules [
     Tools.Alerts,
@@ -45,8 +48,7 @@ defmodule GobusgoWeb.Mcp.RegionTextsTest do
       region = Region.definition(unquote(region_name))
       %{"description" => description} = unquote(module).definition()
 
-      assert String.contains?(description, AppInfo.terms().url) ==
-               :one_bus_away in region.source_families
+      assert String.contains?(description, @terms_url) == Credits.serves?(region, :one_bus_away)
     end
   end
 
@@ -56,8 +58,7 @@ defmodule GobusgoWeb.Mcp.RegionTextsTest do
       region = Region.definition(unquote(region_name))
       {:ok, html} = unquote(module).read()
 
-      assert String.contains?(html, AppInfo.terms().url) ==
-               :one_bus_away in region.source_families
+      assert String.contains?(html, @terms_url) == Credits.serves?(region, :one_bus_away)
     end
   end
 

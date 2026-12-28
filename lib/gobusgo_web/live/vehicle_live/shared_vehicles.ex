@@ -33,6 +33,7 @@ defmodule GobusgoWeb.VehicleLive.SharedVehicles do
   The calling process holds the registration.
   """
 
+  alias Gobusgo.Credits
   alias Gobusgo.Demand
   alias Gobusgo.Gbfs.DemandKey
   alias Gobusgo.Gbfs.Systems
@@ -77,10 +78,11 @@ defmodule GobusgoWeb.VehicleLive.SharedVehicles do
 
   @doc """
   Whether a page of an instance serving `region` offers the layer: only a
-  region that runs the Lime Seattle source has shared vehicles to show.
+  region that serves the provider of the Lime Seattle system has shared
+  vehicles to show.
   """
   @spec offered?(Region.t()) :: boolean()
-  def offered?(%Region{source_families: source_families}), do: :lime_seattle in source_families
+  def offered?(%Region{} = region), do: Credits.serves?(region, :lime_seattle)
 
   @doc "Each form factor's label and color, in display order."
   @spec form_colors() :: [

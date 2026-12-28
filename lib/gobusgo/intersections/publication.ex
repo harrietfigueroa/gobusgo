@@ -1,12 +1,13 @@
 defmodule Gobusgo.Intersections.Publication do
+  alias Gobusgo.Credits.Providers
+
   @directory "intersections"
   @manifest_prefix "intersections/manifest-"
   @manifest_time_format "%Y%m%dT%H%M%SZ"
   @reader_keep_seconds 31_536_000
   @shard_bytes_max Gobusgo.Addresses.Build.shard_bytes_max()
-  @license_name "Open Database License 1.0"
-  @license_url "https://opendatacommons.org/licenses/odbl/1-0/"
-  @attribution "© OpenStreetMap contributors"
+  @openstreetmap Providers.entry("openstreetmap")
+  @license hd(@openstreetmap.links.licenses)
 
   @moduledoc """
   Stores built intersections through `Gobusgo.Writer`, and the manifest that
@@ -182,11 +183,11 @@ defmodule Gobusgo.Intersections.Publication do
           binary()
   def manifest_content(%{request: request, shard_files: shard_files, index_file: index_file}) do
     CanonicalJson.encode(%{
-      "attribution" => @attribution,
+      "attribution" => @openstreetmap.credit.text,
       "builtAt" => DateTime.to_iso8601(request.built_at),
       "index" => file_entry(index_file),
       "intersectionCount" => request.intersection_count,
-      "license" => %{"name" => @license_name, "url" => @license_url},
+      "license" => %{"name" => @license.name, "url" => @license.url},
       "shards" => Enum.map(shard_files, &Map.put(file_entry(&1), "prefix", &1.entry.prefix)),
       "sourceDate" => request.source_date,
       "streetCount" => length(request.streets)

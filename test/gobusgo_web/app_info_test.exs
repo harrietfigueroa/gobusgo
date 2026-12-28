@@ -5,7 +5,10 @@ defmodule GobusgoWeb.AppInfoTest do
   # repository's license.
   use ExUnit.Case, async: true
 
+  alias Gobusgo.Credits
+  alias Gobusgo.Credits.Providers
   alias Gobusgo.Region
+  alias Gobusgo.Test.Regions
   alias GobusgoWeb.AppInfo
 
   @lock_path "assets/vendor.lock.json"
@@ -18,6 +21,7 @@ defmodule GobusgoWeb.AppInfoTest do
   }
 
   defp data_use_text(cadences), do: cadences |> AppInfo.data_use() |> Enum.join(" ")
+  defp address_sources, do: AppInfo.address_sources(Region.definition(:puget_sound))
 
   describe "about/1" do
     for {region_name, headline} <- [
@@ -278,19 +282,54 @@ defmodule GobusgoWeb.AppInfoTest do
     end
   end
 
-  describe "provision/0 and agencies_credit/1" do
-    test "credit the data as provided on an as-is basis, by the region's agencies when none is named" do
-      %{lead: lead, trail: trail} = AppInfo.provision()
+  describe "transit_credits/2" do
+    test "credits the data as provided on an as-is basis, by the region's agencies when none is named" do
+      [%{lead: lead}] = AppInfo.transit_credits(Region.definition(:puget_sound), [])
 
-      assert lead <> AppInfo.agencies_credit([]) <> trail =~
-               ~s("as is" basis by the transit agencies)
+      assert lead ==
+               ~s(Transit data is provided on an "as is" basis by the transit agencies of the ) <>
+                 "Puget Sound region, under the"
     end
 
-    test "name the agencies given" do
+    test "names the agencies given" do
       agencies = [%{name: "Community Transit"}, %{name: "Intercity Transit"}]
+      [%{lead: lead}] = AppInfo.transit_credits(Region.definition(:puget_sound), agencies)
 
-      assert AppInfo.agencies_credit(agencies) ==
-               "the following transit agencies: Community Transit, Intercity Transit"
+      assert lead =~
+               "the following transit agencies: Community Transit, Intercity Transit, under the"
+    end
+
+    test "names the terms the data is provided under, at an https address" do
+      assert [
+               %{
+                 terms: %{
+                   name: "Transit Data Terms of Use",
+                   url: "https://www.soundtransit.org/" <> _path
+                 }
+               }
+             ] = AppInfo.transit_credits(Region.definition(:puget_sound), [])
+    end
+
+    test "credits nobody on a region that serves no transit provider" do
+      assert AppInfo.transit_credits(Region.definition(:washington_dc), []) == []
+    end
+
+    test "names an agency that provides its own data, whatever agencies are given" do
+      region = Regions.washington_dc_with_fairfax()
+
+      assert [%{lead: lead, trail: "of Fairfax County, Virginia."}] =
+               AppInfo.transit_credits(region, [%{name: "Fairfax Connector"}])
+
+      assert lead ==
+               ~s(Transit data is provided on an "as is" basis by Fairfax Connector, under the)
+    end
+
+    test "says of a provider that has not answered where its terms are, and not that they cover the use" do
+      [%{lead: lead, trail: trail}] =
+        AppInfo.transit_credits(Regions.washington_dc_serving(["vre"]), [])
+
+      assert lead =~ "by Virginia Railway Express, whose terms of use are in the"
+      refute lead <> trail =~ ~r/under|permi|grant|allow/
     end
   end
 
@@ -524,7 +563,7 @@ defmodule GobusgoWeb.AppInfoTest do
     end
 
     test "lists each thing that needs a connection by the text it says in place" do
-      %{needs_connection: needs_connection} = AppInfo.offline(Region.definition(:puget_sound))
+      %{needs_connection: needs_connection} = AppInfo.offline(Regions.puget_sound_with_lime())
 
       assert needs_connection ==
                Enum.map(
@@ -539,7 +578,7 @@ defmodule GobusgoWeb.AppInfoTest do
         %{needs_connection: needs_connection} = AppInfo.offline(region)
         shared_vehicles = AppInfo.needs_connection(:shared_vehicles).headline <> "."
 
-        assert shared_vehicles in needs_connection == :lime_seattle in region.source_families
+        assert shared_vehicles in needs_connection == Credits.serves?(region, :lime_seattle)
       end
     end
 
@@ -651,20 +690,17 @@ defmodule GobusgoWeb.AppInfoTest do
     end
   end
 
-  describe "terms/0" do
-    test "names the terms the data is provided under, at an https address" do
-      assert %{name: "Transit Data Terms of Use", url: "https://www.soundtransit.org/" <> _path} =
-               AppInfo.terms()
+  describe "address_sources/1" do
+    test "names no county on a region that serves none" do
+      assert AppInfo.address_sources(Region.definition(:washington_dc)) == []
     end
-  end
 
-  describe "address_sources/0" do
     test "credits King, Pierce, and Snohomish counties, each with the layer used" do
       assert [
                %{operator: "King County", layer: "Addresses in King County"},
                %{operator: "Pierce County", layer: "Address_Points"},
                %{operator: "Snohomish County", layer: "Building Address Points"}
-             ] = AppInfo.address_sources()
+             ] = address_sources()
     end
 
     test "links each county's terms at an https address" do
@@ -672,7 +708,7 @@ defmodule GobusgoWeb.AppInfoTest do
                %{terms: %{name: "King County GIS Center terms and conditions", url: king_url}},
                %{terms: %{name: "Pierce County GIS Data Terms of Use", url: pierce_url}},
                %{terms: %{name: "Building Address Points item license", url: snohomish_url}}
-             ] = AppInfo.address_sources()
+             ] = address_sources()
 
       assert king_url ==
                "https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights"
@@ -685,7 +721,7 @@ defmodule GobusgoWeb.AppInfoTest do
     end
 
     test "gives each source an id of its own and a summary that says it is provided as is" do
-      sources = AppInfo.address_sources()
+      sources = address_sources()
 
       assert sources |> Enum.map(& &1.id) |> Enum.uniq() |> length() == 3
 
@@ -695,7 +731,7 @@ defmodule GobusgoWeb.AppInfoTest do
     end
 
     test "passes on each section of Pierce County's terms that disclaims, under the terms' headings" do
-      %{disclaimers: disclaimers} = Enum.find(AppInfo.address_sources(), &(&1.id == "pierce"))
+      %{disclaimers: disclaimers} = Enum.find(address_sources(), &(&1.id == "pierce"))
 
       assert Enum.map(disclaimers, & &1.title) == [
                "Data warranty disclaimer",
@@ -724,7 +760,7 @@ defmodule GobusgoWeb.AppInfoTest do
         ] do
       test "quotes Pierce County's #{title} from its first sentence to its last" do
         %{disclaimers: disclaimers} =
-          Enum.find(AppInfo.address_sources(), &(&1.id == "pierce"))
+          Enum.find(address_sources(), &(&1.id == "pierce"))
 
         %{text: text} = Enum.find(disclaimers, &(&1.title == unquote(title)))
         assert String.starts_with?(text, unquote(first))
@@ -733,7 +769,7 @@ defmodule GobusgoWeb.AppInfoTest do
     end
 
     test "tells the rider what Pierce County's terms require a user be told" do
-      %{summary: summary} = Enum.find(AppInfo.address_sources(), &(&1.id == "pierce"))
+      %{summary: summary} = Enum.find(address_sources(), &(&1.id == "pierce"))
 
       assert summary =~
                "Pierce County does not warrant the Data in any way and makes each of the " <>
@@ -742,7 +778,7 @@ defmodule GobusgoWeb.AppInfoTest do
 
     test "carries Snohomish County's license text as its disclaimer" do
       %{disclaimers: [%{text: text}]} =
-        Enum.find(AppInfo.address_sources(), &(&1.id == "snohomish"))
+        Enum.find(address_sources(), &(&1.id == "snohomish"))
 
       assert text =~ "makes no representation or warranty concerning the content"
       assert text =~ "hold Snohomish County harmless"
@@ -751,11 +787,11 @@ defmodule GobusgoWeb.AppInfoTest do
     end
 
     test "King County states no disclaimer to pass on" do
-      assert %{disclaimers: []} = Enum.find(AppInfo.address_sources(), &(&1.id == "king"))
+      assert %{disclaimers: []} = Enum.find(address_sources(), &(&1.id == "king"))
     end
 
     test "no credit mentions a logo or says the application is a product of a county" do
-      for source <- AppInfo.address_sources() do
+      for source <- address_sources() do
         refute inspect(source) =~ "logo"
         refute inspect(source) =~ "direct product"
       end
@@ -807,19 +843,20 @@ defmodule GobusgoWeb.AppInfoTest do
     end
   end
 
-  describe "components/0" do
-    test "names a license for every vendored package and archive" do
+  describe "the software entries" do
+    test "name a license for every vendored package and archive" do
       lock = @lock_path |> File.read!() |> JSON.decode!()
       locked_names = for entry <- lock["packages"] ++ lock["archives"], do: entry["name"]
 
-      named = Enum.flat_map(AppInfo.components(), & &1.lock_names)
+      named = Enum.flat_map(Providers.of_kind(:software), & &1.lock_names)
 
       assert Enum.sort(named) == Enum.sort(locked_names)
     end
 
-    test "gives every component a name and a license" do
-      for component <- AppInfo.components() do
-        assert %{name: <<_, _::binary>>, license: <<_, _::binary>>} = component
+    test "give every component a name and a license" do
+      for %{name: name, links: %{licenses: licenses}} <- Providers.of_kind(:software) do
+        assert <<_, _::binary>> = name
+        assert [%{name: <<_, _::binary>>} | _rest] = licenses
       end
     end
   end

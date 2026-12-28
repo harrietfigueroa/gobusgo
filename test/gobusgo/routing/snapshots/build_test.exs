@@ -7,6 +7,8 @@ defmodule Gobusgo.Routing.Snapshots.BuildTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Compression
+  alias Gobusgo.Credits.FileProvider
+  alias Gobusgo.Credits.TransitProviders
   alias Gobusgo.OneBusAway.RouteSchedules
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
@@ -178,6 +180,7 @@ defmodule Gobusgo.Routing.Snapshots.BuildTest do
   defp run(context, options \\ []) do
     defaults = [
       server: context.server,
+      providers: [TransitProviders.entry("onebusaway")],
       schedule_view: context.schedule_view,
       stop_view: context.stop_view,
       route_view: context.route_view,
@@ -311,6 +314,17 @@ defmodule Gobusgo.Routing.Snapshots.BuildTest do
 
     assert {:ok, %{built_count: 0, unchanged_count: 1}} = run(context)
     assert written() == []
+  end
+
+  test "names in an entry the providers of the run that built it", context do
+    hold(context, ~D[2026-11-07])
+    entries = Enum.map(["fairfax", "art"], &TransitProviders.entry/1)
+    {:ok, _first} = run(context, providers: entries)
+
+    {:ok, %{unchanged_count: 1}} = run(context)
+
+    assert [%{"providers" => providers}] = Snapshots.manifest(context.server)["snapshots"]
+    assert providers == FileProvider.list(entries)
   end
 
   # Daylight saving time starts in Seattle on 2026-03-08, so that service

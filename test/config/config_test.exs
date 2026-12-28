@@ -10,6 +10,7 @@ defmodule Gobusgo.ConfigFilesTest do
   alias Gobusgo.Cleanup
   alias Gobusgo.RetentionPolicy
   alias Gobusgo.Test.FakeS3
+  alias Gobusgo.Test.TileArchive
   alias GobusgoWeb.RouteStopTiles
 
   @config_path Path.expand("../../config/config.exs", __DIR__)
@@ -137,7 +138,8 @@ defmodule Gobusgo.ConfigFilesTest do
       washington_dc = read(@runtime_path, :test)
 
       :ok =
-        Gobusgo.Writer.write(%{destination: @tile_archive_destination, content: "archive"},
+        Gobusgo.Writer.write(
+          %{destination: @tile_archive_destination, content: TileArchive.bytes(%{})},
           backend: Gobusgo.Writer.LocalFile,
           base_dir: puget_sound[Gobusgo.Writer.LocalFile][:base_dir]
         )
@@ -149,7 +151,8 @@ defmodule Gobusgo.ConfigFilesTest do
 
       server =
         start_supervised!(
-          {RouteStopTiles, name: :washington_dc_tiles, read_options: read_options}
+          {RouteStopTiles,
+           name: :washington_dc_tiles, provider_ids: ["onebusaway"], read_options: read_options}
         )
 
       assert RouteStopTiles.current_destination(server) == nil
@@ -163,14 +166,16 @@ defmodule Gobusgo.ConfigFilesTest do
       washington_dc = read(@runtime_path, :test)
 
       bucket = FakeS3.start()
-      FakeS3.put(bucket, puget_sound[Gobusgo.S3][:prefix] <> @tile_archive_destination)
+      key = puget_sound[Gobusgo.S3][:prefix] <> @tile_archive_destination
+      FakeS3.put(bucket, key, TileArchive.bytes(%{}))
 
       read_options =
         [backend: Gobusgo.Reader.S3] ++ FakeS3.options(bucket, washington_dc[Gobusgo.S3][:prefix])
 
       server =
         start_supervised!(
-          {RouteStopTiles, name: :washington_dc_tiles, read_options: read_options}
+          {RouteStopTiles,
+           name: :washington_dc_tiles, provider_ids: ["onebusaway"], read_options: read_options}
         )
 
       assert RouteStopTiles.current_destination(server) == nil
@@ -182,13 +187,17 @@ defmodule Gobusgo.ConfigFilesTest do
       puget_sound = read(@runtime_path, :test)
 
       bucket = FakeS3.start()
-      FakeS3.put(bucket, puget_sound[Gobusgo.S3][:prefix] <> @tile_archive_destination)
+      key = puget_sound[Gobusgo.S3][:prefix] <> @tile_archive_destination
+      FakeS3.put(bucket, key, TileArchive.bytes(%{}))
 
       read_options =
         [backend: Gobusgo.Reader.S3] ++ FakeS3.options(bucket, puget_sound[Gobusgo.S3][:prefix])
 
       server =
-        start_supervised!({RouteStopTiles, name: :puget_sound_tiles, read_options: read_options})
+        start_supervised!(
+          {RouteStopTiles,
+           name: :puget_sound_tiles, provider_ids: ["onebusaway"], read_options: read_options}
+        )
 
       assert RouteStopTiles.current_destination(server) == @tile_archive_destination
     end
@@ -204,12 +213,13 @@ defmodule Gobusgo.ConfigFilesTest do
     test "discovers no tile archive Washington DC stored in the same data directory",
          %{tmp_dir: tmp_dir} do
       stores = stores(tmp_dir)
-      store_locally(stores.washington_dc, @tile_archive_destination)
+      store_locally(stores.washington_dc, @tile_archive_destination, TileArchive.bytes(%{}))
 
       server =
         start_supervised!(
           {RouteStopTiles,
            name: :puget_sound_tiles,
+           provider_ids: ["onebusaway"],
            read_options: local_options(stores.puget_sound, Gobusgo.Reader)}
         )
 
@@ -221,14 +231,18 @@ defmodule Gobusgo.ConfigFilesTest do
       stores = stores(tmp_dir)
       bucket = FakeS3.start()
 
-      FakeS3.put(bucket, stores.washington_dc[Gobusgo.S3][:prefix] <> @tile_archive_destination)
+      key = stores.washington_dc[Gobusgo.S3][:prefix] <> @tile_archive_destination
+      FakeS3.put(bucket, key, TileArchive.bytes(%{}))
 
       read_options =
         [backend: Gobusgo.Reader.S3] ++
           FakeS3.options(bucket, stores.puget_sound[Gobusgo.S3][:prefix])
 
       server =
-        start_supervised!({RouteStopTiles, name: :puget_sound_tiles, read_options: read_options})
+        start_supervised!(
+          {RouteStopTiles,
+           name: :puget_sound_tiles, provider_ids: ["onebusaway"], read_options: read_options}
+        )
 
       assert RouteStopTiles.current_destination(server) == nil
     end
@@ -241,7 +255,7 @@ defmodule Gobusgo.ConfigFilesTest do
         for rule <- RetentionPolicy.rules(), do: rule.prefix <> "/dt=2020-01-01/a.json"
 
       for store <- [stores.puget_sound, stores.washington_dc], destination <- destinations do
-        store_locally(store, destination)
+        store_locally(store, destination, "content")
       end
 
       {:ok, _summary} =
@@ -301,10 +315,10 @@ defmodule Gobusgo.ConfigFilesTest do
     [backend: backend, base_dir: store[backend][:base_dir]]
   end
 
-  defp store_locally(store, destination) do
+  defp store_locally(store, destination, content) do
     :ok =
       Gobusgo.Writer.write(
-        %{destination: destination, content: "content"},
+        %{destination: destination, content: content},
         local_options(store, Gobusgo.Writer)
       )
   end

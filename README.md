@@ -1,6 +1,6 @@
 # Gobusgo
 
-Every bus, train, ferry, bike, and scooter in the Puget Sound, moving on one map, live. Gobusgo plans your trip on your own phone, keeps working when the signal dies in a tunnel, and never once asks where you are. Other transit apps exist. We've seen them. We built this anyway.
+Every bus, train, and ferry in the Puget Sound, moving on one map, live. Gobusgo plans your trip on your own phone, keeps working when the signal dies in a tunnel, and never once asks where you are. Other transit apps exist. We've seen them. We built this anyway.
 
 ## A short lesson
 
@@ -36,7 +36,7 @@ Every bus, train, ferry, bike, and scooter in the Puget Sound, moving on one map
 
 ```mermaid
 flowchart LR
-  A[Transit and bike feeds] --> S[Gobusgo server]
+  A[Transit feeds] --> S[Gobusgo server]
   S --> M[Live map]
   S --> F[Published schedule files]
   F --> B[Trip planning, search, and offline, in your browser]
@@ -48,6 +48,7 @@ The server fetches, stores, and publishes. The browser does the thinking. Read h
 - [The GBRT format](docs/gbrt-format.md): the binary layout of the routing snapshots the trip planner reads.
 - [How the server works](docs/server.md): fetching on demand, the data flow, the endpoints, and the AI assistant tools.
 - [Development](docs/development.md): setup, configuration, tests, Docker, and building the map and search files.
+- [Withdrawing a provider](docs/withdrawing-a-provider.md): what to do, in order, when a provider ends the use of its data.
 
 ## Running locally against production
 
@@ -73,12 +74,18 @@ The data and the code it ships carry their own terms:
 | What | Source | Terms |
 | --- | --- | --- |
 | Transit schedules, vehicles, arrivals, and alerts | The transit agencies of the Puget Sound region, served by the [OneBusAway API](https://developer.onebusaway.org/api/where/methods) | Provided "as is" under Sound Transit's [Transit Data Terms of Use](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use) |
-| Shared bikes and scooters | Lime Seattle's public GBFS feed | Lime's Public GBFS Terms, <https://www.li.me/gbfs-terms> |
+| Shared bikes and scooters, switched off | Lime Seattle's public GBFS feed, which is not read | Lime's Public GBFS Terms, <https://www.li.me/legal/public-gbfs-terms>; the layer is off until permission to use the data is settled |
 | Basemap, places, and intersections | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), basemap built by [Protomaps](https://protomaps.com) | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/); the places and intersection files are derivative databases offered to everyone under the same license |
-| Address points | King, Pierce, and Snohomish counties | [King County GIS terms](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights), [Pierce County GIS Data Terms of Use](https://matterhorn.piercecountywa.gov/Disclaimer/PierceCountyGISDataTermsofUse.pdf), and Snohomish County's layer disclaimer |
+| Address points | King, Pierce, and Snohomish counties | [King County GIS terms](https://kingcounty.gov/en/dept/kcit/data-information-services/gis-center/about/terms-conditions-copyrights), [Pierce County GIS Data Terms of Use](https://matterhorn.piercecountywa.gov/Disclaimer/PierceCountyGISDataTermsofUse.pdf), and Snohomish County's [layer disclaimer](https://www.arcgis.com/home/item.html?id=3c07edee19f142d2926dc1f7e4efc474) |
 | MapLibre GL JS, PMTiles, Protomaps basemap styles | Vendored front-end packages | BSD-3-Clause |
 | fflate | Vendored front-end package | MIT |
 | Noto Sans fonts and Protomaps map icons | Vendored basemap assets | SIL Open Font License 1.1 for the fonts, MIT for the icons |
 | Phoenix and Phoenix LiveView | Server dependencies | MIT |
+| TheTransitClock | Historical travel times per segment, from [its site](https://thetransitclock.github.io) and [its repository](https://github.com/TheTransitClock/transitime) | GPL-3.0-or-later; the idea is followed and no code is copied |
+| Google's encoded polyline format | [Encoded Polyline Algorithm Format](https://developers.google.com/maps/documentation/utilities/polylinealgorithm) | Implemented in Gobusgo's own code |
+| Connection Scan Algorithm | Dibbelt, Pajor, Strasser, and Wagner, [Connection Scan Algorithm](https://arxiv.org/abs/1703.05997), 2017 | Implemented in Gobusgo's own code |
+| A* search | Hart, Nilsson, and Raphael, [A Formal Basis for the Heuristic Determination of Minimum Cost Paths](https://doi.org/10.1109/TSSC.1968.300136), 1968 | Implemented in Gobusgo's own code |
+| Dijkstra's algorithm | Dijkstra, [A note on two problems in connexion with graphs](https://doi.org/10.1007/BF01386390), 1959 | Implemented in Gobusgo's own code |
+| Ramer-Douglas-Peucker line simplification | Ramer, [An iterative procedure for the polygonal approximation of plane curves](https://doi.org/10.1016/S0146-664X(72)80017-0), 1972; Douglas and Peucker, [Algorithms for the reduction of the number of points required to represent a digitized line or its caricature](https://doi.org/10.3138/FM57-6770-U75U-7727), 1973 | Implemented in Gobusgo's own code |
 
-Anyone you hand the transit data to gets the Transit Data Terms of Use along with it. The app's Settings tab carries the same credits, the full county disclaimers, and the version of every package it ships.
+Anyone you hand the transit data to gets the Transit Data Terms of Use along with it. The app's Settings tab opens the same credits, with the full county disclaimers, under "Credits and licenses".

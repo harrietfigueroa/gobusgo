@@ -118,7 +118,7 @@ mix gobusgo.vendor.update pmtiles --version 4.4.0  # one package to a given vers
 mix gobusgo.vendor.update basemaps-assets --version <40-digit commit>
 ```
 
-The lock file's diff is the change to commit. Run `mix assets.build` after an update and check the pages that use the package. A new package needs its license added to the app's credits and to the [README](../README.md#credits-and-licenses).
+The lock file's diff is the change to commit. Run `mix assets.build` after an update and check the pages that use the package. A new package needs an entry in `Gobusgo.Credits.Providers`, which the app's credits popup lists, and a row in the [README](../README.md#credits-and-licenses).
 
 ## Inspecting a running server
 

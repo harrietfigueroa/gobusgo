@@ -13,7 +13,7 @@ defmodule GobusgoWeb.Mcp.Answer do
 
   alias Gobusgo.Assert
   alias Gobusgo.Region
-  alias GobusgoWeb.Mcp.ServerInfo
+  alias GobusgoWeb.Mcp.TransitCredits
 
   @meta_schema {:map,
                 %{
@@ -68,15 +68,14 @@ defmodule GobusgoWeb.Mcp.Answer do
   def iso(%DateTime{} = datetime), do: DateTime.to_iso8601(datetime, :extended)
 
   @doc """
-  `purpose`, followed, where `region` runs OneBusAway, by the credit and the
-  link to the data terms that cover OneBusAway's data, which every
-  live-data tool of such a region carries.
+  `purpose`, followed by the credit of each transit provider `region`
+  serves with the link to its terms, which every live-data tool carries.
   """
   @spec description(Region.t(), String.t()) :: String.t()
-  def description(%Region{source_families: source_families}, purpose) when is_binary(purpose) do
-    case :one_bus_away in source_families do
-      true -> purpose <> " " <> ServerInfo.credit()
-      false -> purpose
+  def description(%Region{} = region, purpose) when is_binary(purpose) do
+    case TransitCredits.text(region) do
+      "" -> purpose
+      credits -> purpose <> " " <> credits
     end
   end
 

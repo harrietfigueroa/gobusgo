@@ -1,4 +1,6 @@
 defmodule Gobusgo.Polyline do
+  # The precision, the offset, and the chunks are the format's.
+  # https://developers.google.com/maps/documentation/utilities/polylinealgorithm — checked 2026-12-25
   @coordinate_precision 100_000
   @character_offset 63
   @character_max 126
@@ -23,8 +25,6 @@ defmodule Gobusgo.Polyline do
   A coordinate's number is read up to #{@coordinate_chunk_count_max}
   characters, which hold any step between two coordinates of the Earth, and
   a longer one is refused.
-
-  https://developers.google.com/maps/documentation/utilities/polylinealgorithm — checked 2026-10-14
   """
 
   alias Gobusgo.Assert

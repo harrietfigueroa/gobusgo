@@ -149,15 +149,17 @@ defmodule Gobusgo.Addresses do
   end
 
   @doc """
-  Starts the process. `:name` registers it; `:read_options` go to
-  `Gobusgo.Reader.discover/2` and `Gobusgo.Reader.read/2`.
+  Starts the process. `:name` registers it; `:county_ids` are the counties,
+  such as `"king"`, whose stored manifests it adopts, or `:every`, the
+  default; `:read_options` go to `Gobusgo.Reader.discover/2` and
+  `Gobusgo.Reader.read/2`.
   """
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(options) when is_list(options) do
-    options = Keyword.validate!(options, [:name, read_options: []])
+    options = Keyword.validate!(options, [:name, county_ids: :every, read_options: []])
     name = Keyword.fetch!(options, :name)
     Assert.condition(is_atom(name), "name must be an atom, got: #{inspect(name)}")
-    GenServer.start_link(__MODULE__, Keyword.fetch!(options, :read_options), name: name)
+    GenServer.start_link(__MODULE__, Map.new(options), name: name)
   end
 
   @doc """
@@ -254,13 +256,13 @@ defmodule Gobusgo.Addresses do
   defp no_signals, do: %{}
 
   @impl GenServer
-  def init(read_options) do
-    {:ok, %{counties: %{}}, {:continue, {:discover, read_options}}}
+  def init(%{county_ids: county_ids, read_options: read_options}) do
+    {:ok, %{counties: %{}}, {:continue, {:discover, county_ids, read_options}}}
   end
 
   @impl GenServer
-  def handle_continue({:discover, read_options}, state) do
-    case discover_manifests(read_options) do
+  def handle_continue({:discover, county_ids, read_options}, state) do
+    case discover_manifests(county_ids, read_options) do
       {:ok, counties} ->
         {:noreply, %{state | counties: counties}}
 
@@ -310,17 +312,22 @@ defmodule Gobusgo.Addresses do
   # manifest of each county in a newest-first listing is its newest build's.
   # The listing is paged to its end or to the page bound, keeping the first
   # manifest of each county it meets.
-  defp discover_manifests(read_options) do
+  defp discover_manifests(county_ids, read_options) do
     case find_manifests(%{
            cursor: nil,
            pages_left: @discovery_page_count_max,
            options: read_options,
            found: %{}
          }) do
-      {:ok, found} -> read_manifests(found, read_options)
+      {:ok, found} -> found |> adopted_manifests(county_ids) |> read_manifests(read_options)
       {:error, _reason} = failure -> failure
     end
   end
+
+  defp adopted_manifests(found, :every), do: found
+
+  defp adopted_manifests(found, county_ids) when is_list(county_ids),
+    do: Map.take(found, county_ids)
 
   defp find_manifests(%{pages_left: 0, found: found}), do: {:ok, found}
 
