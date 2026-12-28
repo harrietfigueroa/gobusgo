@@ -32,15 +32,16 @@ import {storedSettings} from "./stored_settings.js"
 import {STREETS_PATH, cellTransform, trainDrawing} from "./train_snake_drawing.js"
 import {
   FocusTarget,
-  MAIN_KEY,
+  KeyUse,
   ScreenKind,
   ShownKind,
   SwipeKind,
   ViewEffectKind,
   ViewEventKind,
   focusTargetOf,
+  isPointerClick,
   isTrainMoving,
-  isViewKey,
+  keyUseOf,
   openedView,
   progressOf,
   shownKindOf,
@@ -307,30 +308,19 @@ function keepFocus(event) {
 
 // Calls `press` as a finger or the main mouse button comes down on
 // `steerButton`, as a key acts when it is pressed, and at a click with no
-// pointer in it, which a keyboard makes. Focus stays where it is, so a mouse
-// leaves it on the board.
+// pointer in it. A press that slides off the button makes no click. Focus stays
+// where it is, so a mouse leaves it on the board.
 function hearSteering(steerButton, press) {
-  let isPointerHeard = false
-
-  function forgetPointer() {
-    isPointerHeard = false
-  }
-
   steerButton.addEventListener("mousedown", keepFocus)
-  steerButton.addEventListener("pointercancel", forgetPointer)
-  steerButton.addEventListener("keydown", forgetPointer)
   steerButton.addEventListener("pointerdown", (event) => {
     if (event.button === MAIN_POINTER_BUTTON) {
-      isPointerHeard = true
       press()
     }
   })
-  steerButton.addEventListener("click", () => {
-    if (!isPointerHeard) {
+  steerButton.addEventListener("click", (event) => {
+    if (!isPointerClick(event)) {
       press()
     }
-
-    forgetPointer()
   })
 }
 
@@ -449,23 +439,28 @@ function start({container}) {
     send({kind: ViewEventKind.turned, heading})
   }
 
+  // A browser scrolls the window at an arrow and at the space bar, and a held
+  // key presses the button that has focus, even one that went down elsewhere.
   function pressKey(event) {
-    // The space bar presses the button that has focus.
-    const isOnButton = event.target instanceof HTMLButtonElement
-    const isPress = isOnButton && event.key === MAIN_KEY
-    const isGameKey = isViewKey(event.key) && !isShortcut(event)
-    const isHeard = isGameKey && !isPress
+    const use = keyUseOf({
+      key: event.key,
+      isRepeated: event.repeat,
+      isShortcut: isShortcut(event),
+      isOnButton: event.target instanceof HTMLButtonElement
+    })
 
-    if (!isHeard) {
-      return
-    }
-
-    // A browser scrolls the window at an arrow and at the space bar, held or
-    // not.
-    event.preventDefault()
-
-    if (!event.repeat) {
-      send({kind: ViewEventKind.keyPressed, key: event.key, atMs: performance.now()})
+    switch (use) {
+      case KeyUse.browser:
+        break
+      case KeyUse.dropped:
+        event.preventDefault()
+        break
+      case KeyUse.view:
+        event.preventDefault()
+        send({kind: ViewEventKind.keyPressed, key: event.key, atMs: performance.now()})
+        break
+      default:
+        unreachable(use, "train snake view: a key of unknown use")
     }
   }
 

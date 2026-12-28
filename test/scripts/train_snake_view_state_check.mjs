@@ -1,7 +1,8 @@
 // Checks what Train Snake's view does next: its state and the effects it asks
 // for after each thing the rider, the window of the games, or the games'
-// worker does, the way made of a step it draws, when it asks for frames, and
-// the heading of a swipe. The worker's states are written out by hand. Run it
+// worker does, the use made of each key, the way made of a step it draws, when
+// it asks for frames, the heading of a swipe, and which clicks a pointer made.
+// The worker's states are written out by hand. Run it
 // with `node test/scripts/train_snake_view_state_check.mjs`; it exits non-zero
 // on the first case that differs.
 
@@ -9,13 +10,15 @@ import {deepStrictEqual, ok, strictEqual} from "node:assert/strict"
 import {TrainSnakeActionKind, TrainSnakeEnding, TrainSnakeHeading, TrainSnakeStateKind} from "../../assets/js/games_messages.js"
 import {
   FocusTarget,
+  KeyUse,
   ShownKind,
   SwipeKind,
   ViewEffectKind,
   ViewEventKind,
   focusTargetOf,
+  isPointerClick,
   isTrainMoving,
-  isViewKey,
+  keyUseOf,
   openedView,
   progressOf,
   shownKindOf,
@@ -155,16 +158,42 @@ const failed = after({state: running, events: [{kind: ViewEventKind.failed}]}).s
   const keys = [["ArrowUp", up], ["ArrowDown", down], ["ArrowLeft", left], ["ArrowRight", right], ["w", up], ["s", down], ["a", left], ["d", right], ["W", up]]
 
   for (const [key, heading] of keys) {
-    ok(isViewKey(key), `${key} is the game's`)
     deepStrictEqual(transition({state: running, event: pressed(key)}).effects, [turning(heading)], `${key} turns ${heading}`)
   }
 
-  ok(isViewKey(" "), "the space bar is the game's")
-
   for (const key of ["Enter", "Tab", "Escape", "q", "1", "PageDown"]) {
-    ok(!isViewKey(key), `${key} is the browser's`)
     deepStrictEqual(transition({state: running, event: pressed(key)}), {state: running, effects: []}, `${key} does nothing`)
   }
+}
+
+// Who has each key as it goes down, and as it repeats while it is held. A key
+// pressed on the board can repeat on a button that took focus since.
+{
+  const steering = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "W"]
+  const others = ["Tab", "Escape", "q", "1", "PageDown"]
+  const cases = [
+    {place: "the board", isOnButton: false, keys: [...steering, " "], first: KeyUse.view, repeat: KeyUse.dropped},
+    {place: "the board", isOnButton: false, keys: [...others, "Enter"], first: KeyUse.browser, repeat: KeyUse.browser},
+    {place: "a button", isOnButton: true, keys: steering, first: KeyUse.view, repeat: KeyUse.dropped},
+    {place: "a button", isOnButton: true, keys: [" ", "Enter"], first: KeyUse.browser, repeat: KeyUse.dropped},
+    {place: "a button", isOnButton: true, keys: others, first: KeyUse.browser, repeat: KeyUse.browser}
+  ]
+
+  for (const {place, isOnButton, keys, first, repeat} of cases) {
+    for (const key of keys) {
+      strictEqual(keyUseOf({key, isRepeated: false, isShortcut: false, isOnButton}), first, `"${key}" pressed on ${place}`)
+      strictEqual(keyUseOf({key, isRepeated: true, isShortcut: false, isOnButton}), repeat, `"${key}" held on ${place}`)
+      strictEqual(keyUseOf({key, isRepeated: false, isShortcut: true, isOnButton}), KeyUse.browser, `"${key}" in a shortcut on ${place}`)
+    }
+  }
+}
+
+// The clicks a pointer made, whose press has turned the train by then, and one
+// that turns it itself.
+{
+  ok(isPointerClick({detail: 1}), "a click of a pointer")
+  ok(isPointerClick({detail: 2}), "the second click of a double click")
+  ok(!isPointerClick({detail: 0}), "a click of a keyboard")
 }
 
 // The one button that starts, pauses, resumes, plays again, and tries again,

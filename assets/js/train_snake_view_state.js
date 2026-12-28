@@ -68,8 +68,11 @@ export const ViewEffectKind = Object.freeze({start: "start", act: "act", announc
 /** Where focus belongs: the board, the button over it, or the words in its place. */
 export const FocusTarget = Object.freeze({board: "board", button: "button", cover: "cover"})
 
-/** The key, by its DOM name, that does what the button of what is shown does. */
-export const MAIN_KEY = " "
+/**
+ * What becomes of a key as it goes down: the `browser` has it, the `view` acts
+ * on it, or it is `dropped`, kept from the browser with nothing done.
+ */
+export const KeyUse = Object.freeze({browser: "browser", view: "view", dropped: "dropped"})
 
 /** What a finger's way over the board is: too short to say, or a turn, with its `heading`. */
 export const SwipeKind = Object.freeze({short: "short", turn: "turn"})
@@ -93,6 +96,10 @@ const FAILED_PLAY = Object.freeze({
   message: Object.freeze({headline: "The game stopped", caption: "Try again to start a new run."})
 })
 const WAY_WHOLE = 1
+const NO_CLICK_COUNT = 0
+// The space bar does what the button of what is shown does.
+const MAIN_KEY = " "
+const ENTER_KEY = "Enter"
 // A finger that taps moves by a few pixels, and one that swipes passes this
 // within a few frames.
 const SWIPE_LENGTH_PX_MIN = 16
@@ -239,9 +246,51 @@ function headingAlong({x, y}) {
   return TrainSnakeHeading.up
 }
 
-/** Whether `key`, a DOM name, is one the view acts on: an arrow, W, A, S, or D, or the space bar. */
-export function isViewKey(key) {
+function isViewKey(key) {
   return key === MAIN_KEY || headingsByKey.has(key.toLowerCase())
+}
+
+// Whether a browser presses the button that has focus at `key`.
+function isButtonKey(key) {
+  return key === MAIN_KEY || key === ENTER_KEY
+}
+
+/**
+ * The `KeyUse` of `key`, a DOM name, which `isRepeated` while it is held. The
+ * view acts on an arrow, W, A, S, D, and the space bar, and a button that has
+ * focus is pressed by the space bar and Enter, each once however long it is
+ * held. A shortcut is the browser's.
+ */
+export function keyUseOf({key, isRepeated, isShortcut, isOnButton}) {
+  const isPress = isOnButton && isButtonKey(key)
+  const isActedOn = isPress || isViewKey(key)
+  const isHeard = isActedOn && !isShortcut
+
+  if (!isHeard) {
+    return KeyUse.browser
+  }
+
+  if (isRepeated) {
+    return KeyUse.dropped
+  }
+
+  // The browser clicks the button for it.
+  if (isPress) {
+    return KeyUse.browser
+  }
+
+  return KeyUse.view
+}
+
+/**
+ * Whether a click was made with a pointer, by its `detail`, which counts a
+ * pointer's clicks from 1. A keyboard, assistive technology, and a script make
+ * one that counts none.
+ *
+ * https://developer.mozilla.org/en-US/docs/Web/API/UIEvent/detail — checked 2026-12-27
+ */
+export function isPointerClick({detail}) {
+  return detail !== NO_CLICK_COUNT
 }
 
 /** The state after `event`, and the effects it asks for, in order. */

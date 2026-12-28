@@ -48,8 +48,7 @@ function phaseOf({kind, ending, ...times}) {
   return {kind: PhaseKind[kind], ending: Ending[ending], ...times}
 }
 
-// The run a case gives, whose random numbers no fixture writes.
-function expectedRun({train, leftCell, turns, platform, phase}, randomState) {
+function expectedRun({train, leftCell, turns, platform, randomState, phase}) {
   return {
     train: trainOf(train),
     leftCell: cellOf(leftCell),
@@ -163,7 +162,7 @@ describe("train snake", () => {
 
   test.for(played)("$name", ({start, steps, expected}) => {
     const run = playedRun(start, steps)
-    expect(run).toStrictEqual(expectedRun(expected, run.randomState))
+    expect(run).toStrictEqual(expectedRun(expected))
   })
 
   test.for(played)("the riders and the heading: $name", ({start, steps, expected}) => {

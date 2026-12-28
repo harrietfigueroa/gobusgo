@@ -180,6 +180,11 @@ fn assert_run_is(run: &Run, case: &Value) {
         "the platform: {name}"
     );
     assert_eq!(
+        run.random_state,
+        seed_of(expected.get("randomState")),
+        "the random state: {name}"
+    );
+    assert_eq!(
         rider_count(run),
         small(expected.get("riders")),
         "the riders: {name}"
