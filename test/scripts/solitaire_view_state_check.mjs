@@ -55,6 +55,7 @@ const TEN_OF_HEARTS = 22
 const KING_OF_HEARTS = 25
 const NINE_OF_CLUBS = 34
 const TEN_COLUMN = 2
+const NINE_COLUMN = 4
 const STEP_COUNT_MAX = 2000
 const KEY_COUNT_MAX = 40
 const POINTER = 5
@@ -774,6 +775,24 @@ function wonDeal({carry, turn}) {
   const {focus} = table.state
   table.settle()
   deepStrictEqual(table.state.focus, focus, "focus is not taken from where the rider went")
+}
+
+// A screen reader and a script put focus on a card with no key and no tap. The
+// arrows go on from there, and nothing else changes.
+{
+  const table = dealt()
+  table.tap(cardPlace(TEN_OF_HEARTS))
+  table.send({kind: ViewEventKind.focused, place: cardPlace(NINE_OF_CLUBS)})
+  deepStrictEqual(table.state.focus, cardPlace(NINE_OF_CLUBS), "focus is where it was put")
+  deepStrictEqual(table.effects, [], "and is moved nowhere")
+  deepStrictEqual(table.state.pick, cardPlace(TEN_OF_HEARTS), "a pick stays")
+  table.press("ArrowLeft")
+  const pile = pileOf({board: table.board, place: table.state.focus})
+  deepStrictEqual(pile, columnPlace(NINE_COLUMN - 1), "an arrow goes on from there")
+  table.send({kind: ViewEventKind.paused})
+  const {focus} = table.state
+  table.send({kind: ViewEventKind.focused, place: STOCK})
+  deepStrictEqual(table.state.focus, focus, "a covered board keeps its place")
 }
 
 // A new deal in a started game.

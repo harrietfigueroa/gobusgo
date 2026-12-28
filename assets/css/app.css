@@ -105,6 +105,20 @@
   --train-snake-board-size-min: 200px;
   --train-snake-board-size-max: 486px;
   --train-snake-steer-height-min: 48px;
+  --solitaire-card-fill: #ffffff;
+  --solitaire-card-ink: #0f172a;
+  --solitaire-card-red: #b91c1c;
+  --solitaire-card-edge-color: #64748b;
+  --solitaire-picked-color: #15803d;
+  --solitaire-back-fill: #15803d;
+  --solitaire-back-frame-color: #bbf7d0;
+  --solitaire-back-line-color: #4ade80;
+  --solitaire-back-stop-fill: #ffffff;
+  --solitaire-back-stop-color: #14532d;
+  --solitaire-slot-color: #64748b;
+  --solitaire-control-height-min: 48px;
+  --solitaire-board-height-max: 696px;
+  --solitaire-board-width-min: 366px;
   --trip-origin-color: #16a34a;
   --trip-destination-color: #dc2626;
   /* MapLibre's location dot is #1da1f2, which the cone repeats. */
@@ -175,6 +189,7 @@
   --train-snake-street-color: #3a3a3a;
   --train-snake-platform-fill: #92400e;
   --train-snake-casing-color: #e2e8f0;
+  --solitaire-slot-color: #94a3b8;
   --trip-origin-color: #22c55e;
   --trip-destination-color: #f87171;
   --rider-heading-color: rgb(56 189 248);
@@ -2118,6 +2133,8 @@ a.inline-target {
 .train-snake button:focus-visible,
 .train-snake-board:focus-visible,
 .train-snake-cover:focus-visible,
+.solitaire button:focus-visible,
+.solitaire-cover:focus-visible,
 .trip-strip-main:focus-visible,
 .trip-strip-end:focus-visible,
 .trip-strip-all:focus-visible,
@@ -2261,7 +2278,9 @@ a.inline-target {
 .sudoku-cover,
 .train-snake-body button,
 .train-snake-board,
-.train-snake-cover {
+.train-snake-cover,
+.solitaire-body button,
+.solitaire-cover {
   scroll-margin-top: calc(var(--game-view-header-height) + 4px);
 }
 
@@ -2510,7 +2529,9 @@ a.inline-target {
 
 /* A game is most often ready within a few frames, which the words sit out. */
 .sudoku-cover[data-cover="preparing"] .sudoku-message,
-.train-snake-cover[data-cover="preparing"] .train-snake-message {
+.train-snake-cover[data-cover="preparing"] .train-snake-message,
+.solitaire-cover[data-cover="preparing"] .solitaire-message,
+.solitaire-cover[data-cover="dealing"] .solitaire-message {
   animation: game-view-message-appear 1ms 300ms both;
 }
 
@@ -2526,7 +2547,9 @@ a.inline-target {
 
 @media (prefers-reduced-motion: reduce) {
   .sudoku-cover[data-cover="preparing"] .sudoku-message,
-  .train-snake-cover[data-cover="preparing"] .train-snake-message {
+  .train-snake-cover[data-cover="preparing"] .train-snake-message,
+  .solitaire-cover[data-cover="preparing"] .solitaire-message,
+  .solitaire-cover[data-cover="dealing"] .solitaire-message {
     animation: none;
   }
 }
@@ -2559,6 +2582,7 @@ a.inline-target {
 /* Under a cover nothing can be entered. */
 .sudoku-controls[inert],
 .sudoku-edit[aria-disabled="true"],
+.solitaire-control[aria-disabled="true"],
 .train-snake-steering[inert] {
   opacity: 0.5;
 }
@@ -2574,7 +2598,8 @@ a.inline-target {
 }
 
 .sudoku-edit,
-.sudoku-digit {
+.sudoku-digit,
+.solitaire-control {
   border: var(--surface-border-width) solid var(--panel-sheet-rule-color);
   border-radius: var(--surface-radius);
   background-color: var(--panel-detail-action-fill);
@@ -2953,6 +2978,273 @@ a.inline-target {
   }
 }
 
+/* The board's room is what the window leaves between the header, whose height
+   the view writes, and the two buttons, and a board that needs more is higher
+   and scrolls. The board is no wider than leaves a column of six cards face
+   down and six face up in that room, down to a least width. */
+.solitaire {
+  --solitaire-gap: 16px;
+  --solitaire-control-height: max(var(--solitaire-control-height-min), 3rem);
+  --solitaire-window-frame: calc(2 * var(--game-window-padding));
+  --game-view-header-height: var(--game-window-close-room);
+  --solitaire-body-height: calc(
+    100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--solitaire-window-frame) -
+      var(--game-view-header-height) - var(--solitaire-gap)
+  );
+  --solitaire-room-height: calc(var(--solitaire-body-height) - var(--solitaire-control-height) - var(--solitaire-gap));
+  --solitaire-board-width: max(var(--solitaire-board-width-min), 2.5 * (var(--solitaire-room-height) - 160px) + 18px);
+  isolation: isolate;
+}
+
+.solitaire:focus {
+  outline: none;
+}
+
+.solitaire,
+.solitaire-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--solitaire-gap);
+}
+
+.solitaire-body {
+  isolation: isolate;
+}
+
+/* The room, the board, and the words over it share one cell, which is as high
+   as the highest of them. */
+.solitaire-stage {
+  display: grid;
+  width: min(100%, var(--solitaire-board-width));
+  margin-inline: auto;
+}
+
+.solitaire-room,
+.solitaire-board,
+.solitaire-cover {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.solitaire-room {
+  height: max(0px, var(--solitaire-room-height));
+}
+
+/* What is drawn on a card is as large as the card has room for, whatever the
+   text size the rider sets. */
+.solitaire-board {
+  --solitaire-inset: calc(var(--solitaire-card-width) * 0.08);
+  --solitaire-rank-size: min(21px, var(--solitaire-card-width) * 0.375);
+  --solitaire-pip-size: min(19px, var(--solitaire-card-width) * 0.29);
+  --solitaire-art-size: calc(var(--solitaire-card-width) * 0.58);
+  position: relative;
+  user-select: none;
+}
+
+.solitaire-card,
+.solitaire-stock,
+.solitaire-slot,
+.solitaire-back {
+  position: absolute;
+  width: var(--solitaire-card-width);
+  height: var(--solitaire-card-height);
+  border-radius: 6px;
+}
+
+.solitaire-card,
+.solitaire-stock,
+.solitaire-slot {
+  cursor: pointer;
+}
+
+.solitaire-face {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--solitaire-card-edge-color);
+  border-radius: 6px;
+  background-color: var(--solitaire-card-fill);
+  color: var(--solitaire-card-ink);
+  /* A face that slides passes over other cards, and a press there is theirs. */
+  pointer-events: none;
+}
+
+.solitaire-card[data-suit="hearts"] .solitaire-face,
+.solitaire-card[data-suit="diamonds"] .solitaire-face {
+  color: var(--solitaire-card-red);
+}
+
+.solitaire-card[data-picked] .solitaire-face {
+  border-color: var(--solitaire-picked-color);
+  box-shadow: inset 0 0 0 2px var(--solitaire-picked-color);
+}
+
+/* A card is white in both themes, and a back green, so the ring of the one that
+   has focus is dark in both. */
+.solitaire .solitaire-card:focus-visible {
+  outline: none;
+}
+
+.solitaire-card:focus-visible .solitaire-face,
+.solitaire .solitaire-stock:not([data-empty]):focus-visible {
+  outline: 3px solid var(--solitaire-card-ink);
+  outline-offset: -3px;
+}
+
+.solitaire-rank {
+  position: absolute;
+  top: 3px;
+  left: var(--solitaire-inset);
+  font-size: var(--solitaire-rank-size);
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1;
+}
+
+.solitaire-pip {
+  position: absolute;
+  top: calc(3px + (var(--solitaire-rank-size) - var(--solitaire-pip-size)) / 2);
+  right: var(--solitaire-inset);
+  width: var(--solitaire-pip-size);
+  height: var(--solitaire-pip-size);
+  fill: currentColor;
+}
+
+.solitaire-art {
+  position: absolute;
+  bottom: calc(var(--solitaire-card-width) * 0.15);
+  left: calc(50% - var(--solitaire-art-size) / 2);
+  width: var(--solitaire-art-size);
+  height: var(--solitaire-art-size);
+  fill: currentColor;
+}
+
+.solitaire-picture {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.solitaire-back,
+.solitaire-stock:not([data-empty]) {
+  overflow: hidden;
+  border: 1px solid var(--solitaire-back-frame-color);
+  background-color: var(--solitaire-back-fill);
+}
+
+.solitaire-back-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+
+.solitaire-back-frame {
+  stroke: var(--solitaire-back-frame-color);
+  stroke-width: 1;
+}
+
+.solitaire-back-lines {
+  stroke: var(--solitaire-back-line-color);
+  stroke-width: 3;
+}
+
+.solitaire-back-stops {
+  fill: var(--solitaire-back-stop-fill);
+  stroke: var(--solitaire-back-stop-color);
+  stroke-width: 1.5;
+}
+
+.solitaire-slot,
+.solitaire-stock[data-empty] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed var(--solitaire-slot-color);
+  color: var(--solitaire-slot-color);
+}
+
+.solitaire-slot-shape {
+  width: var(--solitaire-art-size);
+  height: var(--solitaire-art-size);
+}
+
+.solitaire-slot-shape:not(.solitaire-picture) {
+  fill: currentColor;
+}
+
+.solitaire-cover {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  place-self: center;
+  max-width: 100%;
+  text-align: center;
+}
+
+.solitaire-cover:is([data-cover="paused"], [data-cover="dealPaused"], [data-cover="won"]) {
+  padding: 20px 28px;
+  border: var(--surface-border-width) solid var(--surface-border-color);
+  border-radius: var(--surface-radius);
+  background-color: var(--surface-fill);
+}
+
+.solitaire-cover:is([data-cover="paused"], [data-cover="dealPaused"], [data-cover="won"]) .solitaire-message {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.solitaire-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.solitaire-control {
+  flex: 1 1 0;
+  min-height: var(--solitaire-control-height);
+  padding: 0 8px;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+}
+
+/* A turned phone has no height to spare, so its buttons stand beside the board. */
+@media (max-height: 540px) and (min-width: 480px) {
+  .solitaire {
+    --solitaire-gap: 10px;
+    --solitaire-room-height: var(--solitaire-body-height);
+  }
+
+  .solitaire-body {
+    flex-direction: row;
+  }
+
+  .solitaire-controls {
+    flex: none;
+    flex-direction: column;
+    width: 8.5rem;
+  }
+
+  .solitaire-control {
+    flex: none;
+  }
+}
+
+@variant md {
+  .solitaire {
+    --solitaire-window-frame: calc(
+      2 * (var(--game-window-padding) + var(--game-window-margin) + var(--surface-border-width))
+    );
+  }
+
+  .solitaire-room {
+    max-height: var(--solitaire-board-height-max);
+  }
+}
+
 /* The open tab is marked where its panel shows: on a narrow viewport while
    the sheet is expanded or dragged, and always on a wide one. */
 @variant max-md {
@@ -3135,6 +3427,18 @@ a.inline-target {
     --train-snake-casing-color: Canvas;
     --train-snake-window-color: Canvas;
     --train-snake-lamp-fill: Canvas;
+  }
+
+  .solitaire-board {
+    --solitaire-back-fill: Canvas;
+    --solitaire-back-frame-color: ButtonText;
+    --solitaire-back-line-color: ButtonText;
+    --solitaire-back-stop-fill: Canvas;
+    --solitaire-back-stop-color: ButtonText;
+  }
+
+  .solitaire-card[data-picked] .solitaire-face {
+    border: 4px solid Highlight;
   }
 
   .panel-sheet[data-expanded="true"] .panel-sheet-tab[aria-selected="true"] {

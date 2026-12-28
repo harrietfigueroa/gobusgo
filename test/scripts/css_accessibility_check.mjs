@@ -91,6 +91,8 @@ const pairs = [
   {kind: PairKind.text, foreground: "--sudoku-repeated-color", background: "--sudoku-peer-fill"},
   {kind: PairKind.text, foreground: "--sudoku-repeated-color", background: "--sudoku-same-fill"},
   {kind: PairKind.text, foreground: "--sudoku-primary-color", background: "--sudoku-primary-fill"},
+  {kind: PairKind.text, foreground: "--solitaire-card-ink", background: "--solitaire-card-fill"},
+  {kind: PairKind.text, foreground: "--solitaire-card-red", background: "--solitaire-card-fill"},
   {kind: PairKind.nonText, foreground: "--surface-border-color", background: "--surface-fill"},
   {kind: PairKind.nonText, foreground: "--surface-border-color", background: "--panel-detail-action-fill"},
   {kind: PairKind.nonText, foreground: "--surface-border-color", background: "--panel-detail-action-pressed-fill"},
@@ -101,6 +103,10 @@ const pairs = [
   {kind: PairKind.nonText, foreground: "--train-snake-car-fill", background: "--train-snake-casing-color"},
   {kind: PairKind.nonText, foreground: "--train-snake-window-color", background: "--train-snake-car-fill"},
   {kind: PairKind.nonText, foreground: "--train-snake-window-color", background: "--train-snake-locomotive-fill"},
+  {kind: PairKind.nonText, foreground: "--solitaire-card-edge-color", background: "--solitaire-card-fill"},
+  {kind: PairKind.nonText, foreground: "--solitaire-picked-color", background: "--solitaire-card-fill"},
+  {kind: PairKind.nonText, foreground: "--solitaire-back-frame-color", background: "--solitaire-back-fill"},
+  {kind: PairKind.nonText, foreground: "--solitaire-slot-color", background: "--surface-fill"},
   {kind: PairKind.nonText, foreground: "--panel-sheet-grip-color", background: "--surface-fill"},
   {kind: PairKind.nonText, foreground: "--close-button-fill", background: "--surface-fill"},
   {kind: PairKind.nonText, foreground: "--close-button-focus-color", background: "--surface-fill"},
@@ -120,7 +126,8 @@ const targetSizes = [
   {property: "--filter-suggestion-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
   {property: "--game-row-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
   {property: "--sudoku-control-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
-  {property: "--train-snake-steer-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN}
+  {property: "--train-snake-steer-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN},
+  {property: "--solitaire-control-height-min", pxMin: FINGER_TARGET_SIZE_PX_MIN}
 ]
 
 const fillNames = ["background-color", "background"]

@@ -49,6 +49,8 @@ export const ShownKind = Object.freeze({
  *   game that is ahead.
  * - `{kind: tapped, place, isByPointer}`: a click on a control of the board,
  *   made by a pointer or by a key or a screen reader.
+ * - `{kind: focused, place}`: focus on a control of the board, which a screen
+ *   reader moves with no key and no click.
  * - `{kind: undoPicked}` and `{kind: newDealPicked}`.
  * - `{kind: mainPicked}`: the button of what is shown, which pauses, resumes,
  *   deals, or tries again.
@@ -68,6 +70,7 @@ export const ViewEventKind = Object.freeze({
   failed: "failed",
   fellBehind: "fellBehind",
   tapped: "tapped",
+  focused: "focused",
   undoPicked: "undoPicked",
   newDealPicked: "newDealPicked",
   mainPicked: "mainPicked",
@@ -336,6 +339,8 @@ function stepOf({state, event}) {
       return onFellBehind(state)
     case ViewEventKind.tapped:
       return onTapped({state, place: event.place, isByPointer: event.isByPointer})
+    case ViewEventKind.focused:
+      return onFocused({state, place: event.place})
     case ViewEventKind.undoPicked:
       return acted({state, act: {kind: ActKind.undo}})
     case ViewEventKind.newDealPicked:
@@ -636,6 +641,14 @@ function onTapped({state, place, isByPointer}) {
   }
 
   return acted({state: {...state, focus: place}, act: {kind: ActKind.tap, place}})
+}
+
+function onFocused({state, place}) {
+  if (!isPlaying(state)) {
+    return unchanged(state)
+  }
+
+  return unchanged({...state, focus: place})
 }
 
 function onKey({state, key}) {
