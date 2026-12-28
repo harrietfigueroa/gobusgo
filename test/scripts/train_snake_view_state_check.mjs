@@ -188,12 +188,15 @@ const failed = after({state: running, events: [{kind: ViewEventKind.failed}]}).s
   }
 }
 
-// The clicks a pointer made, whose press has turned the train by then, and one
-// that turns it itself.
+// The clicks a pointer made, whose press has turned the train by then, and
+// those that turn it themselves.
 {
-  ok(isPointerClick({detail: 1}), "a click of a pointer")
-  ok(isPointerClick({detail: 2}), "the second click of a double click")
-  ok(!isPointerClick({detail: 0}), "a click of a keyboard")
+  ok(isPointerClick({detail: 1, pointerType: "mouse"}), "a click of a pointer")
+  ok(isPointerClick({detail: 2, pointerType: "mouse"}), "the second click of a double click")
+  ok(isPointerClick({detail: 1}), "a counted click whose event names no pointer type")
+  ok(!isPointerClick({detail: 0, pointerType: ""}), "a click of a keyboard")
+  ok(!isPointerClick({detail: 0}), "an uncounted click whose event names no pointer type")
+  ok(!isPointerClick({detail: 1, pointerType: ""}), "a press through Firefox's accessibility service")
 }
 
 // The one button that starts, pauses, resumes, plays again, and tries again,

@@ -97,6 +97,7 @@ const FAILED_PLAY = Object.freeze({
 })
 const WAY_WHOLE = 1
 const NO_CLICK_COUNT = 0
+const NO_POINTER_TYPE = ""
 // The space bar does what the button of what is shown does.
 const MAIN_KEY = " "
 const ENTER_KEY = "Enter"
@@ -284,13 +285,19 @@ export function keyUseOf({key, isRepeated, isShortcut, isOnButton}) {
 
 /**
  * Whether a click was made with a pointer, by its `detail`, which counts a
- * pointer's clicks from 1. A keyboard, assistive technology, and a script make
- * one that counts none.
+ * pointer's clicks from 1, and its `pointerType`, which is empty for a click no
+ * pointing device made. A keyboard and a script make a click that counts none.
+ * A press through Firefox's accessibility service makes one with a `detail` of
+ * 1 and an empty `pointerType`. A click whose event has no `pointerType`, as an
+ * older browser sends, is judged by its `detail` alone.
  *
  * https://developer.mozilla.org/en-US/docs/Web/API/UIEvent/detail — checked 2026-12-27
+ * https://www.w3.org/TR/pointerevents3/#event-attributes — checked 2026-12-27
  */
-export function isPointerClick({detail}) {
-  return detail !== NO_CLICK_COUNT
+export function isPointerClick({detail, pointerType}) {
+  const isCounted = detail !== NO_CLICK_COUNT
+  const isOfPointerType = pointerType !== NO_POINTER_TYPE
+  return isCounted && isOfPointerType
 }
 
 /** The state after `event`, and the effects it asks for, in order. */
