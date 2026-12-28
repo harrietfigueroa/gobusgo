@@ -303,7 +303,7 @@ A reader that joins the two takes the agency view's fetches and then the stop vi
 
 - The routes are in identifier order, each identifier once. The agency that lists a route is read from the route view, never from the identifier.
 - A route's own `agencyId` is the agency whose route it is, by which a page finds the agency's name. `shortName`, `longName`, and `color` are `null` where the source has none.
-- A `color` is six hexadecimal digits with no `#`; `build/1` raises on another text, and `decode/1` refuses it.
+- A `color` is six hexadecimal digits with no `#`; `build/1` raises on another text, and `decode/1` refuses it. `RouteRecords.color?/1` is the rule, by which a processor judges what a source sends.
 
 The application starts one fetch view over these records, registered as `Gobusgo.Transit.RouteView`, for at most 64 agencies.
 

@@ -84,12 +84,12 @@ defmodule Gobusgo.Gtfs.Trips do
   end
 
   defp put_trip(row, %{trips: trips, texts: texts}) do
-    with {:ok, id} <- required(row, "trip_id"),
-         {:ok, route_id} <- required(row, "route_id"),
-         {:ok, service_id} <- required(row, "service_id"),
+    with {:ok, id} <- Csv.required(row, "trip_id"),
+         {:ok, route_id} <- Csv.required(row, "route_id"),
+         {:ok, service_id} <- Csv.required(row, "service_id"),
          {:ok, direction_id} <- direction_id(row["direction_id"]),
          :ok <- check_new(trips, id) do
-      values = [route_id, service_id, headsign(row["trip_headsign"]), row["shape_id"]]
+      values = [route_id, service_id, Csv.text(row, "trip_headsign"), row["shape_id"]]
 
       {[route_id, service_id, headsign, shape_id], texts} =
         Enum.map_reduce(values, texts, &share/2)
@@ -116,13 +116,6 @@ defmodule Gobusgo.Gtfs.Trips do
     end
   end
 
-  defp required(row, column) do
-    case row[column] do
-      nil -> {:error, {:missing_value, column}}
-      value -> {:ok, value}
-    end
-  end
-
   defp check_new(trips, id) when is_map_key(trips, id), do: {:error, :repeated_trip}
   defp check_new(_trips, _id), do: :ok
 
@@ -130,13 +123,4 @@ defmodule Gobusgo.Gtfs.Trips do
   defp direction_id("0"), do: {:ok, 0}
   defp direction_id("1"), do: {:ok, 1}
   defp direction_id(_other), do: {:error, :invalid_direction}
-
-  defp headsign(nil), do: nil
-
-  defp headsign(text) do
-    case String.trim(text) do
-      "" -> nil
-      headsign -> headsign
-    end
-  end
 end

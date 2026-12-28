@@ -150,9 +150,9 @@ defmodule Gobusgo.Gtfs.StopTimes do
   end
 
   defp put_row(row, state) do
-    with {:ok, trip_id} <- required(row, "trip_id"),
+    with {:ok, trip_id} <- Csv.required(row, "trip_id"),
          {:ok, state} <- put_run(state, trip_id),
-         {:ok, stop_id} <- required(row, "stop_id"),
+         {:ok, stop_id} <- Csv.required(row, "stop_id"),
          {:ok, stop_index, state} <- put_stop(state, stop_id),
          {:ok, sequence} <- sequence(row),
          {:ok, arrival_s} <- time(row, "arrival_time"),
@@ -203,15 +203,8 @@ defmodule Gobusgo.Gtfs.StopTimes do
     end
   end
 
-  defp required(row, column) do
-    case row[column] do
-      nil -> {:error, {:missing_value, column}}
-      value -> {:ok, value}
-    end
-  end
-
   defp sequence(row) do
-    with {:ok, text} <- required(row, "stop_sequence") do
+    with {:ok, text} <- Csv.required(row, "stop_sequence") do
       case Integer.parse(text) do
         {sequence, ""} when sequence in 0..@sequence_max -> {:ok, sequence}
         _other -> {:error, {:invalid_number, "stop_sequence"}}

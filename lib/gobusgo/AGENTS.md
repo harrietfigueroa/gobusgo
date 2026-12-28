@@ -30,7 +30,7 @@
 - `math/geodesy.ex`, `Gobusgo.Math.Geodesy`, holds the server's geodesy: the Earth's mean radius, which a test reads from `assets/js/core/math/geodesy.js`, the meters of a degree, π times the radius over 180, which every server caller uses (GOB-324), great-circle distance, and degrees and radians (GOB-322).
 - `lib/gobusgo/pace.ex` is the pace table's process, and `lib/gobusgo/pace/` holds its pure rules (`lib/gobusgo/pace/learning.ex`, `lib/gobusgo/pace/observation.ex`, `lib/gobusgo/pace/table.ex`, `lib/gobusgo/pace/aggregate.ex`), its read of a trip's path from the views (`lib/gobusgo/pace/path_source.ex`), and the seeding of a day from stored fetches (`lib/gobusgo/pace/seed.ex`); see "Pace table" below.
 - `places/` builds and publishes the places file; read `places/AGENTS.md`.
-- `gtfs/` holds the table of the static GTFS feeds and reads their archives, calendars, and trips; read `gtfs/AGENTS.md`.
+- `gtfs/` holds the table of the static GTFS feeds and reads their archives, calendars, trips, agencies, routes, and stops; read `gtfs/AGENTS.md`.
 - `intersections/` builds and publishes the intersection files from OpenStreetMap's named roads; read `intersections/AGENTS.md`.
 - `basemap.ex` reads the manifest of the basemap directory, and `basemap/` plans and runs the extraction of the regional archives.
 - `start_memory.ex`, `start_memory/fixture.ex`, and `start_memory/walk_graph.ex` are the rules, the synthetic network, and the synthetic walk graph of the start-memory check.

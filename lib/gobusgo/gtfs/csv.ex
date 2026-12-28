@@ -83,6 +83,41 @@ defmodule Gobusgo.Gtfs.Csv do
     end
   end
 
+  @doc "The value `row` has in `column`, a column that no row may leave empty."
+  @spec required(row(), String.t()) ::
+          {:ok, String.t()} | {:error, {:missing_value, String.t()}}
+  def required(row, column) when is_map(row) and is_binary(column) do
+    case Map.fetch!(row, column) do
+      nil -> {:error, {:missing_value, column}}
+      value -> {:ok, value}
+    end
+  end
+
+  @doc """
+  The text `row` has for riders in `column`, without the spaces around it:
+  `nil` where the field is empty or holds nothing else.
+  """
+  @spec text(row(), String.t()) :: String.t() | nil
+  def text(row, column) when is_map(row) and is_binary(column) do
+    case Map.fetch!(row, column) do
+      nil -> nil
+      value -> trimmed(String.trim(value))
+    end
+  end
+
+  defp trimmed(""), do: nil
+  defp trimmed(text), do: text
+
+  @doc "The text `text/2` gives, in a column where a row must have one."
+  @spec required_text(row(), String.t()) ::
+          {:ok, String.t()} | {:error, {:missing_value, String.t()}}
+  def required_text(row, column) do
+    case text(row, column) do
+      nil -> {:error, {:missing_value, column}}
+      text -> {:ok, text}
+    end
+  end
+
   defp put_chunk(chunk, state, context) do
     put_lines(:binary.split(state.carry <> chunk, "\n", [:global]), state, context)
   end
@@ -107,7 +142,7 @@ defmodule Gobusgo.Gtfs.Csv do
   defp put_line(line, state, context) do
     number = state.line + 1
 
-    with {:ok, text} <- text(line, number),
+    with {:ok, text} <- line_text(line, number),
          {:ok, state} <- put_text(text, state, context) do
       {:ok, %{state | line: number}}
     else
@@ -115,7 +150,7 @@ defmodule Gobusgo.Gtfs.Csv do
     end
   end
 
-  defp text(line, number) do
+  defp line_text(line, number) do
     cond do
       byte_size(line) > @line_bytes_max -> {:error, :line_too_long}
       not String.valid?(line, :fast_ascii) -> {:error, :invalid_utf8}
