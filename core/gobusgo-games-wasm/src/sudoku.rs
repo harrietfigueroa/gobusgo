@@ -4,23 +4,23 @@
 //! of three numbers a change, the cell and the digit and notes it held before.
 
 use gobusgo_core::assert;
+use gobusgo_core::games::outcome::OutcomeKind;
 use gobusgo_core::games::sudoku_play::{
-    self, CHANGE_NUMBER_COUNT, Contents, Entry, Erasure, Game, OutcomeKind, Phase, PlayRefusal,
-    StoredGame, StoredRefusal, board_column,
+    self, CHANGE_NUMBER_COUNT, Contents, Entry, Erasure, Game, Phase, PlayRefusal, StoredGame,
+    StoredRefusal, board_column,
 };
 use gobusgo_core::games::sudoku_puzzle::{
     self, Attempt, AttemptKind, Level, Puzzle, Search, level_named,
 };
-use gobusgo_wasm_values::{
-    caught, count, names, number, number_property, property, refusal, text, type_name,
-};
+use gobusgo_wasm_values::{caught, count, names, number, number_property, property, refusal, text};
 use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
 
-// The objects a result crosses as, built from copies; a column of a game as the
-// typed array it is; and a column of a stored game as numbers. A stored value
-// comes from outside the application, so any of them has an answer: an entry
-// that is no number is NaN, and a column that is no array is one NaN, a length
-// no column has, which the core refuses.
+use crate::columns::{byte_column, half_column};
+
+// The objects a result crosses as, built from copies, and a column of a stored
+// game as numbers. A stored value comes from outside the application, so any of
+// them has an answer: an entry that is no number is NaN, and a column that is no
+// array is one NaN, a length no column has, which the core refuses.
 #[wasm_bindgen(inline_js = "
 export function search(date, level, attemptCount, randomState) {
   return Object.freeze({date, level, attemptCount, randomState})
@@ -34,7 +34,6 @@ export function game(givens, digits, notes, history, elapsedMs, tickedAtMs) {
   return Object.freeze({givens, digits, notes, history, elapsedMs, tickedAtMs})
 }
 export function accepted(kind, game) { return {kind, game} }
-export function column(value) { return value }
 function storedNumber(value) {
   if (typeof value === 'number') {
     return value
@@ -86,12 +85,6 @@ extern "C" {
 
     #[wasm_bindgen(catch, js_name = accepted)]
     fn try_accepted(kind: &str, game: JsValue) -> Result<JsValue, JsValue>;
-
-    #[wasm_bindgen(catch, js_name = column)]
-    fn try_bytes(value: &JsValue) -> Result<Vec<u8>, JsValue>;
-
-    #[wasm_bindgen(catch, js_name = column)]
-    fn try_halves(value: &JsValue) -> Result<Vec<u16>, JsValue>;
 
     #[wasm_bindgen(catch, js_name = storedElapsed)]
     fn try_stored_elapsed(stored: &JsValue) -> Result<f64, JsValue>;
@@ -421,27 +414,6 @@ fn entry_of(value: &JsValue) -> Entry {
 
 fn time_of(now_ms: &JsValue) -> f64 {
     number(now_ms, "nowMs")
-}
-
-// The names `Object.prototype.toString` gives the typed arrays of a game.
-const BYTES_TYPE_NAME: &str = "[object Uint8Array]";
-const HALVES_TYPE_NAME: &str = "[object Uint16Array]";
-
-fn byte_column(value: &JsValue, name: &str) -> Vec<u8> {
-    assert_type(value, name, BYTES_TYPE_NAME);
-    caught(try_bytes(value), "reading a column")
-}
-
-fn half_column(value: &JsValue, name: &str) -> Vec<u16> {
-    assert_type(value, name, HALVES_TYPE_NAME);
-    caught(try_halves(value), "reading a column")
-}
-
-fn assert_type(value: &JsValue, name: &str, expected: &str) {
-    let actual = type_name(value, "naming a column's type");
-    assert::condition(actual == expected, || {
-        format!("binding: the {name} are an {actual}, not an {expected}")
-    });
 }
 
 fn stored_column(stored: &JsValue, key: &str) -> Vec<f64> {
