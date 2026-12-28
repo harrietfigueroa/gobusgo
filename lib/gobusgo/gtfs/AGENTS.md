@@ -52,7 +52,8 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 
 - **The identifier is the provider's** in `Gobusgo.Credits.TransitProviders`, and a test fails when a feed names no listed provider. The table does not say whether a feed runs: the provider's entry decides that (`lib/gobusgo/AGENTS.md`, "Credits"). The three name the `source_family` `:gtfs` and are permitted, so a Washington DC instance serves them; an entry whose permission is withdrawn has its feed neither fetched, rebuilt from the store, credited, nor waited for.
 - **Fairfax Connector's address redirects** with a 307 to another path of its own host.
-- **vre.org refuses automated requests**, so no agent fetches its pages. The feed is on another host, gtfs.vre.org.
+- **vre.org refuses automated requests**, so no agent fetches its pages. The feed is on another host, gtfs.vre.org, which answered every request of the application that reached it on 2026-12-28.
+- **Virginia Railway Express publishes its feed anew each night.** The files of 2026-12-25, 2026-12-27, and 2026-12-28 were each last modified between 05:05:05 and 05:05:08 UTC, five minutes after midnight in Washington. They differ in the date the calendar ends, which moves on a day at a time, and in the exceptions of days gone by, which are left out. So the first request after that brings a new copy, which is processed, and a 304 answers the day's others. The other two feeds stayed the same over those days.
 
 ## Fetching a feed
 
@@ -151,7 +152,9 @@ context =
 
 **The log.** One line for each feed a check did something with, and none for a route or a stop. `GTFS feed asked for` is one for each request, with `outcome` `fetched`, `unchanged`, `refused`, or `failed`, and `GTFS stored feed processed` one for each processing without a request, with `published`, `refused`, or `failed`. Both have `agency_id`, `elapsed_ms`, and `processing`, which says what became of the copy, and the counts and causes `FeedOutcome` lists. A feed refused or failed is an `error`, a stored copy that could not be read or stored again a `warning`, and the rest `info`. A cause is the name of a reason, with the file and the line of a refusal, and never a text of the feed.
 
-To follow a feed, search its `agency_id`: an hour without a `GTFS feed asked for` line is a cycle that does not run, and `processing` `already_refused` on an `unchanged` line is an agency whose newest feed is still the one refused.
+**The image prints the message alone.** `config/` sets no formatter, so Elixir's default one drops the properties of every line of the application, these included, and `GTFS feed asked for` says neither whose feed it was nor what became of it, but for its level. `docs/development.md` ("A Washington DC instance") has a way to write them to a file.
+
+To follow a feed where the properties are kept, search its `agency_id`: an hour without a `GTFS feed asked for` line is a cycle that does not run, and `processing` `already_refused` on an `unchanged` line is an agency whose newest feed is still the one refused.
 
 `GTFS older copy in use`, a `warning`, says that riders see a copy that is not the newest, with `fetched_at`, the time that one was fetched, and `newest_fetched_at`. It is logged when that copy takes the newest one's place, not at each check, and again only for another copy, after a newest one was used, or after a restart. Where one check went through older copies, its feed line has `tried_count`, `older_processing`, and `older_cause` as well, and `older_carry` says why the copy in use was not stored again.
 
@@ -159,15 +162,17 @@ To follow a feed, search its `agency_id`: an hour without a `GTFS feed asked for
 
 `Gobusgo.ScheduledSources` gives the cycle's spec and the rebuild to every region that serves a provider of the family, and the application starts `FeedProgress` after the views and the rebuild before the schedulers.
 
-**The rebuild** walks each feed's stored copies with `CopyWalk.run/2`, one feed after another, so a start holds the tables of one feed at a time, and makes no request. Its budget is 120 s, and it begins a feed only with the 80 s that one copy takes left. It ends the wait after 130 s whatever happens, and the schedulers start then. A feed it has no time for, one with no stored copy, and one whose copies cannot be used are left to the cycle's first check, which asks for every feed. With the three real feeds stored it took 3 to 4 s (2026-12-27, on an Apple silicon laptop), and with every request failing the views still held the three agencies.
+**The rebuild** walks each feed's stored copies with `CopyWalk.run/2`, one feed after another, so a start holds the tables of one feed at a time, and makes no request. Its budget is 120 s, and it begins a feed only with the 80 s that one copy takes left. It ends the wait after 130 s whatever happens, and the schedulers start then. A feed it has no time for, one with no stored copy, and one whose copies cannot be used are left to the cycle's first check, which asks for every feed. With the three real feeds stored it took 3 to 4 s on an Apple silicon laptop (2026-12-27) and 4.1 s in the image under production's limits (2026-12-28), and with every request failing the views still held the three agencies.
 
 It logs a `GTFS stored feed processed` line for each feed it found a copy of and `GTFS feeds rebuilt` for the whole, with `feed_count`, `published_count`, `failed_count`, `absent_count`, `skipped_count`, and `elapsed_ms`, at `info`, or at `warning` where the budget left feeds out. `GTFS feed rebuild stopped`, an `error`, says that it crashed or was cut off.
 
 **Readiness.** `/ready` waits until each feed the region serves has been attempted: the rebuild or a check published a copy of it, or a check did what was due of it, whether or not the agency answered and the feed was accepted. A feed a check had no time for has not been attempted. The wait ends 10 minutes after the start whatever became of the feeds. Production's load balancer replaces an instance that has not become healthy within 15 minutes, a bound held in the infrastructure repository, so the two are kept in that order by hand. `/health` reads nothing of the feeds.
 
-A start with nothing stored fills the views from the first check, and the routing snapshots and the route and stop tile archive, whose first checks find the views empty, follow at their next one, 10 minutes later.
+A start with nothing stored fills the views from the first check, and the routing snapshots and the route and stop tile archive, whose first checks find the views empty, follow at their next one, 10 minutes later ("A run against the agencies").
 
 **What the feeds leave empty.** They are schedules, so no vehicle, arrival, or alert record is published. Online, a stop opened on the page keeps saying that it waits for arrivals, and the MCP tools `arrivals`, `vehicles`, and `alerts` answer that nothing has been fetched yet. The scheduled times of a stop are shown offline, from the saved schedules, and on the arrivals board for a time the rider names, from the routing snapshots.
+
+**A stop without service today is not found.** The page's destination search lists the stops served on the day it is opened, whatever day the trip is planned for. So on a Sunday no station of Virginia Railway Express is found, for a trip on Monday either.
 
 ## Reading a feed
 
@@ -332,6 +337,7 @@ end
 
 - **A route's lines are its shapes**, the one most of its trips follow first, and of two as frequent the first by identifier. Two shapes with the same points are one line, as three pairs of Fairfax Connector's are. They stand in the route's own `polylines`, which the map draws, and each direction's `polylines` is empty.
 - **A trip without a shape adds no line**, and neither does a feed without `shapes.txt`, whatever its trips name. Where a route has no line at all, the map draws its stops and no line, and its vehicles and journeys go straight from stop to stop (`lib/gobusgo/transit/AGENTS.md`, "Trip paths"). A straight line is not published in place of a shape: it would be the shortest way between its stops, so the route's other trips would be moved along it, off their own road.
+- **A line is as exact as its shape.** Virginia Railway Express's run almost straight between stations: one has 133 points over 89 km and turns by more than 2 degrees at 11 of them, so its lines and journeys leave the tracks on the map.
 - **A shape that stays at one point is no line.**
 - **A shape no trip follows is left out**, and its rows are not judged beyond their identifier. Fairfax Connector's `shp-480-52` is the one in the three feeds.
 
@@ -387,7 +393,28 @@ end
 
 ## Measurements
 
-Measured on 2026-12-27 on a development machine, over the feeds downloaded on 2026-12-25.
+**A run against the agencies**, on 2026-12-27 and 2026-12-28: the release image as a Washington DC instance under production's limits as `Gobusgo.StartMemory` states them, 1,536 MiB and two CPUs, on an Apple silicon laptop, asking the three agencies. The memory is the container's `anon`, sampled about every 50 ms as the start-memory check does, and that check fails above 700 MiB. Nothing else measures a Washington DC start.
+
+| | A first start, nothing stored | A restart, the feeds stored |
+| --- | --- | --- |
+| `/health` answers 200 | 1.0 s | 0.9 s |
+| The first agency is served | 9.3 s | 3.8 s, from the store |
+| `/ready` answers 200 | 11.0 s | 5.0 s, before any agency had answered |
+| The agencies' answers | three archives, the last published at 11.0 s | 304, 304, and Virginia Railway Express's new file, published at 6.6 s |
+| Routing snapshots built | 606.6 s | 9.9 s |
+| Route and stop tile archive | built at 602.5 s | the stored one, at once |
+| Memory before the snapshots | 216 MiB at most | 217 MiB at most |
+| Memory at the peak | 353 MiB at 602 s | 296 MiB at 8 s |
+| Memory once settled | 191 MiB | 185 to 194 MiB |
+
+- **What the views held** was what a separate reading of the stored archives counted: 88, 14, and 2 routes, 3,103, 570, and 21 stops with Virginia Railway Express's 19 stations beside them, and 312 schedules, one for each route and date. For 2026-12-26 to 2026-12-28 they had 8,775 trips and 301,644 stop times, and for 2026-12-27 to 2026-12-29 11,064 and 361,967.
+- **The files** of the first build were 294 for the snapshots of three dates, 9.1 MB together, and one tile archive of 0.96 MB.
+- **The next hour.** The request of the hour after the restart had each held copy's validators, and all three agencies answered 304, in 0.4 to 1.1 s each.
+- **Local midnight.** The laptop slept through it. The check 89 s after it woke, at 0:07:44, published the three stored copies for the new dates in 2.6 s, and the snapshots followed at their next check.
+- **Without a network.** The laptop slept through most of the night and woke for about 45 s each quarter of an hour, with no name resolved. In eight hours of the clock, the last of them two minutes after it woke for good, a check asked and every request failed as `fetch:transport:nxdomain`, an `error` for each feed, and the views stayed as they were. The hours without a request were the one whose check published the new dates and those in which the laptop slept through every check.
+- **Memory over the night** went from 191 MiB to 200 MiB in 12 hours, of which the application ran for 86 minutes, so the run does not say whether it grows over a day.
+
+The rest was measured on 2026-12-27 on a development machine, over the feeds downloaded on 2026-12-25.
 
 **The cycle**, over the three feeds with the network stubbed and local files, the views and the store included. The memory is the rise of the whole virtual machine's over what it held when the check began, sampled each millisecond.
 
