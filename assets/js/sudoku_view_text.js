@@ -4,6 +4,7 @@
 // and the cells marked around the chosen one follow from the grid alone.
 
 import {assertCondition} from "#core/assert.js"
+import {timeText} from "./game_time_text.js"
 import {SudokuLevel, SudokuPhase} from "./games_messages.js"
 import {LevelProgress, progressOn} from "./sudoku_progress.js"
 
@@ -31,10 +32,6 @@ export const NO_TEXT = ""
 const CELL_COUNT = SIDE_COUNT * SIDE_COUNT
 const BOX_SIDE_COUNT = 3
 const NO_DIGIT = 0
-const SECOND_MS = 1000
-const MINUTE_SECONDS = 60
-const HOUR_MINUTES = 60
-const CLOCK_PART_LENGTH = 2
 const PHRASE_SEPARATOR = ", "
 const NEW_PUZZLES_TEXT = "New puzzles arrive at midnight."
 const CAUGHT_UP_TEXT = "The board shows newer progress from another tab."
@@ -57,25 +54,6 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {weekday: "long", month: "lo
 export function dateText(date) {
   const time = new Date(`${date}T00:00:00Z`)
   return dateFormat.format(time)
-}
-
-function clockPart(count) {
-  return String(count).padStart(CLOCK_PART_LENGTH, "0")
-}
-
-/** The time played as minutes and seconds, with hours before them from the first on. */
-export function timeText(elapsedMs) {
-  const secondCount = Math.floor(elapsedMs / SECOND_MS)
-  const minuteCount = Math.floor(secondCount / MINUTE_SECONDS)
-  const hourCount = Math.floor(minuteCount / HOUR_MINUTES)
-  const seconds = clockPart(secondCount % MINUTE_SECONDS)
-
-  if (hourCount === 0) {
-    return `${minuteCount}:${seconds}`
-  }
-
-  const minutes = clockPart(minuteCount % HOUR_MINUTES)
-  return `${hourCount}:${minutes}:${seconds}`
 }
 
 /** The digits noted in `notes`, whose bit n is the note of the digit n + 1, in order. */

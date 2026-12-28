@@ -1,14 +1,14 @@
 // Checks what the Sudoku view says and marks of a state the games' worker
-// sent: the date and the time played, each cell's spoken name and mark, what
-// a change is announced as, the words of a solved level, and the levels
-// solved on a date. The boards are written out by hand. Run it with
+// sent: the date, each cell's spoken name and mark, what a change is
+// announced as, the words of a solved level, and the levels solved on a
+// date. The boards are written out by hand. Run it with
 // `node test/scripts/sudoku_view_text_check.mjs`; it exits non-zero on the
 // first case that differs.
 
 import {deepStrictEqual, strictEqual} from "node:assert/strict"
 import {SudokuLevel, SudokuPhase} from "../../assets/js/games_messages.js"
 import {NO_PROGRESS} from "../../assets/js/sudoku_progress.js"
-import {CellMark, cellLooks, changeText, dateText, notesOf, restText, solvedLevelsOn, timeText} from "../../assets/js/sudoku_view_text.js"
+import {CellMark, cellLooks, changeText, dateText, notesOf, restText, solvedLevelsOn} from "../../assets/js/sudoku_view_text.js"
 
 const CELL_COUNT = 81
 const DATE = "2026-12-25"
@@ -47,20 +47,6 @@ const dateCases = [
 
 for (const {date, text} of dateCases) {
   strictEqual(dateText(date), text, `the date ${date}`)
-}
-
-const timeCases = [
-  {elapsedMs: 0, text: "0:00"},
-  {elapsedMs: 999, text: "0:00"},
-  {elapsedMs: 5000, text: "0:05"},
-  {elapsedMs: 338_000, text: "5:38"},
-  {elapsedMs: 3_599_000, text: "59:59"},
-  {elapsedMs: 3_600_000, text: "1:00:00"},
-  {elapsedMs: 4_205_000, text: "1:10:05"}
-]
-
-for (const {elapsedMs, text} of timeCases) {
-  strictEqual(timeText(elapsedMs), text, `the time ${elapsedMs}`)
 }
 
 const notesCases = [
