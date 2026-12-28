@@ -108,6 +108,29 @@ defmodule Gobusgo.Gtfs.ZipReaderTest do
     end
   end
 
+  # A stored block of no bytes that is not the stream's last. One is five
+  # bytes, so 20,000 of them fill more than one read of the archive.
+  # https://www.rfc-editor.org/rfc/rfc1951#section-3.2.4 — checked 2026-12-28
+  @empty_block <<0, 0::16-little, 0xFFFF::16-little>>
+
+  describe "a deflated member with empty blocks" do
+    for count <- [1, 2_000, 20_000] do
+      test "before its content is read, #{count} of them", %{tmp_dir: tmp_dir} do
+        data = :binary.copy(@empty_block, unquote(count)) <> ZipFixture.deflate(@stops)
+        archive = ZipFixture.archive([%{name: "stops.txt", content: @stops, data: data}])
+
+        assert expand(archive, tmp_dir) == {:ok, %{"stops.txt" => @stops}}
+      end
+    end
+
+    test "and no last one is refused", %{tmp_dir: tmp_dir} do
+      data = :binary.copy(@empty_block, 20_000)
+      archive = ZipFixture.archive([%{name: "stops.txt", content: "", data: data}])
+
+      assert expand(archive, tmp_dir) == {:error, {:corrupt_member, "stops.txt"}}
+    end
+  end
+
   describe "a bound" do
     test "refuses more members than it allows", %{tmp_dir: tmp_dir} do
       archive = ZipFixture.archive(for index <- 1..5, do: {"#{index}.txt", ""})

@@ -1,4 +1,6 @@
 defmodule Gobusgo.Gtfs.FeedOutcome do
+  @cause_depth_max 8
+
   @moduledoc """
   What became of one feed, told from the report of its walk, and the log line
   that says so.
@@ -107,7 +109,7 @@ defmodule Gobusgo.Gtfs.FeedOutcome do
       line_number: line_number(process_error),
       err: err(process_error) || err(report[:ask_error]) || err(last_older[:process_error]),
       fault_count: fault_count,
-      carry: report[:carry],
+      carry: cause(report[:carry]),
       older_carry: cause(report[:older_carry])
     ]
 
@@ -127,20 +129,33 @@ defmodule Gobusgo.Gtfs.FeedOutcome do
   end
 
   @doc """
-  A reason by its name, with a detail that is a number or a name of its own.
-  A detail that is a text is left out, since it can be one of the feed.
+  A reason by its name, with each detail that is a whole number or a name of
+  its own, joined by colons. It takes any term. A detail of another kind,
+  such as a text, is left out, since it can be one of the feed, and a reason
+  that names nothing is `unnamed`.
   """
   @spec cause(term()) :: String.t() | nil
   def cause(nil), do: nil
-  def cause(%{reason: reason}), do: cause(reason)
-  def cause(name) when is_atom(name), do: Atom.to_string(name)
 
-  def cause({stage, reason}) when stage in [:fetch, :write], do: "#{stage}:#{cause(reason)}"
+  def cause(reason) do
+    case names(reason, @cause_depth_max) do
+      [] -> "unnamed"
+      names -> Enum.join(names, ":")
+    end
+  end
 
-  def cause({name, detail}) when is_atom(name) and (is_atom(detail) or is_integer(detail)),
-    do: "#{name}:#{detail}"
+  # What is nested deeper than the bound is left out.
+  defp names(_reason, 0), do: []
+  defp names(%{reason: reason}, depth_left), do: names(reason, depth_left - 1)
 
-  def cause({name, _detail}) when is_atom(name), do: Atom.to_string(name)
+  defp names(reason, depth_left) when is_tuple(reason) do
+    reason |> Tuple.to_list() |> Enum.flat_map(&names(&1, depth_left - 1))
+  end
+
+  defp names(nil, _depth_left), do: []
+  defp names(name, _depth_left) when is_atom(name), do: [Atom.to_string(name)]
+  defp names(number, _depth_left) when is_integer(number), do: [Integer.to_string(number)]
+  defp names(_unnamed, _depth_left), do: []
 
   defp file_name(%{file: file_name}), do: file_name
 

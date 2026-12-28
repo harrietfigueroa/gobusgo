@@ -137,6 +137,14 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     feed([1], %{"trips.txt" => "trip_id,route_id,service_id\nT#{number},SECRET,Daily\n"})
   end
 
+  # A feed that is refused at the second line of its stops.txt, which has a
+  # comma no quotation marks enclose.
+  defp misshapen_feed do
+    feed([1], %{
+      "stops.txt" => "stop_id,stop_name,stop_lat,stop_lon\nA,SECRET, NORTH,38.8,-77.1\n"
+    })
+  end
+
   defp etag(archive), do: Integer.to_string(:erlang.phash2(archive))
 
   # Answers a request for each feed with its answer: an archive, which is a
@@ -524,6 +532,47 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     assert route_ids("vre") == ["vre_1", "vre_2"]
   end
 
+  describe "a feed with a row of another field count" do
+    setup context do
+      %{context: %{context | region: Regions.washington_dc_serving(["art", "vre"])}}
+    end
+
+    defp assert_misshapen(line) do
+      assert line =~ "agency_id=art"
+      assert line =~ "outcome=refused"
+      assert line =~ "process_cause=field_count:5:4"
+      assert line =~ "file_name=stops.txt"
+      assert line =~ "line_number=2"
+      refute line =~ "SECRET"
+    end
+
+    test "is logged as refused, and the feed after it is published", %{context: context} do
+      answer(%{"art" => misshapen_feed(), "vre" => feed([1])})
+      assert [refused, published] = logged(context, @noon)
+
+      assert_misshapen(refused)
+      assert published =~ "agency_id=vre"
+      assert asked() == ["art", "vre"]
+      assert {route_ids("art"), route_ids("vre")} == {nil, ["vre_1"]}
+    end
+
+    test "is so at a start, where every feed is rebuilt", %{context: context} do
+      answer(%{"art" => feed([1]), "vre" => feed([1])})
+      check(context, @noon)
+      answer(%{"art" => misshapen_feed(), "vre" => feed([1])})
+      check(context, minutes_after(@noon, 60))
+      restart_all()
+      now = minutes_after(@noon, 65)
+      options = [region: context.region] ++ rebuild_options(context, now)
+      lines = logged_by(fn -> start_supervised!({FeedRebuild, options}) end)
+
+      assert [_older_in_use, refused, _published, whole] = lines
+      assert_misshapen(refused)
+      assert whole =~ "GTFS feeds rebuilt"
+      assert {route_ids("art"), route_ids("vre")} == {["art_1"], ["vre_1"]}
+    end
+  end
+
   test "a feed that cannot be had is read from the copy stored", context do
     answer(%{"art" => feed([1])})
     check(context, @noon)
@@ -880,18 +929,29 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
 
   defp attempted?(feed_id), do: FeedProgress.state(@progress, feed_id).attempted?
 
+  # The minutes after noon, of those a check is run at, at which it asks.
+  defp minutes_asked(context, minute_counts, before_check \\ fn -> :ok end) do
+    Enum.filter(minute_counts, fn minute_count ->
+      before_check.()
+      check(context, minutes_after(@noon, minute_count))
+      asked() != []
+    end)
+  end
+
+  test "a feed with a copy is asked for once an hour while its store cannot be listed", context do
+    answer(%{"art" => feed([1])})
+    check(context, @noon)
+    asked()
+    answer(%{"art" => 503})
+    unlistable = %{context | storage: context.storage ++ [entries_max: 1]}
+
+    assert minutes_asked(unlistable, 5..240//5) == [60, 120, 180, 240]
+  end
+
   describe "a feed with no copy that cannot be had" do
     setup do
       answer(%{"art" => 503})
       :ok
-    end
-
-    defp minutes_asked(context, minute_counts, before_check \\ fn -> :ok end) do
-      Enum.filter(minute_counts, fn minute_count ->
-        before_check.()
-        check(context, minutes_after(@noon, minute_count))
-        asked() != []
-      end)
     end
 
     test "is asked for after delays that grow to an hour", context do
@@ -917,13 +977,21 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     end
 
     test "waits where the store does not say when it was asked for", context do
+      assert %{due_count: 0} = check(unlistable(context), @noon)
+      assert minutes_asked(context, [2, 5]) == [5]
+    end
+
+    test "keeps its growing delays while the store cannot be listed", context do
+      assert minutes_asked(context, 0..15//5) == [0, 5, 15]
+      assert minutes_asked(unlistable(context), 20..140//5) == [35, 75, 135]
+    end
+
+    # The store with more files of the feed than its reader lists.
+    defp unlistable(context) do
       day = Path.join(context.tmp_dir, "raw/gtfs/dt=2026-12-28/art")
       File.mkdir_p!(day)
       for name <- ["a", "b"], do: File.write!(Path.join(day, name), "")
-      storage = context.storage ++ [entries_max: 1]
-
-      assert %{due_count: 0} = check(%{context | storage: storage}, @noon)
-      assert minutes_asked(context, [2, 5]) == [5]
+      %{context | storage: context.storage ++ [entries_max: 1]}
     end
   end
 

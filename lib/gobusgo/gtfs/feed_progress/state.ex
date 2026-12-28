@@ -54,7 +54,7 @@ defmodule Gobusgo.Gtfs.FeedProgress.State do
     * `attempted?`: whether the views were filled with a copy or a check did
       what was due of the feed, however that ended.
     * `unanswered_count`: the requests since a copy was last stored, 0 where
-      one is.
+      one is, or where no read of the store has said that none is.
     * `processed`: the last processing.
     * `accepted`: the last copy whose every record reached the views.
     * `older_in_use`: the request identifier of the accepted copy, where the

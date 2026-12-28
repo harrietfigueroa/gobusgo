@@ -21,7 +21,8 @@ defmodule Gobusgo.Gtfs.FeedCycle do
     * **A feed is asked for once an hour**, through
       `Gobusgo.Gtfs.FeedRecorder`, and one that no copy is stored of sooner,
       after delays that grow to an hour. The store holds the requests that
-      brought no copy, so a restart keeps the delay.
+      brought no copy, so a restart keeps the delay. A feed asked for once an
+      hour stays so while the store cannot be read.
     * **Its copy is processed** by `Gobusgo.Gtfs.CopyWalk` unless it is
       settled: published to the views as they are, or refused, for the same
       service dates. Where the feed cannot be had, the newest copy stored
@@ -275,12 +276,23 @@ defmodule Gobusgo.Gtfs.FeedCycle do
         {:error, reason} -> without_answer(feed, reason, context)
       end
 
-    unanswered_count = if stored?(report), do: 0, else: unanswered_count + 1
+    unanswered_count = unanswered_count(stored(report), unanswered_count)
     :ok = FeedProgress.note_unanswered(context.progress, feed.id, unanswered_count)
     report
   end
 
-  defp stored?(%{results: [%{processing: processing} | _older]}), do: processing != :no_copy
+  defp unanswered_count(:some, _count_before), do: 0
+  # A count of 0 is that of a feed not known to lack a copy.
+  defp unanswered_count(:unknown, 0), do: 0
+  defp unanswered_count(_none_known, count_before), do: count_before + 1
+
+  # Whether a copy of the feed is stored, which a walk that could not read
+  # the whole store does not say.
+  defp stored(%{results: [%{processing: :no_copy} = result | _older], faults: faults}) do
+    if faults == [] and not is_map_key(result, :process_error), do: :none, else: :unknown
+  end
+
+  defp stored(_report), do: :some
 
   defp with_answer(feed, %{copy: copy, content: content} = recorded, context) do
     held = %{copy: copy, content: content}

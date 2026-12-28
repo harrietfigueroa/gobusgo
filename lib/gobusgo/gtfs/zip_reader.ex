@@ -190,7 +190,12 @@ defmodule Gobusgo.Gtfs.ZipReader do
       # `:error` has data after the end of the stream raise.
       # https://www.erlang.org/doc/apps/erts/zlib.html#inflateInit/3 — checked 2026-12-27
       :ok = :zlib.inflateInit(stream, @raw_window_bits, :error)
-      inflate = fn bytes, output -> inflate(stream, :zlib.safeInflate(stream, bytes), output) end
+
+      # A step without output takes at least a byte of the piece.
+      inflate = fn bytes, output ->
+        step = :zlib.safeInflate(stream, bytes)
+        inflate(stream, step, %{output: output, empty_steps_left: byte_size(bytes)})
+      end
 
       with {:ok, output} <- copy_data(data, output, inflate) do
         # Raises `:data_error` when the stream has not ended.
@@ -221,16 +226,25 @@ defmodule Gobusgo.Gtfs.ZipReader do
     end
   end
 
-  defp inflate(stream, {step, bytes}, output) do
+  # Inflates the rest of one piece of the data. The size stated bounds the
+  # steps that yield output. One can yield none and not be the last, since
+  # deflate data can hold any number of empty blocks, so those are counted.
+  # https://www.rfc-editor.org/rfc/rfc1951#section-3.2.4 — checked 2026-12-28
+  defp inflate(stream, {step, bytes}, %{output: output, empty_steps_left: empty_steps_left}) do
     with {:ok, written} <- write(bytes, output) do
-      case step do
-        :continue ->
-          # Each further step yields output, which the stated size then bounds.
-          Assert.condition(written.byte_count > output.byte_count, "inflate must make progress")
-          inflate(stream, :zlib.safeInflate(stream, []), written)
+      empty? = written.byte_count == output.byte_count
+      empty_steps_left = if empty?, do: empty_steps_left - 1, else: empty_steps_left
 
-        :finished ->
+      cond do
+        step == :finished ->
           {:ok, written}
+
+        empty_steps_left < 0 ->
+          :corrupt
+
+        true ->
+          progress = %{output: written, empty_steps_left: empty_steps_left}
+          inflate(stream, :zlib.safeInflate(stream, []), progress)
       end
     end
   end
