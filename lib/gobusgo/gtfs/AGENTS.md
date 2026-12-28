@@ -1,6 +1,6 @@
 # GTFS integration
 
-`lib/gobusgo/gtfs/`, the namespace `Gobusgo.Gtfs`, reads static GTFS feeds: an agency's routes, stops, and schedules, published as one zip archive of text files. It holds the table of the feeds, the readers of an archive and of its files, the rules for which services run on a date and when a service day starts, and the reading of a feed's trips with their stops and times, and of its agency, routes, stops, route paths, and schedules as the records of `lib/gobusgo/transit/AGENTS.md` have them. `Gobusgo.Gtfs.FeedRecords.read/1` turns a whole feed into the records that publish it, or refuses it ("What a feed publishes"). `Gobusgo.Gtfs.FeedRecorder.record/2` asks for a feed and keeps a whole copy of it stored ("Fetching a feed"). Nothing in the application calls this code yet, so no feed is fetched.
+`lib/gobusgo/gtfs/`, the namespace `Gobusgo.Gtfs`, reads static GTFS feeds: an agency's routes, stops, and schedules, published as one zip archive of text files. It holds the table of the feeds, the readers of an archive and of its files, the rules for which services run on a date and when a service day starts, and the reading of a feed's trips with their stops and times, and of its agency, routes, stops, route paths, and schedules as the records of `lib/gobusgo/transit/AGENTS.md` have them. `Gobusgo.Gtfs.FeedRecords.read/1` turns a whole feed into the records that publish it, or refuses it ("What a feed publishes"). `Gobusgo.Gtfs.FeedRecorder.record/2` asks for a feed and keeps a whole copy of it stored ("Fetching a feed"). `Gobusgo.Gtfs.FeedCycle` does both for the feeds a region serves, once an hour and when the service dates move ("The cycle"). Nothing in the application starts the cycle yet, so no feed is fetched.
 
 ## Documentation sources
 
@@ -13,6 +13,10 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 ## Files
 
 - `feeds.ex`, `Gobusgo.Gtfs.Feeds`, is the table of the feeds. Pure.
+- `feed_cycle.ex`, `Gobusgo.Gtfs.FeedCycle`, is one check of the feeds a region serves, with its scheduler spec and its log lines.
+- `feed_progress.ex`, `Gobusgo.Gtfs.FeedProgress`, is the process that holds what has become of each feed, and `feed_progress/state.ex` decides from it what is due. The second is pure.
+- `feed_processor.ex`, `Gobusgo.Gtfs.FeedProcessor`, expands, reads, and publishes one stored copy in a process with bounds.
+- `feed_task.ex`, `Gobusgo.Gtfs.FeedTask`, runs a function in a process under a deadline and a heap cap.
 - `client.ex`, `Gobusgo.Gtfs.Client`, asks for a feed over HTTP.
 - `raw_feed.ex`, `Gobusgo.Gtfs.RawFeed`, is the stored form of a fetched feed. Pure.
 - `stored_feeds.ex`, `Gobusgo.Gtfs.StoredFeeds`, stores the copies of a feed and finds the newest whole one.
@@ -81,9 +85,51 @@ What a caller has to know:
 - **A copy is an archive and need not be a feed that `FeedRecords` accepts.** The newest one can be refused, and `newest/2` offers no older one in its place.
 - **A call holds two archives at most**, the one held and the one fetched.
 
+## The cycle
+
+```elixir
+spec =
+  FeedCycle.spec(
+    region: region,
+    task_supervisor: Gobusgo.IngestionTaskSupervisor,
+    progress: Gobusgo.Gtfs.FeedProgress
+  )
+```
+
+`FeedCycle.run/2` is one check of a region's feeds, one feed after another, and the spec runs one every five minutes. It needs a `FeedProgress` process, which is in memory and starts with nothing known, as the views do.
+
+**Whose feeds.** Those of the providers `Gobusgo.Credits.served_by(region, :gtfs)` gives, by identifier, so a provider that is not permitted for every use has its feed neither asked for nor processed, whatever is stored of it. A served provider without a feed in `Feeds` raises.
+
+**What a check does with a feed**, as `FeedProgress.State.step/2` decides:
+
+1. **The service dates moved since its last processing:** the newest stored copy is processed, and no request is made.
+2. **It has not been asked for in this hour of the clock:** `FeedRecorder` asks for it, and its copy is processed unless it is settled. Where the feed cannot be had, the newest stored copy stands in, so a node that starts while an agency is down shows what is stored.
+3. **Its last publication failed, or a view was started anew since:** the newest stored copy is processed.
+4. **Otherwise nothing.**
+
+**A copy is settled** once its SHA-256 was published to the views that run now, or was refused, for the same service dates. So a refused copy is read again, and its refusal logged again, only when its hash or the dates change. A copy whose process was killed or crashed is not settled and is processed again with the next request, within the hour, and one whose publication failed at the next check.
+
+**How late the new dates come.** The dates move at the region's local midnight, and the first check after it begins at most five minutes later. Feeds whose dates moved come first and wait for no agency, so the three feeds are published about three seconds into that check, and four minutes into it at the most their bounds allow. Until then the views hold the day that has begun and the two before it, so every trip that runs is planned and shown, those past midnight included, and only a trip for the new tomorrow has to wait. The routing snapshots are checked every ten minutes (`lib/gobusgo/routing/AGENTS.md`), so the trip planner offers the new tomorrow about 15 minutes after midnight, or 20 where every feed takes all its bounds allow.
+
+**A feed whose newest copy is refused gets no new dates.** The views keep the schedules of the last good copy for the dates it was read for, and no older copy is read for the dates that follow, so after two local midnights they hold no schedule for the day that runs, until the agency publishes a feed that is accepted.
+
+**Processing a copy**, `FeedProcessor.process/2`:
+
+- **A process of its own, one at a time**, with a heap cap of 128 MiB that counts shared binaries, the archive among them, and a deadline of 60 s. Fairfax Connector, the largest of the three, finishes under 48 MiB and not under 32, and took 4.9 s at most, so the cap is 2.7 times what it needs and the deadline 12 times. A larger feed needs both measured again.
+- **It publishes batch by batch and stops at the first call that fails.** A copy that is refused, or whose process is killed before it publishes, leaves the last good records in the views. One that ends midway leaves some new records beside old ones until it is processed again.
+- **A new request identifier for every processing**, with the copy's own `fetched_at`.
+- **The routes are noted before the first record is published** (`FeedProgress.note_route_ids/3`), so those of a publication that ends midway are given to the next read as `published_route_ids`. `route_ids` holds the earlier ones as well, so they are never fewer.
+- **The working directory is the instance's own**, `gobusgo-gtfs-<process number>` under the system's directory for temporary files. It is removed after each processing, a killed one included. A virtual machine that is stopped during one leaves it, and an instance with the same process number, as a restarted container has, removes the feed's files at its next processing.
+
+**The bounds.** A feed that is asked for takes at most 230 s: 150 s to be asked for and stored, 20 s to read a stored copy, and 60 s to be processed. One whose stored copy is processed takes the last two, 80 s. A check begins no feed with less than that of its 280 s left, and the feed is still due at the next one. A run returns `{:ok, counts}` even where every feed failed, since the scheduler's backoff would hold back the dates.
+
+**The log.** One line for each feed a check did something with, and none for a route or a stop. `GTFS feed asked for` is one for each request, with `outcome` `fetched`, `unchanged`, `refused`, or `failed`, and `GTFS stored feed processed` one for each processing without a request, with `published`, `refused`, or `failed`. Both have `agency_id`, `elapsed_ms`, and `processing`, which says what became of the copy, and the counts and causes the module lists. A feed refused or failed is an `error`, a stored copy that could not be read or stored again a `warning`, and the rest `info`. A cause is the name of a reason, with the file and the line of a refusal, and never a text of the feed.
+
+To follow a feed, search its `agency_id`: an hour without a `GTFS feed asked for` line is a cycle that does not run, and `processing` `already_refused` on an `unchanged` line is an agency whose newest feed is still the one refused.
+
 ## Reading a feed
 
-The example reads one file. A processor calls `FeedRecords.read/1`, which reads them all ("What a feed publishes").
+The example reads one file. `FeedProcessor` calls `FeedRecords.read/1`, which reads them all ("What a feed publishes").
 
 ```elixir
 request = %{feed_id: "art", archive: {:file, path}, parent_directory: System.tmp_dir!()}
@@ -106,7 +152,7 @@ end)
 
 **The files.** `FeedFiles.names/0` lists the nine that are read: agency, calendar, `calendar_dates`, frequencies, routes, shapes, `stop_times`, stops, and trips, each ending in .txt. Any other member is never expanded. A file the archive lacks has no entry in `files`, and a caller decides whether the feed can do without it.
 
-**The directory.** A feed's files go to `gobusgo-gtfs-<feed id>` under the parent directory, which has to exist. The directory is removed when the function returns or raises. A killed process leaves it, and the feed's next run removes it before it expands anything. One run of a feed uses a parent directory at a time, since a second would remove the first one's files; two instances on one machine need a parent directory each.
+**The directory.** A feed's files go to `gobusgo-gtfs-<feed id>` under the parent directory, which has to exist. The directory is removed when the function returns or raises. A killed process leaves it, and `FeedFiles.remove/1` removes it, as the feed's next run does before it expands anything. One run of a feed uses a parent directory at a time, since a second would remove the first one's files; two instances on one machine need a parent directory each.
 
 ## What an archive is refused for
 
@@ -300,6 +346,17 @@ end
 ## Measurements
 
 Measured on 2026-12-27 on a development machine, over the feeds downloaded on 2026-12-25.
+
+**The cycle**, over the three feeds with the network stubbed and local files, the views and the store included. The memory is the rise of the whole virtual machine's over what it held when the check began, sampled each millisecond.
+
+| Check | Time | Rise in memory at the peak |
+| --- | --- | --- |
+| The first: every feed fetched, stored, and published | 2.6 to 2.8 s | 60 MiB, of which 24 MiB stay |
+| An hour later: every feed unchanged | 7 to 9 ms | 9 to 16 MiB |
+| After local midnight: every stored copy processed | 2.6 to 3.1 s | 40 to 43 MiB |
+| Nothing due | under 1 ms | none |
+
+With the archive in memory, as the cycle hands it over, Fairfax Connector's processing finished under a heap cap of 48 MiB and was killed under 32 MiB, after which the other two feeds were published and the working directory was gone.
 
 **A whole feed.** `FeedRecords.read/1` ran over the three feeds for the 15 dates around 2026-12-25, 2026-12-28, 2026-12-31, 2027-01-04, and 2027-01-18. No feed was refused, every record was accepted by its decoder, and the 1,560 schedules were those of a separate reading of the feeds, trip by trip and stop time by stop time, with the trips and stop times of each date found before. The table is a run for 2026-12-29 to 2026-12-31, three weekdays: it expands the archive, reads the feed, and publishes the batches to views.
 

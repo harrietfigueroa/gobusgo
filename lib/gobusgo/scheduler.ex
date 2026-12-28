@@ -73,6 +73,7 @@ defmodule Gobusgo.Scheduler do
 
   alias Gobusgo.Assert
   alias Gobusgo.Cadence
+  alias Gobusgo.Crash
   alias Gobusgo.Scheduler.State
 
   @type run_result :: {:ok, term()} | {:error, term()}
@@ -342,7 +343,7 @@ defmodule Gobusgo.Scheduler do
             source: inspect(spec.name),
             interval_ms: server.interval_ms,
             signals_wait_ms: server.signals_wait_ms,
-            err: crash_error(reason)
+            err: Crash.err(reason)
           )
         end
 
@@ -434,35 +435,8 @@ defmodule Gobusgo.Scheduler do
   defp outcome(other), do: Assert.unreachable(other)
 
   defp log_crash(spec, reason) do
-    Logger.error("Scheduled run crashed", source: inspect(spec.name), err: crash_error(reason))
+    Logger.error("Scheduled run crashed", source: inspect(spec.name), err: Crash.err(reason))
   end
-
-  # An exception's message and a stack frame's arguments can hold the values
-  # the run was working on, a credential among them, so the error names the
-  # exception and each frame's arity.
-  defp crash_error({exception, stacktrace})
-       when is_exception(exception) and is_list(stacktrace) do
-    %{
-      message: inspect(exception.__struct__),
-      stack: stacktrace |> Enum.map(&frame_arity/1) |> Exception.format_stacktrace()
-    }
-  end
-
-  defp crash_error({label, _detail}) when is_atom(label),
-    do: %{message: inspect(label), stack: nil}
-
-  defp crash_error(label) when is_atom(label), do: %{message: inspect(label), stack: nil}
-  defp crash_error(_reason), do: %{message: "exit", stack: nil}
-
-  defp frame_arity({module, function, arguments, location}) when is_list(arguments) do
-    {module, function, length(arguments), location}
-  end
-
-  defp frame_arity({function, arguments, location}) when is_list(arguments) do
-    {function, length(arguments), location}
-  end
-
-  defp frame_arity(frame), do: frame
 
   defp assert_cadence(cadence) do
     Assert.condition(is_map(cadence), "cadence must be a map, got: #{inspect(cadence)}")

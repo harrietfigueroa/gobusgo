@@ -15,8 +15,8 @@ defmodule Gobusgo.Gtfs.FeedFiles do
 
   A feed has one directory for its files under the parent directory it is
   given. It is removed when the function returns or raises. A process that is
-  killed leaves it, and the feed's next run removes it first, so one run of a
-  feed uses a parent directory at a time.
+  killed leaves it to `remove/1`, and the feed's next run removes it before it
+  makes its own, so one run of a feed uses a parent directory at a time.
   """
 
   require Logger
@@ -53,6 +53,9 @@ defmodule Gobusgo.Gtfs.FeedFiles do
   @typedoc "The path of each file the archive holds, by its name."
   @type files :: %{String.t() => Path.t()}
 
+  @typedoc "A feed, and the directory its own directory is under."
+  @type location :: %{feed_id: String.t(), parent_directory: Path.t()}
+
   @typedoc """
   What the archive was refused for, or `{:directory_unavailable, reason}`
   where the feed's directory could not be emptied or made.
@@ -71,14 +74,15 @@ defmodule Gobusgo.Gtfs.FeedFiles do
         when result: term()
   def with_files(%{feed_id: feed_id, archive: archive, parent_directory: parent}, fun)
       when is_function(fun, 1) do
-    directory = directory(parent, feed_id)
+    location = %{feed_id: feed_id, parent_directory: parent}
+    directory = directory(location)
 
     with :ok <- make_directory(directory) do
       try do
         request = %{archive: archive, names: @names, bounds: @bounds, directory: directory}
         with {:ok, files} <- ZipReader.expand(request), do: {:ok, fun.(files)}
       after
-        remove_directory(directory, feed_id)
+        remove(location)
       end
     end
   end
@@ -87,7 +91,22 @@ defmodule Gobusgo.Gtfs.FeedFiles do
   @spec chunks(Path.t()) :: Enumerable.t()
   def chunks(path), do: File.stream!(path, @chunk_bytes)
 
-  defp directory(parent, feed_id) do
+  @doc """
+  Removes the feed's directory with its files, where there is one, while no
+  run of the feed uses it.
+  """
+  @spec remove(location()) :: :ok
+  def remove(%{feed_id: feed_id} = location) do
+    case File.rm_rf(directory(location)) do
+      {:ok, _removed} ->
+        :ok
+
+      {:error, reason, _path} ->
+        Logger.warning("GTFS files not removed", feed_id: feed_id, reason: reason)
+    end
+  end
+
+  defp directory(%{feed_id: feed_id, parent_directory: parent}) do
     Assert.condition(feed_id =~ @feed_id_pattern, "a feed identifier is 1 to 64 of a-z and 0-9")
     Path.join(parent, "gobusgo-gtfs-#{feed_id}")
   end
@@ -99,17 +118,6 @@ defmodule Gobusgo.Gtfs.FeedFiles do
     else
       {:error, reason, _path} -> {:error, {:directory_unavailable, reason}}
       {:error, reason} -> {:error, {:directory_unavailable, reason}}
-    end
-  end
-
-  # The feed's next run removes what this one could not.
-  defp remove_directory(directory, feed_id) do
-    case File.rm_rf(directory) do
-      {:ok, _removed} ->
-        :ok
-
-      {:error, reason, _path} ->
-        Logger.warning("GTFS files not removed", feed_id: feed_id, reason: reason)
     end
   end
 end

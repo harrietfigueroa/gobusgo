@@ -27,10 +27,11 @@
 - `polyline.ex` encodes and decodes the encoded polyline format, says whether a text decodes without decoding it, and is pure.
 - `transit/` holds what the datasets share whatever their source, the fetch view that keeps each dataset's latest fetches in memory, the agency, route, route path, stop, schedule, vehicle, arrival, and alert records and their views, the vehicle filter, the demand keys, and the paths of trips; read `transit/AGENTS.md`.
 - `command.ex` runs an external command to its end or to a deadline, kills the command's process at the deadline, and returns the last 4,096 bytes of its output.
+- `crash.ex`, `Gobusgo.Crash`, makes the `err` of a log line from the reason a process exited with, without the values the process was working on, and is pure.
 - `math/geodesy.ex`, `Gobusgo.Math.Geodesy`, holds the server's geodesy: the Earth's mean radius, which a test reads from `assets/js/core/math/geodesy.js`, the meters of a degree, π times the radius over 180, which every server caller uses (GOB-324), great-circle distance, and degrees and radians (GOB-322).
 - `lib/gobusgo/pace.ex` is the pace table's process, and `lib/gobusgo/pace/` holds its pure rules (`lib/gobusgo/pace/learning.ex`, `lib/gobusgo/pace/observation.ex`, `lib/gobusgo/pace/table.ex`, `lib/gobusgo/pace/aggregate.ex`), its read of a trip's path from the views (`lib/gobusgo/pace/path_source.ex`), and the seeding of a day from stored fetches (`lib/gobusgo/pace/seed.ex`); see "Pace table" below.
 - `places/` builds and publishes the places file; read `places/AGENTS.md`.
-- `gtfs/` holds the table of the static GTFS feeds, fetches and stores them, and reads their archives, calendars, trips, agencies, routes, stops, route paths, and schedules, into the records that publish a feed; read `gtfs/AGENTS.md`.
+- `gtfs/` holds the table of the static GTFS feeds, fetches and stores them, reads their archives into the records that publish a feed, and holds the cycle that does both for the feeds a region serves; read `gtfs/AGENTS.md`.
 - `intersections/` builds and publishes the intersection files from OpenStreetMap's named roads; read `intersections/AGENTS.md`.
 - `basemap.ex` reads the manifest of the basemap directory, and `basemap/` plans and runs the extraction of the regional archives.
 - `start_memory.ex`, `start_memory/fixture.ex`, and `start_memory/walk_graph.ex` are the rules, the synthetic network, and the synthetic walk graph of the start-memory check.
