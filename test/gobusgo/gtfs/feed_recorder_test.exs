@@ -90,7 +90,7 @@ defmodule Gobusgo.Gtfs.FeedRecorderTest do
   defp record(storage, date, options \\ []) do
     defaults = [
       request_id: @first_id,
-      today: date,
+      now: DateTime.new!(date, ~T[09:30:00]),
       read_options: storage.read,
       write_options: storage.write,
       fetch_options: [
@@ -134,6 +134,7 @@ defmodule Gobusgo.Gtfs.FeedRecorderTest do
         assert_received {:asked, []}
 
         assert stored(storage) == [
+                 "dt=2026-12-27/vre/#{@first_id}.asked",
                  "dt=2026-12-27/vre/#{@first_id}.json",
                  "dt=2026-12-27/vre/#{@first_id}.zip"
                ]
@@ -154,6 +155,7 @@ defmodule Gobusgo.Gtfs.FeedRecorderTest do
         assert {:ok, %{carry: :not_needed}} = record(storage, ~D[2026-12-28])
 
         assert stored(storage) == [
+                 "dt=2026-12-27/vre/#{@first_id}.asked",
                  "dt=2026-12-27/vre/#{@first_id}.json",
                  "dt=2026-12-27/vre/#{@first_id}.zip",
                  "dt=2026-12-28/vre/#{@first_id}.json",
@@ -190,7 +192,11 @@ defmodule Gobusgo.Gtfs.FeedRecorderTest do
         assert {:error, %{cause: {:write, :io_failure}}} =
                  storage |> refusing(".json") |> record(~D[2026-12-27])
 
-        assert stored(storage) == ["dt=2026-12-27/vre/#{@first_id}.zip"]
+        assert stored(storage) == [
+                 "dt=2026-12-27/vre/#{@first_id}.asked",
+                 "dt=2026-12-27/vre/#{@first_id}.zip"
+               ]
+
         assert newest(storage, ~D[2026-12-27]) == %{held: nil, faults: []}
       end
 
@@ -300,7 +306,7 @@ defmodule Gobusgo.Gtfs.FeedRecorderTest do
       assert_received {:asked, []}
     end
 
-    test "that fails stores nothing", %{storage: storage} do
+    test "that fails stores the note of it alone", %{storage: storage} do
       for {status, body, failure} <- [
             {404, "", {:http_status, 404}},
             {304, "", :unexpected_not_modified},
@@ -312,7 +318,25 @@ defmodule Gobusgo.Gtfs.FeedRecorderTest do
                  {:error, %{cause: {:fetch, failure}, faults: []}}
       end
 
-      assert stored(storage) == []
+      assert stored(storage) == ["dt=2026-12-27/vre/#{@first_id}.asked"]
+    end
+
+    test "is not made where its note cannot be stored", %{storage: storage} do
+      answer(200, @first)
+
+      assert storage |> refusing(".asked") |> record(~D[2026-12-27]) ==
+               {:error, %{cause: {:write, :io_failure}, faults: []}}
+
+      refute_received {:asked, _validators}
+    end
+
+    test "made while a copy is held leaves no note", %{storage: storage} do
+      answer(200, @first)
+      {:ok, _fetched} = record(storage, ~D[2026-12-27])
+      answer(503)
+      {:error, _failure} = record(storage, ~D[2026-12-28], request_id: @second_id)
+
+      refute Enum.any?(stored(storage), &(&1 =~ @second_id))
     end
 
     test "that fails leaves the copy held", %{storage: storage} do

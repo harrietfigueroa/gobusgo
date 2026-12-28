@@ -3,8 +3,9 @@ defmodule Gobusgo.Gtfs.FeedCycle do
   @deadline_ms 290_000
   @budget_ms_default 280_000
   @record_deadline_ms 150_000
-  @read_deadline_ms 20_000
-  @stored_ms_max @read_deadline_ms + Gobusgo.Gtfs.FeedProcessor.deadline_ms()
+  @recall_deadline_ms 20_000
+  @carry_deadline_ms 20_000
+  @stored_ms_max Gobusgo.Gtfs.CopyWalk.copy_ms_max()
   @ask_ms_max @record_deadline_ms + @stored_ms_max
 
   @moduledoc """
@@ -18,20 +19,27 @@ defmodule Gobusgo.Gtfs.FeedCycle do
   says what is due of each.
 
     * **A feed is asked for once an hour**, through
-      `Gobusgo.Gtfs.FeedRecorder`. Its copy is processed by
-      `Gobusgo.Gtfs.FeedProcessor` unless it is settled: published to the
-      views as they are, or refused, for the same service dates. Where the
-      feed cannot be had, the newest copy stored takes its place.
+      `Gobusgo.Gtfs.FeedRecorder`, and one that no copy is stored of sooner,
+      after delays that grow to an hour. The store holds the requests that
+      brought no copy, so a restart keeps the delay.
+    * **Its copy is processed** by `Gobusgo.Gtfs.CopyWalk` unless it is
+      settled: published to the views as they are, or refused, for the same
+      service dates. Where the feed cannot be had, the newest copy stored
+      takes its place, and where a copy cannot be used, an older one.
     * **The service dates move at the region's local midnight.** The first
-      check after it processes the newest stored copy of each feed before any
+      check after it processes the stored copies of each feed before any
       feed is asked for, so a check begins at most #{@interval_ms} ms after
       midnight and waits for no agency.
+    * **The copy in use is stored again beside a newer one that cannot be
+      used**, on each UTC date the agency answers, so the retention deletes
+      neither.
 
   A feed that fails holds back no other. The feeds whose dates moved come
   first, then the one asked for the longest ago. A feed that is asked for
   takes at most #{@ask_ms_max} ms, and one whose stored copy is processed
-  #{@stored_ms_max} ms. None is begun with less of `:budget_ms` left, and it
-  is still due at the next check.
+  #{@stored_ms_max} ms, up to the first copy processed. None is begun with
+  less of `:budget_ms` left, and it is still due at the next check. What
+  follows the first copy is done only while the budget has the time for it.
 
   ## Results
 
@@ -50,19 +58,29 @@ defmodule Gobusgo.Gtfs.FeedCycle do
   otherwise. Its properties are those that apply of:
 
     * `agency_id` and `elapsed_ms`.
-    * `processing`, what became of the copy: `:published`,
-      `:publish_failed`, `:refused`, `:failed`, `:no_copy`, or, for a copy
-      that was settled before, `:already_published` or `:already_refused`.
+    * `processing`, what became of the first copy gone through, the newest
+      unless it was passed over before: `:published`, `:publish_failed`,
+      `:refused`, `:failed`, `:no_copy`, or, for a copy that was settled
+      before, `:already_published` or `:already_refused`.
+    * `older_processing`, what became of the last older copy gone through
+      after it, `older_cause`, why that one failed, and `tried_count`, the
+      copies processed.
     * `byte_count`, `route_count`, and `record_count` of the copy and of what
       was published.
     * `ask_cause` and `process_cause`, why each failed, with the `file_name`
       and the `line_number` of a refusal, and `err` for a process that
       crashed. They name a reason and never hold a text of the feed.
     * `fault_count`, the stored copies that could not be read, and `carry`,
-      why the day's copy was not stored.
+      why the day's copy was not stored. `older_carry` says the same of the
+      older copy in use.
 
   A check that leaves feeds out logs `GTFS feeds left to the next check` at
   `warning` with `skipped_count`.
+
+  The first check after a start logs, of a feed that no copy is stored of,
+  `GTFS feed requests recalled` with `agency_id` and `unanswered_count` at
+  `info`, or at `warning` with `cause` where the store could not be read,
+  which holds the feed back as a request would.
 
   ## Options
 
@@ -82,27 +100,19 @@ defmodule Gobusgo.Gtfs.FeedCycle do
   require Logger
 
   alias Gobusgo.Credits
+  alias Gobusgo.Gtfs.CopyWalk
   alias Gobusgo.Gtfs.FeedFiles
-  alias Gobusgo.Gtfs.FeedProcessor
   alias Gobusgo.Gtfs.FeedProgress
   alias Gobusgo.Gtfs.FeedProgress.State
   alias Gobusgo.Gtfs.FeedRecorder
   alias Gobusgo.Gtfs.Feeds
   alias Gobusgo.Gtfs.FeedTask
-  alias Gobusgo.Gtfs.ServiceDays
   alias Gobusgo.Gtfs.StoredFeeds
   alias Gobusgo.Region
   alias Gobusgo.Scheduler
 
   @source_family :gtfs
   @scheduler Gobusgo.Gtfs.FeedScheduler
-  @views [
-    Gobusgo.Transit.AgencyView,
-    Gobusgo.Transit.RouteView,
-    Gobusgo.Transit.RoutePathView,
-    Gobusgo.Transit.StopView,
-    Gobusgo.Transit.RouteScheduleView
-  ]
 
   @type counts :: %{
           feed_count: non_neg_integer(),
@@ -132,25 +142,15 @@ defmodule Gobusgo.Gtfs.FeedCycle do
   @doc "Does what is due of each feed `region` serves."
   @spec run(Region.t(), Keyword.t()) :: {:ok, counts()}
   def run(%Region{} = region, options) when is_list(options) do
-    options =
-      Keyword.validate!(options, [
-        :task_supervisor,
-        progress: FeedProgress,
-        views: @views,
-        clock: &DateTime.utc_now/0,
-        budget_ms: @budget_ms_default,
-        record_options: [],
-        process_options: []
-      ])
-
-    context = context(region, options)
+    {record_options, walk_options} = Keyword.pop(options, :record_options, [])
+    context = context(region, record_options, walk_options)
     feeds = for %{id: id} <- Credits.served_by(region, @source_family), do: Feeds.feed(id)
+    Enum.each(feeds, &recall(&1, context))
     due = due(feeds, context)
-    budget_end_ms = now_ms() + Keyword.fetch!(options, :budget_ms)
 
     outcomes =
       for {step, feed} <- due do
-        if budget_end_ms - now_ms() >= step_ms_max(step),
+        if CopyWalk.left_ms(context) >= step_ms_max(step),
           do: check(step, feed, context),
           else: :skipped
       end
@@ -170,38 +170,83 @@ defmodule Gobusgo.Gtfs.FeedCycle do
      }}
   end
 
-  defp context(%Region{time_zone: time_zone}, options) do
-    now = Keyword.fetch!(options, :clock).()
-    service_days = ServiceDays.wanted(now, time_zone)
+  defp context(region, record_options, walk_options) do
+    walk_options =
+      walk_options
+      |> Keyword.put_new(:budget_ms, @budget_ms_default)
+      |> Keyword.put(:read_options, Keyword.get(record_options, :read_options, []))
 
-    %{
-      task_supervisor: Keyword.fetch!(options, :task_supervisor),
-      progress: Keyword.fetch!(options, :progress),
-      record_options: Keyword.put(options[:record_options], :today, DateTime.to_date(now)),
-      process_options: Keyword.fetch!(options, :process_options),
-      service_days: service_days,
-      moment: %{
-        now: now,
-        dates: Enum.map(service_days, & &1.date),
-        views: Enum.map(Keyword.fetch!(options, :views), &GenServer.whereis/1)
-      }
-    }
+    context = CopyWalk.context(region, walk_options)
+    Map.put(context, :record_options, Keyword.put(record_options, :now, context.moment.now))
+  end
+
+  # Takes up the delay of a feed that nothing is known of and that no copy is
+  # stored of.
+  defp recall(%{id: feed_id}, context) do
+    case FeedProgress.state(context.progress, feed_id) do
+      %{asked_at: nil, processed: nil} ->
+        options = [today: context.today, read_options: context.read_options]
+        find = fn -> StoredFeeds.unanswered_requests(feed_id, options) end
+
+        case FeedTask.run(find, limits(@recall_deadline_ms, context)) do
+          {:ok, {:ok, %{count: 0}}} ->
+            :ok
+
+          {:ok, {:ok, %{count: count, last_asked_at: last_asked_at}}} ->
+            note_unanswered(feed_id, last_asked_at, count, context)
+
+            Logger.info("GTFS feed requests recalled",
+              agency_id: feed_id,
+              unanswered_count: count
+            )
+
+          {:ok, {:error, reason}} ->
+            hold_back(feed_id, reason, context)
+
+          {:error, reason} ->
+            hold_back(feed_id, reason, context)
+        end
+
+      _known ->
+        :ok
+    end
+  end
+
+  defp hold_back(feed_id, reason, context) do
+    note_unanswered(feed_id, context.moment.now, 1, context)
+
+    Logger.warning("GTFS feed requests recalled",
+      agency_id: feed_id,
+      unanswered_count: 1,
+      cause: cause(reason)
+    )
+  end
+
+  defp note_unanswered(feed_id, asked_at, count, %{progress: progress}) do
+    :ok = FeedProgress.note_asked(progress, feed_id, asked_at)
+    :ok = FeedProgress.note_unanswered(progress, feed_id, count)
   end
 
   defp due(feeds, %{progress: progress, moment: moment}) do
     checks =
       for feed <- feeds do
         state = FeedProgress.state(progress, feed.id)
-        {State.step(state, moment), feed, state.asked_at}
+        step = State.step(state, moment)
+        {step, feed, precedence(step, state, moment)}
       end
 
-    due = Enum.reject(checks, fn {step, _feed, _asked_at} -> step == :wait end)
-    for {step, feed, _asked_at} <- Enum.sort_by(due, &precedence/1), do: {step, feed}
+    due = Enum.reject(checks, fn {step, _feed, _precedence} -> step == :wait end)
+    for {step, feed, _precedence} <- Enum.sort_by(due, &elem(&1, 2)), do: {step, feed}
   end
 
-  defp precedence({:process_stored, _feed, _asked_at}), do: {0, 0}
-  defp precedence({:ask, _feed, nil}), do: {1, 0}
-  defp precedence({:ask, _feed, asked_at}), do: {1, DateTime.to_unix(asked_at)}
+  # A feed with many copies to try does not hold back the dates of another.
+  defp precedence(:process_stored, state, moment) do
+    if State.dates_moved?(state, moment), do: {0, 0}, else: {1, 0}
+  end
+
+  defp precedence(:ask, %{asked_at: nil}, _moment), do: {2, 0}
+  defp precedence(:ask, %{asked_at: asked_at}, _moment), do: {2, DateTime.to_unix(asked_at)}
+  defp precedence(:wait, _state, _moment), do: {3, 0}
 
   defp step_ms_max(:process_stored), do: @stored_ms_max
   defp step_ms_max(:ask), do: @ask_ms_max
@@ -223,21 +268,11 @@ defmodule Gobusgo.Gtfs.FeedCycle do
   end
 
   defp step(:process_stored, feed, context) do
-    stored = stored(feed, context)
-    report = Map.put(process(stored.held, context), :fault_count, length(stored.faults))
-
-    case stored do
-      # The dates are noted as tried, which leaves the feed to be asked for.
-      %{held: nil} ->
-        note_processed(feed.id, %{outcome: :failed, sha256: nil}, context)
-        Map.put(report, :process_error, stored.error)
-
-      %{held: %{}} ->
-        report
-    end
+    CopyWalk.run(%{feed_id: feed.id, held: nil, asked?: false}, context)
   end
 
   defp step(:ask, feed, context) do
+    %{unanswered_count: unanswered_count} = FeedProgress.state(context.progress, feed.id)
     :ok = FeedProgress.note_asked(context.progress, feed.id, context.moment.now)
 
     recorded =
@@ -246,40 +281,69 @@ defmodule Gobusgo.Gtfs.FeedCycle do
         limits(@record_deadline_ms, context)
       )
 
-    case recorded do
-      {:ok, {:ok, %{kind: kind, faults: faults} = recorded}} ->
-        held = Map.take(recorded, [:copy, :content])
+    report =
+      case recorded do
+        {:ok, {:ok, recorded}} -> with_answer(feed, recorded, context)
+        {:ok, {:error, %{cause: cause}}} -> without_answer(feed, cause, context)
+        {:error, reason} -> without_answer(feed, reason, context)
+      end
 
-        held
-        |> process(context)
-        |> Map.merge(%{asked: kind, fault_count: length(faults), carry: carry(recorded)})
+    unanswered_count = if stored?(report), do: 0, else: unanswered_count + 1
+    :ok = FeedProgress.note_unanswered(context.progress, feed.id, unanswered_count)
+    report
+  end
 
-      {:ok, {:error, %{cause: cause}}} ->
-        without_answer(feed, cause, context)
+  defp stored?(%{results: [%{processing: processing} | _older]}), do: processing != :no_copy
 
-      {:error, reason} ->
-        without_answer(feed, reason, context)
-    end
+  defp with_answer(feed, %{copy: copy, content: content} = recorded, context) do
+    held = %{copy: copy, content: content}
+    report = CopyWalk.run(%{feed_id: feed.id, held: held, asked?: true}, context)
+
+    Map.merge(report, %{
+      asked: recorded.kind,
+      faults: Enum.uniq(recorded.faults ++ report.faults),
+      carry: carry(recorded),
+      older_carry: carry_accepted(feed.id, copy, context)
+    })
   end
 
   defp without_answer(feed, cause, context) do
-    stored = stored(feed, context)
-
-    stored.held
-    |> process(context)
-    |> Map.merge(%{asked: :failed, ask_error: cause, fault_count: length(stored.faults)})
+    %{feed_id: feed.id, held: nil, asked?: true}
+    |> CopyWalk.run(context)
+    |> Map.merge(%{asked: :failed, ask_error: cause})
   end
 
   defp carry(%{carry: {:failed, reason}}), do: reason
   defp carry(_recorded), do: nil
 
-  defp stored(feed, context) do
-    options = Keyword.take(context.record_options, [:today, :read_options])
-    limits = limits(@read_deadline_ms, context)
+  # Stores the accepted copy again in the partition of the newest one, which
+  # is there already, so the newest of a day's copies is the newest of all.
+  # Returns why it could not, or `nil`.
+  defp carry_accepted(feed_id, newest, context) do
+    %{accepted: accepted} = FeedProgress.state(context.progress, feed_id)
 
-    case FeedTask.run(fn -> StoredFeeds.newest(feed.id, options) end, limits) do
-      {:ok, found} -> Map.put(found, :error, nil)
-      {:error, reason} -> %{held: nil, faults: [], error: reason}
+    cond do
+      accepted == nil or accepted.sha256 == newest.sha256 -> nil
+      not Date.after?(newest.stored_on, accepted.stored_on) -> nil
+      CopyWalk.left_ms(context) < @carry_deadline_ms -> :no_time_left
+      true -> store_again(feed_id, accepted, newest.stored_on, context)
+    end
+  end
+
+  defp store_again(feed_id, accepted, date, context) do
+    options = Keyword.take(context.record_options, [:read_options, :write_options])
+    carry = fn -> StoredFeeds.carry(accepted, date, options) end
+
+    case FeedTask.run(carry, limits(@carry_deadline_ms, context)) do
+      {:ok, {:ok, carried}} ->
+        :ok = FeedProgress.note_accepted(context.progress, feed_id, carried)
+        nil
+
+      {:ok, {:error, reason}} ->
+        reason
+
+      {:error, reason} ->
+        reason
     end
   end
 
@@ -287,75 +351,47 @@ defmodule Gobusgo.Gtfs.FeedCycle do
     %{task_supervisor: task_supervisor, deadline_ms: deadline_ms, heap_bytes_max: :none}
   end
 
-  defp process(nil, _context), do: %{processing: :no_copy}
-
-  defp process(%{copy: %{feed_id: feed_id, sha256: sha256} = copy} = held, context) do
-    state = FeedProgress.state(context.progress, feed_id)
-
-    case State.settled(state, sha256, context.moment) do
-      :published ->
-        %{processing: :already_published, byte_count: copy.byte_count}
-
-      :refused ->
-        %{processing: :already_refused, byte_count: copy.byte_count}
-
-      nil ->
-        report = process_unsettled(held, state.route_ids, context)
-        note_processed(feed_id, %{outcome: report.processing, sha256: sha256}, context)
-        Map.put(report, :byte_count, copy.byte_count)
-    end
-  end
-
-  defp process_unsettled(%{copy: %{feed_id: feed_id}} = held, route_ids, context) do
-    request =
-      Map.merge(held, %{service_days: context.service_days, published_route_ids: route_ids})
-
-    options =
-      Keyword.merge(context.process_options,
-        task_supervisor: context.task_supervisor,
-        note_route_ids: &FeedProgress.note_route_ids(context.progress, feed_id, &1)
-      )
-
-    case FeedProcessor.process(request, options) do
-      {:ok, published} -> Map.put(published, :processing, :published)
-      {:error, {outcome, reason}} -> %{processing: outcome, process_error: reason}
-    end
-  end
-
-  defp note_processed(feed_id, processed, %{progress: progress, moment: moment}) do
-    processed = Map.merge(processed, Map.take(moment, [:dates, :views]))
-    :ok = FeedProgress.note_processed(progress, feed_id, processed)
-  end
-
   # A feed that was asked for and cannot be had has failed, whatever became
-  # of the copy that took its place.
+  # of the copy that took its place, and so has one whose newest copy cannot
+  # be used, whatever became of an older one.
   defp outcome(%{asked: :failed}), do: :failed
-  defp outcome(%{processing: :refused}), do: :refused
+  defp outcome(%{results: [first | _older]} = report), do: outcome(first.processing, report)
 
-  defp outcome(%{processing: processing}) when processing in [:failed, :publish_failed, :no_copy],
+  defp outcome(:refused, _report), do: :refused
+
+  defp outcome(processing, _report) when processing in [:failed, :publish_failed, :no_copy],
     do: :failed
 
-  defp outcome(%{asked: kind}), do: kind
-  defp outcome(%{processing: processing}), do: processing
+  defp outcome(_processing, %{asked: kind}), do: kind
+  defp outcome(:already_refused, _report), do: :refused
+  defp outcome(_published, _report), do: :published
 
   defp log(%{step: step, outcome: outcome, report: report} = check) do
-    process_error = report[:process_error]
+    %{results: [first | older]} = report
+    process_error = first[:process_error]
+    last_older = List.last(older, %{})
+    published = List.last(report.results)
+    fault_count = length(report.faults)
 
     properties = [
       agency_id: check.agency_id,
       outcome: outcome,
-      processing: report.processing,
+      processing: first.processing,
+      older_processing: last_older[:processing],
+      tried_count: if(older != [], do: report.processed_count),
       elapsed_ms: check.elapsed_ms,
-      byte_count: report[:byte_count],
-      route_count: report[:route_count],
-      record_count: report[:record_count],
+      byte_count: first[:byte_count],
+      route_count: published[:route_count],
+      record_count: published[:record_count],
       ask_cause: cause(report[:ask_error]),
       process_cause: cause(process_error),
+      older_cause: cause(last_older[:process_error]),
       file_name: file_name(process_error),
       line_number: line_number(process_error),
-      err: err(process_error) || err(report[:ask_error]),
-      fault_count: report.fault_count,
-      carry: report[:carry]
+      err: err(process_error) || err(report[:ask_error]) || err(last_older[:process_error]),
+      fault_count: fault_count,
+      carry: report[:carry],
+      older_carry: cause(report[:older_carry])
     ]
 
     applying = Enum.reject(properties, fn {_name, value} -> value == nil end)
@@ -368,7 +404,8 @@ defmodule Gobusgo.Gtfs.FeedCycle do
   defp level(outcome, _report) when outcome in [:refused, :failed], do: :error
 
   defp level(_outcome, report) do
-    if report.fault_count >= 1 or report[:carry] != nil, do: :warning, else: :info
+    degraded? = report.faults != [] or report[:carry] != nil or report[:older_carry] != nil
+    if degraded?, do: :warning, else: :info
   end
 
   # A reason by its name, with a detail that is a number or a name of its

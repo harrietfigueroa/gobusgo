@@ -109,4 +109,34 @@ defmodule Gobusgo.Gtfs.RawFeedTest do
       RawFeed.build(%{feed_id: "a/b", fetched: @fetched, request_id: @request_id})
     end
   end
+
+  describe "the note of a request" do
+    @note ~s({"askedAt":"2026-12-27T09:30:00Z","feedId":"vre","requestId":"#{@request_id}"})
+
+    test "is stored on the UTC date of the request and reads back as its time" do
+      asked_at = ~U[2026-12-27 09:30:00.250000Z]
+      request = %{feed_id: "vre", request_id: @request_id, asked_at: asked_at}
+
+      assert RawFeed.request_file(request) ==
+               %{destination: @day <> @request_id <> ".asked", content: @note}
+
+      assert RawFeed.parse_request(named(), @note) == {:ok, ~U[2026-12-27 09:30:00Z]}
+    end
+
+    test "of another request, or cut short, is refused" do
+      for note <- [String.replace(@note, @request_id, @later_id), ~s({"askedAt":)] do
+        assert RawFeed.parse_request(named(), note) == {:error, :invalid_request_note}
+      end
+    end
+
+    test "names no copy, and the newest is named first" do
+      stored = for id <- [@request_id, @later_id], do: @day <> id <> ".asked"
+      stored = [@day <> @request_id <> ".json" | stored]
+
+      assert RawFeed.named_copies(stored) == []
+
+      assert Enum.map(RawFeed.named_requests(stored), & &1.request_id) ==
+               [@later_id, @request_id]
+    end
+  end
 end

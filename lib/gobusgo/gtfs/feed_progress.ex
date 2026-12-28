@@ -3,11 +3,21 @@ defmodule Gobusgo.Gtfs.FeedProgress do
   Holds what has become of each feed, a `Gobusgo.Gtfs.FeedProgress.State` by
   feed identifier, for as long as the node runs. A restart begins with
   nothing known, as the views begin empty.
+
+  What each value means is said at `t:Gobusgo.Gtfs.FeedProgress.State.t/0`.
   """
 
   use Agent
 
+  alias Gobusgo.RequestId
   alias Gobusgo.Gtfs.FeedProgress.State
+  alias Gobusgo.Gtfs.RawFeed
+
+  @type publication :: %{
+          route_ids: [String.t()],
+          views_fetched_at: DateTime.t(),
+          processed: State.processed()
+        }
 
   @doc "Starts the process, registered as `options[:name]`."
   @spec start_link(Keyword.t()) :: Agent.on_start()
@@ -28,19 +38,38 @@ defmodule Gobusgo.Gtfs.FeedProgress do
     put(server, feed_id, %{asked_at: asked_at})
   end
 
+  @doc "Notes how many requests in a row left the feed without a stored copy."
+  @spec note_unanswered(Agent.agent(), String.t(), non_neg_integer()) :: :ok
+  def note_unanswered(server, feed_id, count) when is_integer(count) and count >= 0 do
+    put(server, feed_id, %{unanswered_count: count})
+  end
+
   @doc """
-  Notes the routes a publication is about to publish. They take the place of
-  those noted before, which `Gobusgo.Gtfs.FeedRecords` counts among them.
+  Notes a publication that is about to begin: the routes and the fetch time
+  it publishes, and the processing it is part of. The routes take the place
+  of those noted before, which `Gobusgo.Gtfs.FeedRecords` counts among them.
   """
-  @spec note_route_ids(Agent.agent(), String.t(), [String.t()]) :: :ok
-  def note_route_ids(server, feed_id, route_ids) when is_list(route_ids) do
-    put(server, feed_id, %{route_ids: route_ids})
+  @spec note_publication(Agent.agent(), String.t(), publication()) :: :ok
+  def note_publication(server, feed_id, %{processed: %{outcome: :publish_failed}} = publication) do
+    put(server, feed_id, Map.take(publication, [:route_ids, :views_fetched_at, :processed]))
   end
 
   @doc "Notes how the processing of a copy of the feed ended."
   @spec note_processed(Agent.agent(), String.t(), State.processed()) :: :ok
   def note_processed(server, feed_id, %{outcome: _outcome} = processed) do
     put(server, feed_id, %{processed: processed})
+  end
+
+  @doc "Notes the copy whose every record reached the views."
+  @spec note_accepted(Agent.agent(), String.t(), RawFeed.copy()) :: :ok
+  def note_accepted(server, feed_id, %{request_id: _request_id} = copy) do
+    put(server, feed_id, %{accepted: copy})
+  end
+
+  @doc "Notes the older copy the views were seen to hold, or `nil` where they hold the newest."
+  @spec note_older_in_use(Agent.agent(), String.t(), RequestId.t() | nil) :: :ok
+  def note_older_in_use(server, feed_id, request_id) do
+    put(server, feed_id, %{older_in_use: request_id})
   end
 
   defp put(server, feed_id, changes) when is_binary(feed_id) do

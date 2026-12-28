@@ -2,6 +2,7 @@ defmodule Gobusgo.Gtfs.RawFeed do
   @destination_prefix "raw/gtfs"
   @archive_extension ".zip"
   @sidecar_extension ".json"
+  @request_extension ".asked"
 
   @moduledoc """
   The stored form of one fetched feed: an archive, and a sidecar that says
@@ -35,6 +36,14 @@ defmodule Gobusgo.Gtfs.RawFeed do
   A copy is whole when both of its files are stored and the archive has the
   size and the hash its sidecar states. `files/2` lists the sidecar last, so
   that one that is stored vouches for an archive stored before it.
+
+  ## A request without a copy
+
+      #{@destination_prefix}/dt=YYYY-MM-DD/<feed id>/<request id>#{@request_extension}
+
+  A feed no copy is stored of has a note of each request for it, stored
+  before the request is made: one JSON object with `askedAt`, the time in the
+  form of `fetchedAt`, `feedId`, and `requestId`.
   """
 
   alias Gobusgo.Assert
@@ -59,6 +68,8 @@ defmodule Gobusgo.Gtfs.RawFeed do
                      "url" => :string
                    }}
 
+  @request_schema {:map, %{"askedAt" => :string, "feedId" => :string, "requestId" => :string}}
+
   @typedoc "What the destination of a copy's files names."
   @type named :: %{feed_id: String.t(), stored_on: Date.t(), request_id: RequestId.t()}
 
@@ -76,6 +87,9 @@ defmodule Gobusgo.Gtfs.RawFeed do
         }
 
   @type file :: %{destination: String.t(), content: binary()}
+
+  @typedoc "A request for a feed, made at the UTC time `asked_at`."
+  @type request :: %{feed_id: String.t(), request_id: RequestId.t(), asked_at: DateTime.t()}
 
   @doc "The prefix every destination of this dataset starts with."
   @spec destination_prefix() :: String.t()
@@ -174,6 +188,52 @@ defmodule Gobusgo.Gtfs.RawFeed do
     Enum.sort_by(paired, & &1.request_id, :desc)
   end
 
+  @doc "The note of `request`, stored on the UTC date it is made."
+  @spec request_file(request()) :: file()
+  def request_file(%{feed_id: feed_id, request_id: request_id, asked_at: asked_at}) do
+    Assert.condition(RequestId.valid?(request_id), "request identifier must be a UUID version 7")
+    Assert.condition(asked_at.time_zone == @utc_time_zone, "request time must be in UTC")
+    named = %{feed_id: feed_id, stored_on: DateTime.to_date(asked_at), request_id: request_id}
+
+    content =
+      CanonicalJson.encode(%{
+        "askedAt" => asked_at |> DateTime.truncate(:second) |> DateTime.to_iso8601(:extended),
+        "feedId" => feed_id,
+        "requestId" => request_id
+      })
+
+    %{destination: request_destination(named), content: content}
+  end
+
+  @doc "The destination of the note of a request."
+  @spec request_destination(named()) :: String.t()
+  def request_destination(named), do: stem(named) <> @request_extension
+
+  @doc "The requests `destinations` name the note of, the newest first."
+  @spec named_requests([String.t()]) :: [named()]
+  def named_requests(destinations) when is_list(destinations) do
+    files = for destination <- destinations, do: parse_destination(destination)
+    requests = for {:request, named} <- files, do: named
+    Enum.sort_by(requests, & &1.request_id, :desc)
+  end
+
+  @doc """
+  Returns the time of the request `named`, whose note is `note`, or
+  `:invalid_request_note` for content that `request_file/1` does not write
+  there.
+  """
+  @spec parse_request(named(), binary()) :: {:ok, DateTime.t()} | {:error, :invalid_request_note}
+  def parse_request(%{feed_id: feed_id, request_id: request_id}, note) when is_binary(note) do
+    with {:ok, decoded} <- JSON.decode(note),
+         nil <- Schema.mismatch(decoded, @request_schema),
+         %{"feedId" => ^feed_id, "requestId" => ^request_id} <- decoded,
+         {:ok, asked_at, 0} <- DateTime.from_iso8601(decoded["askedAt"]) do
+      {:ok, asked_at}
+    else
+      _broken_rule -> {:error, :invalid_request_note}
+    end
+  end
+
   defp parse_destination(destination) do
     with @destination_prefix <> "/dt=" <> rest <- destination,
          [date, feed_id, name] <- String.split(rest, "/"),
@@ -189,6 +249,7 @@ defmodule Gobusgo.Gtfs.RawFeed do
 
   defp file(@archive_extension), do: {:ok, :archive}
   defp file(@sidecar_extension), do: {:ok, :sidecar}
+  defp file(@request_extension), do: {:ok, :request}
   defp file(_extension), do: :error
 
   @doc """

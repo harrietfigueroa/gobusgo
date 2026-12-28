@@ -1,21 +1,25 @@
 defmodule Gobusgo.Gtfs.FeedCycleTest do
   # Runs checks of small feeds, written by hand, over a stubbed network, and
-  # observes the views the records reach, the files stored, the requests made,
-  # and the log. Route 1 of every feed runs from A to B every day, and each
-  # other route from B to C. The first check is at noon on Monday the 28th of
-  # December 2026 in Washington. The log cases count the lines of a whole
-  # capture, which holds the lines of every test running at the time, hence
-  # the non-async case.
+  # observes the views the records reach, the files stored and read, the
+  # requests made, and the log. Route 1 of every feed runs from A to B every
+  # day, and each other route from B to C. The first check is at noon on
+  # Monday the 28th of December 2026 in Washington. The log cases count the
+  # lines of a whole capture, which holds the lines of every test running at
+  # the time, hence the non-async case.
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureLog
 
+  alias Gobusgo.Cleanup
   alias Gobusgo.Credits.Permission
+  alias Gobusgo.Deleter
+  alias Gobusgo.Gtfs.CopyWalk
   alias Gobusgo.Gtfs.FeedCycle
   alias Gobusgo.Gtfs.FeedProgress
   alias Gobusgo.Gtfs.Feeds
   alias Gobusgo.Publisher
   alias Gobusgo.Reader
+  alias Gobusgo.RetentionPolicy
   alias Gobusgo.Scheduler
   alias Gobusgo.Test.Regions
   alias Gobusgo.Test.ZipFixture
@@ -46,6 +50,23 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
   @noon ~U[2026-12-28 17:00:00Z]
   @dates [~D[2026-12-27], ~D[2026-12-28], ~D[2026-12-29]]
   @route_count_max 32
+
+  defmodule ReportingReader do
+    @moduledoc false
+    @behaviour Gobusgo.Reader
+
+    @impl Gobusgo.Reader
+    def read(destination, options) do
+      {test_process, options} = Keyword.pop!(options, :reports_to)
+      send(test_process, {:read, destination})
+      Gobusgo.Reader.LocalFile.read(destination, options)
+    end
+
+    @impl Gobusgo.Reader
+    def discover(request, options) do
+      Gobusgo.Reader.LocalFile.discover(request, Keyword.delete(options, :reports_to))
+    end
+  end
 
   setup %{tmp_dir: tmp_dir} do
     start_supervised!({Task.Supervisor, name: @tasks})
@@ -110,10 +131,13 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     files |> Map.merge(changes) |> Enum.to_list() |> ZipFixture.archive()
   end
 
-  # A feed that is refused at the second line of its trips.txt.
-  defp refused_feed do
-    feed([1], %{"trips.txt" => "trip_id,route_id,service_id\nT1,SECRET,Daily\n"})
+  # A feed that is refused at the second line of its trips.txt, another one
+  # for each `number`.
+  defp refused_feed(number \\ 1) do
+    feed([1], %{"trips.txt" => "trip_id,route_id,service_id\nT#{number},SECRET,Daily\n"})
   end
+
+  defp etag(archive), do: Integer.to_string(:erlang.phash2(archive))
 
   # Answers a request for each feed with its answer: an archive, which is a
   # 304 to a request that names it, or a status.
@@ -124,13 +148,14 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
       %{id: feed_id} = Enum.find(Feeds.all(), &(URI.parse(&1.url).host == conn.host))
       validators = Plug.Conn.get_req_header(conn, "if-none-match")
       send(test_process, {:asked, feed_id})
+      send(test_process, {:condition, validators})
 
       case Map.fetch!(answers, feed_id) do
         status when is_integer(status) ->
           Plug.Conn.send_resp(conn, status, "")
 
         archive ->
-          etag = Integer.to_string(:erlang.phash2(archive))
+          etag = etag(archive)
 
           if etag in validators do
             Plug.Conn.send_resp(conn, 304, "")
@@ -149,9 +174,30 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     end
   end
 
+  # The entity tags each request named.
+  defp conditions do
+    receive do
+      {:condition, validators} -> [validators | conditions()]
+    after
+      0 -> []
+    end
+  end
+
+  defp archives_read do
+    receive do
+      {:read, destination} ->
+        if Path.extname(destination) == ".zip",
+          do: [destination | archives_read()],
+          else: archives_read()
+    after
+      0 -> []
+    end
+  end
+
   defp check(%{region: region, storage: storage, tmp_dir: tmp_dir}, now, changes \\ []) do
     {subscribers, changes} = Keyword.pop_lazy(changes, :subscribers, &subscribers/0)
     {limits, changes} = Keyword.pop(changes, :limits, [])
+    {reader, changes} = Keyword.pop(changes, :read_options, backend: Reader.LocalFile)
 
     options = [
       task_supervisor: @tasks,
@@ -159,7 +205,7 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
       views: @views,
       clock: fn -> now end,
       record_options: [
-        read_options: [backend: Reader.LocalFile] ++ storage,
+        read_options: reader ++ storage,
         write_options: [backend: Writer.LocalFile] ++ storage,
         fetch_options: [
           plug: {Req.Test, @stub_name},
@@ -187,7 +233,20 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     Enum.filter(lines, &(&1 =~ "GTFS"))
   end
 
-  defp stored(%{storage: storage}, feed_id) do
+  defp clean_up(%{storage: storage}, today) do
+    {:ok, %{failed_count: 0}} =
+      Cleanup.run(RetentionPolicy.rules(),
+        today: today,
+        read_options: [backend: Reader.LocalFile] ++ storage,
+        delete_options: [backend: Deleter.LocalFile] ++ storage
+      )
+  end
+
+  # The day each copy of the feed is stored on, and its request identifier.
+  defp stored(context, feed_id), do: for({date, _id} <- copies(context, feed_id), do: date)
+  defp stored_ids(context, feed_id), do: for({_date, id} <- copies(context, feed_id), do: id)
+
+  defp copies(%{storage: storage}, feed_id) do
     request = %{prefix: "raw/gtfs/", limit: 100, order: :ascending, cursor: nil}
 
     {:ok, %{destinations: destinations}} =
@@ -196,7 +255,7 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     for destination <- destinations,
         ["raw", "gtfs", "dt=" <> date, ^feed_id, name] <- [String.split(destination, "/")],
         Path.extname(name) == ".zip",
-        do: date
+        do: {date, Path.rootname(name)}
   end
 
   defp route_ids(feed_id) do
@@ -269,8 +328,9 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     end
 
     test "is refused once, and again only when the dates move", context do
-      assert [refusal] = logged(context, minutes_after(@noon, 60))
+      assert [older, refusal] = logged(context, minutes_after(@noon, 60))
       assert refusal =~ "outcome=refused"
+      assert older =~ "GTFS older copy in use"
       assert logged(context, minutes_after(@noon, 65)) == []
       assert [unchanged] = logged(context, minutes_after(@noon, 120))
       assert unchanged =~ "outcome=unchanged"
@@ -376,7 +436,8 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
       test "its #{bound} is killed, and the views and the disk are as before", context do
         subscribers = Map.put(subscribers(), AgencyRecords.topic(), {__MODULE__, :stall, []})
         changes = [limits: unquote(limit), subscribers: subscribers]
-        assert [line] = logged(context, minutes_after(@noon, 60), changes)
+        lines = logged(context, minutes_after(@noon, 60), changes)
+        assert [line] = Enum.reject(lines, &(&1 =~ "GTFS older copy in use"))
 
         assert line =~ "error GTFS feed asked for"
         assert line =~ "outcome=failed"
@@ -469,6 +530,263 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
     start_supervised!(child, id: id)
   end
 
+  # What a restart of the node leaves of the cycle and the views read here.
+  defp restart_all do
+    restart(@progress, {FeedProgress, name: @progress}, FeedProgress)
+    restart(@routes, fetch_view(@routes, RouteRecords), @routes)
+    restart(@paths, fetch_view(@paths, RoutePathRecords), @paths)
+    restart(@schedules, schedule_view(), @schedules)
+  end
+
+  describe "while the newest copy is refused" do
+    setup context do
+      answer(%{"art" => feed([1])})
+      check(context, @noon)
+      answer(%{"art" => refused_feed()})
+      check(context, minutes_after(@noon, 60))
+      asked()
+      :ok
+    end
+
+    test "the copy before it follows the dates across two midnights", context do
+      for day_count <- 1..2 do
+        midnight = DateTime.add(~U[2026-12-28 05:03:00Z], day_count, :day)
+        check(context, midnight)
+        assert trip_counts("art_1") == Enum.map(@dates, &{Date.add(&1, day_count), 1})
+        check(context, minutes_after(midnight, 60))
+      end
+    end
+
+    test "a good copy after it is used at once", context do
+      check(context, ~U[2026-12-29 05:03:00Z])
+      answer(%{"art" => feed([1, 3])})
+      assert %{failed_count: 0} = check(context, ~U[2026-12-29 05:08:00Z])
+
+      assert route_ids("art") == ["art_1", "art_3"]
+      assert trip_counts("art_3") == Enum.map(@dates, &{Date.add(&1, 1), 1})
+    end
+
+    test "the request names the refused copy still", context do
+      check(context, ~U[2026-12-29 05:03:00Z])
+      conditions()
+      check(context, ~U[2026-12-29 05:08:00Z])
+      check(context, ~U[2026-12-29 06:03:00Z])
+
+      assert conditions() == [[etag(refused_feed())], [etag(refused_feed())]]
+      assert length(Enum.uniq(stored_ids(context, "art"))) == 2
+    end
+
+    test "a restart fills the views from the copy before it", context do
+      restart_all()
+      check(context, minutes_after(@noon, 65))
+      assert route_ids("art") == ["art_1"]
+      assert trip_counts("art_1") == Enum.map(@dates, &{&1, 1})
+    end
+
+    test "a walk before the first check fills them, and leaves that check to ask", context do
+      restart_all()
+      reader = [backend: Reader.LocalFile] ++ context.storage
+
+      walk =
+        CopyWalk.context(context.region,
+          task_supervisor: @tasks,
+          progress: @progress,
+          views: @views,
+          clock: fn -> minutes_after(@noon, 65) end,
+          budget_ms: 280_000,
+          read_options: reader,
+          process_options: [
+            working_directory: Path.join(context.tmp_dir, "work"),
+            publish_options: [backend: Publisher.InProcess, subscribers: subscribers()]
+          ]
+        )
+
+      assert %{results: [%{processing: :refused}, %{processing: :published}]} =
+               CopyWalk.run(%{feed_id: "art", held: nil, asked?: false}, walk)
+
+      assert trip_counts("art_1") == Enum.map(@dates, &{&1, 1})
+      request_id = FetchView.request_id(@routes, "art")
+      check(context, minutes_after(@noon, 65))
+      assert asked() == ["art"]
+      assert FetchView.request_id(@routes, "art") == request_id
+    end
+
+    test "a restart after a midnight does so while the agency is down", context do
+      check(context, ~U[2026-12-29 05:03:00Z])
+      restart_all()
+      answer(%{"art" => 503})
+      check(context, ~U[2026-12-30 05:03:00Z])
+      assert trip_counts("art_1") == Enum.map(@dates, &{Date.add(&1, 2), 1})
+    end
+
+    test "a view that was started anew is filled from the copy before it", context do
+      restart(@schedules, schedule_view(), @schedules)
+      check(context, minutes_after(@noon, 65))
+      assert asked() == []
+      assert trip_counts("art_1") == Enum.map(@dates, &{&1, 1})
+    end
+
+    test "it is read from the store once for the same dates", context do
+      midnight = ~U[2026-12-29 05:03:00Z]
+      changes = [read_options: [backend: ReportingReader, reports_to: self()]]
+      check(context, midnight, changes)
+      assert length(archives_read()) == 2
+
+      check(context, minutes_after(midnight, 5))
+      restart(@schedules, schedule_view(), @schedules)
+      check(context, minutes_after(midnight, 10), changes)
+      assert [archive] = archives_read()
+      assert archive =~ hd(stored_ids(context, "art"))
+    end
+
+    test "both copies outlive the retention for as long as the agency answers", context do
+      for day_count <- 1..20 do
+        now = DateTime.add(@noon, day_count, :day)
+        check(context, now)
+        check(context, minutes_after(now, 60))
+        clean_up(context, DateTime.to_date(now))
+      end
+
+      restart_all()
+      now = DateTime.add(@noon, 20 * 24 + 2, :hour)
+      check(context, now)
+
+      assert length(Enum.uniq(stored_ids(context, "art"))) == 2
+      assert Enum.min(stored(context, "art")) == "2027-01-03"
+      assert trip_counts("art_1") == Enum.map(@dates, &{Date.add(&1, 20), 1})
+    end
+
+    test "both copies are gone 14 days after the agency's last answer", context do
+      answer(%{"art" => 503})
+
+      for day_count <- 1..15 do
+        now = DateTime.add(@noon, day_count, :day)
+        check(context, now)
+        clean_up(context, DateTime.to_date(now))
+      end
+
+      assert stored(context, "art") == []
+    end
+  end
+
+  describe "where no stored copy can be used" do
+    test "the views stay empty and the copies are left alone until the dates move", context do
+      for {count, minute_count} <- [{1, 0}, {2, 60}] do
+        answer(%{"art" => refused_feed(count)})
+        assert %{failed_count: 1} = check(context, minutes_after(@noon, minute_count))
+      end
+
+      assert route_ids("art") == nil
+      assert %{due_count: 0} = check(context, minutes_after(@noon, 65))
+      assert [line] = logged(context, minutes_after(@noon, 120))
+      assert line =~ "processing=already_refused"
+      assert [moved] = logged(context, ~U[2026-12-29 05:03:00Z])
+      assert moved =~ "outcome=refused"
+      assert moved =~ "older_processing=refused"
+      assert moved =~ "tried_count=2"
+    end
+
+    test "a copy that is accepted after them is used at once", context do
+      answer(%{"art" => refused_feed()})
+      check(context, @noon)
+      answer(%{"art" => feed([1])})
+      assert %{failed_count: 0} = check(context, minutes_after(@noon, 60))
+      assert trip_counts("art_1") == Enum.map(@dates, &{&1, 1})
+    end
+  end
+
+  test "a check tries three copies, and the next goes on from there", context do
+    answer(%{"art" => feed([1])})
+    check(context, @noon)
+
+    for count <- 1..5 do
+      answer(%{"art" => refused_feed(count)})
+      check(context, minutes_after(@noon, count * 60))
+    end
+
+    restart_all()
+    now = minutes_after(@noon, 305)
+    check(context, now)
+    assert trip_counts("art_1") == []
+    asked()
+    check(context, minutes_after(now, 5))
+    assert asked() == []
+    assert trip_counts("art_1") == Enum.map(@dates, &{&1, 1})
+    assert %{due_count: 0} = check(context, minutes_after(now, 10))
+  end
+
+  test "a newer copy that fails midway leaves the one before it whole", context do
+    answer(%{"art" => feed([1])})
+    check(context, @noon)
+    answer(%{"art" => feed([1, 3])})
+    crashing = {__MODULE__, :crash_on_route_3, []}
+    subscribers = Map.put(subscribers(), RoutePathRecords.topic(), crashing)
+
+    for minute_count <- [60, 120] do
+      now = minutes_after(@noon, minute_count)
+      assert %{failed_count: 1} = check(context, now, subscribers: subscribers)
+      assert route_ids("art") == ["art_1"]
+      assert StopView.stop_ids(@stops) == ["art_A", "art_B"]
+      assert trip_counts("art_1") == Enum.map(@dates, &{&1, 1})
+    end
+
+    assert %{failed_count: 0} = check(context, minutes_after(@noon, 180))
+    assert route_ids("art") == ["art_1", "art_3"]
+  end
+
+  # Only the feed with route 3 has a path that stops at C.
+  def crash_on_route_3(values) do
+    if Enum.any?(values, &(&1 =~ "art_C")), do: raise("route 3")
+    FetchView.apply_records(@paths, values)
+  end
+
+  describe "a feed with no copy that cannot be had" do
+    setup do
+      answer(%{"art" => 503})
+      :ok
+    end
+
+    defp minutes_asked(context, minute_counts, before_check \\ fn -> :ok end) do
+      Enum.filter(minute_counts, fn minute_count ->
+        before_check.()
+        check(context, minutes_after(@noon, minute_count))
+        asked() != []
+      end)
+    end
+
+    test "is asked for after delays that grow to an hour", context do
+      assert minutes_asked(context, 0..260//5) == [0, 5, 15, 35, 75, 135, 195, 255]
+    end
+
+    test "keeps its delays when the node restarts before every check", context do
+      restart = fn -> restart(@progress, {FeedProgress, name: @progress}, FeedProgress) end
+      assert minutes_asked(context, 0..140, restart) == [0, 5, 15, 35, 75, 135]
+    end
+
+    test "keeps them across midnight in UTC", context do
+      restart = fn -> restart(@progress, {FeedProgress, name: @progress}, FeedProgress) end
+      # Noon is 17:00 in UTC.
+      assert minutes_asked(context, 415..460//5, restart) == [415, 420, 430, 450]
+    end
+
+    test "is asked for once an hour again once it is stored", context do
+      assert minutes_asked(context, [0, 5]) == [0, 5]
+      answer(%{"art" => feed([1])})
+      assert minutes_asked(context, 10..130//5) == [15, 60, 120]
+      assert trip_counts("art_1") == Enum.map(@dates, &{&1, 1})
+    end
+
+    test "waits where the store does not say when it was asked for", context do
+      day = Path.join(context.tmp_dir, "raw/gtfs/dt=2026-12-28/art")
+      File.mkdir_p!(day)
+      for name <- ["a", "b"], do: File.write!(Path.join(day, name), "")
+      storage = context.storage ++ [entries_max: 1]
+
+      assert %{due_count: 0} = check(%{context | storage: storage}, @noon)
+      assert minutes_asked(context, [2, 5]) == [5]
+    end
+  end
+
   test "a feed there is no time left for waits for the next check", context do
     answer(%{"art" => feed([1])})
     assert %{due_count: 1, skipped_count: 1} = check(context, @noon, budget_ms: 1_000)
@@ -517,6 +835,31 @@ defmodule Gobusgo.Gtfs.FeedCycleTest do
       assert [line] = logged(context, minutes_after(@noon, 60))
       assert line =~ "warning GTFS feed asked for"
       assert line =~ "fault_count=1"
+    end
+
+    test "warns that an older copy is in use, once for each change", context do
+      older = fn now ->
+        for line <- logged(context, now), line =~ "GTFS older copy in use", do: line
+      end
+
+      answer(%{"art" => feed([1])})
+      assert older.(@noon) == []
+      answer(%{"art" => refused_feed(1)})
+      assert [first] = older.(minutes_after(@noon, 60))
+      assert first =~ "warning GTFS older copy in use"
+      assert first =~ "agency_id=art"
+      assert first =~ " fetched_at=2026-12-28T17:00:00Z"
+      assert first =~ "newest_fetched_at=2026-12-28T18:00:00Z"
+
+      assert older.(minutes_after(@noon, 65)) == []
+      assert older.(minutes_after(@noon, 120)) == []
+      assert older.(~U[2026-12-29 05:03:00Z]) == []
+
+      answer(%{"art" => feed([1, 2])})
+      assert older.(~U[2026-12-29 06:03:00Z]) == []
+      answer(%{"art" => refused_feed(2)})
+      assert [second] = older.(~U[2026-12-29 07:03:00Z])
+      assert second =~ " fetched_at=2026-12-29T06:03:00Z"
     end
   end
 

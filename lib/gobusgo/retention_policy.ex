@@ -55,8 +55,10 @@ defmodule Gobusgo.RetentionPolicy do
     * the daily pace tables, #{@pace_day_count} days.
     * the archives of the static GTFS feeds with their sidecars,
       #{@gtfs_feed_day_count} days. A feed that has not changed is stored
-      again each day, so its newest copy outlives the rule for as long as the
-      feed answers.
+      again each day, and so is an older copy that is in use because the
+      newest one cannot be, so both outlive the rule for as long as the feed
+      answers. The notes of the requests made for a feed before its first
+      copy have the same rule.
 
   The places file and its manifest under `places/` have no rule: nothing
   deletes them, and an old file stays until it is removed by hand.

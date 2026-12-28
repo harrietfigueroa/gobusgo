@@ -9,6 +9,11 @@ defmodule Gobusgo.Gtfs.FeedRecorder do
   whole copy stored. A copy fetched from another address than the feed's
   gives no condition, since its validators are that address's own.
 
+  A feed no copy is stored of has its request noted in the store before it is
+  made, which `Gobusgo.Gtfs.StoredFeeds.unanswered_requests/2` reads back. A
+  store that takes no note would take no copy, so the feed is not asked for
+  then.
+
   ## Results
 
   `{:ok, recorded}` has the feed's current copy in `:copy` and its archive in
@@ -23,9 +28,10 @@ defmodule Gobusgo.Gtfs.FeedRecorder do
 
   `{:error, %{cause: cause}}` stored no new copy: `{:fetch, failure}` is a
   `t:Gobusgo.Gtfs.Client.failure/0`, and `{:write, reason}` a
-  `t:Gobusgo.Writer.error_reason/0` of a feed that was fetched. A storage
-  that reports a failure after it took the write can still hold the copy,
-  which the next call then returns as `:unchanged`.
+  `t:Gobusgo.Writer.error_reason/0` of a feed that was fetched, or of the
+  note of its request. A storage that reports a failure after it took the
+  write can still hold the copy, which the next call then returns as
+  `:unchanged`.
 
   Both have `:faults`, the stored copies passed over as unreadable.
 
@@ -66,21 +72,22 @@ defmodule Gobusgo.Gtfs.FeedRecorder do
       of `Gobusgo.Writer.write/2`.
     * `:request_id`: the UUID version 7 naming this fetch, by default a new
       one.
-    * `:today`: the UTC date the search for the held copy starts from, by
-      default today's.
+    * `:now`: the UTC time of the call, on whose date the search for the held
+      copy starts, by default the current one.
   """
   @spec record(Feeds.feed(), Keyword.t()) :: {:ok, recorded()} | {:error, error()}
   def record(%{id: feed_id} = feed, options) when is_list(options) do
     options =
       Keyword.validate!(options, [
         :request_id,
-        :today,
+        :now,
         fetch_options: [],
         read_options: [],
         write_options: []
       ])
 
     request_id = Keyword.get_lazy(options, :request_id, &RequestId.generate/0)
+    now = Keyword.get_lazy(options, :now, &DateTime.utc_now/0)
     Assert.condition(RequestId.valid?(request_id), "request_id must be a UUID version 7")
     fetch_options = Keyword.fetch!(options, :fetch_options)
 
@@ -90,29 +97,48 @@ defmodule Gobusgo.Gtfs.FeedRecorder do
     )
 
     %{held: held, faults: faults} =
-      StoredFeeds.newest(feed_id, Keyword.take(options, [:today, :read_options]))
+      StoredFeeds.newest(feed_id,
+        today: DateTime.to_date(now),
+        read_options: Keyword.fetch!(options, :read_options)
+      )
 
     fetch_options = fetch_options ++ validators_option(held, feed)
     write_options = Keyword.fetch!(options, :write_options)
+    request = %{feed_id: feed_id, request_id: request_id, asked_at: now}
 
-    case Client.fetch(feed, fetch_options) do
-      {:ok, %{kind: :fetched} = fetched} ->
-        copy = RawFeed.build(%{feed_id: feed_id, fetched: fetched, request_id: request_id})
-
-        case StoredFeeds.store(%{copy: copy, content: fetched.body}, write_options) do
-          :ok -> {:ok, %{kind: :fetched, copy: copy, content: fetched.body, faults: faults}}
-          {:error, reason} -> {:error, %{cause: {:write, reason}, faults: faults}}
-        end
-
-      {:ok, %{kind: :not_modified, checked_at: checked_at}} ->
-        {carry, copy} = carry(held, DateTime.to_date(checked_at), write_options)
-
-        {:ok,
-         %{kind: :unchanged, copy: copy, content: held.content, carry: carry, faults: faults}}
-
-      {:error, failure} ->
-        {:error, %{cause: {:fetch, failure}, faults: faults}}
+    with :ok <- note_request(held, request, write_options),
+         {:ok, answer} <- fetch(feed, fetch_options),
+         {:ok, recorded} <- store(answer, held, request, write_options) do
+      {:ok, Map.put(recorded, :faults, faults)}
+    else
+      {:error, cause} -> {:error, %{cause: cause, faults: faults}}
     end
+  end
+
+  defp note_request(nil, request, write_options) do
+    with {:error, reason} <- StoredFeeds.note_request(request, write_options),
+         do: {:error, {:write, reason}}
+  end
+
+  defp note_request(_held, _request, _write_options), do: :ok
+
+  defp fetch(feed, fetch_options) do
+    with {:error, failure} <- Client.fetch(feed, fetch_options), do: {:error, {:fetch, failure}}
+  end
+
+  defp store(%{kind: :fetched} = fetched, _held, request, write_options) do
+    %{feed_id: feed_id, request_id: request_id} = request
+    copy = RawFeed.build(%{feed_id: feed_id, fetched: fetched, request_id: request_id})
+
+    case StoredFeeds.store(%{copy: copy, content: fetched.body}, write_options) do
+      :ok -> {:ok, %{kind: :fetched, copy: copy, content: fetched.body}}
+      {:error, reason} -> {:error, {:write, reason}}
+    end
+  end
+
+  defp store(%{kind: :not_modified, checked_at: checked_at}, held, _request, write_options) do
+    {carry, copy} = carry(held, DateTime.to_date(checked_at), write_options)
+    {:ok, %{kind: :unchanged, copy: copy, content: held.content, carry: carry}}
   end
 
   defp validators_option(%{copy: %{url: url} = copy}, %{url: url}) do

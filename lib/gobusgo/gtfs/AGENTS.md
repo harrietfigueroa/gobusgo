@@ -15,11 +15,12 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 - `feeds.ex`, `Gobusgo.Gtfs.Feeds`, is the table of the feeds. Pure.
 - `feed_cycle.ex`, `Gobusgo.Gtfs.FeedCycle`, is one check of the feeds a region serves, with its scheduler spec and its log lines.
 - `feed_progress.ex`, `Gobusgo.Gtfs.FeedProgress`, is the process that holds what has become of each feed, and `feed_progress/state.ex` decides from it what is due. The second is pure.
+- `copy_walk.ex`, `Gobusgo.Gtfs.CopyWalk`, goes through a feed's copies from the newest to older ones until one is published.
 - `feed_processor.ex`, `Gobusgo.Gtfs.FeedProcessor`, expands, reads, and publishes one stored copy in a process with bounds.
 - `feed_task.ex`, `Gobusgo.Gtfs.FeedTask`, runs a function in a process under a deadline and a heap cap.
 - `client.ex`, `Gobusgo.Gtfs.Client`, asks for a feed over HTTP.
 - `raw_feed.ex`, `Gobusgo.Gtfs.RawFeed`, is the stored form of a fetched feed. Pure.
-- `stored_feeds.ex`, `Gobusgo.Gtfs.StoredFeeds`, stores the copies of a feed and finds the newest whole one.
+- `stored_feeds.ex`, `Gobusgo.Gtfs.StoredFeeds`, stores the copies of a feed, gives the whole ones newest first, and keeps the notes of the requests made while there was none.
 - `feed_recorder.ex`, `Gobusgo.Gtfs.FeedRecorder`, asks for a feed and stores what is new.
 - `feed_records.ex`, `Gobusgo.Gtfs.FeedRecords`, makes everything a feed publishes, or gives the one reason it is refused. Pure.
 - `feed_files.ex`, `Gobusgo.Gtfs.FeedFiles`, names the files that are read, bounds them, and expands them into a temporary directory for as long as a function reads them.
@@ -74,15 +75,17 @@ end
 - `raw/gtfs/dt=<UTC date>/<feed id>/<request id>.zip`, the archive as it was received.
 - `raw/gtfs/dt=<UTC date>/<feed id>/<request id>.json`, its sidecar, with the address, `ETag`, `Last-Modified`, time of the fetch, size, and SHA-256.
 
-The archive is written first, so a crash between the two leaves an archive without a sidecar, which is no copy. `StoredFeeds.newest/2` looks from today back over every day the retention keeps, passes over a file without the other, and checks the size and the hash of the archive it returns. What it failed to read is in `:faults`, and an older copy is returned in its place.
+The archive is written first, so a crash between the two leaves an archive without a sidecar, which is no copy. `StoredFeeds.newest/2` looks from today back over every day the retention keeps, passes over a file without the other, and checks the size and the hash of the archive it returns. What it failed to read is in `:faults`, and an older copy is returned in its place. `newest_besides/3` does the same among the copies whose SHA-256 is not one of those it is given, and reads the archive of none of them, so a caller that names what it has tried gets the copies newest first.
 
-**The day's copy.** The retention is 14 days (`Gobusgo.RetentionPolicy`), and a feed can go unchanged for longer. So the first 304 of a UTC day stores the held copy again in that day's partition, under the same request identifier and with the same sidecar, and `:carry` says what became of it. A call that stopped between the two files is finished by the next. A feed that gives neither a 200 nor a 304 for 14 days loses its last copy.
+**The day's copy.** The retention is 14 days (`Gobusgo.RetentionPolicy`), and a feed can go unchanged for longer. So the first 304 of a UTC day stores the held copy again in that day's partition, under the same request identifier and with the same sidecar, and `:carry` says what became of it. A call that stopped between the two files is finished by the next. A feed that gives neither a 200 nor a 304 for 14 days loses its last copy, and the older one kept beside it ("The cycle").
+
+**A request without a copy.** A feed no copy is stored of has a note stored of each request, `raw/gtfs/dt=<UTC date>/<feed id>/<request id>.asked`, before the request is made. Where the note cannot be stored the copy could not be either, so the feed is not asked for and the call fails. `StoredFeeds.unanswered_requests/2` counts the notes of today and the day before, which is how a node that has just started knows the delay it has to keep.
 
 What a caller has to know:
 
 - **Compare `copy.sha256` with the one last processed**, whatever `:kind` is. A copy can be stored by a call that reported a failure, or by one that ended before it was processed, and the next call then returns it as `:unchanged`.
 - **Reading one copy again needs a new request identifier.** The views ignore a fetch with the identifier they hold (`lib/gobusgo/transit/AGENTS.md`, "Replacement"), and the copy's own is the same every day. Its `fetched_at` stays, since a fetch with the same time replaces the one held.
-- **A copy is an archive and need not be a feed that `FeedRecords` accepts.** The newest one can be refused, and `newest/2` offers no older one in its place.
+- **A copy is an archive and need not be a feed that `FeedRecords` accepts.** The newest one can be refused, and `CopyWalk` then tries the older ones.
 - **A call holds two archives at most**, the one held and the one fetched.
 
 ## The cycle
@@ -104,14 +107,34 @@ spec =
 
 1. **The service dates moved since its last processing:** the newest stored copy is processed, and no request is made.
 2. **It has not been asked for in this hour of the clock:** `FeedRecorder` asks for it, and its copy is processed unless it is settled. Where the feed cannot be had, the newest stored copy stands in, so a node that starts while an agency is down shows what is stored.
-3. **Its last publication failed, or a view was started anew since:** the newest stored copy is processed.
+3. **Its last publication failed, a view was started anew since, or older copies were left to try:** the stored copies are processed, those that cannot be used left out.
 4. **Otherwise nothing.**
 
-**A copy is settled** once its SHA-256 was published to the views that run now, or was refused, for the same service dates. So a refused copy is read again, and its refusal logged again, only when its hash or the dates change. A copy whose process was killed or crashed is not settled and is processed again with the next request, within the hour, and one whose publication failed at the next check.
+**A feed no copy is stored of is asked for sooner.** A request that brings no copy is made again after 5 minutes, then 10, 20, and 40, and then an hour after each, counted from the request before it. The notes in the store carry the count and the time over a restart, so a node that starts again and again asks no more often than one that runs, and `GTFS feed requests recalled` is logged. A store that cannot say when the last request was made holds the feed back for 5 minutes. Once a copy is stored, refused or not, the feed is asked for once an hour of the clock.
+
+**A copy is settled** once its SHA-256 was published to the views that run now, or was refused, for the same service dates. So a refused copy is processed again, and its refusal logged again, only when its hash or the dates change. A copy whose process was killed or crashed is not settled and is processed again with the next request, within the hour, and one whose publication failed at the next check.
 
 **How late the new dates come.** The dates move at the region's local midnight, and the first check after it begins at most five minutes later. Feeds whose dates moved come first and wait for no agency, so the three feeds are published about three seconds into that check, and four minutes into it at the most their bounds allow. Until then the views hold the day that has begun and the two before it, so every trip that runs is planned and shown, those past midnight included, and only a trip for the new tomorrow has to wait. The routing snapshots are checked every ten minutes (`lib/gobusgo/routing/AGENTS.md`), so the trip planner offers the new tomorrow about 15 minutes after midnight, or 20 where every feed takes all its bounds allow.
 
-**A feed whose newest copy is refused gets no new dates.** The views keep the schedules of the last good copy for the dates it was read for, and no older copy is read for the dates that follow, so after two local midnights they hold no schedule for the day that runs, until the agency publishes a feed that is accepted.
+**While the newest copy cannot be used, an older one is.**
+
+```elixir
+context =
+  CopyWalk.context(region, task_supervisor: Gobusgo.IngestionTaskSupervisor, budget_ms: 280_000)
+
+%{results: [%{processing: processing} | _older]} =
+  CopyWalk.run(%{feed_id: "vre", held: nil, asked?: false}, context)
+```
+
+- **`CopyWalk.run/2` processes the copies from the newest to older ones** and stops at the first that is published, so the views follow the service dates from the newest copy that is accepted. It is the one way a copy reaches the views, whether it was just fetched or stands in the store, and what it finds is noted in `FeedProgress`.
+- **At most three copies are processed in one check**, and none after the first is begun with less than 80 s of the check left. The next check goes on from there. A refused copy is passed over until the dates move, by its sidecar alone, and one that failed until the next request.
+- **A copy in use is left for a newer one alone.** While the views hold a whole copy for the dates, only what a request brings is tried, and one that is accepted takes over at once.
+- **A failed publication is no fault of the copy**, so no older one is tried, and the same one is due at the next check.
+- **An older copy that follows a newer one has that one's fetch time.** A view ignores a fetch with an earlier time than the one it holds, and a copy that ended midway, or was accepted for other dates, has left its own there.
+- **The request names the newest copy still**, used or not, so an agency sends a refused feed once.
+- **Both are kept.** On each UTC day the agency answers, the copy in use is stored again as well, in the partition where the newest one already stands, under its own request identifier and in the provider's own directory, so the newest name of a day is the newest copy and a withdrawal deletes both with that directory. Each file still leaves with its partition after 14 days.
+- **A feed that stays refused for longer than 14 days keeps its older copy in use** for as long as the agency answers. Its schedules end with its own calendar: past that, the routes, stops, and lines stay and no trip runs. A copy that is the last accepted one is lost with the refused one 14 days after the agency's last answer, and the views hold what they hold until the dates or the node move on.
+- **A feed with no copy that can be used** leaves the views as they are, which is empty after a start, and is an `error` once for each copy and each day.
 
 **Processing a copy**, `FeedProcessor.process/2`:
 
@@ -121,11 +144,13 @@ spec =
 - **The routes are noted before the first record is published** (`FeedProgress.note_route_ids/3`), so those of a publication that ends midway are given to the next read as `published_route_ids`. `route_ids` holds the earlier ones as well, so they are never fewer.
 - **The working directory is the instance's own**, `gobusgo-gtfs-<process number>` under the system's directory for temporary files. It is removed after each processing, a killed one included. A virtual machine that is stopped during one leaves it, and an instance with the same process number, as a restarted container has, removes the feed's files at its next processing.
 
-**The bounds.** A feed that is asked for takes at most 230 s: 150 s to be asked for and stored, 20 s to read a stored copy, and 60 s to be processed. One whose stored copy is processed takes the last two, 80 s. A check begins no feed with less than that of its 280 s left, and the feed is still due at the next one. A run returns `{:ok, counts}` even where every feed failed, since the scheduler's backoff would hold back the dates.
+**The bounds.** A feed that is asked for takes at most 230 s up to the first copy processed: 150 s to be asked for and stored, 20 s to read a stored copy, and 60 s to be processed. One whose stored copy is processed takes the last two, 80 s. A check begins no feed with less than that of its 280 s left, and the feed is still due at the next one. A further copy takes 80 s and storing the copy in use again 20 s, and neither is begun without that time left. A run returns `{:ok, counts}` even where every feed failed, since the scheduler's backoff would hold back the dates.
 
 **The log.** One line for each feed a check did something with, and none for a route or a stop. `GTFS feed asked for` is one for each request, with `outcome` `fetched`, `unchanged`, `refused`, or `failed`, and `GTFS stored feed processed` one for each processing without a request, with `published`, `refused`, or `failed`. Both have `agency_id`, `elapsed_ms`, and `processing`, which says what became of the copy, and the counts and causes the module lists. A feed refused or failed is an `error`, a stored copy that could not be read or stored again a `warning`, and the rest `info`. A cause is the name of a reason, with the file and the line of a refusal, and never a text of the feed.
 
 To follow a feed, search its `agency_id`: an hour without a `GTFS feed asked for` line is a cycle that does not run, and `processing` `already_refused` on an `unchanged` line is an agency whose newest feed is still the one refused.
+
+`GTFS older copy in use`, a `warning`, says that riders see a copy that is not the newest, with `fetched_at`, the time that one was fetched, and `newest_fetched_at`. It is logged when that copy takes the newest one's place, not at each check, and again only for another copy, after a newest one was used, or after a restart. Where one check went through older copies, its feed line has `tried_count`, `older_processing`, and `older_cause` as well, and `older_carry` says why the copy in use was not stored again.
 
 ## Reading a feed
 
@@ -355,6 +380,15 @@ Measured on 2026-12-27 on a development machine, over the feeds downloaded on 20
 | An hour later: every feed unchanged | 7 to 9 ms | 9 to 16 MiB |
 | After local midnight: every stored copy processed | 2.6 to 3.1 s | 40 to 43 MiB |
 | Nothing due | under 1 ms | none |
+
+The same feeds with a newer copy of each whose first trip names a route it lacks, measured the same way on the same day, in two runs in which a first check took 4.5 and 5.6 s:
+
+| Check | Time | Rise in memory at the peak |
+| --- | --- | --- |
+| The refused feeds fetched and stored, the older copies left in use | 0.2 s | 16 MiB |
+| An hour later: every feed unchanged | 11 to 12 ms | 9 to 16 MiB |
+| After local midnight: every newest copy refused, every older one processed | 4.4 to 4.6 s | 43 MiB |
+| The first answer of a UTC day: both copies of each feed stored again | 54 to 57 ms | 16 MiB |
 
 With the archive in memory, as the cycle hands it over, Fairfax Connector's processing finished under a heap cap of 48 MiB and was killed under 32 MiB, after which the other two feeds were published and the working directory was gone.
 
