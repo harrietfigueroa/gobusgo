@@ -61,7 +61,10 @@ export const ShownKind = Object.freeze({
  *   `{kind: pointerMoved, pointerId, x, y}`, in pixels.
  * - `{kind: pointerReleased, pointerId, pile}`: a pointer that goes up, with the
  *   pile the lifted card is over, of `dropPlaceOf`, or `NO_PLACE`.
- * - `{kind: pointerCanceled, pointerId}`.
+ * - `{kind: pointerCanceled, pointerId}`: a pointer the browser follows no
+ *   more, which makes no click.
+ * - `{kind: dragStopped}`: the board has another size, or the browser took the
+ *   pointer of a drag away from it. The pointer can still be down.
  */
 export const ViewEventKind = Object.freeze({
   reopened: "reopened",
@@ -78,7 +81,8 @@ export const ViewEventKind = Object.freeze({
   pointerPressed: "pointerPressed",
   pointerMoved: "pointerMoved",
   pointerReleased: "pointerReleased",
-  pointerCanceled: "pointerCanceled"
+  pointerCanceled: "pointerCanceled",
+  dragStopped: "dragStopped"
 })
 
 /**
@@ -357,6 +361,8 @@ function stepOf({state, event}) {
       return onPointerReleased({state, event})
     case ViewEventKind.pointerCanceled:
       return unchanged(pointerCanceled({state, pointerId: event.pointerId}))
+    case ViewEventKind.dragStopped:
+      return unchanged({...state, gesture: spentGesture(state.gesture)})
     default:
       return unreachable(event.kind, "solitaire view: an event of unknown kind")
   }

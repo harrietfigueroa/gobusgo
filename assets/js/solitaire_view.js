@@ -1,8 +1,8 @@
 // Solitaire as the window of the games plays it: the page of a session, which
 // draws the states the games' worker sends and sends it what the rider does.
 // This module holds the elements around the board, moves focus, hears keys, and
-// reads and writes storage. What each tap and key does next is worked out by a
-// pure transition, whose effects are applied here.
+// reads and writes storage. What each tap, key, and drag does next is worked out
+// by a pure transition, whose effects are applied here.
 
 import {button, element} from "./dom_element.js"
 import {timeText} from "./game_time_text.js"
@@ -23,7 +23,8 @@ import {
 import {startGame} from "./games_client.js"
 import {GameName, SolitaireActionKind} from "./games_messages.js"
 import {writeMessage} from "./message.js"
-import {isSamePlace} from "./solitaire_board.js"
+import {NO_PLACE, isSamePlace} from "./solitaire_board.js"
+import {hearDrags} from "./solitaire_drag.js"
 import {GameWriteKind} from "./solitaire_progress.js"
 import {createTable} from "./solitaire_table.js"
 import {
@@ -35,6 +36,7 @@ import {
   ViewEventKind,
   focusTargetOf,
   keyUseOf,
+  liftsOf,
   openedView,
   pickedCardsOf,
   shownKindOf,
@@ -51,6 +53,8 @@ const RETRY_TEXT = "Try again"
 const UNDO_TEXT = "Undo"
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)"
 const TIME_NONE_MS = 0
+// The number no request of an animation frame has.
+const NO_FRAME = 0
 const NOT_QUESTIONED = Object.freeze({isDealQuestioned: false})
 
 // The actions with which the worker takes on the newer of its own game and the
@@ -135,7 +139,8 @@ function drawTable({elements, state, shown, isMotionReduced}) {
   }
 
   table.root.toggleAttribute("inert", shown === ShownKind.won)
-  table.draw({board: state.screen.board, focus: state.focus, pickedCards: pickedCardsOf(state), width, height, isMotionReduced})
+  const {screen: {board}, focus} = state
+  table.draw({board, focus, pickedCards: pickedCardsOf(state), lifts: liftsOf(state), width, height, isMotionReduced})
 }
 
 function drawCover({cover, state, shown}) {
@@ -205,15 +210,19 @@ function withStored(action) {
 }
 
 function start({container}) {
+  const placesByControl = new WeakMap()
   const elements = viewElements({hearControl})
   const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY)
   const listening = new AbortController()
-  const roomResizes = new ResizeObserver(draw)
+  const roomResizes = new ResizeObserver(() => { send({kind: ViewEventKind.dragStopped}) })
   const opened = openedView()
   let {state} = opened
   let session = null
+  let frame = NO_FRAME
 
   function draw() {
+    cancelAnimationFrame(frame)
+    frame = NO_FRAME
     const {header, cover, controls} = elements
     const shown = shownKindOf(state)
     drawHeader({header, state, shown})
@@ -253,6 +262,18 @@ function start({container}) {
 
   function send(event) {
     follow(transition({state, event}))
+  }
+
+  // Takes a move of a pointer, which asks for no effect and can come more often
+  // than a frame, and has it drawn in the next one.
+  function track(event) {
+    const {state: next} = transition({state, event})
+    const isDrawingDue = next !== state && frame === NO_FRAME
+    state = next
+
+    if (isDrawingDue) {
+      frame = requestAnimationFrame(draw)
+    }
   }
 
   // Where another window's game is ahead, this one goes on from there.
@@ -303,11 +324,20 @@ function start({container}) {
   }
 
   function hearControl({control, place}) {
+    placesByControl.set(control, place)
     control.addEventListener("focus", () => { followFocus(place) })
     control.addEventListener("click", (event) => {
       control.focus()
       send({kind: ViewEventKind.tapped, place, isByPointer: isPointerClick(event)})
     })
+  }
+
+  function placeOf(target) {
+    if (placesByControl.has(target)) {
+      return placesByControl.get(target)
+    }
+
+    return NO_PLACE
   }
 
   // While the game is played the page behind the window is inert, and a press
@@ -349,8 +379,9 @@ function start({container}) {
   }
 
   function listen() {
-    const {header, room, cover, controls} = elements
+    const {header, room, table, cover, controls} = elements
     document.addEventListener("keydown", pressKey, {signal: listening.signal})
+    hearDrags({table, signal: listening.signal, placeOf, readState() { return state }, track, send})
     roomResizes.observe(room)
     hearPress(header.clockButton, () => { send({kind: ViewEventKind.mainPicked}) })
     hearPress(cover.coverButton, () => { send({kind: ViewEventKind.mainPicked}) })
@@ -369,6 +400,7 @@ function start({container}) {
     // page with it.
     destroy() {
       listening.abort()
+      cancelAnimationFrame(frame)
       roomResizes.disconnect()
       endKeeping()
       session.destroy()

@@ -256,6 +256,12 @@ config :gobusgo, GobusgoWeb.Games,
       title: "Train",
       icon_path:
         "M8 3H16A3 3 0 0 1 19 6V14A3 3 0 0 1 16 17H8A3 3 0 0 1 5 14V6A3 3 0 0 1 8 3Z M5 11H19 M12 3V11 M8.5 14H8.6 M15.5 14H15.6 M8 17L5.5 21 M16 17L18.5 21"
+    },
+    %{
+      name: "solitaire",
+      title: "Solitaire",
+      icon_path:
+        "M9 3H18A2 2 0 0 1 20 5V17A2 2 0 0 1 18 19H9A2 2 0 0 1 7 17V5A2 2 0 0 1 9 3Z M4 7V19A2 2 0 0 0 6 21H16 M13.5 7L16.5 11L13.5 15L10.5 11Z"
     }
   ]
 

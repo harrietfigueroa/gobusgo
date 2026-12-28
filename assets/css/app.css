@@ -2994,6 +2994,8 @@ a.inline-target {
   --solitaire-room-height: calc(var(--solitaire-body-height) - var(--solitaire-control-height) - var(--solitaire-gap));
   --solitaire-board-width: max(var(--solitaire-board-width-min), 2.5 * (var(--solitaire-room-height) - 160px) + 18px);
   isolation: isolate;
+  /* A card dragged past the edge gives the window nothing to scroll to. */
+  overflow: clip;
 }
 
 .solitaire:focus {
@@ -3073,7 +3075,18 @@ a.inline-target {
   color: var(--solitaire-card-red);
 }
 
-.solitaire-card[data-picked] .solitaire-face {
+/* A touch on a card that can be lifted moves the card, and one anywhere else
+   scrolls the window. */
+.solitaire-card[data-liftable] {
+  touch-action: none;
+}
+
+/* A lifted card is over every other, one that slides to its place included. */
+.solitaire-card[data-lifted] {
+  z-index: 2;
+}
+
+.solitaire-card:is([data-picked], [data-lifted]) .solitaire-face {
   border-color: var(--solitaire-picked-color);
   box-shadow: inset 0 0 0 2px var(--solitaire-picked-color);
 }
@@ -3437,7 +3450,7 @@ a.inline-target {
     --solitaire-back-stop-color: ButtonText;
   }
 
-  .solitaire-card[data-picked] .solitaire-face {
+  .solitaire-card:is([data-picked], [data-lifted]) .solitaire-face {
     border: 4px solid Highlight;
   }
 

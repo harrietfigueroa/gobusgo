@@ -10,12 +10,14 @@
 // it has one, is out of the document, and its back is a drawing like any other.
 //
 // A card is a control that stands at its place from the moment it is there, and
-// a face in it, which slides there from where it was seen last.
+// a face in it, which slides there from where it was seen last. The face of a
+// lifted card is where its pointer has it, and its control stays at its place,
+// so focus on it scrolls nothing to where the card was dropped.
 
 import {button, element} from "./dom_element.js"
 import {group, svgElement, writeAttribute} from "./game_view_parts.js"
 import {PlaceKind, STOCK_PLACE, SUITS, WASTE_PLACE, cardPlace, cardsIn, columnPlace, foundationPlace, isSamePlace, suitAndRankOf} from "./solitaire_board.js"
-import {layoutOf} from "./solitaire_layout.js"
+import {dropPlaceOf, layoutOf} from "./solitaire_layout.js"
 import {columnName, placeName} from "./solitaire_view_text.js"
 import {assertCondition, unreachable} from "#core/assert.js"
 
@@ -30,7 +32,7 @@ const SLIDE_EASING = "ease-out"
 const TAB_STOP = "0"
 const NO_TAB_STOP = "-1"
 // What `drawn` holds while the board is out of sight, which is of no deal.
-const NOTHING_DRAWN = Object.freeze({dealNumber: 0, width: 0, height: 0, places: new Map()})
+const NOTHING_DRAWN = Object.freeze({dealNumber: 0, width: 0, height: 0, places: new Map(), layout: null})
 
 const RANK_TEXTS = Object.freeze(["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"])
 const SHAPE_VIEW_BOX = "0 0 24 24"
@@ -153,7 +155,7 @@ function arrange({parent, children}) {
   }
 }
 
-// How far `face` is drawn from its place, in the middle of a slide.
+// How far `face` is drawn from its place, in the middle of a slide or lifted.
 function offsetOf(face) {
   const {transform} = getComputedStyle(face)
   const {m41: x, m42: y} = new DOMMatrixReadOnly(transform)
@@ -183,6 +185,19 @@ function standingsOf({standings, pile}) {
 
 function isOnColumn({pile}) {
   return pile.kind === PlaceKind.column
+}
+
+// How far each card of `lifts` is drawn from its place, by the card.
+function shiftsOf(lifts) {
+  const shifts = new Map()
+
+  for (const {cards, x, y} of lifts) {
+    for (const card of cards) {
+      shifts.set(card, {x, y})
+    }
+  }
+
+  return shifts
 }
 
 /**
@@ -294,14 +309,35 @@ export function createTable({hearControl}) {
   }
 
   // One that lies under another shows and is out of a rider's reach.
-  function drawCard({standing, board, focus, pickedCards}) {
+  function drawCard({standing, board, focus, pickedCards, shifts}) {
     const {card, x, y, isUnder} = standing
     const {control} = cardViewOf(card)
     standAt({target: control, x, y})
+    drawLift({card, shifts})
     control.toggleAttribute("inert", isUnder)
+    control.toggleAttribute("data-liftable", board.liftableCards.includes(card))
     control.toggleAttribute("data-picked", pickedCards.includes(card))
     writeAttribute({target: control, name: "aria-pressed", value: card === pickedCards[0]})
     writeControl({control, place: cardPlace(card), board, focus})
+  }
+
+  // A card lifted in the middle of a slide is under the pointer at once.
+  function drawLift({card, shifts}) {
+    const {control, face} = cardViewOf(card)
+    const isLifted = shifts.has(card)
+    const isLiftedNow = isLifted && !control.hasAttribute("data-lifted")
+    control.toggleAttribute("data-lifted", isLifted)
+
+    if (isLiftedNow) {
+      endSlides(face)
+    }
+
+    if (isLifted) {
+      const {x, y} = shifts.get(card)
+      writeStyle({target: face, name: "transform", value: `translate(${x}px, ${y}px)`})
+    } else {
+      writeStyle({target: face, name: "transform", value: ""})
+    }
   }
 
   function controlsIn({board, layout, pile}) {
@@ -341,8 +377,9 @@ export function createTable({hearControl}) {
   }
 
   // The slides of the cards that `layout` stands elsewhere than they stood in
-  // the same room and the same deal, each from where its face is now.
-  function slidesTo({board, layout, height, isMotionReduced}) {
+  // the same room and the same deal, and of those let go, each from where its
+  // face is now. A card of `shifts` is where its pointer has it.
+  function slidesTo({board, layout, shifts, height, isMotionReduced}) {
     const isSameRoom = drawn.width === layout.width && drawn.height === height
     const isSlid = isSameRoom && drawn.dealNumber === board.dealNumber
     const slides = []
@@ -353,15 +390,18 @@ export function createTable({hearControl}) {
     }
 
     for (const {card, x, y} of layout.cards) {
-      if (!drawn.places.has(card)) {
+      const isPlaced = shifts.has(card) || !drawn.places.has(card)
+
+      if (isPlaced) {
         continue
       }
 
       const before = drawn.places.get(card)
+      const {control, face} = cardViewOf(card)
       const isMoved = before.x !== x || before.y !== y
+      const isSlideDue = isMoved || control.hasAttribute("data-lifted")
 
-      if (isMoved) {
-        const {face} = cardViewOf(card)
+      if (isSlideDue) {
         const offset = offsetOf(face)
         slides.push({face, x: before.x + offset.x - x, y: before.y + offset.y - y})
       }
@@ -370,9 +410,10 @@ export function createTable({hearControl}) {
     return slides
   }
 
-  function draw({board, focus, pickedCards, width, height, isMotionReduced}) {
+  function draw({board, focus, pickedCards, lifts, width, height, isMotionReduced}) {
     const layout = layoutOf({board, width, height})
-    const slides = slidesTo({board, layout, height, isMotionReduced})
+    const shifts = shiftsOf(lifts)
+    const slides = slidesTo({board, layout, shifts, height, isMotionReduced})
     root.hidden = false
     writeSizes(layout)
     drawBacks(layout)
@@ -390,11 +431,11 @@ export function createTable({hearControl}) {
     const places = new Map()
 
     for (const standing of layout.cards) {
-      drawCard({standing, board, focus, pickedCards})
+      drawCard({standing, board, focus, pickedCards, shifts})
       places.set(standing.card, {x: standing.x, y: standing.y})
     }
 
-    drawn = {dealNumber: board.dealNumber, width, height, places}
+    drawn = {dealNumber: board.dealNumber, width, height, places, layout}
 
     for (const slide of slides) {
       startSlide(slide)
@@ -404,6 +445,11 @@ export function createTable({hearControl}) {
   function hide() {
     root.hidden = true
     drawn = NOTHING_DRAWN
+  }
+
+  function pileUnder({card, x, y}) {
+    assertCondition(drawn.layout !== null, "solitaire table: a board with a lifted card is drawn")
+    return dropPlaceOf({layout: drawn.layout, card, x, y})
   }
 
   function controlAt(place) {
@@ -426,13 +472,16 @@ export function createTable({hearControl}) {
     root,
     /**
      * Draws `board` in a room of `width` and `height` pixels, with its one tab
-     * stop at the place `focus` and `pickedCards` marked, the first of them
-     * pressed. A card that stood elsewhere slides to its place, unless
-     * `isMotionReduced`. An element that is moved can lose focus.
+     * stop at the place `focus`, `pickedCards` marked, the first of them
+     * pressed, and the cards of `lifts` away from their places. A card that was
+     * drawn elsewhere slides to its place, unless `isMotionReduced`. An element
+     * that is moved can lose focus.
      */
     draw,
     /** Takes the board out of sight. The next draw slides no card. */
     hide,
+    /** The pile that `card` of the board drawn last is over, moved by `x` and `y` from its place, or `NO_PLACE`. */
+    pileUnder,
     /** The control of `place`, one of the board drawn last. */
     controlAt
   })

@@ -1048,6 +1048,25 @@ function wonDeal({carry, turn}) {
   strictEqual(table.moves.length, sentCount - 1, "and its release moves nothing")
 }
 
+// A board of another size, and a drag whose pointer the browser took away,
+// with the finger still down.
+{
+  const table = dealt()
+  table.send({kind: ViewEventKind.dragStopped})
+  table.tap(cardPlace(KING_OF_HEARTS))
+  deepStrictEqual(table.state.pick, cardPlace(KING_OF_HEARTS), "with no drag there is nothing to stop")
+  table.tap(cardPlace(KING_OF_HEARTS))
+  lift({table, card: KING_OF_HEARTS})
+  table.send({kind: ViewEventKind.dragStopped})
+  deepStrictEqual(liftsOf(table.state), [], "a drag that is stopped puts the card back")
+  table.send({kind: ViewEventKind.pointerMoved, pointerId: POINTER, x: 300, y: 300})
+  release({table, pile: columnPlace(0)})
+  table.tap(cardPlace(KING_OF_HEARTS))
+  deepStrictEqual([table.sent.length, table.state.pick, liftsOf(table.state)], [0, NO_PLACE, []], "and its finger lifts, drops, and taps nothing until it is up")
+  table.tap(cardPlace(KING_OF_HEARTS))
+  deepStrictEqual(table.state.pick, cardPlace(KING_OF_HEARTS), "and the next click is a tap")
+}
+
 // A drop made while an answer is waited for stays where it was let go, and is
 // asked for on the board of the answer.
 {
