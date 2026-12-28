@@ -4,8 +4,7 @@ defmodule Gobusgo.Gtfs.Agency do
 
   The agency goes by the name its provider's entry in
   `Gobusgo.Credits.TransitProviders` has, so a page names it one way. The
-  name in the feed must hold that one, in any case, and a feed whose agency
-  is another is refused.
+  name in the feed is not read.
   https://gtfs.org/documentation/schedule/reference/#agencytxt — checked 2026-12-27
   """
 
@@ -35,12 +34,10 @@ defmodule Gobusgo.Gtfs.Agency do
   `t:Gobusgo.Gtfs.ServiceDays.error/0` for its time zone.
 
     * `{:missing_value, column}` — the row leaves a required field empty.
-    * `{:other_agency, name}` — the name does not hold the provider's.
     * `:several_agencies` — the row is the second.
   """
   @type reason ::
           {:missing_value, String.t()}
-          | {:other_agency, String.t()}
           | :several_agencies
           | ServiceDays.error()
 
@@ -65,7 +62,7 @@ defmodule Gobusgo.Gtfs.Agency do
     table = %{
       name: @agency_file,
       chunks: chunks,
-      required_columns: ["agency_name", "agency_url", "agency_timezone"],
+      required_columns: ["agency_url", "agency_timezone"],
       optional_columns: ["agency_id"]
     }
 
@@ -79,9 +76,7 @@ defmodule Gobusgo.Gtfs.Agency do
   def read(%{chunks: %{}}), do: {:error, {:missing_file, @agency_file}}
 
   defp put_agency(row, nil, %{provider: %Entry{} = provider, service_days: service_days}) do
-    with {:ok, feed_name} <- Csv.required_text(row, "agency_name"),
-         :ok <- check_name(feed_name, provider.name),
-         {:ok, url} <- Csv.required_text(row, "agency_url"),
+    with {:ok, url} <- Csv.required_text(row, "agency_url"),
          :ok <- ServiceDays.check_time_zone(row["agency_timezone"], service_days) do
       {:ok,
        %{
@@ -95,12 +90,4 @@ defmodule Gobusgo.Gtfs.Agency do
   end
 
   defp put_agency(_row, %{}, _context), do: {:error, :several_agencies}
-
-  defp check_name(feed_name, provider_name) do
-    if String.contains?(String.downcase(feed_name), String.downcase(provider_name)) do
-      :ok
-    else
-      {:error, {:other_agency, feed_name}}
-    end
-  end
 end

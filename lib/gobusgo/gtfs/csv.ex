@@ -1,5 +1,6 @@
 defmodule Gobusgo.Gtfs.Csv do
   @line_bytes_max 64 * 1024
+  @whole_number_max 0xFFFFFFFF
 
   @moduledoc """
   Reads one GTFS text file row by row, from its content in chunks of any
@@ -15,6 +16,7 @@ defmodule Gobusgo.Gtfs.Csv do
   the file and the line.
   """
 
+  alias Gobusgo.Assert
   alias NimbleCSV.RFC4180
 
   @byte_order_mark "﻿"
@@ -83,6 +85,30 @@ defmodule Gobusgo.Gtfs.Csv do
     end
   end
 
+  @doc """
+  Refuses a row for a `reason` that rests on several rows together, whose
+  line a second read of the file finds: the row `at_fault?` holds for, at
+  the `occurrence` given, counted from 1. The file has to hold it.
+  """
+  @spec refuse_row(table(), %{
+          reason: term(),
+          occurrence: pos_integer(),
+          at_fault?: (row() -> boolean())
+        }) :: {:error, error()}
+  def refuse_row(table, %{reason: reason, occurrence: occurrence, at_fault?: at_fault?}) do
+    result =
+      reduce_rows(table, occurrence, fn row, occurrence ->
+        cond do
+          not at_fault?.(row) -> {:ok, occurrence}
+          occurrence > 1 -> {:ok, occurrence - 1}
+          true -> {:error, reason}
+        end
+      end)
+
+    Assert.condition(match?({:error, _error}, result), "#{table.name} changed while it was read")
+    result
+  end
+
   @doc "The value `row` has in `column`, a column that no row may leave empty."
   @spec required(row(), String.t()) ::
           {:ok, String.t()} | {:error, {:missing_value, String.t()}}
@@ -115,6 +141,22 @@ defmodule Gobusgo.Gtfs.Csv do
     case text(row, column) do
       nil -> {:error, {:missing_value, column}}
       text -> {:ok, text}
+    end
+  end
+
+  @doc """
+  The whole number `row` has in `column`, from 0 to #{@whole_number_max}, a
+  column that no row may leave empty.
+  """
+  @spec whole_number(row(), String.t()) ::
+          {:ok, non_neg_integer()}
+          | {:error, {:missing_value, String.t()} | {:invalid_number, String.t()}}
+  def whole_number(row, column) do
+    with {:ok, text} <- required(row, column) do
+      case Integer.parse(text) do
+        {number, ""} when number in 0..@whole_number_max -> {:ok, number}
+        _other -> {:error, {:invalid_number, column}}
+      end
     end
   end
 

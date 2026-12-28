@@ -213,6 +213,8 @@ defmodule Gobusgo.Gtfs.StopsTest do
           {"a latitude in words", ["C,,Lorton,38.7N,-77.2,,\n"],
            {:invalid_coordinate, "stop_lat"}},
           {"a stop without a name", ["C,, ,38.7,-77.2,,\n"], {:missing_value, "stop_name"}},
+          {"a stop at 0,0", ["C,,Lorton,0,0.000,,\n"], :no_position},
+          {"a station at 0,0", ["S,,Lorton,0,0,1,\n", "C,,1,38.7,-77.2,0,S\n"], :no_position},
           {"a served station", ["C,,Lorton,38.7,-77.2,1,\n"], :not_a_stop},
           {"a station the file lacks", ["C,,1,38.7,-77.2,0,S\n"], :unknown_station},
           {"a parent that is a stop", ["C,,1,38.7,-77.2,0,A\n"], :parent_not_station},
@@ -227,9 +229,14 @@ defmodule Gobusgo.Gtfs.StopsTest do
       end
     end
 
-    test "nothing where the stop at fault is served by no trip" do
-      unserved = "C,,,,,0,S\n"
-      assert {:ok, _stops} = read([@a, @b, unserved], [{"2", ["A", "B"]}])
+    for {name, unserved} <- [
+          {"the stop at fault", "C,,,,,0,S\n"},
+          {"the stop at 0,0", "C,,Lorton,0,0,,\n"}
+        ] do
+      test "nothing where #{name} is served by no trip" do
+        trips = [{"2", ["A", "B"]}]
+        assert read([@a, @b, unquote(unserved)], trips) == read([@a, @b], trips)
+      end
     end
   end
 

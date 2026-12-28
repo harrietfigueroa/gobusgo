@@ -35,9 +35,11 @@ defmodule Gobusgo.Gtfs.AgencyTest do
 
   for {name, agency_name} <- [
         {"in other case", "ARLINGTON TRANSIT"},
-        {"with spaces around it", " Arlington Transit "}
+        {"with spaces around it", " Arlington Transit "},
+        {"without the provider's", "Arlington County Bus"},
+        {"that is empty", ""}
       ] do
-    test "the provider's name #{name} is accepted" do
+    test "a name #{name} is accepted, and the provider's stays" do
       row = String.replace(@row, "Arlington Transit ART", unquote(agency_name))
       assert {:ok, %{name: "Arlington Transit"}} = read(@header <> row)
     end
@@ -76,12 +78,8 @@ defmodule Gobusgo.Gtfs.AgencyTest do
 
   describe "agency.txt is refused for" do
     for {name, row, reason} <- [
-          {"no name", "30080,,http://a.example,America/New_York",
-           {:missing_value, "agency_name"}},
           {"no address", "30080,Arlington Transit,,America/New_York",
            {:missing_value, "agency_url"}},
-          {"another agency's name", "30080,Metrobus,http://a.example,America/New_York",
-           {:other_agency, "Metrobus"}},
           {"no zone", "30080,Arlington Transit,http://a.example,", :unknown_time_zone},
           {"a zone no database holds", "30080,Arlington Transit,http://a.example,Eastern",
            :unknown_time_zone},

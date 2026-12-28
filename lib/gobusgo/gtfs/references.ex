@@ -4,7 +4,6 @@ defmodule Gobusgo.Gtfs.References do
   here is pure.
   """
 
-  alias Gobusgo.Assert
   alias Gobusgo.Gtfs.Csv
 
   @typedoc """
@@ -25,7 +24,7 @@ defmodule Gobusgo.Gtfs.References do
   @doc """
   Returns `:ok` where `known` holds every one of `ids`, and otherwise
   refuses the first row that names one it lacks, which a second read of the
-  file finds.
+  file finds. A row that leaves the column empty names none.
   """
   @spec check(request()) :: :ok | {:error, Csv.error()}
   def check(%{ids: ids, known: known} = request) when is_map(known) do
@@ -35,12 +34,10 @@ defmodule Gobusgo.Gtfs.References do
   defp refusal(%{file: file, chunks: chunks, column: column, known: known, reason: reason}) do
     table = %{name: file, chunks: chunks, required_columns: [column], optional_columns: []}
 
-    result =
-      Csv.reduce_rows(table, nil, fn row, nil ->
-        if is_map_key(known, row[column]), do: {:ok, nil}, else: {:error, reason}
-      end)
-
-    Assert.condition(match?({:error, _error}, result), "#{file} changed while it was read")
-    result
+    Csv.refuse_row(table, %{
+      reason: reason,
+      occurrence: 1,
+      at_fault?: fn %{^column => id} -> id != nil and not is_map_key(known, id) end
+    })
   end
 end

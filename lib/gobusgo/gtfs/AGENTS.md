@@ -1,10 +1,10 @@
 # GTFS integration
 
-`lib/gobusgo/gtfs/`, the namespace `Gobusgo.Gtfs`, reads static GTFS feeds: an agency's routes, stops, and schedules, published as one zip archive of text files. It holds the table of the feeds, the readers of an archive and of its files, the rules for which services run on a date and when a service day starts, and the reading of a feed's trips with their stops and times, and of its agency, routes, and stops as the records of `lib/gobusgo/transit/AGENTS.md` have them. Nothing fetches a feed yet, and nothing in the application calls this code.
+`lib/gobusgo/gtfs/`, the namespace `Gobusgo.Gtfs`, reads static GTFS feeds: an agency's routes, stops, and schedules, published as one zip archive of text files. It holds the table of the feeds, the readers of an archive and of its files, the rules for which services run on a date and when a service day starts, and the reading of a feed's trips with their stops and times, and of its agency, routes, stops, and route paths as the records of `lib/gobusgo/transit/AGENTS.md` have them. Nothing fetches a feed yet, and nothing in the application calls this code.
 
 ## Documentation sources
 
-- GTFS Schedule reference, with the file requirements the CSV reader follows and the rules of agencies, routes, stops, calendars, trips, and stop times: <https://gtfs.org/documentation/schedule/reference/> (revised 2026-11-26, checked 2026-12-27)
+- GTFS Schedule reference, with the file requirements the CSV reader follows and the rules of agencies, routes, stops, calendars, trips, stop times, and shapes: <https://gtfs.org/documentation/schedule/reference/> (revised 2026-11-26, checked 2026-12-27)
 - The zip format, PKWARE's APPNOTE: <https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT> (checked 2026-12-27)
 
 Where each feed's address comes from is cited beside it in `feeds.ex`.
@@ -24,6 +24,9 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 - `agency.ex`, `Gobusgo.Gtfs.Agency`, reads a feed's one agency. Pure.
 - `routes.ex`, `Gobusgo.Gtfs.Routes`, reads a feed's routes and checks that every trip runs on one. Pure.
 - `stops.ex`, `Gobusgo.Gtfs.Stops`, reads the stops of each route with their stations, and the box they cover. Pure.
+- `shapes.ex`, `Gobusgo.Gtfs.Shapes`, reads the lines that a feed's trips follow. Pure.
+- `route_paths.ex`, `Gobusgo.Gtfs.RoutePaths`, makes each route's lines and directions. Pure.
+- `position.ex`, `Gobusgo.Gtfs.Position`, reads the position a row gives. Pure.
 - `references.ex`, `Gobusgo.Gtfs.References`, checks that what one file names stands in another, and gives the line where it does not. Pure.
 
 `test/support/zip_fixture.ex` builds the archives of the tests, the broken ones included. No fixture is an agency's file or an excerpt of one.
@@ -136,7 +139,7 @@ One pass over `stop_times.txt` comes before a feed's stops, route paths, and sch
 
 **A frequencies.txt with a row refuses the feed** as `:unsupported_frequencies`, since a trip in it has no times of its own to publish. Fairfax Connector ships the file with no row, which is accepted.
 
-**What it does not check:** that `shapes.txt` has the shapes the trips name, and that a calendar has their services. A trip whose service no calendar has never runs. `Routes` and `Stops` check the routes and the stops.
+**What it does not check:** that a calendar has the services the trips name. A trip whose service no calendar has never runs. `Routes`, `Stops`, and `Shapes` check the routes, the stops, and the shapes.
 
 ## Agencies, routes, and stops
 
@@ -159,7 +162,7 @@ end
 
 **The agency.**
 
-- **Its name is its provider's**, and the feed's own must hold that name, in any case, or the feed is another agency's and is refused. Arlington Transit calls itself `Arlington Transit ART` in its feed, and is shown as Arlington Transit.
+- **Its name is its provider's**, and the feed's own is not read, so an agency that renames itself in its feed keeps its schedules. Arlington Transit calls itself `Arlington Transit ART` there, and is shown as Arlington Transit.
 - **A feed has one agency.** A second row refuses it. A route can leave its `agency_id` out, and one that names another than that of `agency.txt`, or any where `agency.txt` gives none, refuses the feed.
 - **Its zone** passes `ServiceDays.check_time_zone/2` and is published as the feed writes it, `US/Eastern` for Fairfax Connector.
 - **Its coverage** is the box around the stops its trips serve. A feed without a trip covers no place and is refused.
@@ -175,10 +178,42 @@ end
 - **A platform has its station's name.** Virginia Railway Express calls its platforms `1`, `2`, `3`, `4`, and `Lead`. The three of Alexandria are therefore three stops of one name, and the feed gives them one position. The station itself is a parent stop of each route that serves one of its platforms.
 - **A stop no trip serves is left out**, on whatever dates the trips run, and so is a station without a served platform. Neither is judged beyond its identifier, so an entrance without a position refuses nothing.
 - **Names are published as they stand** but for the spaces around them: Fairfax Connector and Arlington Transit write theirs in capitals.
+- **A stop at 0,0 has no position.** It is what a feed holds where nobody filled one in, so one that a trip serves refuses the feed, and one that no trip serves changes nothing.
 - **`direction` is always `null`**, since GTFS has no field for it.
 - **A stop's routes are in the order of their numbers**, then of their names, and are those of its whole feed.
 
-**What refuses the feed**, with the file and the line: a route or a stop listed twice, a trip on a route `routes.txt` lacks, a stop time at a stop `stops.txt` lacks, a served stop or its station without a name or a position or with one off the globe, a served place that is a station or an entrance, and a stop whose station is missing or is another kind of place. The types `reason/0` of the modules list them all.
+**What refuses the feed**, with the file and the line: a route or a stop listed twice, a trip on a route `routes.txt` lacks, a stop time at a stop `stops.txt` lacks, a served stop or its station without a name or a position or with a position off the globe, a served place that is a station or an entrance, and a stop whose station is missing or is another kind of place. The types `reason/0` of the modules list them all.
+
+## Measurements
+
+## Route paths
+
+```elixir
+request = %{feed_id: "vre", chunks: chunks, routes: routes, stop_times: feed}
+
+with {:ok, paths} <- RoutePaths.read(request) do
+  for {route_id, route} <- routes, do: Map.put(paths[route_id], :route_id, route.id)
+end
+```
+
+`paths` is keyed by the `route_id` of the feed, and each path has the `polylines` and `directions` that `RoutePathRecords.build/1` takes. It rests on what the rows hold and never on their order, so one feed gives the same bytes each time it is read. Every trip counts once, on whatever dates it runs, so nothing here changes when the wanted dates move.
+
+**The lines.**
+
+- **A route's lines are its shapes**, the one most of its trips follow first, and of two as frequent the first by identifier. Two shapes with the same points are one line, as three pairs of Fairfax Connector's are. They stand in the route's own `polylines`, which the map draws, and each direction's `polylines` is empty.
+- **A trip without a shape adds no line**, and neither does a feed without `shapes.txt`, whatever its trips name. Where a route has no line at all, the map draws its stops and no line, and its vehicles and journeys go straight from stop to stop (`lib/gobusgo/transit/AGENTS.md`, "Trip paths"). A straight line is not published in place of a shape: it would be the shortest way between its stops, so the route's other trips would be moved along it, off their own road.
+- **A shape that stays at one point is no line.**
+- **A shape no trip follows is left out**, and its rows are not judged beyond their identifier. Fairfax Connector's `shp-480-52` is the one in the three feeds.
+
+**The directions.**
+
+- **A direction is one `direction_id`**, `0` before `1`. The trips without one make a direction of their own whose `id` is `null`, even where they run both ways, since nothing in the feed tells those apart.
+- **Its name is the headsign most of its trips have**, and of two as frequent the first in the alphabet. It is `null` where none of its trips has one.
+- **Its stops are those of its most used pattern**, the stops of a trip in order, and each other pattern, the most used first, adds the stops still missing, each after the stop it follows. The stops a pattern starts with go before the first stop the two share, and a pattern that shares none goes to the end. A loop's stop is listed once, at the first visit, so the list says where a direction goes and no trip need serve it in full.
+
+A route without a trip has a path with neither lines nor directions, so the path a route had before its service ended is replaced.
+
+**What refuses the feed**, with the file and the line: a trip that names a shape `shapes.txt` lacks, a point of a followed shape without a position, off the globe, or at 0,0, a `shape_pt_sequence` that is no whole number or that its shape has twice, and a route with more than 2,000 lines, the most a record holds.
 
 ## Measurements
 
@@ -197,3 +232,13 @@ Trips and stop times, measured on 2026-12-27 on the same machine and feeds: ever
 The cap is the process's `max_heap_size` with `include_shared_binaries`, and covers the read of `trips.txt` as well.
 
 The agency, routes, and stops of the same three feeds took 44 ms, 4 ms, and under 1 ms once the stop times were read. They come to 88, 14, and 2 routes, and to 3,103, 570, and 21 stops, with 19 stations for Virginia Railway Express. The one stop left out is Fairfax Connector's Wolf Trap Filene Center, and every record was that of a separate reading of the feeds.
+
+Route paths, measured on 2026-12-27 on the same machine and feeds: every line, direction, name, and order of stops was that of a separate reading of the feeds, and `RoutePathRecords.decode/1` accepted every record.
+
+| Feed | Shapes followed | Lines | Directions | Time | Heap cap a read of the trips, stop times, and paths finishes under | Records |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fairfax Connector | 225 of 226 | 222 | 155 | 1.1 to 1.5 s | 64 MiB | 825 KB, 27 KB at most |
+| Arlington Transit | 46 | 46 | 28 | 0.02 s | 16 MiB | 36 KB |
+| Virginia Railway Express | 4 | 4 | 4 | 1 ms | 8 MiB | 5 KB |
+
+Every stop a route serves lies within 1 m of one of its lines for Fairfax Connector and Virginia Railway Express, and within 17 m for Arlington Transit. That is inside the 45 m within which `TripPath` looks for a line: it matched 7,814 of the 7,843 pairs of consecutive stops in the distinct patterns, and joined 26 of Fairfax Connector's and 3 of Arlington Transit's with a straight line.

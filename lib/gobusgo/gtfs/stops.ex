@@ -1,7 +1,4 @@
 defmodule Gobusgo.Gtfs.Stops do
-  @latitude_degrees_max 90
-  @longitude_degrees_max 180
-
   @moduledoc """
   The stops of each route of a feed, from its stops.txt and the trips that
   serve them, as `Gobusgo.Transit.StopRecords` publishes them. Everything
@@ -17,6 +14,7 @@ defmodule Gobusgo.Gtfs.Stops do
 
   alias Gobusgo.Gtfs.Csv
   alias Gobusgo.Gtfs.Identifiers
+  alias Gobusgo.Gtfs.Position
   alias Gobusgo.Gtfs.References
   alias Gobusgo.Gtfs.Routes
   alias Gobusgo.Gtfs.StopTimes
@@ -25,6 +23,7 @@ defmodule Gobusgo.Gtfs.Stops do
   @stops_file "stops.txt"
   @stop_times_file "stop_times.txt"
   @trips_file "trips.txt"
+  @position_columns %{lat: "stop_lat", lon: "stop_lon"}
 
   # An empty location_type is a stop's as well.
   @stop_types [nil, "0"]
@@ -46,7 +45,8 @@ defmodule Gobusgo.Gtfs.Stops do
         }
 
   @typedoc """
-  Why a row is refused, beside the reasons of `Gobusgo.Gtfs.Csv`.
+  Why a row is refused, beside the reasons of `Gobusgo.Gtfs.Csv` and those of
+  `Gobusgo.Gtfs.Position` for a stop that trips serve or its station.
 
     * `{:missing_value, column}` — the row leaves a field empty that a stop
       or a station needs.
@@ -55,8 +55,6 @@ defmodule Gobusgo.Gtfs.Stops do
       that is no stop.
     * `:unknown_station` — the feed lacks the stop's station.
     * `:parent_not_station` — the stop's station is another kind of place.
-    * `{:invalid_coordinate, column}` — no number of degrees, or one off
-      the globe.
     * `:unknown_stop` — the row of stop_times.txt names a stop the feed lacks.
   """
   @type reason ::
@@ -65,8 +63,8 @@ defmodule Gobusgo.Gtfs.Stops do
           | :not_a_stop
           | :unknown_station
           | :parent_not_station
-          | {:invalid_coordinate, String.t()}
           | :unknown_stop
+          | Position.reason()
 
   @typedoc "`{:no_row, \"#{@trips_file}\"}` is a feed without a trip, which covers no place."
   @type error :: {:missing_file, String.t()} | {:no_row, String.t()} | Csv.error()
@@ -204,7 +202,7 @@ defmodule Gobusgo.Gtfs.Stops do
   defp put_served_stop(%{"stop_id" => id} = row, stops, %{places: places} = context) do
     with :ok <- check_type(row["location_type"]),
          {:ok, name} <- stop_name(row, places),
-         {:ok, position} <- position(row) do
+         {:ok, position} <- Position.read(row, @position_columns) do
       route_ids = Map.fetch!(context.route_ids, id)
       stop = stop(row, name, position, route_ids, context.feed_id)
       {:ok, Map.put(stops, id, stop)}
@@ -213,7 +211,7 @@ defmodule Gobusgo.Gtfs.Stops do
 
   defp put_station(%{"stop_id" => id} = row, stops, context) do
     with {:ok, name} <- Csv.required_text(row, "stop_name"),
-         {:ok, position} <- position(row) do
+         {:ok, position} <- Position.read(row, @position_columns) do
       {:ok, Map.put(stops, id, stop(row, name, position, [], context.feed_id))}
     end
   end
@@ -231,22 +229,6 @@ defmodule Gobusgo.Gtfs.Stops do
       %{^station_id => %{type: @station_type, name: name}} -> {:ok, name}
       %{^station_id => %{}} -> {:error, :parent_not_station}
       %{} -> {:error, :unknown_station}
-    end
-  end
-
-  defp position(row) do
-    with {:ok, lat} <- degrees(row, "stop_lat", @latitude_degrees_max),
-         {:ok, lon} <- degrees(row, "stop_lon", @longitude_degrees_max) do
-      {:ok, %{lat: lat, lon: lon}}
-    end
-  end
-
-  defp degrees(row, column, degrees_max) do
-    with {:ok, text} <- Csv.required(row, column) do
-      case Float.parse(text) do
-        {degrees, ""} when abs(degrees) <= degrees_max -> {:ok, degrees}
-        _other -> {:error, {:invalid_coordinate, column}}
-      end
     end
   end
 

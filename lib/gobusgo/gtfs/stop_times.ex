@@ -1,5 +1,4 @@
 defmodule Gobusgo.Gtfs.StopTimes do
-  alias Gobusgo.Assert
   alias Gobusgo.Gtfs.Csv
   alias Gobusgo.Gtfs.Trips
   alias Gobusgo.Transit.CompactSchedule
@@ -33,7 +32,6 @@ defmodule Gobusgo.Gtfs.StopTimes do
   @stop_times_file "stop_times.txt"
   @trips_file "trips.txt"
 
-  @sequence_max 0xFFFFFFFF
   @blank_time 0xFFFFFFFF
 
   @typedoc """
@@ -154,7 +152,7 @@ defmodule Gobusgo.Gtfs.StopTimes do
          {:ok, state} <- put_run(state, trip_id),
          {:ok, stop_id} <- Csv.required(row, "stop_id"),
          {:ok, stop_index, state} <- put_stop(state, stop_id),
-         {:ok, sequence} <- sequence(row),
+         {:ok, sequence} <- Csv.whole_number(row, "stop_sequence"),
          {:ok, arrival_s} <- time(row, "arrival_time"),
          {:ok, departure_s} <- time(row, "departure_time"),
          {:ok, arrival_enabled} <- enabled(row, "drop_off_type"),
@@ -200,15 +198,6 @@ defmodule Gobusgo.Gtfs.StopTimes do
       %{} ->
         index = map_size(stop_indexes)
         {:ok, index, %{state | stop_indexes: Map.put(stop_indexes, stop_id, index)}}
-    end
-  end
-
-  defp sequence(row) do
-    with {:ok, text} <- Csv.required(row, "stop_sequence") do
-      case Integer.parse(text) do
-        {sequence, ""} when sequence in 0..@sequence_max -> {:ok, sequence}
-        _other -> {:error, {:invalid_number, "stop_sequence"}}
-      end
     end
   end
 
@@ -410,29 +399,23 @@ defmodule Gobusgo.Gtfs.StopTimes do
       optional_columns: []
     }
 
-    refuse_row(table, 1, :too_few_stops, &(&1["trip_id"] == trip_id))
+    Csv.refuse_row(table, %{
+      reason: :too_few_stops,
+      occurrence: 1,
+      at_fault?: &(&1["trip_id"] == trip_id)
+    })
   end
 
   defp refusal(%{@stop_times_file => chunks}, trip_id, {sequence, reason}) do
     # The first row of a repeated number stands; the second is at fault.
     occurrence = if reason == :repeated_stop_sequence, do: 2, else: 1
 
-    refuse_row(table(chunks), occurrence, reason, fn row ->
-      row["trip_id"] == trip_id and sequence(row) == {:ok, sequence}
-    end)
-  end
-
-  defp refuse_row(table, occurrence, reason, at_fault?) do
-    result =
-      Csv.reduce_rows(table, occurrence, fn row, occurrence ->
-        cond do
-          not at_fault?.(row) -> {:ok, occurrence}
-          occurrence > 1 -> {:ok, occurrence - 1}
-          true -> {:error, reason}
-        end
-      end)
-
-    Assert.condition(match?({:error, _error}, result), "#{table.name} changed while it was read")
-    result
+    Csv.refuse_row(table(chunks), %{
+      reason: reason,
+      occurrence: occurrence,
+      at_fault?: fn row ->
+        row["trip_id"] == trip_id and Csv.whole_number(row, "stop_sequence") == {:ok, sequence}
+      end
+    })
   end
 end
