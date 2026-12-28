@@ -1,6 +1,6 @@
 # Transit
 
-`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, the agency, vehicle, arrival, alert, route, route path, stop, and schedule records with the views that hold them, the vehicle filter, the keys under which arrivals and vehicles are in demand, the packed form a schedule is held in, and the paths of trips. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source. `test/gobusgo/transit/source_neutral_test.exs` fails when a module here names one, in code or in prose, and when a module outside the OneBusAway integration or the GTFS one refers to that integration without an entry on the test's list.
+`lib/gobusgo/transit/`, the namespace `Gobusgo.Transit`, holds what the application's datasets have in common whatever source they come from: the fetch view, which keeps the latest fetch of each identifier of one dataset in memory, the agency, vehicle, arrival, alert, route, route path, stop, and schedule records with the views that hold them, the vehicle filter, the keys under which arrivals and vehicles are in demand, the packed form a schedule is held in, a stop's next departures by the schedules held, and the paths of trips. The names, docs, and comments here are contract level (the root `AGENTS.md`, "Naming across implementation levels"): they speak of a dataset, its records module, and an identifier, and name no source. `test/gobusgo/transit/source_neutral_test.exs` fails when a module here names one, in code or in prose, and when a module outside the OneBusAway integration or the GTFS one refers to that integration without an entry on the test's list.
 
 To write a processor of another source, read "Records" for what every record shares, "What every build checks" and the section of each dataset for its keys, fields, and the rules `build/1` raises for, and "What no code checks" for the rules the processor alone keeps.
 
@@ -21,6 +21,7 @@ To write a processor of another source, read "Records" for what every record sha
 - `route_schedule_records.ex`, `Gobusgo.Transit.RouteScheduleRecords`, owns the schedule records' topic, keys, and type, and builds and decodes them; it is pure.
 - `route_schedule_view.ex`, `Gobusgo.Transit.RouteScheduleView`, owns the route schedule view's process and its two tables, the schedules and the attempts.
 - `route_schedule_view/state.ex`, `Gobusgo.Transit.RouteScheduleView.State`, holds the rules that decide which schedules are current and which attempts are kept, and is pure.
+- `stop_departures.ex`, `Gobusgo.Transit.StopDepartures`, gives a stop's next departures by the schedules of the routes that serve it; it is pure.
 - `stop_records.ex`, `Gobusgo.Transit.StopRecords`, owns the stop records' topic, keys, and type, and builds and decodes them; it is pure.
 - `stop_view.ex`, `Gobusgo.Transit.StopView`, owns the stop view's process and its table, and announces the switches.
 - `stop_view/state.ex`, `Gobusgo.Transit.StopView.State`, holds the rules that decide which stops are held and which fetch each one's values come from, and is pure.
@@ -373,7 +374,7 @@ The application starts one view, registered as `Gobusgo.Transit.StopView`, for a
 
 `build/1` raises on a schedule that breaks one of these three rules or holds a negative time, and `decode/1` refuses its record as `:schema_mismatch`, as it does a stop time with no arrival or departure and a stop index `stopIds` does not reach. `CompactSchedule.violation/1` holds the rules for both, and names the trip that breaks one.
 
-`decode/1` returns the schedule packed by `Gobusgo.Transit.CompactSchedule`: `stop_ids` as a tuple, and per trip `stop_indexes` as unsigned 16-bit, `arrival_s` and `departure_s` as unsigned 32-bit, and `enabled_flags` as one byte per stop time, bit 0 for leaving and bit 1 for boarding. `CompactSchedule.stop_times/2` unpacks one trip to a map per stop time, and `CompactSchedule.reduce_hops/3` reads a trip's hops one at a time. `build/1` raises on a route with more stops than a 16-bit index reaches, and `decode/1` refuses it.
+`decode/1` returns the schedule packed by `Gobusgo.Transit.CompactSchedule`: `stop_ids` as a tuple, and per trip `stop_indexes` as unsigned 16-bit, `arrival_s` and `departure_s` as unsigned 32-bit, and `enabled_flags` as one byte per stop time, bit 0 for leaving and bit 1 for boarding. `CompactSchedule.stop_times/2` unpacks one trip to a map per stop time, `CompactSchedule.reduce_hops/3` reads a trip's hops one at a time, and `CompactSchedule.visits/2` reads a trip's stop times at one stop, by the index `CompactSchedule.fetch_stop_index/2` finds, and no other stop's. `build/1` raises on a route with more stops than a 16-bit index reaches, and `decode/1` refuses it.
 
 ## Route schedule view
 
@@ -390,6 +391,26 @@ The application starts one view, registered as `Gobusgo.Transit.RouteScheduleVie
 Measured on 2026-11-08 with the 272 live schedules of 2026-11-07, a Saturday, applied to a view, when each trip also held its direction, block, service, and shape identifiers: 15,876 trips and 495,676 stop times took 11.0 MB of table memory, as `:ets.info(table, :memory)` reports it, and 7.2 MB of binaries outside the table, which that count leaves out, about 37 bytes per stop time together. The published records were 16.5 MB together. A weekday's estimated 700,000 stop times would take about 26 MB. The three service dates the view holds took 55 MB together for that Saturday's schedules, 33.0 MB in the table and 21.6 MB of binaries outside it, so on a weekday it holds about 78 MB.
 
 Measured on 2026-12-24 with 264 stored schedules of 93 routes, 22,185 trips, in the form above: 12.3 MB in the table and 4.2 MB of binaries outside it. A decoded string longer than 64 bytes is a slice of its record's value and keeps the whole value in memory, so a processor whose identifiers or headsigns are that long adds the size of its records to these figures.
+
+## Stop departures
+
+`Gobusgo.Transit.StopDepartures.next/1` gives a stop's next departures by the schedules of the routes that serve it, and is pure (GOB-569). No page or endpoint calls it yet. It takes the stop's identifier, the routes that serve it, what the route schedule view holds of them for the day before `today`, for `today`, and for the day after it, `today` itself, which is the date in the region's zone, the time, and the most departures to give, at most 100.
+
+| `kind` | What it says | Beside it |
+| --- | --- | --- |
+| `:departures` | Departures are left today | `departures`, the soonest first, at least one |
+| `:first_tomorrow` | None is left today, and tomorrow has one | `departure`, the first of tomorrow's service date |
+| `:none_left` | None is left today and tomorrow has none, though today can have had some | |
+| `:not_held` | A schedule the answer needs is not held | |
+| `:no_route` | No route serves the stop, such as a station whose platforms the trips call at | |
+
+A departure has `trip_id`, `route_id`, `headsign`, which can be `nil`, `time_ms`, the instant in Unix milliseconds, and `service_date`, the date its trip starts on.
+
+- **A departure is a visit riders can board.** A trip's final stop time is left out by its position, since a source can let riders board there, and so is a stop time where they cannot board. A trip that serves the stop twice is listed at each visit.
+- **Its time is the one a live arrival is shown with** (`GobusgoWeb.StopArrivals`): the arrival, or the departure where riders cannot arrive. One whose time has passed is left out.
+- **The departures left today are of today's service date and yesterday's**, so a bus of today's service date that calls after midnight is listed before midnight, and one of tomorrow's is not.
+- **An answer is given only when no missing schedule can change it.** A list that lacks a route misleads a rider, so a route without today's schedule makes the answer `:not_held` whatever the others have. So does one without yesterday's, at every hour, since the records put no bound on how long after midnight a trip runs. Tomorrow's is needed only once none is left today, and a route without it makes the answer `:not_held` then. A schedule without trips is held.
+- **A trip that two routes' schedules list is given under each** of the two that serves the stop.
 
 ## Trip paths
 
