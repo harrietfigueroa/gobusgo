@@ -5,6 +5,7 @@ defmodule Gobusgo.Gtfs.ServiceCalendarTest do
   use ExUnit.Case, async: true
 
   alias Gobusgo.Gtfs.ServiceCalendar
+  alias Gobusgo.Gtfs.Trips
 
   @calendar_header "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
   @dates_header "service_id,date,exception_type\n"
@@ -177,6 +178,29 @@ defmodule Gobusgo.Gtfs.ServiceCalendarTest do
                  {:error,
                   %{file: "calendar_dates.txt", line: 3, reason: unquote(Macro.escape(reason))}}
       end
+    end
+  end
+
+  describe "the services trips name" do
+    # `Extra` is only added to a date, and `Dropped` only removed from one.
+    defp check(service_ids) do
+      rows =
+        for {service_id, index} <- Enum.with_index(service_ids), do: "#{index},41,#{service_id}\n"
+
+      chunks = %{"trips.txt" => ["trip_id,route_id,service_id\n" | rows]}
+      {:ok, trips} = Trips.read(chunks)
+      exceptions = "Extra,20261229,1\nDropped,20261229,2\n"
+      {:ok, calendar} = read([calendar(@weekdays), calendar_dates(exceptions)])
+      ServiceCalendar.check_trips(calendar, %{chunks: chunks, trips: trips})
+    end
+
+    test "can stand in either file" do
+      assert check(["Weekday", "Extra", "Dropped"]) == :ok
+    end
+
+    test "refuse the feed at the first trip whose service stands in neither" do
+      assert check(["Weekday", "Holiday", "Holiday"]) ==
+               {:error, %{file: "trips.txt", line: 3, reason: :unknown_service}}
     end
   end
 end

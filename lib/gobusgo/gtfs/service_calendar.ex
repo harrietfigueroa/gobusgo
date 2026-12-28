@@ -15,9 +15,12 @@ defmodule Gobusgo.Gtfs.ServiceCalendar do
   """
 
   alias Gobusgo.Gtfs.Csv
+  alias Gobusgo.Gtfs.References
+  alias Gobusgo.Gtfs.Trips
 
   @calendar_file "calendar.txt"
   @exceptions_file "calendar_dates.txt"
+  @trips_file "trips.txt"
 
   # Each column with the number `Date.day_of_week/1` gives its day.
   @days_of_week [
@@ -52,6 +55,8 @@ defmodule Gobusgo.Gtfs.ServiceCalendar do
     * `:conflicting_service` — the service has another weekly pattern.
     * `:conflicting_exceptions` — the service is both added and removed on
       the date.
+    * `:unknown_service` — the row of trips.txt names a service that neither
+      file has.
   """
   @type reason ::
           :missing_service_id
@@ -61,6 +66,7 @@ defmodule Gobusgo.Gtfs.ServiceCalendar do
           | :unknown_exception_type
           | :conflicting_service
           | :conflicting_exceptions
+          | :unknown_service
 
   @typedoc "`:no_calendar` where the feed has neither file."
   @type error :: :no_calendar | Csv.error()
@@ -92,6 +98,24 @@ defmodule Gobusgo.Gtfs.ServiceCalendar do
       {id, :added}, ids -> MapSet.put(ids, id)
       {id, :removed}, ids -> MapSet.delete(ids, id)
     end)
+  end
+
+  @doc """
+  Checks that the calendar has the service of every one of `trips`, which
+  were read from the trips.txt among `chunks`. A service that is only ever
+  removed from a date is one it has. The chunks can be enumerated again.
+  """
+  @spec check_trips(t(), %{chunks: %{String.t() => Enumerable.t()}, trips: Trips.t()}) ::
+          :ok | {:error, Csv.error()}
+  def check_trips(%{patterns: patterns, exceptions: exceptions}, %{chunks: chunks, trips: trips}) do
+    References.check(%{
+      file: @trips_file,
+      chunks: Map.fetch!(chunks, @trips_file),
+      column: "service_id",
+      ids: Enum.map(Map.values(trips), & &1.service_id),
+      known: Enum.reduce(Map.values(exceptions), patterns, &Map.merge/2),
+      reason: :unknown_service
+    })
   end
 
   defp runs?(%{days_of_week: days, first_date: first_date, last_date: last_date}, date) do

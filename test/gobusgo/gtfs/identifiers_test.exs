@@ -21,6 +21,11 @@ defmodule Gobusgo.Gtfs.IdentifiersTest do
   end
 
   for %{id: feed_id} <- Feeds.all() do
+    test "#{feed_id} has the identifiers it scopes and no other feed's" do
+      assert Identifiers.scoped?(unquote(feed_id), Identifiers.scoped(unquote(feed_id), "41"))
+      refute Identifiers.scoped?(unquote(feed_id), "#{unquote(feed_id)}x_41")
+    end
+
     test "the agency of #{feed_id} has its provider's identifier" do
       assert Identifiers.agency_id(unquote(feed_id)) ==
                TransitProviders.entry(unquote(feed_id)).id

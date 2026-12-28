@@ -1,6 +1,6 @@
 # GTFS integration
 
-`lib/gobusgo/gtfs/`, the namespace `Gobusgo.Gtfs`, reads static GTFS feeds: an agency's routes, stops, and schedules, published as one zip archive of text files. It holds the table of the feeds, the readers of an archive and of its files, the rules for which services run on a date and when a service day starts, and the reading of a feed's trips with their stops and times, and of its agency, routes, stops, and route paths as the records of `lib/gobusgo/transit/AGENTS.md` have them. Nothing fetches a feed yet, and nothing in the application calls this code.
+`lib/gobusgo/gtfs/`, the namespace `Gobusgo.Gtfs`, reads static GTFS feeds: an agency's routes, stops, and schedules, published as one zip archive of text files. It holds the table of the feeds, the readers of an archive and of its files, the rules for which services run on a date and when a service day starts, and the reading of a feed's trips with their stops and times, and of its agency, routes, stops, route paths, and schedules as the records of `lib/gobusgo/transit/AGENTS.md` have them. `Gobusgo.Gtfs.FeedRecords.read/1` turns a whole feed into the records that publish it, or refuses it ("What a feed publishes"). Nothing fetches a feed yet, and nothing in the application calls this code.
 
 ## Documentation sources
 
@@ -12,11 +12,12 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 ## Files
 
 - `feeds.ex`, `Gobusgo.Gtfs.Feeds`, is the table of the feeds. Pure.
+- `feed_records.ex`, `Gobusgo.Gtfs.FeedRecords`, makes everything a feed publishes, or gives the one reason it is refused. Pure.
 - `feed_files.ex`, `Gobusgo.Gtfs.FeedFiles`, names the files that are read, bounds them, and expands them into a temporary directory for as long as a function reads them.
 - `zip_reader.ex`, `Gobusgo.Gtfs.ZipReader`, expands named members of an untrusted archive into a directory.
 - `zip_directory.ex`, `Gobusgo.Gtfs.ZipDirectory`, reads an archive's directory and decides whether its members may be expanded. Pure.
 - `csv.ex`, `Gobusgo.Gtfs.Csv`, reads the rows of one file. Pure.
-- `service_calendar.ex`, `Gobusgo.Gtfs.ServiceCalendar`, reads a feed's calendar and gives the services that run on a date. Pure.
+- `service_calendar.ex`, `Gobusgo.Gtfs.ServiceCalendar`, reads a feed's calendar and gives the services that run on a date, and checks that it has those the trips name. Pure.
 - `service_days.ex`, `Gobusgo.Gtfs.ServiceDays`, gives the service dates wanted at a moment and the instant each starts, and checks a feed's time zone. Pure.
 - `trips.ex`, `Gobusgo.Gtfs.Trips`, reads a feed's trips and refuses a feed that repeats them at a frequency. Pure.
 - `stop_times.ex`, `Gobusgo.Gtfs.StopTimes`, reads the stops each trip serves and the times of the trips that are wanted. Pure.
@@ -26,6 +27,7 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 - `stops.ex`, `Gobusgo.Gtfs.Stops`, reads the stops of each route with their stations, and the box they cover. Pure.
 - `shapes.ex`, `Gobusgo.Gtfs.Shapes`, reads the lines that a feed's trips follow. Pure.
 - `route_paths.ex`, `Gobusgo.Gtfs.RoutePaths`, makes each route's lines and directions. Pure.
+- `schedules.ex`, `Gobusgo.Gtfs.Schedules`, makes each route's schedule on each service date. Pure.
 - `position.ex`, `Gobusgo.Gtfs.Position`, reads the position a row gives. Pure.
 - `references.ex`, `Gobusgo.Gtfs.References`, checks that what one file names stands in another, and gives the line where it does not. Pure.
 
@@ -40,6 +42,8 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 - **vre.org refuses automated requests**, so no agent fetches its pages. The feed is on another host, gtfs.vre.org.
 
 ## Reading a feed
+
+The example reads one file. A processor calls `FeedRecords.read/1`, which reads them all ("What a feed publishes").
 
 ```elixir
 request = %{feed_id: "art", archive: {:file, path}, parent_directory: System.tmp_dir!()}
@@ -139,7 +143,7 @@ One pass over `stop_times.txt` comes before a feed's stops, route paths, and sch
 
 **A frequencies.txt with a row refuses the feed** as `:unsupported_frequencies`, since a trip in it has no times of its own to publish. Fairfax Connector ships the file with no row, which is accepted.
 
-**What it does not check:** that a calendar has the services the trips name. A trip whose service no calendar has never runs. `Routes`, `Stops`, and `Shapes` check the routes, the stops, and the shapes.
+**What it does not check:** that the feed has what the trips name. `ServiceCalendar.check_trips/2` checks the services, and refuses a feed at the trip whose service neither calendar file has, as `:unknown_service`: riders would never see that trip. A service that is only ever removed from a date is one the feed has. `Routes`, `Stops`, and `Shapes` check the routes, the stops, and the shapes.
 
 ## Agencies, routes, and stops
 
@@ -184,8 +188,6 @@ end
 
 **What refuses the feed**, with the file and the line: a route or a stop listed twice, a trip on a route `routes.txt` lacks, a stop time at a stop `stops.txt` lacks, a served stop or its station without a name or a position or with a position off the globe, a served place that is a station or an entrance, and a stop whose station is missing or is another kind of place. The types `reason/0` of the modules list them all.
 
-## Measurements
-
 ## Route paths
 
 ```elixir
@@ -215,9 +217,61 @@ A route without a trip has a path with neither lines nor directions, so the path
 
 **What refuses the feed**, with the file and the line: a trip that names a shape `shapes.txt` lacks, a point of a followed shape without a position, off the globe, or at 0,0, a `shape_pt_sequence` that is no whole number or that its shape has twice, and a route with more than 2,000 lines, the most a record holds.
 
+## What a feed publishes
+
+```elixir
+request = %{
+  feed_id: "vre",
+  chunks: chunks,
+  service_days: service_days,
+  request_id: request_id,
+  fetched_at: fetched_at,
+  published_route_ids: published_route_ids
+}
+
+with {:ok, %{batches: batches}} <- FeedRecords.read(request) do
+  Enum.reduce_while(batches, :ok, fn batch, :ok ->
+    case Publisher.publish(batch, []) do
+      :ok -> {:cont, :ok}
+      {:error, _reason} = error -> {:halt, error}
+    end
+  end)
+end
+```
+
+**The whole feed is judged first.** `read/1` returns every record to publish or `{:error, reason}`, the first fault any reader finds, and a feed with a fault publishes nothing, so the last good fetch stays in the views. What it returns rests on what the rows hold and never on their order.
+
+**The batches** are the records of one `Publisher.publish/2` call each, to be published in order and no further than the first call that fails: the agency, its manifest alone, since that completes the agency's fetch, the routes, the stops, the paths, and then one schedule a batch, so a trip is published once its route, stops, and path are. A schedule is built when the batches reach it, from memory, so the feed's directory can be gone by then and one route and date is unpacked at a time.
+
+**The schedules.**
+
+- **Every route has one for every wanted date**, with no trips where none run, so service that a feed no longer has leaves the views. Virginia Railway Express has two without trips on each day of a weekend. A schedule without a trip adds nothing to a timetable or a trip path file.
+- **`serviceDayStartMs` is the service day's own start** (`ServiceDays`), one for every route and feed of a date. A trip past midnight stays on the date it starts on: Arlington Transit's `24:15:00` on a Saturday is that Saturday's trip, which a rider reads as 0:15 on Sunday.
+- **A trip has its own headsign**, from `trips.txt`. The headsign of its stops is not read, though 451 of Fairfax Connector's 8,564 trips change theirs on the way, since a schedule has one for a trip.
+- **A loop keeps each visit**, and boarding and leaving are as "Trips and stop times" says. A route's trips are in the order of their identifiers.
+- **The record names neither the direction nor the shape of a trip.** `TripPath` matches a trip's stops against the route's lines, so what joins the datasets are the route and stop identifiers, which `Identifiers.scoped/2` writes in each.
+
+**A route gone from the feed.** `published_route_ids` names the routes the views can still hold. Each one the feed lacks has a stops record without stops, a path without lines or directions, and a schedule without trips for each wanted date, and it is left out of the agency's routes record, which holds an agency's routes whole. So a rider no longer finds the route, its line, or a journey on it, and the stops that no other route serves leave the map. A link that filters by the route draws nothing, and a favorite stop that only it served keeps its name in the rider's list and has no scheduled arrivals.
+
+- **Pass `route_ids` back at the next read**, joined with those passed before where a publication failed. They hold the gone routes as well, which are then published again whenever the dates move. The view keeps the three latest dates of each route, so a gone route published only once would hold its last three dates until a restart, and the routing snapshots are built for every date the view holds.
+- **None are passed after a restart**, since the views start empty.
+- **A route of another feed raises**, so one feed never empties another's routes.
+
 ## Measurements
 
-Measured on 2026-12-27 on a development machine, over the feeds downloaded on 2026-12-25. Expanding a feed and reading every row of its files took 2.2 s for Fairfax Connector (9.0 MB, 39 MB expanded, 645,551 rows), 0.2 s for Arlington Transit, and 0.02 s for Virginia Railway Express.
+Measured on 2026-12-27 on a development machine, over the feeds downloaded on 2026-12-25.
+
+**A whole feed.** `FeedRecords.read/1` ran over the three feeds for the 15 dates around 2026-12-25, 2026-12-28, 2026-12-31, 2027-01-04, and 2027-01-18. No feed was refused, every record was accepted by its decoder, and the 1,560 schedules were those of a separate reading of the feeds, trip by trip and stop time by stop time, with the trips and stop times of each date found before. The table is a run for 2026-12-29 to 2026-12-31, three weekdays: it expands the archive, reads the feed, and publishes the batches to views.
+
+| Feed | Records | Trips, stop times of the three dates | Read | Publish | Whole run | Heap cap it finishes under |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fairfax Connector | 443 | 10,440, 347,652 | 2.4 to 3.5 s | 0.8 to 1.4 s | 3.3 to 4.9 s | 48 MiB, not 32 |
+| Arlington Transit | 73 | 3,366, 93,315 | 0.2 to 0.4 s | 0.2 to 0.3 s | 0.4 to 0.7 s | 24 MiB, not 16 |
+| Virginia Railway Express | 13 | 48, 525 | 3 to 25 ms | 2 to 9 ms | 7 to 34 ms | 4 MiB |
+
+The cap is the process's `max_heap_size` with `include_shared_binaries`, tried three times at each size. Without a cap the memory of the whole virtual machine rose by 39 MiB at most during Fairfax Connector's run, the views' own work included, by 23 MiB during Arlington Transit's, and by 1 MiB during Virginia Railway Express's.
+
+**Its parts.** Expanding a feed and reading every row of its files took 2.2 s for Fairfax Connector (9.0 MB, 39 MB expanded, 645,551 rows), 0.2 s for Arlington Transit, and 0.02 s for Virginia Railway Express.
 
 On the same day and the same feeds, the active services of each date from 2026-12-21 to 2027-02-03 were those a separate reading of the feeds had found, and reading a calendar took 3 ms at most.
 

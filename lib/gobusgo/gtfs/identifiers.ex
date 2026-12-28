@@ -36,4 +36,10 @@ defmodule Gobusgo.Gtfs.Identifiers do
     Assert.condition(id != "", "an identifier of #{feed_id} is empty")
     agency_id(feed_id) <> @separator <> id
   end
+
+  @doc "Whether `id` is an identifier that `scoped/2` gives for the feed `feed_id`."
+  @spec scoped?(String.t(), String.t()) :: boolean()
+  def scoped?(feed_id, id) when is_binary(id) do
+    String.starts_with?(id, agency_id(feed_id) <> @separator)
+  end
 end
