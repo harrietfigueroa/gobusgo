@@ -14,8 +14,8 @@ use std::str::FromStr;
 
 use crate::assert::{self, number_text};
 
-/// How many cards a deal has.
-pub const CARD_COUNT: usize = 52;
+use super::card::rank_of;
+pub use super::card::{CARD_COUNT, RANK_COUNT};
 
 /// How many columns a table has.
 pub const COLUMN_COUNT: usize = 7;
@@ -30,9 +30,6 @@ pub const TICK_MS_MAX: f64 = 2_000.0;
 /// The most time a game counts, a hundred hours, where its clock stands.
 pub const ELAPSED_MS_MAX: f64 = 360_000_000.0;
 
-/// How many cards a suit has, so a card's rank is what is left of its number
-/// after its suit's place times this.
-pub const RANK_COUNT: u8 = 13;
 pub(super) const KING_RANK: u8 = RANK_COUNT - 1;
 /// A bit for each card, by its number.
 const EVERY_CARD: u64 = (1 << CARD_COUNT) - 1;
@@ -1257,10 +1254,6 @@ fn cut(cards: &[u8], count: u8) -> (&[u8], &[u8]) {
         assert::unreachable(&count, "solitaire: a pile holds fewer cards than its count");
     };
     parts
-}
-
-pub(super) const fn rank_of(card: u8) -> u8 {
-    card % RANK_COUNT
 }
 
 const fn suit_number_of(card: u8) -> u8 {

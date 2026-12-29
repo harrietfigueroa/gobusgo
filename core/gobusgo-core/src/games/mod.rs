@@ -1,6 +1,8 @@
 //! The rules of the games. Everything here is pure: a game's state is a value,
 //! and the time, the date, and any random number are arguments.
 
+pub mod blackjack;
+mod card;
 pub mod outcome;
 mod random;
 pub mod solitaire;

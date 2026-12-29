@@ -7,6 +7,7 @@
 
 mod angles;
 mod assert;
+mod blackjack;
 mod checks;
 mod geodesy;
 mod interpolation;

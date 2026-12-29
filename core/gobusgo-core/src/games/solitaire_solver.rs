@@ -16,9 +16,10 @@ use std::collections::BTreeSet;
 
 use crate::assert;
 
+use super::card::rank_of;
 use super::solitaire::{
     COLUMN_COUNT, Column, Deal, KING_RANK, Move, Source, Suit, Table, Target, follows, is_red,
-    rank_of, suit_of,
+    suit_of,
 };
 
 /// The most states of the piles a search visits.
