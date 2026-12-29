@@ -39,12 +39,12 @@ async function loadedOf({origin, input, fromMs}) {
   return await loadDepartures({fetchFile: fetchFileFrom(origin), manifest: manifestOutcome.manifest, fromMs, stopId: input.stopId, kept: keptOf(input.routeIds), countMax: DEPARTURE_COUNT_MAX})
 }
 
-function rowsOf({loaded, fromMs, nowMs, timeZone}) {
+function rowsOf({loaded, fromMs, nowMs, timeZone, hasLiveArrivals}) {
   if (loaded.kind !== DepartureLoadKind.listed) {
     return NO_ROWS
   }
 
-  return departureRows({departures: loaded.departures, fromMs, nowMs, timeZone})
+  return departureRows({departures: loaded.departures, fromMs, nowMs, timeZone, hasLiveArrivals})
 }
 
 function headingOf(loaded) {
@@ -57,8 +57,8 @@ function headingOf(loaded) {
   return NO_HEADING
 }
 
-async function offer({host, loaded, input, fromMs, nowMs, timeZone}) {
-  const context = departuresContext({loaded, stopId: input.stopId, fromMs, routeIds: input.routeIds, nowMs, timeZone})
+async function offer({host, loaded, input, fromMs, nowMs, timeZone, hasLiveArrivals}) {
+  const context = departuresContext({loaded, stopId: input.stopId, fromMs, routeIds: input.routeIds, nowMs, timeZone, hasLiveArrivals})
   const outcome = await updateModelContext({host, structuredContent: context})
 
   if (outcome.kind !== OutcomeKind.answered) {
@@ -71,9 +71,10 @@ async function offer({host, loaded, input, fromMs, nowMs, timeZone}) {
  * or `refused` read of the call's arguments by `boardInput`, with files
  * fetched from `origin` and on the clock of `timeZone`. `isContextAccepted`
  * says whether the host takes the model's context, which the departures
- * go to once they are listed. Resolves once the list is drawn and offered.
+ * go to once they are listed, and `hasLiveArrivals` whether the arrivals
+ * tool has live times. Resolves once the list is drawn and offered.
  */
-export async function showDepartures({root, host, origin, input, isContextAccepted, timeZone}) {
+export async function showDepartures({root, host, origin, input, isContextAccepted, timeZone, hasLiveArrivals}) {
   const view = departuresView(root)
 
   if (input.kind === BoardInputKind.refused) {
@@ -102,11 +103,11 @@ export async function showDepartures({root, host, origin, input, isContextAccept
     console.warn("Departures not read", {reason: loaded.reason, path: loaded.path})
   }
 
-  view.write({heading: headingOf(loaded), fromLine, status: loadStatusText(loaded), rows: rowsOf({loaded, fromMs, nowMs, timeZone})})
+  view.write({heading: headingOf(loaded), fromLine, status: loadStatusText(loaded), rows: rowsOf({loaded, fromMs, nowMs, timeZone, hasLiveArrivals})})
 
   const isToOffer = isContextAccepted && isOffered(loaded)
 
   if (isToOffer) {
-    await offer({host, loaded, input, fromMs, nowMs, timeZone})
+    await offer({host, loaded, input, fromMs, nowMs, timeZone, hasLiveArrivals})
   }
 }

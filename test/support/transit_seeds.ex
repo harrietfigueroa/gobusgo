@@ -226,6 +226,25 @@ defmodule Gobusgo.Test.TransitSeeds do
   end
 
   @doc """
+  Completes the fetches of `agency_ids`, now, so that the views hold the
+  whole of each agency: every route the route view lists of it, or one route
+  of its own where it lists none, has a path.
+  """
+  @spec whole_agencies([String.t()]) :: :ok
+  def whole_agencies(agency_ids) do
+    for agency_id <- agency_ids do
+      if FetchView.current_fetch(@route_view, agency_id) == nil do
+        :ok = routes(agency_id, [{"#{agency_id}_only", "0", "The only route"}])
+      end
+
+      %{routes: routes} = FetchView.current_fetch(@route_view, agency_id)
+      for route_id <- Map.keys(routes), do: :ok = route_path(route_id, [])
+    end
+
+    :ok
+  end
+
+  @doc """
   A fetch of the schedule of `route_id` on `service_date`, now. Each of
   `calls` is a trip, `{trip identifier, stop identifier, instant}`, that
   calls at the stop at the instant, to the second, and ends an hour later

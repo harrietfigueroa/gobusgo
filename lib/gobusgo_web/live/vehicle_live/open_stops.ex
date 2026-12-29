@@ -62,16 +62,17 @@ defmodule GobusgoWeb.VehicleLive.OpenStops do
 
   @doc """
   Registers the stop as open for the calling process: `:refused` for a stop
-  the stop view does not hold, and `:busy` when the registry has no place
-  for it or does not answer.
+  that `TransitQuery.stop_presence/1` does not know, and `:busy` when the
+  registry has no place for it or does not answer. A stop that can still
+  come is opened, so a check of the open stops finds it once it has.
   """
   @spec open(String.t()) :: :ok | :refused | :busy
   def open(stop_id) when is_binary(stop_id) do
-    case StopView.stop(StopView, stop_id) do
-      nil ->
+    case TransitQuery.stop_presence(stop_id) do
+      :unknown ->
         :refused
 
-      _held_stop ->
+      presence when presence in [:held, :unread] ->
         case registration(stop_id) do
           :ok -> :ok
           {:error, _bound_exceeded} -> :busy

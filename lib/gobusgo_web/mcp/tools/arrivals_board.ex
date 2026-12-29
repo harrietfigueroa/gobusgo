@@ -103,9 +103,9 @@ defmodule GobusgoWeb.Mcp.Tools.ArrivalsBoard do
         scheduled(%{"status" => "scheduled", "stopId" => stop_id, "stopName" => name})
 
       :unknown ->
-        case TransitQuery.stop_known?(stop_id) do
-          true -> scheduled(%{"status" => "scheduled", "stopId" => stop_id})
-          false -> scheduled(%{"status" => "unknown_stop", "stopId" => stop_id})
+        case TransitQuery.stop_presence(stop_id) do
+          :unknown -> scheduled(%{"status" => "unknown_stop", "stopId" => stop_id})
+          _held_or_unread -> scheduled(%{"status" => "scheduled", "stopId" => stop_id})
         end
     end
   end

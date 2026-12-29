@@ -26,7 +26,8 @@ defmodule GobusgoWeb.Mcp.Tools.Arrivals do
   `arrivals` carries `data.schedule`, which says what the schedules hold for
   the rest of today and for tomorrow, with the oldest of the stop's schedule
   fetches in `meta`, and `fetching` means that a schedule the answer needs
-  is not held yet.
+  is not held yet, or that the stop is not and can still come, as just after
+  a start.
 
   A held answer is keyed on the fetches it draws on and the minute, since an
   arrival that has passed leaves the answer. `fetching` is never held.
@@ -94,13 +95,14 @@ defmodule GobusgoWeb.Mcp.Tools.Arrivals do
   def call(%{"stopId" => ""}), do: {:error, "The stop identifier is empty."}
 
   def call(%{"stopId" => stop_id}) do
-    case TransitQuery.stop_known?(stop_id) do
-      false -> respond(%{"status" => "unknown_stop", "stopId" => stop_id})
-      true -> known_stop_answer(stop_id)
+    case TransitQuery.stop_presence(stop_id) do
+      :unknown -> unknown_stop(stop_id)
+      :held -> held_stop_answer(stop_id)
+      :unread -> answer(stop_id, @schedule_retry_ms)
     end
   end
 
-  defp known_stop_answer(stop_id) do
+  defp held_stop_answer(stop_id) do
     case TransitQuery.live_arrivals?() do
       true -> hold_and_answer(stop_id)
       false -> answer(stop_id, @schedule_retry_ms)
@@ -134,9 +136,13 @@ defmodule GobusgoWeb.Mcp.Tools.Arrivals do
 
     compute = fn -> shape(TransitQuery.stop_answer(stop_id)) end
 
-    case AnswerCache.fetch(key, compute, &(&1 != :fetching)) do
+    case AnswerCache.fetch(key, compute, &match?({:arrivals, _answer}, &1)) do
       {:arrivals, answer} ->
         Answer.result(answer)
+
+      # The stop has left the stop view since the call began.
+      :unknown_stop ->
+        unknown_stop(stop_id)
 
       :fetching ->
         wait(%{status: "fetching", stop_id: stop_id, wait_ms: retry_ms})
@@ -144,6 +150,7 @@ defmodule GobusgoWeb.Mcp.Tools.Arrivals do
   end
 
   defp shape(%{shown: %{status: :waiting}}), do: :fetching
+  defp shape(%{shown: %{status: :refused}}), do: :unknown_stop
 
   defp shape(%{shown: %{stop_id: stop_id, arrivals: arrivals} = shown, fetch: fetch}) do
     kept = Enum.take(arrivals, Answer.item_count_max())
@@ -204,6 +211,8 @@ defmodule GobusgoWeb.Mcp.Tools.Arrivals do
       "retryAfterSeconds" => retry_after_seconds
     })
   end
+
+  defp unknown_stop(stop_id), do: respond(%{"status" => "unknown_stop", "stopId" => stop_id})
 
   defp respond(data) do
     Answer.result(%{"data" => data, "meta" => Answer.meta(%{fetch: nil, count: 0, extra: %{}})})

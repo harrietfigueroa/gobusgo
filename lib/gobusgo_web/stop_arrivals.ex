@@ -90,11 +90,12 @@ defmodule GobusgoWeb.StopArrivals do
             }
 
   @typedoc """
-  What a page shows for a stop: that its arrivals are awaited, the arrivals
-  of a fetch that is `age_minutes` old, or what the schedules hold.
+  What a page shows for a stop: that its arrivals are awaited, that it has
+  none since no agency has the stop, the arrivals of a fetch that is
+  `age_minutes` old, or what the schedules hold.
   """
   @type t ::
-          %{stop_id: String.t(), status: :waiting}
+          %{stop_id: String.t(), status: :waiting | :refused}
           | %{
               stop_id: String.t(),
               status: :arrivals,
@@ -115,6 +116,10 @@ defmodule GobusgoWeb.StopArrivals do
   @doc "What a page shows for a stop that has no fetch yet."
   @spec waiting(String.t()) :: t()
   def waiting(stop_id) when is_binary(stop_id), do: %{stop_id: stop_id, status: :waiting}
+
+  @doc "What a page shows for a stop that no agency has."
+  @spec refused(String.t()) :: t()
+  def refused(stop_id) when is_binary(stop_id), do: %{stop_id: stop_id, status: :refused}
 
   @doc """
   Returns the vehicles whose deviation now can move an arrival of `fetch`:

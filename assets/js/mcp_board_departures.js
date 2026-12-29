@@ -57,19 +57,28 @@ export function isInLiveWindow({timeMs, nowMs}) {
 }
 
 /**
+ * Whether the live answer for a departure at `timeMs` comes from the
+ * arrivals tool: it falls in the live window counted from `nowMs`, in a
+ * region that `hasLiveArrivals`.
+ */
+export function isLiveElsewhere({timeMs, nowMs, hasLiveArrivals}) {
+  return hasLiveArrivals && isInLiveWindow({timeMs, nowMs})
+}
+
+/**
  * The rows of `departures`, as `scheduledDepartures` lists them: each row's
  * `key`, its clock `time` on `timeZone`, its `day` where it is not the day
- * of `fromMs`, its route and color, its headsign, and a `note` that the live
- * answer comes from the arrivals tool where the departure falls in the live
- * window counted from `nowMs`, or an empty text.
+ * of `fromMs`, its route and color, its headsign, and a `note`, as
+ * `isLiveElsewhere` says, that the live answer comes from the arrivals tool,
+ * or an empty text.
  */
-export function departureRows({departures, fromMs, nowMs, timeZone}) {
+export function departureRows({departures, fromMs, nowMs, timeZone, hasLiveArrivals}) {
   const rows = []
 
   for (const departure of departures) {
     let note = ""
 
-    if (isInLiveWindow({timeMs: departure.timeMs, nowMs})) {
+    if (isLiveElsewhere({timeMs: departure.timeMs, nowMs, hasLiveArrivals})) {
       note = LIVE_NOTE
     }
 

@@ -407,6 +407,20 @@ end
 | Memory at the peak | 353 MiB at 602 s | 296 MiB at 8 s |
 | Memory once settled | 191 MiB | 185 to 194 MiB |
 
+**A run of the stops**, on 2026-12-28 (GOB-569): a development build as a Washington DC instance on an Apple silicon laptop, its requests answered with the three agencies' files as downloaded on 2026-12-25, and its clock moved for the days other than that Monday. What each of the 3,713 stops answered was compared with a separate reading of the files at the same instant, by kind, route, headsign, time, and trip.
+
+| At, in Washington | Departures compared | Stops that differed |
+| --- | --- | --- |
+| Monday 2026-12-28, 7:27 pm | 16,302 | 0 |
+| Monday 2026-12-28, 8:02 pm | 14,385 | 0 |
+| Friday 2027-01-08, 11:48 pm | 3,539 | 0 |
+| Saturday 2027-01-09, 12:03 am | 19,517 | 0 |
+| Saturday 2027-01-09, 10:01 am | 19,514 | 0 |
+
+- **The offline service's list differs in one way seen.** Of 67 stops read online and then offline for the 35 minutes both cover, every difference was a trip's last stop, which the saved schedules list and the server does not. Departures of the same minute can stand in another order.
+- **Time.** An answer of a stop takes 0.1 ms in the median of all stops, 0.3 ms at the 99th percentile, and 0.4 ms at the three that 7 routes serve.
+- **Memory.** The virtual machine held 105 to 137 MB and the process 239 MB, 269 MB at its peak, which is the machine's physical footprint of a development build and no measure of the container's.
+
 - **What the views held** was what a separate reading of the stored archives counted: 88, 14, and 2 routes, 3,103, 570, and 21 stops with Virginia Railway Express's 19 stations beside them, and 312 schedules, one for each route and date. For 2026-12-26 to 2026-12-28 they had 8,775 trips and 301,644 stop times, and for 2026-12-27 to 2026-12-29 11,064 and 361,967.
 - **The files** of the first build were 294 for the snapshots of three dates, 9.1 MB together, and one tile archive of 0.96 MB.
 - **The next hour.** The request of the hour after the restart had each held copy's validators, and all three agencies answered 304, in 0.4 to 1.1 s each.

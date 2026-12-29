@@ -227,9 +227,45 @@ defmodule GobusgoWeb.TransitQuery do
   @spec vehicle_version() :: %{String.t() => String.t()}
   def vehicle_version, do: VehicleView.current_request_ids(VehicleView)
 
-  @doc "Whether the stop view holds the stop `stop_id`."
-  @spec stop_known?(String.t()) :: boolean()
-  def stop_known?(stop_id) when is_binary(stop_id), do: StopView.stop(StopView, stop_id) != nil
+  @doc """
+  Whether the views hold the stop `stop_id`.
+
+    * `:held` — the stop view holds it.
+    * `:unread` — the stop view does not hold it, and an agency's stops are
+      not all published yet, as just after a start, so the stop can still
+      come. Said only in a region with no live arrival source, whose
+      agencies each publish all their stops at once.
+    * `:unknown` — the stop view does not hold it.
+  """
+  @spec stop_presence(String.t()) :: :held | :unread | :unknown
+  def stop_presence(stop_id) when is_binary(stop_id) do
+    case StopView.stop(StopView, stop_id) do
+      nil -> absent_stop_presence(region())
+      _held_stop -> :held
+    end
+  end
+
+  defp absent_stop_presence(region) do
+    case live_arrivals?(region) or every_agency_published?(region) do
+      true -> :unknown
+      false -> :unread
+    end
+  end
+
+  # An agency's routes are published before the stops and its route paths
+  # after them, so the stops of an agency are held once a path of each of its
+  # routes is. Its identifier is its provider's.
+  defp every_agency_published?(region) do
+    Enum.all?(Credits.served_transit(region), fn %{id: agency_id} ->
+      case FetchView.current_fetch(@route_view, agency_id) do
+        nil ->
+          false
+
+        %{routes: routes} ->
+          Enum.all?(Map.keys(routes), &(FetchView.request_id(@route_path_view, &1) != nil))
+      end
+    end)
+  end
 
   @doc "The name the stop view holds for the stop `stop_id`, or `:unknown` where it holds none."
   @spec stop_name(String.t()) :: {:ok, String.t()} | :unknown
@@ -293,7 +329,7 @@ defmodule GobusgoWeb.TransitQuery do
   defp scheduled_answer(%{stop_id: stop_id, region: region, now: now}) do
     case StopView.stop(StopView, stop_id) do
       nil ->
-        %{shown: StopArrivals.waiting(stop_id), fetch: nil}
+        %{shown: absent_stop_shown(stop_id, region), fetch: nil}
 
       %{stop: %{"routeIds" => route_ids}} ->
         today = Region.local_date(now, region.time_zone)
@@ -328,6 +364,13 @@ defmodule GobusgoWeb.TransitQuery do
           })
 
         %{shown: shown, fetch: schedule_fetch(next, schedules)}
+    end
+  end
+
+  defp absent_stop_shown(stop_id, region) do
+    case absent_stop_presence(region) do
+      :unread -> StopArrivals.waiting(stop_id)
+      :unknown -> StopArrivals.refused(stop_id)
     end
   end
 

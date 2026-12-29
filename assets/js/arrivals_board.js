@@ -11,9 +11,10 @@
 // that time instead: it asks for no arrivals, lists the departures on the
 // device from the routing files, and hands them to the model's context. The
 // live board's requests all go through the host; the list's go to the origin
-// the document names in `data-file-origin`, and name only a file. Every text
-// is a text node: names come from outside the application and are never
-// parsed as HTML.
+// the document names in `data-file-origin`, and name only a file. A document
+// whose `data-live-arrivals` is "none" is of a region with no live times, so
+// its list sends no one to the arrivals tool for them. Every text is a text
+// node: names come from outside the application and are never parsed as HTML.
 
 import {startArrivalTicker} from "./arrival_ticker.js"
 import {isAnswerSpent} from "./arrival_countdown.js"
@@ -33,6 +34,7 @@ const ARRIVALS_TOOL_NAME = "arrivals"
 const ARRIVALS_SHOWN_MAX = 100
 const HEADING_DEFAULT = "Arrivals board"
 const STANDALONE_TEXT = "This board opens inside an AI assistant that supports MCP Apps."
+const NO_LIVE_ARRIVALS = "none"
 const PROTOCOL_PREFIX = /^https?:\/\//
 const EMPTY_BOARD = Object.freeze({stopName: null, arrivals: null, latest: null})
 
@@ -112,7 +114,7 @@ function showStandalone(root) {
 }
 
 // Holds the board's state and the one loop that refreshes it; the decisions are `stepOf`'s.
-function startBoard({root, host, origin}) {
+function startBoard({root, host, origin, hasLiveArrivals}) {
   const view = boardView(root)
   const state = {
     board: EMPTY_BOARD,
@@ -218,7 +220,7 @@ function startBoard({root, host, origin}) {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
     try {
-      await showDepartures({root, host, origin, input, isContextAccepted, timeZone})
+      await showDepartures({root, host, origin, input, isContextAccepted, timeZone, hasLiveArrivals})
     } catch (error) {
       console.warn("Departures not shown", error)
     }
@@ -287,7 +289,8 @@ async function main() {
   assertCondition(PROTOCOL_PREFIX.test(origin), "arrivals board: the file origin is not an http address: " + origin)
   const timers = {setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window)}
   const host = createHost({target: window.parent, events: window, appInfo: APP_INFO, timers})
-  const board = startBoard({root, host, origin})
+  const hasLiveArrivals = document.body.dataset.liveArrivals !== NO_LIVE_ARRIVALS
+  const board = startBoard({root, host, origin, hasLiveArrivals})
 
   host.onNotification(HostMethod.toolInput, (params) => { board.takeInput(params) })
   host.onNotification(HostMethod.toolResult, (params) => { board.takeResult(params) })

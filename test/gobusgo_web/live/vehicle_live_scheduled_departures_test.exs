@@ -180,6 +180,30 @@ defmodule GobusgoWeb.VehicleLiveScheduledDeparturesTest do
   end
 
   describe "a stop opened at a start" do
+    test "waits before the stop view holds it, and is sent at the next check once it does",
+         context do
+      publish(%{0 => [{"t1", "art_9", DateTime.add(context.now, 750, :second)}]}, context)
+      view = open_page()
+      open_stop(view, "art_9")
+      assert_push_event(view, @event, %{stop_id: "art_9", status: :waiting})
+
+      :ok = TransitSeeds.served_stop("art_9", [@route_id])
+      check(view)
+
+      assert_push_event(view, @event, %{stop_id: "art_9", arrivals: [%{trip_id: "t1"}]})
+    end
+
+    test "is refused at the next check once every agency's stops are published without it" do
+      view = open_page()
+      open_stop(view, "art_404")
+      assert_push_event(view, @event, %{stop_id: "art_404", status: :waiting})
+
+      :ok = TransitSeeds.whole_agencies(["art", "fairfax", "vre"])
+      check(view)
+
+      assert_push_event(view, @event, %{stop_id: "art_404", status: :refused})
+    end
+
     test "waits while no schedule is held, and is sent at the next check once they are",
          context do
       view = open_page()
@@ -216,6 +240,15 @@ defmodule GobusgoWeb.VehicleLiveScheduledDeparturesTest do
       open_stop(view)
       assert_push_event(view, @event, %{arrivals: [%{trip_id: "t1"}]})
       %{view: view}
+    end
+
+    test "is refused at the next check once no agency has it", %{view: view} do
+      :ok = TransitSeeds.whole_agencies(["art", "fairfax", "vre"])
+      :ok = TransitSeeds.served_stop("art_8", [@route_id])
+
+      check(view)
+
+      assert_push_event(view, @event, %{stop_id: @stop_id, status: :refused})
     end
 
     test "is not sent again by a check that finds it as it was", %{view: view} do
@@ -298,6 +331,23 @@ defmodule GobusgoWeb.VehicleLiveScheduledDeparturesTest do
     end
   end
 
+  describe "a stop no agency has, once every agency's stops are published" do
+    setup do
+      TransitSeeds.whole_agencies(["art", "fairfax", "vre"])
+    end
+
+    test "is refused and stays closed" do
+      view = open_page()
+
+      open_stop(view, "art_404")
+
+      assert_push_event(view, @event, payload)
+      assert payload == %{stop_id: "art_404", status: :refused}
+      assert Demand.items(Demand, DemandKey.arrivals_dataset()) == []
+      assert timer_ms(view) == :none
+    end
+  end
+
   describe "a stop opened in Puget Sound" do
     setup do
       Regions.put(Region.definition(:puget_sound))
@@ -312,6 +362,15 @@ defmodule GobusgoWeb.VehicleLiveScheduledDeparturesTest do
       assert_push_event(view, @event, payload)
       assert payload == %{stop_id: @stop_id, status: :waiting}
       assert timer_ms(view) == :none
+    end
+
+    test "is refused where the stop view does not hold it, whatever is published" do
+      view = open_page()
+
+      open_stop(view, "art_404")
+
+      assert_push_event(view, @event, %{stop_id: "art_404", status: :refused})
+      assert Demand.items(Demand, DemandKey.arrivals_dataset()) == []
     end
   end
 end

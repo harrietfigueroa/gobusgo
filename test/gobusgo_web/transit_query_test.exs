@@ -315,9 +315,26 @@ defmodule GobusgoWeb.TransitQueryTest do
                TransitQuery.stop_answer("vre_station")
     end
 
-    test "waits for a stop the stop view does not hold" do
+    test "waits for a stop the stop view does not hold until every agency's stops are published" do
+      :ok = TransitSeeds.whole_agencies(["art", "fairfax"])
+
       assert TransitQuery.stop_answer("art_404") == %{
                shown: %{stop_id: "art_404", status: :waiting},
+               fetch: nil
+             }
+    end
+
+    test "waits for such a stop while a route of an agency has no path" do
+      :ok = TransitSeeds.whole_agencies(["fairfax", "vre"])
+
+      assert %{shown: %{status: :waiting}} = TransitQuery.stop_answer("art_404")
+    end
+
+    test "refuses a stop the stop view does not hold once every agency's stops are published" do
+      :ok = TransitSeeds.whole_agencies(["art", "fairfax", "vre"])
+
+      assert TransitQuery.stop_answer("art_404") == %{
+               shown: %{stop_id: "art_404", status: :refused},
                fetch: nil
              }
     end
@@ -448,12 +465,12 @@ defmodule GobusgoWeb.TransitQueryTest do
     end
   end
 
-  describe "stop_known?/1" do
-    test "is true for a stop of the stop view only" do
+  describe "stop_presence/1" do
+    test "holds a stop of the stop view only" do
       :ok = TransitSeeds.stops("1_100", [{"1_3", "Capitol Hill Station", nil}])
 
-      assert TransitQuery.stop_known?("1_3")
-      refute TransitQuery.stop_known?("1_4")
+      assert TransitQuery.stop_presence("1_3") == :held
+      assert TransitQuery.stop_presence("1_4") == :unknown
     end
   end
 

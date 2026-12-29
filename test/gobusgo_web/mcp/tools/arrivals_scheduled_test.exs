@@ -171,7 +171,27 @@ defmodule GobusgoWeb.Mcp.Tools.ArrivalsScheduledTest do
   end
 
   test "a stop the stop view does not hold is unknown" do
+    :ok = TransitSeeds.whole_agencies(["art", "fairfax", "vre"])
+
     assert %{"data" => %{"status" => "unknown_stop"}} = answer(Arrivals, "art_404")
+  end
+
+  describe "a stop the stop view does not hold while an agency's stops are not all published" do
+    test "answers fetching, so that a board asks again" do
+      for tool <- [Arrivals, ArrivalsBoard] do
+        assert %{"data" => data} = answer(tool, "art_404")
+        assert data == %{"status" => "fetching", "stopId" => "art_404", "retryAfterSeconds" => 30}
+      end
+    end
+
+    test "is no unknown stop of a list of departures either" do
+      time = %{"mode" => "now"}
+
+      {:ok, %{"structuredContent" => %{"data" => data}}} =
+        ArrivalsBoard.call(%{"stopId" => "art_404", "when" => time})
+
+      assert data == %{"status" => "scheduled", "stopId" => "art_404"}
+    end
   end
 
   describe "arrivals_board" do
