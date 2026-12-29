@@ -15,9 +15,9 @@
 // so focus on it scrolls nothing to where the card was dropped.
 
 import {button, element} from "./dom_element.js"
-import {group, writeAttribute} from "./game_view_parts.js"
+import {group, writeAttribute, writeStyle} from "./game_view_parts.js"
 import {SUITS} from "./playing_card.js"
-import {backElement, endSlides, faceElement, offsetOf, shapeElement, startSlide, suitElement} from "./playing_card_elements.js"
+import {backElement, endSlides, faceElement, offsetOf, shapeElement, standAt, startSlide, suitElement} from "./playing_card_elements.js"
 import {PlaceKind, STOCK_PLACE, WASTE_PLACE, cardPlace, cardsIn, columnPlace, foundationPlace, isSamePlace} from "./solitaire_board.js"
 import {dropPlaceOf, layoutOf} from "./solitaire_layout.js"
 import {columnName, placeName} from "./solitaire_view_text.js"
@@ -63,17 +63,6 @@ function stockElements() {
   const turnOver = shapeElement({className: "solitaire-slot-shape playing-card-line-art", path: TURN_OVER_PATH})
   control.append(back, turnOver)
   return {control, back, turnOver}
-}
-
-function writeStyle({target, name, value}) {
-  if (target.style.getPropertyValue(name) !== value) {
-    target.style.setProperty(name, value)
-  }
-}
-
-function standAt({target, x, y}) {
-  writeStyle({target, name: "left", value: `${x}px`})
-  writeStyle({target, name: "top", value: `${y}px`})
 }
 
 // Makes `children` the children of `parent`, in order. One that stands in its

@@ -4,7 +4,7 @@
 // a name, which is that element's to give.
 
 import {element} from "./dom_element.js"
-import {svgElement} from "./game_view_parts.js"
+import {svgElement, writeStyle} from "./game_view_parts.js"
 import {SUITS, suitAndRankOf} from "./playing_card.js"
 
 const SLIDE_MS = 160
@@ -83,6 +83,12 @@ export function backElement() {
   )
   back.append(picture)
   return back
+}
+
+/** Stands `target`, the element of a card, `x` and `y` pixels from the corner of the element that holds it. */
+export function standAt({target, x, y}) {
+  writeStyle({target, name: "left", value: `${x}px`})
+  writeStyle({target, name: "top", value: `${y}px`})
 }
 
 /** How far `side`, a face or a back, is drawn from its place, in the middle of a slide or moved by a style. */

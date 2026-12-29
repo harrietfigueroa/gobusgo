@@ -34,6 +34,13 @@ export function writeAttribute({target, name, value}) {
   }
 }
 
+/** Writes `value` into the style `name` of `target`, a custom property too, where it holds another. */
+export function writeStyle({target, name, value}) {
+  if (target.style.getPropertyValue(name) !== value) {
+    target.style.setProperty(name, value)
+  }
+}
+
 /** An element of `className` that groups controls under the name `label`. */
 export function group({className, label}) {
   const created = element({tag: "div", className})
@@ -96,10 +103,11 @@ export function drawClockButton({header, isRunnable, isStopped}) {
   }
 }
 
-// Firefox leaves a control that takes focus where it is while part of it
-// shows, under the header too. A control that takes focus as it is pressed
-// stays where it is, so that the press ends on it and is a click.
-function showFocused({target}) {
+/**
+ * Scrolls `target` into view. A control that is being pressed stays where it is,
+ * so that the press ends on it and is a click.
+ */
+export function showInView(target) {
   const isPressed = target.matches(":active")
 
   if (!isPressed) {
@@ -107,14 +115,26 @@ function showFocused({target}) {
   }
 }
 
+// Firefox leaves a control that takes focus where it is while part of it
+// shows, under the header too.
+function showFocused({target}) {
+  showInView(target)
+}
+
 /**
  * Keeps each control of `body` that takes focus with no press below `header`,
  * which stays over what scrolls: its height, which grows with the text, goes to
- * `root` as the controls' scroll margin. Returns the call that ends it.
+ * `root` as the controls' scroll margin, and a control that holds focus as it
+ * changes is shown again. Returns the call that ends it.
  */
 export function keepFocusedInView({root, header, body}) {
   const headerResizes = new ResizeObserver(() => {
     root.style.setProperty("--game-view-header-height", `${header.offsetHeight}px`)
+    const focused = document.activeElement
+
+    if (body.contains(focused)) {
+      showInView(focused)
+    }
   })
   headerResizes.observe(header)
   body.addEventListener("focusin", showFocused)
