@@ -276,7 +276,9 @@ function asked({state, action}) {
 }
 
 // `state` with `text` in the live region. What is said while the window is closed
-// or the page hidden is kept too, and is said again once the window is open.
+// or the page hidden is kept too, and is said again at the next opening of the
+// window, unless a press comes first. A page seen again with the window still open
+// says nothing, and the next press drops what is kept.
 function saying({state, text, atMs}) {
   const news = joinedText([state.unheardText, text])
   const isStanding = state.isAway && text === NO_TEXT
