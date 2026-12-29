@@ -24,7 +24,7 @@
 - `app_info.ex` holds the texts of the vehicle page's info panel, reads the providers' credits, terms, disclaimers, and licenses from the entries `Gobusgo.Credits` gives (`lib/gobusgo/AGENTS.md`, "Credits"), and is pure; a text that names the region, credits a provider the region serves, names OneBusAway, or lists the shared scooters and bikes offline takes the region it is for.
 - `credited_providers.ex` turns the entries a region credits, and the agencies whose data a provider serves, into the groups and texts of the credits popup, and is pure; `components/credits_dialog.ex` renders the popup (`lib/gobusgo_web/live/AGENTS.md`, "Settings tab").
 - `web_app_manifest.ex` writes the web app manifest of a region, and is pure.
-- `games.ex`, `GobusgoWeb.Games`, reads the games the vehicle page offers from the `:games` list of its own setting, `config :gobusgo, GobusgoWeb.Games`, and refuses a list no page can show. `config/config.exs` registers Sudoku, Train, and Solitaire (GOB-517, GOB-518, GOB-519, GOB-521; `live/AGENTS.md`, "Games tab").
+- `games.ex`, `GobusgoWeb.Games`, reads the games the vehicle page offers from the `:games` list of its own setting, `config :gobusgo, GobusgoWeb.Games`, and refuses a list no page can show. `config/config.exs` registers Sudoku, Train, Solitaire, and Blackjack (GOB-517, GOB-518, GOB-519, GOB-521, GOB-522; `live/AGENTS.md`, "Games tab").
 - `route_stop_tiles.ex` and `route_stop_tiles/` are the route and stop tile archive.
 
 ## Routes
