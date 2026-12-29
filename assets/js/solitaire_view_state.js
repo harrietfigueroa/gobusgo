@@ -4,19 +4,26 @@
 // lifted comes with each board, and every move is sent for the worker to accept
 // or refuse.
 //
-// The worker answers each action with one state, in order. A move, an undo, or
-// a new deal is sent only once every action before it is answered, so each is
-// made on the board the worker holds. What the rider does until then is held, in
-// order, and done on the board of the answer. A pause, a resume, and a catch-up
-// are sent at once.
+// The worker answers the start and each action with one state, in order, which
+// names its number. A move, an undo, or a new deal is sent from a board only once
+// every action before it is answered, so each is made on the board the worker
+// holds. What the rider does until then is held, in order, and done on the board
+// of the answer. A pause, a resume, and a catch-up are sent at once. Where no
+// board is shown nothing is held, since what is pressed there is meant for no
+// board that comes.
+//
+// A new deal says which started game the rider has agreed to end: the one the
+// question stood over as the button was pressed. A worker that finds another
+// started game deals nothing, and the question is asked over that game.
 //
 // A pause covers the board, and a resume uncovers it, before the worker answers,
 // so what is shown follows from what the rider asked for last.
 
 import {assertCondition, unreachable} from "#core/assert.js"
-import {SolitaireActionKind, SolitaireMoveKind, SolitairePhase, SolitaireReplyKind, SolitaireStateKind} from "./games_messages.js"
+import {SolitaireActionKind, SolitaireAgreementKind, SolitaireMoveKind, SolitairePhase, SolitaireReplyKind, SolitaireStateKind} from "./games_messages.js"
 import {NO_PLACE, PlaceKind, STOCK_PLACE, cardPlace, columnPlace, controlOfPile, isControl, isSamePlace, isSameTable, pileOf, runFrom} from "./solitaire_board.js"
 import {Direction, neighborOf} from "./solitaire_layout.js"
+import {NO_AGREEMENT, isAgreedToEnd} from "./solitaire_progress.js"
 import {CAUGHT_UP_TEXT, NEW_DEAL_TEXT, NO_TEXT, QUESTION_TEXT, movedText, refusalText, undoneText, wonText} from "./solitaire_view_text.js"
 
 /**
@@ -88,7 +95,7 @@ export const ViewEventKind = Object.freeze({
 /**
  * What an event asks for, once its state is drawn:
  *
- * - `{kind: start}`: a session, from what storage holds.
+ * - `{kind: start, number}`: a session, from what storage holds.
  * - `{kind: act, action}`: an action of a `SolitaireActionKind` for the worker,
  *   a new deal, a resume, and a catch-up without what storage holds, which is
  *   read as they are sent.
@@ -98,8 +105,12 @@ export const ViewEventKind = Object.freeze({
  */
 export const ViewEffectKind = Object.freeze({start: "start", act: "act", announce: "announce", focus: "focus"})
 
-/** Where focus belongs: the state's `focus`, a place on the board, the button of what is shown, or the words in the board's place. */
-export const FocusTarget = Object.freeze({place: "place", button: "button", cover: "cover"})
+/**
+ * Where focus belongs: the state's `focus`, a place on the board, the button of
+ * what is shown, the words in the board's place, or, while it asks whether to
+ * end the game, the button that deals anew.
+ */
+export const FocusTarget = Object.freeze({place: "place", button: "button", cover: "cover", newDeal: "newDeal"})
 
 /**
  * What becomes of a key as it goes down: the `browser` has it, the `view` acts
@@ -110,11 +121,12 @@ export const KeyUse = Object.freeze({browser: "browser", view: "view", dropped: 
 /** The most acts held while an answer is waited for. */
 export const HELD_COUNT_MAX = 16
 
-// What the worker has yet to answer: a move or an undo, whose answer names its
-// number, a new deal, whose answer is a search, or any other action.
+// What the worker has yet to answer, each with its `number`: a move or an undo,
+// with its `act`, a new deal, or the start or any other action.
 const AskKind = Object.freeze({change: "change", newDeal: "newDeal", other: "other"})
 
-// What a rider does to the game, one at a time and in order.
+// What a rider does to the game, one at a time and in order. A new deal holds
+// what the rider had `agreed` to as it was pressed.
 const ActKind = Object.freeze({tap: "tap", drop: "drop", undo: "undo", newDeal: "newDeal", putDown: "putDown"})
 
 // A pointer on the board: none; one `pressed` on a card, which has yet to move
@@ -129,7 +141,6 @@ const NO_ASKS = Object.freeze([])
 const NO_GESTURE = Object.freeze({kind: GestureKind.none})
 const RELEASED_GESTURE = Object.freeze({kind: GestureKind.released})
 const FOCUS_EFFECT = Object.freeze({kind: ViewEffectKind.focus})
-const START_EFFECT = Object.freeze({kind: ViewEffectKind.start})
 const PREPARING = Object.freeze({kind: ScreenKind.preparing})
 const DEALING = Object.freeze({kind: ScreenKind.dealing})
 const UNAVAILABLE = Object.freeze({
@@ -144,7 +155,6 @@ const FAILED_PLAY = Object.freeze({
   kind: ScreenKind.failed,
   message: Object.freeze({headline: "The game stopped", caption: "Try again to go on from your last move."})
 })
-const OTHER_ASK = Object.freeze({kind: AskKind.other, isClockPassed: false})
 const FIRST_COLUMN = columnPlace(0)
 const NUMBER_FIRST = 1
 const ENTER_KEY = "Enter"
@@ -165,19 +175,20 @@ export function openedView() {
   return started({nextNumber: NUMBER_FIRST})
 }
 
-function started({nextNumber}) {
+function started({nextNumber: number}) {
   const state = {
     screen: PREPARING,
     isClockWanted: true,
-    asks: [OTHER_ASK],
+    asks: [{kind: AskKind.other, number}],
     held: NOTHING_HELD,
-    nextNumber,
+    nextNumber: number + 1,
     pick: NO_PLACE,
     focus: FIRST_COLUMN,
     gesture: NO_GESTURE,
-    isDealQuestioned: false
+    isDealQuestioned: false,
+    agreed: NO_AGREEMENT
   }
-  return {state, effects: [START_EFFECT, FOCUS_EFFECT]}
+  return {state, effects: [{kind: ViewEffectKind.start, number}, FOCUS_EFFECT]}
 }
 
 /** The `ShownKind` of `state`. */
@@ -212,6 +223,10 @@ export function shownKindOf({screen, isClockWanted}) {
 
 /** The `FocusTarget` of what the view shows. */
 export function focusTargetOf(state) {
+  if (state.isDealQuestioned) {
+    return FocusTarget.newDeal
+  }
+
   const shown = shownKindOf(state)
 
   switch (shown) {
@@ -346,9 +361,9 @@ function stepOf({state, event}) {
     case ViewEventKind.focused:
       return onFocused({state, place: event.place})
     case ViewEventKind.undoPicked:
-      return acted({state, act: {kind: ActKind.undo}})
+      return onUndo(state)
     case ViewEventKind.newDealPicked:
-      return acted({state, act: {kind: ActKind.newDeal}})
+      return onNewDeal(state)
     case ViewEventKind.mainPicked:
       return onMain(state)
     case ViewEventKind.keyPressed:
@@ -398,7 +413,9 @@ function spentGesture(gesture) {
 }
 
 function asked({state, action}) {
-  return {state: {...state, asks: [...state.asks, OTHER_ASK]}, effects: [acting(action)]}
+  const {nextNumber: number, asks} = state
+  const next = {...state, nextNumber: number + 1, asks: [...asks, {kind: AskKind.other, number}]}
+  return {state: next, effects: [acting({...action, number})]}
 }
 
 function onReopened(state) {
@@ -459,7 +476,7 @@ function onMain(state) {
       return onResumed(state)
     case ShownKind.won:
     case ShownKind.unavailable:
-      return acted({state, act: {kind: ActKind.newDeal}})
+      return onNewDeal(state)
     case ShownKind.failed:
       return started(state)
     default:
@@ -467,8 +484,59 @@ function onMain(state) {
   }
 }
 
-// Does `act` where every action is answered, and holds it until then otherwise.
+function onUndo(state) {
+  if (!isPlaying(state)) {
+    return unchanged(state)
+  }
+
+  return acted({state, act: {kind: ActKind.undo}})
+}
+
+// What the rider has agreed to end: over a board, its game where the question
+// stands over it, and over none what the last new deal was to end.
+function agreementOf({screen, isDealQuestioned, agreed}) {
+  if (screen.kind !== ScreenKind.board) {
+    return agreed
+  }
+
+  if (!isDealQuestioned) {
+    return NO_AGREEMENT
+  }
+
+  return {kind: SolitaireAgreementKind.deal, dealNumber: screen.board.dealNumber}
+}
+
+// A new deal is asked for at once where no board is shown, since there is none
+// to wait for.
+function onNewDeal(state) {
+  const act = {kind: ActKind.newDeal, agreed: agreementOf(state)}
+
+  switch (state.screen.kind) {
+    case ScreenKind.board:
+      return acted({state, act})
+    case ScreenKind.unavailable:
+      return sentNewDeal({state, act})
+    case ScreenKind.dealing:
+      if (state.isClockWanted) {
+        return unchanged(state)
+      }
+
+      return sentNewDeal({state, act})
+    case ScreenKind.preparing:
+    case ScreenKind.failed:
+      return unchanged(state)
+    default:
+      return unreachable(state.screen.kind, "solitaire view: a screen of unknown kind")
+  }
+}
+
+// Does `act`, on a board, where every action is answered, and holds it until
+// then otherwise.
 function acted({state, act}) {
+  if (state.screen.kind !== ScreenKind.board) {
+    return unchanged(state)
+  }
+
   if (state.asks.length === 0) {
     return performed({state, act})
   }
@@ -482,7 +550,7 @@ function acted({state, act}) {
 
 function performed({state, act}) {
   if (act.kind === ActKind.newDeal) {
-    return performedNewDeal(state)
+    return performedNewDeal({state, act})
   }
 
   if (!isPlaying(state)) {
@@ -525,27 +593,31 @@ function performedUndo({state, act}) {
   return sentChange({state: {...state, pick: NO_PLACE}, act, action: {kind: SolitaireActionKind.undo}})
 }
 
-// A deal asked for over a won game, over a search that ended, or before the
-// first move ends no game that the rider plays.
-function performedNewDeal(state) {
-  const shown = shownKindOf(state)
-  const isBetweenSessions = shown === ShownKind.preparing || shown === ShownKind.failed
-  const isRefused = isBetweenSessions || shown === ShownKind.dealing
-
-  if (isRefused) {
-    return unchanged(state)
-  }
-
-  const isInPlay = shown === ShownKind.playing || shown === ShownKind.paused
-  const isStarted = isInPlay && state.screen.board.phase !== SolitairePhase.ready
-  const isQuestionDue = isStarted && !state.isDealQuestioned
+// A deal asked for over a won game or before the first move ends no game that
+// the rider plays.
+function performedNewDeal({state, act}) {
+  const {phase, dealNumber} = state.screen.board
+  const isStarted = phase === SolitairePhase.running || phase === SolitairePhase.paused
+  const isQuestionDue = isStarted && !isAgreedToEnd({agreed: act.agreed, dealNumber})
 
   if (isQuestionDue) {
     return {state: {...state, isDealQuestioned: true}, effects: [announcing(QUESTION_TEXT)]}
   }
 
-  const next = {...atRest(state), screen: DEALING, isClockWanted: true, asks: [...state.asks, {kind: AskKind.newDeal}]}
-  return {state: next, effects: [acting({kind: SolitaireActionKind.newDeal})]}
+  return sentNewDeal({state, act})
+}
+
+function sentNewDeal({state, act: {agreed}}) {
+  const {nextNumber: number, asks} = state
+  const next = {
+    ...atRest(state),
+    screen: DEALING,
+    isClockWanted: true,
+    nextNumber: number + 1,
+    asks: [...asks, {kind: AskKind.newDeal, number}],
+    agreed
+  }
+  return {state: next, effects: [acting({kind: SolitaireActionKind.newDeal, number, agreed})]}
 }
 
 // `place` as a pick: a card the worker says can be lifted, or none.
@@ -776,7 +848,7 @@ function pointerCanceled({state, pointerId}) {
 }
 
 function onReceived({state, received}) {
-  const asks = asksAfter({state, received})
+  const asks = asksAfter({asks: state.asks, reply: received.reply})
   const next = {...state, asks}
 
   // A state of the game before, sent before the worker heard of the new deal.
@@ -791,7 +863,7 @@ function onReceived({state, received}) {
     case SolitaireStateKind.unavailable:
       return onUnavailable(next)
     case SolitaireStateKind.board:
-      return onBoard({state: next, board: received, settled: settledChange({before: state.asks, after: asks})})
+      return onBoard({state: next, board: received, settled: settledAsk({before: state.asks, after: asks})})
     default:
       return unreachable(received.kind, "solitaire view: a state of unknown kind")
   }
@@ -812,81 +884,41 @@ function isNewDealAsk({kind}) {
   return kind === AskKind.newDeal
 }
 
-// What the worker has yet to answer once `received` has arrived. The states that
-// answer nothing are the clock's and the end of a search.
-function asksAfter({state, received}) {
-  const {asks} = state
-
+// What the worker has yet to answer once a state with `reply` has arrived. The
+// states that answer nothing are the clock's and those a search ends with.
+function asksAfter({asks, reply}) {
   if (asks.length === 0) {
     return asks
   }
 
   const [ask, ...rest] = asks
+  const isAnswered = reply.kind !== SolitaireReplyKind.none && reply.number === ask.number
 
-  switch (ask.kind) {
-    case AskKind.change:
-      if (received.reply.number === ask.number) {
-        return rest
-      }
-
-      return asks
-    case AskKind.newDeal:
-      if (received.kind === SolitaireStateKind.dealing) {
-        return rest
-      }
-
-      return asks
-    case AskKind.other:
-      return asksAfterOther({state, received})
-    default:
-      return unreachable(ask.kind, "solitaire view: an ask of unknown kind")
+  if (isAnswered) {
+    return rest
   }
+
+  return asks
 }
 
-// A state with no number that looks like the clock's is passed over once: the
-// clock sends one a second, so a second one cannot be on its way as well. A game
-// taken from storage with these cards and more time looks the same, and is then
-// answered for by the clock's next state.
-function asksAfterOther({state, received}) {
-  const [ask, ...rest] = state.asks
-  const isPassed = !ask.isClockPassed && isClockState({screen: state.screen, received})
-
-  if (isPassed) {
-    return [{...ask, isClockPassed: true}, ...rest]
-  }
-
-  return rest
+// What the last state answered, as a list of one or none.
+function settledAsk({before, after}) {
+  return before.slice(0, before.length - after.length)
 }
 
-function isClockState({screen, received}) {
-  const isBoardKept = screen.kind === ScreenKind.board && received.kind === SolitaireStateKind.board
-
-  if (!isBoardKept) {
-    return false
-  }
-
-  const {board} = screen
-  const isRunning = board.phase === SolitairePhase.running && received.phase === SolitairePhase.running
-  const isLater = isRunning && received.elapsedMs > board.elapsedMs
-  return isLater && isSameTable({board, other: received})
-}
-
-// The change that the last state answered, as a list of one or none.
-function settledChange({before, after}) {
-  const [ask] = before
-  const isSettled = before.length > after.length && ask.kind === AskKind.change
-
-  if (isSettled) {
-    return [ask]
-  }
-
-  return []
+function isChangeAsk({kind}) {
+  return kind === AskKind.change
 }
 
 function onBoard({state, board, settled}) {
   const {screen} = state
-  const {step, isFocusMoved} = placedOn({state, board, settled})
-  const effects = announcementsOf({screen, board, settled})
+  const changes = settled.filter(isChangeAsk)
+  const {step: placed, isFocusMoved} = placedOn({state, board, settled: changes})
+  // A new deal that is answered with a board was refused, since that board's game
+  // is one the rider was not asked about.
+  const isDealRefused = settled.some(isNewDealAsk)
+  const step = {...placed, isDealQuestioned: placed.isDealQuestioned || isDealRefused}
+  const effects = announcementsOf({screen, board, settled: changes})
 
   if (isFocusMoved) {
     effects.push(FOCUS_EFFECT)
@@ -1047,7 +1079,7 @@ function announcementsOf({screen, board, settled}) {
 // answers no change is another tab's.
 function announcedText({screen, board, settled}) {
   if (screen.kind === ScreenKind.dealing) {
-    return NEW_DEAL_TEXT
+    return dealtText(board)
   }
 
   if (screen.kind !== ScreenKind.board) {
@@ -1069,6 +1101,27 @@ function announcedText({screen, board, settled}) {
   }
 
   return CAUGHT_UP_TEXT
+}
+
+// What is said of the board that ends a search: the deal found answers nothing,
+// and a game taken from another tab answers the action it was read with.
+function dealtText(board) {
+  const {reply} = board
+
+  switch (reply.kind) {
+    case SolitaireReplyKind.none:
+      return NEW_DEAL_TEXT
+    case SolitaireReplyKind.accepted:
+      if (board.phase === SolitairePhase.won) {
+        return wonText(board)
+      }
+
+      return CAUGHT_UP_TEXT
+    case SolitaireReplyKind.refused:
+      return refusalText(reply.reason)
+    default:
+      return unreachable(reply.kind, "solitaire view: a reply of unknown kind")
+  }
 }
 
 function changeText({act, before, after}) {

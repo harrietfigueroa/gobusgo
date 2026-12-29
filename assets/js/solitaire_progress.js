@@ -10,6 +10,8 @@
 // over no record that is ahead of it, so the tab that is behind takes the
 // other's game on.
 
+import {SolitaireAgreementKind} from "./games_messages.js"
+
 /** The version of a record's shape. */
 export const RECORD_VERSION = 1
 
@@ -17,6 +19,9 @@ export const RECORD_VERSION = 1
 export const StoredGameKind = Object.freeze({none: "none", found: "found"})
 
 export const NO_STORED_GAME = Object.freeze({kind: StoredGameKind.none})
+
+/** The agreement of a rider who was asked about no game. */
+export const NO_AGREEMENT = Object.freeze({kind: SolitaireAgreementKind.none})
 
 /**
  * What a write of a record comes to: it is stored, it is left out since the
@@ -81,6 +86,33 @@ export function isRecordAhead({record, other}) {
   return record.elapsedMs > other.elapsedMs
 }
 
+/** Whether `agreed` is to end the game of the deal `dealNumber`. */
+export function isAgreedToEnd({agreed, dealNumber}) {
+  return agreed.kind === SolitaireAgreementKind.deal && agreed.dealNumber === dealNumber
+}
+
+function isStarted({moves, elapsedMs}) {
+  return moves !== "" || elapsedMs > 0
+}
+
+/**
+ * Whether the game of `record` is gone on with, and not that of `other`, by a
+ * rider who has `agreed` to end one: where it is ahead, and where `other` is a
+ * later deal not begun, dealt before the rider was asked about the started game
+ * of `record`.
+ */
+export function isRecordPreferred({record, other, agreed}) {
+  if (isRecordAhead({record, other})) {
+    return true
+  }
+
+  const isInPlay = isStarted(record) && !record.isWon
+  const isUnasked = isInPlay && !isAgreedToEnd({agreed, dealNumber: record.dealNumber})
+  const isLaterDeal = other.dealNumber > record.dealNumber
+  const isDealUnplayed = isLaterDeal && !isStarted(other)
+  return isUnasked && isDealUnplayed
+}
+
 function isSameRecord({record, other}) {
   for (const [name, field] of Object.entries(record)) {
     if (other[name] !== field) {
@@ -92,22 +124,23 @@ function isSameRecord({record, other}) {
 }
 
 /**
- * Whether the record of `value`, `{record, refused}`, is not to be written over
- * `stored`, what storage holds at that moment, since the stored record is ahead.
- * A stored record that is the very one the rules refused is ahead of nothing;
- * one that another tab wrote in its place since then can be.
+ * Whether the record of `value`, `{record, refused, agreed}`, is not to be
+ * written over `stored`, what storage holds at that moment, since the stored
+ * record is preferred to it. A stored record that is the very one the rules
+ * refused is preferred to nothing; one that another tab wrote in its place since
+ * then can be.
  */
 export function isBehind({stored, value}) {
   if (stored.kind === StoredGameKind.none) {
     return false
   }
 
-  const {record, refused} = value
+  const {record, refused, agreed} = value
   const isRefused = refused.kind === StoredGameKind.found && isSameRecord({record: stored.record, other: refused.record})
 
   if (isRefused) {
     return false
   }
 
-  return isRecordAhead({record: stored.record, other: record})
+  return isRecordPreferred({record: stored.record, other: record, agreed})
 }

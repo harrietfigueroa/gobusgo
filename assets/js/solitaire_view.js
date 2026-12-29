@@ -64,7 +64,7 @@ const storedActionKinds = Object.freeze([SolitaireActionKind.newDeal, SolitaireA
 const boardShownKinds = Object.freeze([ShownKind.playing, ShownKind.won])
 const pausedKinds = Object.freeze([ShownKind.paused, ShownKind.dealPaused])
 const dealingKinds = Object.freeze([ShownKind.preparing, ShownKind.dealing])
-const deallessKinds = Object.freeze([ShownKind.unavailable, ShownKind.failed])
+const captionlessKinds = Object.freeze([ShownKind.won, ShownKind.unavailable, ShownKind.failed])
 
 function coverElements() {
   const root = element({tag: "div", className: "solitaire-cover"})
@@ -113,13 +113,10 @@ function elapsedMsOf({screen}) {
   return TIME_NONE_MS
 }
 
+// The caption keeps its room where it is not shown, so nothing under it moves.
 function drawHeader({header, state, shown}) {
-  if (deallessKinds.includes(shown)) {
-    writeText({target: header.caption, text: NO_TEXT})
-  } else {
-    writeText({target: header.caption, text: CAPTION_TEXT})
-  }
-
+  writeText({target: header.caption, text: CAPTION_TEXT})
+  header.caption.toggleAttribute("data-unseen", captionlessKinds.includes(shown))
   const elapsedMs = elapsedMsOf(state)
   writeText({target: header.reading, text: timeText(elapsedMs)})
   const isStopped = pausedKinds.includes(shown)
@@ -196,6 +193,8 @@ function focusTargetElement({elements, state}) {
       return elements.cover.coverButton
     case FocusTarget.cover:
       return elements.cover.root
+    case FocusTarget.newDeal:
+      return elements.controls.newDeal
     default:
       return unreachable(target, "solitaire view: a focus target of unknown kind")
   }
@@ -287,11 +286,11 @@ function start({container}) {
 
   // The live region is emptied, since a second failure in the same words is
   // news too.
-  function startSession() {
+  function startSession(number) {
     elements.status.textContent = NO_TEXT
     session = startGame({
       game: GameName.solitaire,
-      options: {stored: storedSettings.readSolitaireGame()},
+      options: {number, stored: storedSettings.readSolitaireGame()},
       onState(received) { send({kind: ViewEventKind.received, state: received}) },
       onStore: store,
       onFailure() { send({kind: ViewEventKind.failed}) }
@@ -301,7 +300,7 @@ function start({container}) {
   function applyEffect(effect) {
     switch (effect.kind) {
       case ViewEffectKind.start:
-        startSession()
+        startSession(effect.number)
         break
       case ViewEffectKind.act:
         session.act(withStored(effect.action))

@@ -17,6 +17,7 @@ import {
   RequestKind,
   SOLITAIRE_RANK_COUNT,
   SolitaireActionKind,
+  SolitaireAgreementKind,
   SolitaireMoveKind,
   SolitairePhase,
   SolitairePileKind,
@@ -26,7 +27,7 @@ import {
   SolitaireSuit
 } from "../../assets/js/games_messages.js"
 import {WakeKind, createWorkerSessions} from "../../assets/js/games_worker_sessions.js"
-import {GameWriteKind, NO_STORED_GAME, RECORD_VERSION, StoredGameKind} from "../../assets/js/solitaire_progress.js"
+import {GameWriteKind, NO_AGREEMENT, NO_STORED_GAME, RECORD_VERSION, StoredGameKind} from "../../assets/js/solitaire_progress.js"
 import {cardsOf, textOfCards, textOfMoves} from "../../assets/js/solitaire_record_text.js"
 import {solitaireGame} from "../../assets/js/solitaire_session.js"
 import {RetiredStorageKey, StorageKey, openStoredSettings} from "../../assets/js/stored_settings.js"
@@ -41,6 +42,9 @@ const THIRD_SEED = 3
 const MISSED_SEED = 4
 const NO_WAKE = Object.freeze({kind: WakeKind.none})
 const NO_REPLY = Object.freeze({kind: SolitaireReplyKind.none})
+// The number of an action whose case names none, and the answer to it.
+const ACTION_NUMBER = 1
+const ACCEPTED = Object.freeze({kind: SolitaireReplyKind.accepted, number: ACTION_NUMBER})
 const TURN = Object.freeze({kind: SolitaireMoveKind.turnStock})
 const TURN_OVER = Object.freeze({kind: SolitaireMoveKind.turnWasteOver})
 const COLUMN_COUNT = 7
@@ -93,11 +97,15 @@ function recordOf({deal = firstDeal.deal, codes = [], dealNumber = 1, revision =
 
 function started({seeds = [FIRST_SEED], stored = NO_STORED_GAME, rules = binding, nowMs = 0} = {}) {
   const game = solitaireGame(rules, seedsOf(seeds))
-  return {game, step: game.start({options: {stored}, nowMs})}
+  return {game, step: game.start({options: {number: ACTION_NUMBER, stored}, nowMs})}
+}
+
+function agreedTo(dealNumber) {
+  return {kind: SolitaireAgreementKind.deal, dealNumber}
 }
 
 function act({game, step, action, nowMs = 0}) {
-  return game.act({session: step.session, action, nowMs})
+  return game.act({session: step.session, action: {number: ACTION_NUMBER, ...action}, nowMs})
 }
 
 function startOverUnknownKind() {
@@ -214,13 +222,14 @@ deepStrictEqual(Object.values(suitNames), suits, "the suits are the core's, in i
 deepStrictEqual({...binding.solitaireMoveKindNames()}, {...SolitaireMoveKind}, "the kinds of a move are the core's")
 deepStrictEqual({...binding.solitairePileKindNames()}, {...SolitairePileKind}, "the kinds of a pile are the core's")
 deepStrictEqual({...binding.solitairePhaseNames()}, {...SolitairePhase}, "the phases are the core's")
-deepStrictEqual({noBoard: SolitaireRefusal.noBoard, ...binding.solitairePlayRefusalNames()}, {...SolitaireRefusal}, "the refusals are the core's and one more")
+const {noBoard, notAsked} = SolitaireRefusal
+deepStrictEqual({noBoard, notAsked, ...binding.solitairePlayRefusalNames()}, {...SolitaireRefusal}, "the refusals are the core's and two more")
 strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ranks is the core's")
 
 // A first start says that a deal is made, and then draws and stores it.
 {
   const {game, step: first} = started()
-  deepStrictEqual(first.answers, [{kind: AnswerKind.state, state: {kind: SolitaireStateKind.dealing, reply: NO_REPLY}}], "a start with no game says that a deal is made")
+  deepStrictEqual(first.answers, [{kind: AnswerKind.state, state: {kind: SolitaireStateKind.dealing, reply: ACCEPTED}}], "a start with no game says that a deal is made, and names its number")
   deepStrictEqual(first.wake, {kind: WakeKind.due, atMs: 0}, "and is due at once")
   const step = settled({game, step: first})
   const dealtGame = binding.solitaireNewGame(firstDeal.deal)
@@ -245,8 +254,8 @@ strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ra
     liftableCards: Array.from(liftable),
     reply: NO_REPLY
   }
-  const value = {record: recordOf(), refused: NO_STORED_GAME}
-  deepStrictEqual(step.answers, [{kind: AnswerKind.state, state: expected}, {kind: AnswerKind.store, value}], "a deal is drawn in plain lists, and stored before its first move")
+  const value = {record: recordOf(), refused: NO_STORED_GAME, agreed: NO_AGREEMENT}
+  deepStrictEqual(step.answers, [{kind: AnswerKind.store, value}, {kind: AnswerKind.state, state: expected}], "a deal is stored, and then drawn in plain lists")
   deepStrictEqual(step.wake, NO_WAKE, "a game that waits for its first move wakes for nothing")
   strictEqual(columns.length, COLUMN_COUNT, "there are seven columns")
   strictEqual(cardsNamedIn(stateOf(step)).size, DEAL_FACE_UP_COUNT, "and a state names no card that lies face down")
@@ -274,7 +283,7 @@ strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ra
   const missed = woken({game, step: first})
   const proved = woken({game, step: missed})
   deepStrictEqual(proved.answers, [], "a deal found is not drawn in the task that found it")
-  const paused = {kind: AnswerKind.state, state: {kind: SolitaireStateKind.dealPaused, reply: NO_REPLY}}
+  const paused = {kind: AnswerKind.state, state: {kind: SolitaireStateKind.dealPaused, reply: ACCEPTED}}
 
   for (const [name, step] of Object.entries({first, missed, proved})) {
     const stopped = act({game, step, action: {kind: SolitaireActionKind.pause}, nowMs: 5})
@@ -291,10 +300,8 @@ strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ra
   deepStrictEqual(kindsOf(resumed), [AnswerKind.state], "a resume stores nothing")
   strictEqual(stateOf(resumed).kind, SolitaireStateKind.dealing, "and says that a deal is made")
   strictEqual(storeOf(settled({game, step: resumed, nowMs: 9})).record.deal, textOfCards(secondDeal.deal), "from a new seed")
-  const reopened = act({game, step: stopped, action: {kind: SolitaireActionKind.reopen, stored: NO_STORED_GAME}, nowMs: 9})
-  strictEqual(storeOf(settled({game, step: reopened, nowMs: 9})).record.deal, textOfCards(thirdDeal.deal), "a reopen searches anew too")
-  const reopenedAgain = act({game, step: reopened, action: {kind: SolitaireActionKind.reopen, stored: NO_STORED_GAME}, nowMs: 9})
-  deepStrictEqual(reopenedAgain, reopened, "and leaves a search that runs as it is")
+  const resumedAgain = act({game, step: resumed, action: {kind: SolitaireActionKind.resume, stored: NO_STORED_GAME}, nowMs: 9})
+  deepStrictEqual(resumedAgain, resumed, "and a second one leaves a search that runs as it is")
 }
 
 // A search with no attempt left.
@@ -313,8 +320,8 @@ strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ra
   deepStrictEqual(step.answers, [{kind: AnswerKind.state, state: {kind: SolitaireStateKind.unavailable, reply: NO_REPLY}}], "and then says that it found none")
   deepStrictEqual(step.wake, NO_WAKE, "and is made no further")
   const paused = act({game, step, action: {kind: SolitaireActionKind.pause}})
-  deepStrictEqual(paused, step, "a pause leaves it said")
-  const again = act({game, step, action: {kind: SolitaireActionKind.newDeal, stored: NO_STORED_GAME}})
+  deepStrictEqual(stateOf(paused), {kind: SolitaireStateKind.unavailable, reply: ACCEPTED}, "a pause leaves it said")
+  const again = act({game, step, action: {kind: SolitaireActionKind.newDeal, stored: NO_STORED_GAME, agreed: NO_AGREEMENT}})
   strictEqual(stateOf(again).kind, SolitaireStateKind.dealing, "another try searches again")
   settled({game, step: again})
   strictEqual(attempts[attemptCountMax], MISSED_SEED, "from a new seed")
@@ -368,14 +375,15 @@ strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ra
   deepStrictEqual(pausedAgain, {...paused, answers: [paused.answers[0]]}, "a second pause is drawn and stores nothing")
   const whilePaused = played({game, step: paused, move: TURN, nowMs: 5000, number: 45})
   deepStrictEqual(stateOf(whilePaused).reply, {kind: SolitaireReplyKind.refused, number: 45, reason: SolitaireRefusal.paused}, "a move of a paused game is refused")
-  const reopened = act({game, step: paused, action: {kind: SolitaireActionKind.reopen, stored: NO_STORED_GAME}, nowMs: 5000})
-  deepStrictEqual(reopened, pausedAgain, "a reopen draws the game, its clock standing")
+  const caughtUp = act({game, step: paused, action: {kind: SolitaireActionKind.catchUp, stored: NO_STORED_GAME}, nowMs: 5000})
+  deepStrictEqual(caughtUp, pausedAgain, "a catch-up draws the game, its clock standing")
   const resumed = act({game, step: paused, action: {kind: SolitaireActionKind.resume, stored: NO_STORED_GAME}, nowMs: 9000})
   strictEqual(stateOf(resumed).phase, SolitairePhase.running, "a resume starts the clock")
   deepStrictEqual(kindsOf(resumed), [AnswerKind.state], "and stores nothing")
   deepStrictEqual(resumed.wake, {kind: WakeKind.due, atMs: 9100}, "from the time played")
   const resumedReady = act({game, step: ready, action: {kind: SolitaireActionKind.resume, stored: NO_STORED_GAME}, nowMs: 9000})
-  deepStrictEqual(resumedReady, {...ready, answers: [ready.answers[0]]}, "a resume of a game not begun draws it and starts nothing")
+  deepStrictEqual(resumedReady.answers, [{kind: AnswerKind.state, state: {...stateOf(ready), reply: ACCEPTED}}], "a resume of a game not begun draws it")
+  deepStrictEqual([resumedReady.session, resumedReady.wake], [ready.session, NO_WAKE], "and starts nothing")
 }
 
 // A whole game, won by the moves the core found, with no face-down card named
@@ -424,7 +432,7 @@ strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ra
 
   const {step: reloaded} = started({seeds: [], stored: found(record)})
   deepStrictEqual(kindsOf(reloaded), [AnswerKind.state], "a reload stores nothing")
-  deepStrictEqual(stateOf(reloaded), {...stateOf(step), reply: NO_REPLY}, "and shows the win")
+  deepStrictEqual(stateOf(reloaded), {...stateOf(step), reply: ACCEPTED}, "and shows the win")
   deepStrictEqual(reloaded.wake, NO_WAKE, "and wakes for nothing")
 
   let back = before
@@ -444,7 +452,11 @@ strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ra
   const {game, step: ready} = dealt({seeds: [FIRST_SEED, SECOND_SEED, THIRD_SEED]})
   const running = played({game, step: ready, move: TURN, nowMs: 0})
   const {record} = storeOf(running)
-  const asked = act({game, step: running, action: {kind: SolitaireActionKind.newDeal, stored: found(record)}, nowMs: 700})
+  const unasked = act({game, step: running, action: {kind: SolitaireActionKind.newDeal, stored: found(record), agreed: agreedTo(SECOND_DEAL_NUMBER), number: 7}, nowMs: 700})
+  const {session: unaskedSession, answers: unaskedAnswers, wake: unaskedWake} = unasked
+  deepStrictEqual(unaskedAnswers, [{kind: AnswerKind.state, state: {...stateOf(running), reply: {kind: SolitaireReplyKind.refused, number: 7, reason: SolitaireRefusal.notAsked}}}], "a new deal over a game the rider was not asked about draws it, and stores nothing")
+  deepStrictEqual([unaskedSession.held, unaskedWake], [running.session.held, running.wake], "and leaves it running")
+  const asked = act({game, step: running, action: {kind: SolitaireActionKind.newDeal, stored: found(record), agreed: agreedTo(1)}, nowMs: 700})
   deepStrictEqual(kindsOf(asked), [AnswerKind.state, AnswerKind.store], "a new deal draws and stores")
   strictEqual(stateOf(asked).kind, SolitaireStateKind.dealing, "it says that a deal is made")
   deepStrictEqual(storeOf(asked).record, {...record, elapsedMs: 700}, "and the game before is kept, with its time")
@@ -456,7 +468,7 @@ strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ra
   const undo = act({game, step: asked, action: {kind: SolitaireActionKind.undo, number: 9}, nowMs: 710})
   deepStrictEqual(stateOf(undo).reply, {kind: SolitaireReplyKind.refused, number: 9, reason: SolitaireRefusal.noBoard}, "and so is an undo")
 
-  const again = act({game, step: asked, action: {kind: SolitaireActionKind.newDeal, stored: found(storeOf(asked).record)}, nowMs: 720})
+  const again = act({game, step: asked, action: {kind: SolitaireActionKind.newDeal, stored: found(storeOf(asked).record), agreed: agreedTo(1)}, nowMs: 720})
   deepStrictEqual(kindsOf(again), [AnswerKind.state], "a new deal asked for twice stores nothing more")
   const drawn = settled({game, step: again, nowMs: 720})
   strictEqual(stateOf(drawn).dealNumber, SECOND_DEAL_NUMBER, "a new deal has the next number")
@@ -496,7 +508,7 @@ strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ra
     const {step: shown} = started({seeds: [], stored: found(expected)})
     const {game, step} = started({seeds: [SECOND_SEED], stored: held})
 
-    for (const kind of [SolitaireActionKind.reopen, SolitaireActionKind.resume, SolitaireActionKind.catchUp]) {
+    for (const kind of [SolitaireActionKind.resume, SolitaireActionKind.catchUp]) {
       const taken = act({game, step, action: {kind, stored: found(record)}, nowMs: 0})
       const {columns, waste, dealNumber, elapsedMs} = stateOf(taken)
       const {columns: shownColumns, waste: shownWaste} = stateOf(shown)
@@ -504,10 +516,10 @@ strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ra
       deepStrictEqual(kindsOf(taken), [AnswerKind.state], `a ${kind} over ${name} stores nothing`)
     }
 
-    const asked = act({game, step, action: {kind: SolitaireActionKind.newDeal, stored: found(record)}, nowMs: 0})
+    const asked = act({game, step, action: {kind: SolitaireActionKind.newDeal, stored: found(record), agreed: agreedTo(expected.dealNumber)}, nowMs: 0})
     const drawn = settled({game, step: asked})
     strictEqual(storeOf(drawn).record.dealNumber, expected.dealNumber + 1, `a new deal over ${name} takes a number above both`)
-    const later = found({...record, dealNumber: record.dealNumber + HIGH_NUMBER})
+    const later = found(recordOf({dealNumber: HIGH_NUMBER}))
     const caughtUp = act({game, step: asked, action: {kind: SolitaireActionKind.catchUp, stored: later}, nowMs: 0})
     strictEqual(storeOf(settled({game, step: caughtUp})).record.dealNumber, later.record.dealNumber + 1, "and so it does over one read as it searched")
   }
@@ -543,11 +555,12 @@ strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ra
     const {game, step: first} = started({seeds: [FIRST_SEED], stored})
     strictEqual(stateOf(first).kind, SolitaireStateKind.dealing, `a refused record reads as no game: ${name}`)
     const step = settled({game, step: first})
-    deepStrictEqual(storeOf(step), {record: recordOf(), refused: stored}, `the first deal is stored as such over it: ${name}`)
+    deepStrictEqual(storeOf(step), {record: recordOf(), refused: stored, agreed: NO_AGREEMENT}, `the first deal is stored as such over it: ${name}`)
     const {game: other, step: ready} = dealt()
     const caughtUp = act({game: other, step: ready, action: {kind: SolitaireActionKind.catchUp, stored}, nowMs: 0})
-    deepStrictEqual(caughtUp.answers, [ready.answers[0], {kind: AnswerKind.store, value: {record: recordOf(), refused: stored}}], `a game held is stored over it at once: ${name}`)
-    const healed = act({game: other, step: caughtUp, action: {kind: SolitaireActionKind.reopen, stored: found(recordOf())}, nowMs: 0})
+    const healing = {kind: AnswerKind.store, value: {record: recordOf(), refused: stored, agreed: NO_AGREEMENT}}
+    deepStrictEqual(caughtUp.answers, [{kind: AnswerKind.state, state: {...stateOf(ready), reply: ACCEPTED}}, healing], `a game held is stored over it at once: ${name}`)
+    const healed = act({game: other, step: caughtUp, action: {kind: SolitaireActionKind.resume, stored: found(recordOf())}, nowMs: 0})
     deepStrictEqual(kindsOf(healed), [AnswerKind.state], `and not once storage holds it: ${name}`)
     deepStrictEqual(storeOf(played({game: other, step: healed, move: TURN, nowMs: 0})).refused, NO_STORED_GAME, `nor is the next change marked: ${name}`)
   }
@@ -616,7 +629,8 @@ function openWindow({storage, seeds, clock}) {
   })
 
   function send(action) {
-    sessions.receive({kind: RequestKind.act, session: SESSION, action})
+    number += 1
+    sessions.receive({kind: RequestKind.act, session: SESSION, action: {...action, number}})
   }
 
   function take(answer) {
@@ -665,7 +679,7 @@ function openWindow({storage, seeds, clock}) {
     fail("the worker wakes past its bound")
   }
 
-  sessions.receive({kind: RequestKind.start, game: GameName.solitaire, session: SESSION, options: {stored: settings.readSolitaireGame()}})
+  sessions.receive({kind: RequestKind.start, game: GameName.solitaire, session: SESSION, options: {number, stored: settings.readSolitaireGame()}})
 
   return {
     writes,
@@ -680,14 +694,10 @@ function openWindow({storage, seeds, clock}) {
       deliver()
     },
     ask(kind) { send({kind, stored: settings.readSolitaireGame()}) },
-    play(move) {
-      number += 1
-      send({kind: SolitaireActionKind.play, number, move})
-    },
-    undo() {
-      number += 1
-      send({kind: SolitaireActionKind.undo, number})
-    },
+    // Asks for a new deal where the rider has agreed to end the deal `dealNumber`.
+    deal(dealNumber) { send({kind: SolitaireActionKind.newDeal, stored: settings.readSolitaireGame(), agreed: agreedTo(dealNumber)}) },
+    play(move) { send({kind: SolitaireActionKind.play, move}) },
+    undo() { send({kind: SolitaireActionKind.undo}) },
     pause() { send({kind: SolitaireActionKind.pause}) },
     close() { sessions.receive({kind: RequestKind.end, session: SESSION}) },
     timerCount() { return timers.size },
@@ -725,7 +735,6 @@ function twoWindows({seeds = [SECOND_SEED, THIRD_SEED], otherSeeds = [THIRD_SEED
   deepStrictEqual(second.state().waste, first.state().waste, "and the window that closed holds it")
   strictEqual(second.state().phase, SolitairePhase.paused, "its clock standing")
   strictEqual(second.timerCount(), 0, "and nothing wakes in it")
-  second.ask(SolitaireActionKind.reopen)
   second.ask(SolitaireActionKind.resume)
   second.play(TURN)
   second.run()
@@ -756,7 +765,7 @@ function twoWindows({seeds = [SECOND_SEED, THIRD_SEED], otherSeeds = [THIRD_SEED
 // A new deal in one window as the other plays.
 {
   const {storage, first, second} = twoWindows()
-  first.ask(SolitaireActionKind.newDeal)
+  first.deal(1)
   first.run()
   strictEqual(storage.record().dealNumber, SECOND_DEAL_NUMBER, "a new deal is stored")
   second.play(TURN)
@@ -770,7 +779,7 @@ function twoWindows({seeds = [SECOND_SEED, THIRD_SEED], otherSeeds = [THIRD_SEED
 // the game that is ahead, and searches only once it is open again.
 {
   const {storage, first, second} = twoWindows({otherSeeds: [SECOND_SEED, THIRD_SEED]})
-  second.ask(SolitaireActionKind.newDeal)
+  second.deal(1)
   first.play(TURN)
   first.run()
   second.pause()
@@ -779,9 +788,53 @@ function twoWindows({seeds = [SECOND_SEED, THIRD_SEED], otherSeeds = [THIRD_SEED
   strictEqual(second.state().kind, SolitaireStateKind.dealPaused, "a closed window searches for nothing")
   strictEqual(second.timerCount(), 0, "and nothing wakes in it")
   strictEqual(storage.record().dealNumber, 1, "and the game before stands")
-  second.ask(SolitaireActionKind.reopen)
+  second.ask(SolitaireActionKind.resume)
   second.run()
   strictEqual(storage.record().dealNumber, SECOND_DEAL_NUMBER, "open again, it makes the deal the rider asked for")
+}
+
+// An undo in one window.
+// A game that another window has begun, and a new deal whose rider was asked
+// about none. The deal is asked for before the first move there, and after it.
+{
+  const storage = new SharedStorage()
+  const clock = {nowMs: 0}
+  const here = openWindow({storage, seeds: [FIRST_SEED, SECOND_SEED, THIRD_SEED, FIRST_SEED], clock})
+  here.run()
+  const other = openWindow({storage, seeds: [], clock})
+  other.run()
+  other.play(TURN)
+  other.run()
+  const begun = storage.record()
+  here.send({kind: SolitaireActionKind.newDeal, stored: found(begun), agreed: NO_AGREEMENT})
+  here.run()
+  deepStrictEqual(here.state().reply.reason, SolitaireRefusal.notAsked, "a deal is refused over a game begun elsewhere")
+  strictEqual(here.state().waste.length, 1, "which is drawn")
+  strictEqual(here.timerCount(), 0, "and nothing is searched for")
+  deepStrictEqual(storage.record(), begun, "and nothing stored")
+  here.deal(begun.dealNumber)
+  here.pause()
+  here.run()
+  storage.setItem(StorageKey.solitaire, JSON.stringify({...begun, dealNumber: SECOND_DEAL_NUMBER}))
+  here.ask(SolitaireActionKind.resume)
+  here.run()
+  strictEqual(here.state().dealNumber, SECOND_DEAL_NUMBER, "a search ends at a started game the rider was not asked about")
+  strictEqual(storage.record().dealNumber, SECOND_DEAL_NUMBER, "which stands")
+}
+
+{
+  const storage = new SharedStorage()
+  const clock = {nowMs: 0}
+  const here = openWindow({storage, seeds: [FIRST_SEED, SECOND_SEED], clock})
+  here.run()
+  const other = openWindow({storage, seeds: [], clock})
+  here.send({kind: SolitaireActionKind.newDeal, stored: found(storage.record()), agreed: NO_AGREEMENT})
+  other.play(TURN)
+  other.run()
+  here.run()
+  deepStrictEqual(lastOf(here.writes), GameWriteKind.behind, "a deal found is not stored over a game begun as it was searched for")
+  deepStrictEqual([here.state().dealNumber, here.state().waste.length], [1, 1], "and gives way to that game")
+  strictEqual(storage.record().revision, 1, "which stands")
 }
 
 // An undo in one window.
@@ -823,13 +876,12 @@ function twoWindows({seeds = [SECOND_SEED, THIRD_SEED], otherSeeds = [THIRD_SEED
   storage.isFull = true
   first.play(TURN)
   first.run()
-  first.ask(SolitaireActionKind.newDeal)
+  first.deal(1)
   first.run()
   strictEqual(lastOf(first.writes), GameWriteKind.failed, "a write that storage refuses says so")
   deepStrictEqual(storage.record(), kept, "and changes nothing")
   first.play(TURN)
   first.pause()
-  first.ask(SolitaireActionKind.reopen)
   first.ask(SolitaireActionKind.resume)
   first.run()
   strictEqual(first.state().dealNumber, SECOND_DEAL_NUMBER, "the session keeps its own game over the older one stored")
@@ -878,7 +930,7 @@ function twoWindows({seeds = [SECOND_SEED, THIRD_SEED], otherSeeds = [THIRD_SEED
   strictEqual(first.timerCount(), 1, "a running game has one wake")
   first.close()
   strictEqual(first.timerCount(), 0, "and none once its session ends")
-  second.ask(SolitaireActionKind.newDeal)
+  second.deal(1)
   second.close()
   strictEqual(second.timerCount(), 0, "nor has a search")
 }
@@ -891,7 +943,8 @@ function twoWindows({seeds = [SECOND_SEED, THIRD_SEED], otherSeeds = [THIRD_SEED
   throws(() => woken({game, step, nowMs: 0}), sessionFailure, "a wake of a game that waits")
   throws(startOverUnknownKind, sessionFailure, "a stored value of unknown kind")
   throws(() => played({game, step, move: {kind: "cheat"}, nowMs: 0}), AssertionError, "an unknown move")
-  throws(() => act({game, step, action: {kind: SolitaireActionKind.play, move: TURN}, nowMs: 0}), sessionFailure, "a move with no number")
+  throws(() => act({game, step, action: {kind: SolitaireActionKind.pause, number: "1"}, nowMs: 0}), sessionFailure, "an action whose number is none")
+  throws(() => act({game, step, action: {kind: "reopen", stored: NO_STORED_GAME}, nowMs: 0}), sessionFailure, "a reopen, which a resume stands for")
   strictEqual(stateOf(played({game, step, move: TURN, nowMs: 0})).reply.kind, SolitaireReplyKind.accepted, "a game goes on after each")
 }
 

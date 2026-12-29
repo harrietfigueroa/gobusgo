@@ -104,11 +104,13 @@
 //   rank from 0, and a move is the core's code of it. A write reads the key
 //   again and stores nothing over a record that is ahead: of a later deal, or
 //   won where it is not, or of a higher revision, or of as high a one and more
-//   time played. A record that the rules refuse, or whose `isWon` they do not
-//   bear out, is written over whatever its numbers are. A won game stays until
-//   the next deal. No key, text that is not JSON, and a value of another shape
-//   or version read as no game, which deals a new one, and so does a record the
-//   rules refuse. Losing it loses the game in play.
+//   time played. Nor does it store a deal not begun over a started game that is
+//   not won and that the rider has not agreed to end. A record that the rules
+//   refuse, or whose `isWon` they do not bear out, is written over whatever its
+//   numbers are. A won game stays until the next deal. No key, text that is not
+//   JSON, and a value of another shape or version read as no game, which deals a
+//   new one, and so does a record the rules refuse. Losing it loses the game in
+//   play.
 // - `gobusgo:stored-settings-version`: the schema version of the keys
 //   above, as decimal text, now "2". A key added whose absence reads as its
 //   default, as the recent trips and the last seven are, leaves the stored
@@ -491,10 +493,10 @@ export function openStoredSettings({storage, warn}) {
     readSolitaireGame,
 
     /**
-     * Stores the record of `value`, `{record, refused}`, a value to store of a
-     * Solitaire session, and returns the `GameWriteKind` of what became of it.
-     * It is `behind`, and not stored, where the record storage holds now is
-     * ahead of it and is not the `refused` one.
+     * Stores the record of `value`, `{record, refused, agreed}`, a value to
+     * store of a Solitaire session, and returns the `GameWriteKind` of what
+     * became of it. It is `behind`, and not stored, where `isBehind` says that
+     * the record storage holds now is to be gone on with.
      */
     writeSolitaireGame(value) {
       const stored = readSolitaireGame()

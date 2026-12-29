@@ -29,7 +29,7 @@ import {
   migrateValues,
   openStoredSettings
 } from "../../assets/js/stored_settings.js"
-import {GameWriteKind, NO_STORED_GAME, StoredGameKind} from "../../assets/js/solitaire_progress.js"
+import {GameWriteKind, NO_AGREEMENT, NO_STORED_GAME, StoredGameKind} from "../../assets/js/solitaire_progress.js"
 import {NO_PROGRESS, ProgressChangeKind} from "../../assets/js/sudoku_progress.js"
 import {OFFLINE_SCREEN} from "../../assets/js/offline_screen.js"
 
@@ -740,7 +740,7 @@ for (const {name, entries, riderCount} of trainSnakeReadCases) {
 // The game of Solitaire. A record is a stand-in, since storing one judges only
 // its shape.
 const solitaireRecord = {version: 1, dealNumber: 3, deal: "AB", moves: "EB", revision: 1, elapsedMs: 300, isWon: false}
-const solitaireValue = {record: solitaireRecord, refused: NO_STORED_GAME}
+const solitaireValue = {record: solitaireRecord, refused: NO_STORED_GAME, agreed: NO_AGREEMENT}
 const solitaireFound = {kind: StoredGameKind.found, record: solitaireRecord}
 const solitaireReadCases = [
   {name: "a game", entries: {[StorageKey.solitaire]: JSON.stringify(solitaireRecord)}, stored: solitaireFound, warningCount: 0},

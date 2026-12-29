@@ -23,6 +23,7 @@ const RANK_NAMES = Object.freeze(["Ace", "2", "3", "4", "5", "6", "7", "8", "9",
 
 const refusalTexts = new Map([
   [SolitaireRefusal.noBoard, "The next deal is still being made."],
+  [SolitaireRefusal.notAsked, `${CAUGHT_UP_TEXT} ${QUESTION_TEXT}`],
   [SolitaireRefusal.ready, "The game waits for its first move."],
   [SolitaireRefusal.running, "The game is running."],
   [SolitaireRefusal.paused, "The game is paused."],

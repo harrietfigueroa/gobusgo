@@ -1,6 +1,6 @@
 // The page's side of the games' worker: which worker is open, the sessions
 // that play in it, and what is waiting for it. Everything here is pure: the
-// worker, the timers, and the report of a failure are handed in.
+// worker, the clock, the timers, and the report of a failure are handed in.
 //
 // One worker serves every session. It is opened by the first start and ended
 // with the last session, and any failure ends it with every session it
@@ -11,12 +11,12 @@
 // answers its end, and the worker is kept that long, within a bound.
 
 import {assertCondition, unreachable} from "#core/assert.js"
-import {AnswerKind, GAME_END_MS_MAX, GAME_START_MS_MAX, RequestKind} from "./games_messages.js"
+import {AnswerKind, GAME_ANSWER_MS_MAX, GAME_END_MS_MAX, GAME_START_MS_MAX, RequestKind} from "./games_messages.js"
 
 /**
  * Why a worker was given up: it failed to load or threw, it gave a session no
- * first state or the last end no answer in time, or it left too many messages
- * unanswered.
+ * first state, a message no answer, or the last end none in time, or it left too
+ * many messages unanswered.
  */
 export const FailureReason = Object.freeze({crashed: "crashed", silent: "silent", overrun: "overrun"})
 
@@ -27,6 +27,15 @@ export const FailureReason = Object.freeze({crashed: "crashed", silent: "silent"
  * would leave the clock running.
  */
 export const MESSAGE_WAITING_COUNT_MAX = 64
+
+// The wait for an answer is this many timers, one after another. A page that was
+// frozen and a computer that slept run the timer under way before they hear the
+// answers that came meanwhile, and the timers after it hear them.
+const ANSWER_TIMER_COUNT = 5
+const ANSWER_TIMER_MS = Math.floor(GAME_ANSWER_MS_MAX / ANSWER_TIMER_COUNT)
+// A timer that takes this long ran on a page that stood still, which says
+// nothing of the worker.
+const ANSWER_TIMER_LATE_MS = ANSWER_TIMER_MS + ANSWER_TIMER_MS
 
 const LinkKind = Object.freeze({closed: "closed", loading: "loading", ready: "ready"})
 const WaitKind = Object.freeze({over: "over", waiting: "waiting"})
@@ -41,11 +50,12 @@ function isLive({isEnding}) {
  * The link to the worker `openWorker` opens. It is called with
  * `{answered, failed}`, which take each answer of the worker and the
  * `{message, stack}` of an error outside its answers, and returns
- * `{post, terminate}`. `setTimer` takes a callback and a delay in
- * milliseconds and returns what `clearTimer` takes, and `reportFailure` is
- * given the `reason` and the `err` of each failure, once.
+ * `{post, terminate}`. `now` gives the time in milliseconds and never goes back,
+ * `setTimer` takes a callback and a delay in milliseconds and returns what
+ * `clearTimer` takes, and `reportFailure` is given the `reason` and the `err` of
+ * each failure, once.
  */
-export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure}) {
+export function createGamesLink({openWorker, now, setTimer, clearTimer, reportFailure}) {
   // The sessions by number, each with its game, its callbacks, its wait for a
   // first state, and whether it is ending.
   const entries = new Map()
@@ -53,7 +63,7 @@ export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure
   let sessionNumberLast = 0
 
   function open() {
-    const opened = {kind: LinkKind.loading, held: [], waitingCount: 0, endWait: WAIT_OVER}
+    const opened = {kind: LinkKind.loading, held: [], waitingCount: 0, answerWait: WAIT_OVER, endWait: WAIT_OVER}
 
     // An ended worker can have answers under way, which are no longer heard.
     function answered(answer) {
@@ -79,6 +89,7 @@ export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure
   }
 
   function close() {
+    dropWait(link.answerWait)
     dropWait(link.endWait)
     link.worker.terminate()
     link = CLOSED
@@ -120,8 +131,48 @@ export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure
 
     if (link.kind === LinkKind.loading) {
       link.held.push(request)
+      return
+    }
+
+    link.worker.post(request)
+
+    if (link.waitingCount === 1) {
+      awaitAnswer()
+    }
+  }
+
+  // Waits for the answer to the oldest message, anew at each one answered, since
+  // the worker takes them in order. While it loads, the wait of each session for
+  // its first state is the bound.
+  function awaitAnswer() {
+    dropWait(link.answerWait)
+    link.answerWait = WAIT_OVER
+
+    if (link.waitingCount > 0) {
+      setAnswerTimer(0)
+    }
+  }
+
+  function setAnswerTimer(passedCount) {
+    const setAtMs = now()
+    const timer = setTimer(() => { passAnswerTimer({passedCount, setAtMs}) }, ANSWER_TIMER_MS)
+    link.answerWait = {kind: WaitKind.waiting, timer}
+  }
+
+  function passAnswerTimer({passedCount, setAtMs}) {
+    const isLate = now() - setAtMs >= ANSWER_TIMER_LATE_MS
+
+    if (isLate) {
+      setAnswerTimer(0)
+      return
+    }
+
+    const passedCountNow = passedCount + 1
+
+    if (passedCountNow < ANSWER_TIMER_COUNT) {
+      setAnswerTimer(passedCountNow)
     } else {
-      link.worker.post(request)
+      failSilentAnswer()
     }
   }
 
@@ -134,6 +185,8 @@ export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure
     for (const request of held) {
       link.worker.post(request)
     }
+
+    awaitAnswer()
   }
 
   function heard(answer) {
@@ -145,6 +198,7 @@ export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure
         assertCondition(link.kind === LinkKind.ready, "games link: a receipt from a worker that is not ready")
         assertCondition(link.waitingCount > 0, "games link: a receipt for no message")
         link.waitingCount -= 1
+        awaitAnswer()
         break
       case AnswerKind.state:
         hearState(answer)
@@ -192,6 +246,10 @@ export function createGamesLink({openWorker, setTimer, clearTimer, reportFailure
 
   function failSilentEnd() {
     fail({reason: FailureReason.silent, err: new Error(`no answer to the last end within ${GAME_END_MS_MAX} ms`)})
+  }
+
+  function failSilentAnswer() {
+    fail({reason: FailureReason.silent, err: new Error(`no answer to a message within ${GAME_ANSWER_MS_MAX} ms`)})
   }
 
   function hasLive(number) {

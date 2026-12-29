@@ -13,12 +13,14 @@
 // in the session until then. Besides a search, only a running clock wakes.
 //
 // Storage can hold a game that is ahead of the one held here, from another tab,
-// so each action that brings what storage holds takes that game on first.
+// so each action that brings what storage holds takes that game on first. No
+// search ends a started game that the rider was not asked about: one that is
+// taken on ends the search instead.
 
 import {assertCondition, unreachable} from "#core/assert.js"
 import {AnswerKind, SolitaireActionKind, SolitaireRefusal, SolitaireReplyKind, SolitaireStateKind} from "./games_messages.js"
 import {WakeKind} from "./games_worker_sessions.js"
-import {NO_STORED_GAME, RECORD_VERSION, StoredGameKind, isRecordAhead} from "./solitaire_progress.js"
+import {NO_AGREEMENT, NO_STORED_GAME, RECORD_VERSION, StoredGameKind, isAgreedToEnd, isRecordPreferred} from "./solitaire_progress.js"
 import {cardsOf, movesOf, textOfCards, textOfMoves} from "./solitaire_record_text.js"
 
 const HeldKind = Object.freeze({none: "none", playing: "playing"})
@@ -32,10 +34,24 @@ const FIRST_DEAL_NUMBER = 1
 const NO_WAKE = Object.freeze({kind: WakeKind.none})
 const NO_REPLY = Object.freeze({kind: SolitaireReplyKind.none})
 const NO_SEARCH = Object.freeze({kind: SearchKind.none})
-const NEW_SESSION = Object.freeze({held: Object.freeze({kind: HeldKind.none}), search: NO_SEARCH, isDealAsked: false, refused: NO_STORED_GAME})
+const NEW_SESSION = Object.freeze({
+  held: Object.freeze({kind: HeldKind.none}),
+  search: NO_SEARCH,
+  isDealAsked: false,
+  agreed: NO_AGREEMENT,
+  refused: NO_STORED_GAME
+})
 
 function isSearching({kind}) {
   return kind === SearchKind.seeking || kind === SearchKind.proved
+}
+
+function acceptedReply(number) {
+  return {kind: SolitaireReplyKind.accepted, number}
+}
+
+function refusedReply({number, reason}) {
+  return {kind: SolitaireReplyKind.refused, number, reason}
 }
 
 /**
@@ -53,6 +69,13 @@ export function solitaireGame(binding, drawSeed) {
 
   function isHeldIn({held, phase}) {
     return held.kind === HeldKind.playing && binding.solitairePhase(held.game) === phase
+  }
+
+  // Whether a new deal would end a started game that the rider was not asked
+  // about.
+  function isEndUnasked({held, agreed}) {
+    const isInPlay = isHeldIn({held, phase: Phase.running}) || isHeldIn({held, phase: Phase.paused})
+    return isInPlay && !isAgreedToEnd({agreed, dealNumber: held.dealNumber})
   }
 
   function columnOf({faceDownCount, faceUpCards}) {
@@ -132,18 +155,20 @@ export function solitaireGame(binding, drawSeed) {
     return {session, answers: [], wake: wakeOf({session, nowMs})}
   }
 
-  function drawn({session, reply = NO_REPLY, nowMs}) {
+  function drawn({session, reply, nowMs}) {
     const state = stateOf({session, reply})
     return {session, answers: [{kind: AnswerKind.state, state}], wake: wakeOf({session, nowMs})}
   }
 
   // What storage held and the rules refused goes with each value until it is
   // read again, since a value sent can still fail to be stored.
-  function drawnAndStored({session, reply = NO_REPLY, nowMs}) {
-    const {held, refused} = session
+  function storeAnswerOf({held, refused, agreed}) {
+    return {kind: AnswerKind.store, value: {record: recordOf(held), refused, agreed}}
+  }
+
+  function drawnAndStored({session, reply, nowMs}) {
     const step = drawn({session, reply, nowMs})
-    const value = {record: recordOf(held), refused}
-    return {...step, answers: [...step.answers, {kind: AnswerKind.store, value}]}
+    return {...step, answers: [...step.answers, storeAnswerOf(session)]}
   }
 
   // The game that `stored` holds, its clock stopped, where the rules read one
@@ -171,18 +196,16 @@ export function solitaireGame(binding, drawSeed) {
     return {kind: ReadKind.found, held: {kind: HeldKind.playing, game, dealNumber, revision}}
   }
 
-  function isAheadOfHeld({record, held}) {
+  function isPreferredToHeld({record, held, agreed}) {
     if (held.kind === HeldKind.none) {
       return true
     }
 
-    return isRecordAhead({record, other: recordOf(held)})
+    return isRecordPreferred({record, other: recordOf(held), agreed})
   }
 
   // The session with the game of `stored` in place of its own where that is
-  // ahead. The clock goes on over a game taken as it did over the one held. A
-  // search goes on where the rider asked for the deal, and ends where it was
-  // only for want of a game.
+  // preferred. The clock goes on over a game taken as it did over the one held.
   function caughtUp({session, stored, nowMs}) {
     const read = readGame(stored)
 
@@ -191,7 +214,8 @@ export function solitaireGame(binding, drawSeed) {
     }
 
     const cleared = {...session, refused: NO_STORED_GAME}
-    const isTaken = read.kind === ReadKind.found && isAheadOfHeld({record: stored.record, held: session.held})
+    const {held, agreed} = session
+    const isTaken = read.kind === ReadKind.found && isPreferredToHeld({record: stored.record, held, agreed})
 
     if (!isTaken) {
       return cleared
@@ -199,7 +223,7 @@ export function solitaireGame(binding, drawSeed) {
 
     const taken = withGame({session: cleared, held: read.held})
 
-    if (!isHeldIn({held: session.held, phase: Phase.running})) {
+    if (!isHeldIn({held, phase: Phase.running})) {
       return taken
     }
 
@@ -207,12 +231,21 @@ export function solitaireGame(binding, drawSeed) {
     return resumed
   }
 
+  // A search goes on where the rider asked for the deal, and ends where it was
+  // only for want of a game, or would end a game the rider was not asked about.
   function withGame({session, held}) {
-    if (session.isDealAsked) {
-      return {...session, held}
+    const next = {...session, held}
+    const isSearchKept = session.isDealAsked && !isEndUnasked(next)
+
+    if (isSearchKept) {
+      return next
     }
 
-    return {...session, held, search: NO_SEARCH}
+    return withoutSearch(next)
+  }
+
+  function withoutSearch(session) {
+    return {...session, search: NO_SEARCH, isDealAsked: false}
   }
 
   // The session with a search under way where a deal is still to be found.
@@ -253,78 +286,84 @@ export function solitaireGame(binding, drawSeed) {
 
   // The answer to an action that brought what storage holds. A game held is
   // stored at once over a record that the rules refuse.
-  function answered({session, nowMs}) {
+  function answered({session, reply, nowMs}) {
     const isStoredOver = session.held.kind === HeldKind.playing && session.refused.kind === StoredGameKind.found
 
     if (isStoredOver) {
-      return drawnAndStored({session, nowMs})
+      return drawnAndStored({session, reply, nowMs})
     }
 
-    return drawn({session, nowMs})
+    return drawn({session, reply, nowMs})
   }
 
-  function start({options, nowMs}) {
-    return reopen({session: NEW_SESSION, action: options, nowMs})
-  }
-
-  function reopen({session, action, nowMs}) {
-    const current = caughtUp({session, stored: action.stored, nowMs})
-    return answered({session: withDealSought(current), nowMs})
+  function start({options: {number, stored}, nowMs}) {
+    const current = caughtUp({session: NEW_SESSION, stored, nowMs})
+    return answered({session: withDealSought(current), reply: acceptedReply(number), nowMs})
   }
 
   function resume({session, action, nowMs}) {
     const current = caughtUp({session, stored: action.stored, nowMs})
     const {session: next} = ruled({session: withDealSought(current), rule: resuming(nowMs)})
-    return answered({session: next, nowMs})
+    return answered({session: next, reply: acceptedReply(action.number), nowMs})
   }
 
   function catchUp({session, action, nowMs}) {
     const next = caughtUp({session, stored: action.stored, nowMs})
-    return answered({session: next, nowMs})
+    return answered({session: next, reply: acceptedReply(action.number), nowMs})
   }
 
   function newDeal({session, action, nowMs}) {
-    const current = caughtUp({session, stored: action.stored, nowMs})
-    const {session: stopped, outcome} = ruled({session: current, rule: pausing(nowMs)})
-    const next = withDealSought({...stopped, isDealAsked: true})
+    const {number, stored, agreed} = action
+    const current = caughtUp({session: {...session, agreed}, stored, nowMs})
 
-    if (outcome.kind === OutcomeKind.accepted) {
-      return drawnAndStored({session: next, nowMs})
+    if (isEndUnasked(current)) {
+      const refused = refusedReply({number, reason: SolitaireRefusal.notAsked})
+      return answered({session: withoutSearch(current), reply: refused, nowMs})
     }
 
-    return answered({session: next, nowMs})
+    const {session: stopped, outcome} = ruled({session: current, rule: pausing(nowMs)})
+    const next = withDealSought({...stopped, isDealAsked: true})
+    const reply = acceptedReply(number)
+
+    if (outcome.kind === OutcomeKind.accepted) {
+      return drawnAndStored({session: next, reply, nowMs})
+    }
+
+    return answered({session: next, reply, nowMs})
   }
 
-  function pause({session, nowMs}) {
+  function pause({session, action, nowMs}) {
+    const reply = acceptedReply(action.number)
+
     if (isSearching(session.search)) {
-      return drawn({session: {...session, search: {kind: SearchKind.paused}}, nowMs})
+      return drawn({session: {...session, search: {kind: SearchKind.paused}}, reply, nowMs})
     }
 
     const {session: next, outcome} = ruled({session, rule: pausing(nowMs)})
 
     if (outcome.kind === OutcomeKind.accepted) {
-      return drawnAndStored({session: next, nowMs})
+      return drawnAndStored({session: next, reply, nowMs})
     }
 
-    return drawn({session: next, nowMs})
+    return drawn({session: next, reply, nowMs})
   }
 
   function change({session, number, rule, nowMs}) {
-    assertCondition(Number.isSafeInteger(number), `solitaire session: a move has a whole number: ${String(number)}`)
     const {session: ruledSession, outcome} = ruled({session, rule})
 
     if (outcome.kind === OutcomeKind.refused) {
       const {reason} = outcome
-      return drawn({session, reply: {kind: SolitaireReplyKind.refused, number, reason}, nowMs})
+      return drawn({session, reply: refusedReply({number, reason}), nowMs})
     }
 
     const {held} = ruledSession
     const next = {...ruledSession, held: {...held, revision: held.revision + 1}}
-    return drawnAndStored({session: next, reply: {kind: SolitaireReplyKind.accepted, number}, nowMs})
+    return drawnAndStored({session: next, reply: acceptedReply(number), nowMs})
   }
 
   function act({session, action, nowMs}) {
     const {move, number} = action
+    assertCondition(Number.isSafeInteger(number), `solitaire session: an action has a whole number: ${String(number)}`)
 
     switch (action.kind) {
       case SolitaireActionKind.play:
@@ -334,11 +373,9 @@ export function solitaireGame(binding, drawSeed) {
       case SolitaireActionKind.newDeal:
         return newDeal({session, action, nowMs})
       case SolitaireActionKind.pause:
-        return pause({session, nowMs})
+        return pause({session, action, nowMs})
       case SolitaireActionKind.resume:
         return resume({session, action, nowMs})
-      case SolitaireActionKind.reopen:
-        return reopen({session, action, nowMs})
       case SolitaireActionKind.catchUp:
         return catchUp({session, action, nowMs})
       default:
@@ -360,7 +397,7 @@ export function solitaireGame(binding, drawSeed) {
       return silent({session: {...session, search: {kind: SearchKind.seeking, seed: attempt.nextSeed, attemptCount: attemptCountNow}}, nowMs})
     }
 
-    return drawn({session: {...session, search: {kind: SearchKind.exhausted}}, nowMs})
+    return drawn({session: {...session, search: {kind: SearchKind.exhausted}}, reply: NO_REPLY, nowMs})
   }
 
   // A deal's number is one more than that of the game held, which is the
@@ -373,16 +410,20 @@ export function solitaireGame(binding, drawSeed) {
     return held.dealNumber + 1
   }
 
+  // A deal is stored before it is drawn, so no move is made on one that gives
+  // way to a started game.
   function dealt({session, nowMs}) {
     const game = binding.solitaireNewGame(session.search.deal)
     const held = {kind: HeldKind.playing, game, dealNumber: dealNumberAfter(session.held), revision: 0}
-    return drawnAndStored({session: {...session, held, search: NO_SEARCH, isDealAsked: false}, nowMs})
+    const next = withoutSearch({...session, held})
+    const step = drawn({session: next, reply: NO_REPLY, nowMs})
+    return {...step, answers: [storeAnswerOf(next), ...step.answers]}
   }
 
   function ticked({session, nowMs}) {
     const {session: next, outcome} = ruled({session, rule: (game) => binding.solitaireTick(game, nowMs)})
     assertCondition(outcome.kind === OutcomeKind.accepted, "solitaire session: a wake finds a search or a running clock")
-    return drawn({session: next, nowMs})
+    return drawn({session: next, reply: NO_REPLY, nowMs})
   }
 
   function wake({session, nowMs}) {
@@ -401,7 +442,7 @@ export function solitaireGame(binding, drawSeed) {
   }
 
   return Object.freeze({
-    /** The first step of a session of `options`, `{stored}`: the game storage holds, or the search for a deal. */
+    /** The first step of a session of `options`, `{number, stored}`: the game storage holds, or the search for a deal. */
     start,
     /** The step of what the rider did, an `action` of a `SolitaireActionKind`. */
     act,

@@ -13,6 +13,7 @@ import {readFileSync} from "node:fs"
 import {
   AnswerKind,
   SolitaireActionKind,
+  SolitaireAgreementKind,
   SolitaireMoveKind,
   SolitairePhase,
   SolitaireRefusal,
@@ -21,9 +22,9 @@ import {
 } from "../../assets/js/games_messages.js"
 import {WakeKind} from "../../assets/js/games_worker_sessions.js"
 import {NO_PLACE, PlaceKind, controlOfPile, isControl, isSamePlace, pileOf, runFrom} from "../../assets/js/solitaire_board.js"
-import {NO_STORED_GAME, StoredGameKind, isBehind} from "../../assets/js/solitaire_progress.js"
+import {NO_AGREEMENT, NO_STORED_GAME, StoredGameKind, isBehind} from "../../assets/js/solitaire_progress.js"
 import {solitaireGame} from "../../assets/js/solitaire_session.js"
-import {textOfMoves} from "../../assets/js/solitaire_record_text.js"
+import {textOfCards, textOfMoves} from "../../assets/js/solitaire_record_text.js"
 import {
   FocusTarget,
   HELD_COUNT_MAX,
@@ -49,6 +50,7 @@ const MODULE_URL = new URL("../../priv/static/assets/games/gobusgo_games_bg.wasm
 // of clubs, the 7 of hearts, and the king of hearts.
 const FIRST_SEED = 1
 const SECOND_SEED = 2
+const THIRD_SEED = 3
 const NINE_OF_SPADES = 8
 const TEN_OF_SPADES = 9
 const TEN_OF_HEARTS = 22
@@ -68,7 +70,7 @@ const WASTE_NUMBER = 1
 const FOUNDATION_NUMBER_FIRST = 2
 const COLUMN_NUMBER_FIRST = 6
 const suits = Object.values(SolitaireSuit)
-const storingActions = [SolitaireActionKind.newDeal, SolitaireActionKind.resume, SolitaireActionKind.reopen, SolitaireActionKind.catchUp]
+const storingActions = [SolitaireActionKind.newDeal, SolitaireActionKind.resume, SolitaireActionKind.catchUp]
 const STOCK = Object.freeze({kind: PlaceKind.stock})
 
 binding.initSync({module: readFileSync(MODULE_URL)})
@@ -77,7 +79,8 @@ const firstDeal = binding.solitaireAttemptDeal(FIRST_SEED)
 const SECOND_MS = 1000
 const START_PX = 100
 const LIFT_PX = 20
-const FIRST_NUMBERS = Object.freeze(Object.values({first: 1, second: 2, third: 3}))
+// The start of a session has the first number.
+const MOVE_NUMBERS = Object.freeze(Object.values({first: 2, second: 3, third: 4}))
 
 function lastOf(list) {
   return list[list.length - 1]
@@ -98,6 +101,10 @@ function numberIn({number}) {
 // Checks a count against one written out by hand.
 function counts({actual, count, message}) {
   strictEqual(actual, count, message)
+}
+
+function drawSecondSeed() {
+  return SECOND_SEED
 }
 
 function cardPlace(card) {
@@ -150,7 +157,7 @@ class Table {
       switch (effect.kind) {
         case ViewEffectKind.start:
           this.startCount += 1
-          this.toWorker.push({kind: "start", options: {stored: this.storage.stored}})
+          this.toWorker.push({kind: "start", options: {number: effect.number, stored: this.storage.stored}})
           break
         case ViewEffectKind.act:
           this.sent.push(effect.action)
@@ -450,7 +457,7 @@ function wonDeal({carry, turn}) {
 // The first open: a deal is made, and then shown.
 {
   const table = new Table()
-  deepStrictEqual(table.effects, [{kind: ViewEffectKind.start}, {kind: ViewEffectKind.focus}], "an open starts a session and takes focus")
+  deepStrictEqual(table.effects, [{kind: ViewEffectKind.start, number: 1}, {kind: ViewEffectKind.focus}], "an open starts a session and takes focus")
   strictEqual(table.shown, ShownKind.preparing, "and waits for the worker")
   strictEqual(focusTargetOf(table.state), FocusTarget.cover, "with focus on the words in the board's place")
   table.work()
@@ -475,10 +482,10 @@ function wonDeal({carry, turn}) {
   table.hear()
   strictEqual(table.board.phase, SolitairePhase.paused, "a stored game opens paused")
   strictEqual(table.shown, ShownKind.playing, "and is shown at once")
-  deepStrictEqual(table.sent, [{kind: SolitaireActionKind.resume}], "with its clock asked for")
+  deepStrictEqual(table.sent, [{kind: SolitaireActionKind.resume, number: 2}], "with its clock asked for")
   table.settle()
   strictEqual(table.board.phase, SolitairePhase.running, "and started")
-  deepStrictEqual(table.sent, [{kind: SolitaireActionKind.resume}], "once")
+  strictEqual(table.sent.length, 1, "once")
   deepStrictEqual(table.said, [], "and nothing said")
 
   const {record} = storage.stored
@@ -509,7 +516,7 @@ function wonDeal({carry, turn}) {
   table.send({kind: ViewEventKind.paused})
   strictEqual(table.shown, ShownKind.paused, "a pause covers the board before the worker answers")
   deepStrictEqual(table.state.pick, NO_PLACE, "and puts the card down")
-  deepStrictEqual(table.effects, [{kind: ViewEffectKind.act, action: {kind: SolitaireActionKind.pause}}, {kind: ViewEffectKind.focus}], "is sent, and moves focus")
+  deepStrictEqual(table.effects, [{kind: ViewEffectKind.act, action: {kind: SolitaireActionKind.pause, number: 3}}, {kind: ViewEffectKind.focus}], "is sent, and moves focus")
   strictEqual(focusTargetOf(table.state), FocusTarget.button, "to the button that goes on")
   table.hear()
   strictEqual(table.board.elapsedMs, SECOND_MS, "a state of the clock on its way is drawn")
@@ -591,7 +598,7 @@ function wonDeal({carry, turn}) {
   strictEqual(focusTargetOf(table.state), FocusTarget.button, "with focus on the button that tries again")
   table.send({kind: ViewEventKind.mainPicked})
   strictEqual(table.shown, ShownKind.dealing, "another try searches")
-  deepStrictEqual(table.lastSent, {kind: SolitaireActionKind.newDeal}, "for a new deal")
+  deepStrictEqual(table.lastSent, {kind: SolitaireActionKind.newDeal, number: 2, agreed: NO_AGREEMENT}, "for a new deal")
   table.settle()
   strictEqual(table.shown, ShownKind.unavailable, "and can find nothing again")
   const saidCount = table.said.length
@@ -721,7 +728,7 @@ function wonDeal({carry, turn}) {
   deepStrictEqual(table.sent[1].move, {kind: SolitaireMoveKind.carry, source: {kind: PlaceKind.column, column: 6, cardCount: 1}, target: columnPlace(1)}, "in its order")
   deepStrictEqual(table.lastSent.move, {kind: SolitaireMoveKind.turnStock}, "to the last")
   const numbers = Array.from(table.sent, numberIn)
-  deepStrictEqual(numbers, FIRST_NUMBERS, "each with a number of its own")
+  deepStrictEqual(numbers, MOVE_NUMBERS, "each with a number of its own")
 
   // A run moves while a tap on what it left is held, so the tap that was meant
   // for a card finds it where it went.
@@ -808,6 +815,7 @@ function wonDeal({carry, turn}) {
   const sentCount = table.sent.length
   table.send({kind: ViewEventKind.newDealPicked})
   strictEqual(table.state.isDealQuestioned, true, "a started game asks once more")
+  strictEqual(focusTargetOf(table.state), FocusTarget.newDeal, "with focus on the button that asks")
   strictEqual(table.lastSaid, QUESTION_TEXT, "and says so")
   strictEqual(table.sent.length, sentCount, "and sends nothing")
   table.tick(SECOND_MS)
@@ -839,7 +847,7 @@ function wonDeal({carry, turn}) {
   table.work()
   table.send({kind: ViewEventKind.newDealPicked})
   table.send({kind: ViewEventKind.newDealPicked})
-  deepStrictEqual(table.lastSent, {kind: SolitaireActionKind.newDeal}, "a second press deals")
+  deepStrictEqual([table.lastSent.kind, table.lastSent.agreed], [SolitaireActionKind.newDeal, {kind: SolitaireAgreementKind.deal, dealNumber: 2}], "a second press deals, and names the game it ends")
   strictEqual(table.shown, ShownKind.dealing, "and says so at once")
   table.hear()
   strictEqual(table.shown, ShownKind.dealing, "a state of the game before, on its way, brings no board back")
@@ -868,7 +876,7 @@ function wonDeal({carry, turn}) {
   const [card] = table.board.waste
   table.tap(cardPlace(card))
   table.send({kind: ViewEventKind.undoPicked})
-  deepStrictEqual(table.lastSent, {kind: SolitaireActionKind.undo, number: 2}, "an undo is sent with a number")
+  deepStrictEqual(table.lastSent, {kind: SolitaireActionKind.undo, number: 3}, "an undo is sent with a number")
   table.settle()
   ok(table.lastSaid.endsWith(" is back in the deck."), "and said")
   deepStrictEqual(table.state.pick, NO_PLACE, "with nothing picked")
@@ -1112,7 +1120,7 @@ function wonDeal({carry, turn}) {
   here.nowMs += SECOND_MS
   here.work()
   here.hear()
-  deepStrictEqual(here.lastSent, {kind: SolitaireActionKind.catchUp}, "a write that is behind asks for the game that is ahead")
+  strictEqual(here.lastSent.kind, SolitaireActionKind.catchUp, "a write that is behind asks for the game that is ahead")
   here.tap(STOCK)
   const sentCount = here.sent.length
   strictEqual(here.toPage.length, 1, "a state of the clock comes first")
@@ -1157,8 +1165,8 @@ function wonDeal({carry, turn}) {
   counts({actual: table.board.waste.length, count: 3, message: "and after a pause"})
 }
 
-// A game taken that has the cards of this one and more time can look like a
-// state of the clock, and the next state lets the rider go on.
+// A game taken that has the cards of this one and more time looks like a state
+// of the clock, and is the answer all the same.
 {
   const storage = {stored: NO_STORED_GAME}
   const table = dealt({storage})
@@ -1169,9 +1177,7 @@ function wonDeal({carry, turn}) {
   table.send({kind: ViewEventKind.fellBehind})
   table.tap(STOCK)
   table.settle()
-  strictEqual(table.board.waste.length, 1, "a move waits")
-  table.tick(SECOND_MS)
-  counts({actual: table.board.waste.length, count: 2, message: "for a second at most"})
+  counts({actual: table.board.waste.length, count: 2, message: "a move held for the answer is made at once"})
 }
 
 // A move between two columns alone, in another window.
@@ -1211,4 +1217,542 @@ function wonDeal({carry, turn}) {
   const board = {...table.board, reply: {kind: SolitaireReplyKind.accepted, number: 99}}
   table.send({kind: ViewEventKind.received, state: board})
   strictEqual(table.state.asks.length, 1, "an answer with another number is not the one waited for")
+}
+
+// A second window over the game that `table` stored.
+function besides({table, seeds = []}) {
+  const other = new Table({seeds, storage: table.storage})
+  other.settle()
+  return other
+}
+
+function press({table, kind}) {
+  table.send({kind})
+  table.settle()
+}
+
+function turnCards({table, count}) {
+  for (let turned = 0; turned < count; turned += 1) {
+    table.tap(STOCK)
+    table.settle()
+  }
+}
+
+// Presses New deal over a game of another window's, which has `wasteCount`
+// cards turned, and checks that the rider is asked before it ends.
+function endsAfterQuestion({table, wasteCount, name}) {
+  const {record} = table.storage.stored
+  press({table, kind: ViewEventKind.newDealPicked})
+  deepStrictEqual([table.shown, table.state.isDealQuestioned], [ShownKind.playing, true], `the question is asked: ${name}`)
+  strictEqual(table.lastSaid, refusalText(SolitaireRefusal.notAsked), `and said, with whose game it is: ${name}`)
+  strictEqual(focusTargetOf(table.state), FocusTarget.newDeal, `with focus on the button that asks: ${name}`)
+  deepStrictEqual([table.board.dealNumber, table.board.waste.length], [record.dealNumber, wasteCount], `over the game that is ahead: ${name}`)
+  strictEqual(table.board.phase, SolitairePhase.running, `which runs: ${name}`)
+  deepStrictEqual(table.storage.stored.record, record, `and stands in storage: ${name}`)
+  press({table, kind: ViewEventKind.newDealPicked})
+  strictEqual(table.storage.stored.record.dealNumber, record.dealNumber + 1, `a second press deals: ${name}`)
+  deepStrictEqual([table.shown, table.board.phase], [ShownKind.playing, SolitairePhase.ready], `and shows the deal: ${name}`)
+}
+
+const TURNED_COUNT = 12
+
+// A new deal asked for by a window that shows a deal not begun, or a win, while
+// another window has played on.
+{
+  const here = dealt({seeds: [FIRST_SEED, SECOND_SEED]})
+  press({table: here, kind: ViewEventKind.paused})
+  turnCards({table: besides({table: here}), count: TURNED_COUNT})
+  endsAfterQuestion({table: here, wasteCount: TURNED_COUNT, name: "a deal begun elsewhere"})
+
+  const won = {...here.storage.stored.record, moves: textOfMoves(firstDeal.solution), deal: textOfCards(firstDeal.deal), isWon: true, elapsedMs: 9}
+  const storage = {stored: {kind: StoredGameKind.found, record: won}}
+  const winner = new Table({seeds: [THIRD_SEED], storage})
+  press({table: winner, kind: ViewEventKind.paused})
+  const other = besides({table: winner, seeds: [SECOND_SEED]})
+  press({table: other, kind: ViewEventKind.mainPicked})
+  turnCards({table: other, count: TURNED_COUNT})
+  strictEqual(winner.shown, ShownKind.won, "a window still shows its win")
+  endsAfterQuestion({table: winner, wasteCount: TURNED_COUNT, name: "a deal after a win"})
+}
+
+// A question answered about one game, once another window plays the next one.
+{
+  const here = dealt({seeds: [FIRST_SEED, THIRD_SEED]})
+  turnCards({table: here, count: 1})
+  press({table: here, kind: ViewEventKind.newDealPicked})
+  strictEqual(here.state.isDealQuestioned, true, "the question is asked about one game")
+  const other = besides({table: here, seeds: [SECOND_SEED]})
+  press({table: other, kind: ViewEventKind.newDealPicked})
+  press({table: other, kind: ViewEventKind.newDealPicked})
+  turnCards({table: other, count: 2})
+  endsAfterQuestion({table: here, wasteCount: 2, name: "a game after the one asked about"})
+}
+
+// A deal the rider asked for, its search ended by a pause, while another window
+// deals and plays.
+{
+  const here = dealt({seeds: [FIRST_SEED, THIRD_SEED, FIRST_SEED]})
+  turnCards({table: here, count: 1})
+  const other = besides({table: here, seeds: [SECOND_SEED]})
+  press({table: here, kind: ViewEventKind.newDealPicked})
+  here.send({kind: ViewEventKind.newDealPicked})
+  press({table: here, kind: ViewEventKind.paused})
+  strictEqual(here.shown, ShownKind.dealPaused, "a pause ends the search")
+  press({table: other, kind: ViewEventKind.newDealPicked})
+  press({table: other, kind: ViewEventKind.newDealPicked})
+  turnCards({table: other, count: 2})
+  const {record} = here.storage.stored
+  press({table: here, kind: ViewEventKind.mainPicked})
+  strictEqual(here.board.dealNumber, record.dealNumber, "a resume goes on with the started game")
+  counts({actual: here.board.waste.length, count: 2, message: "as the other window left it"})
+  strictEqual(here.lastSaid, CAUGHT_UP_TEXT, "and says whose it is")
+  deepStrictEqual(here.storage.stored.record, record, "which stands in storage")
+  strictEqual(here.state.isDealQuestioned, false, "with no question till the rider asks for a deal")
+}
+
+// A deal found as another window makes the first moves of the game before it.
+{
+  const here = dealt({seeds: [FIRST_SEED, SECOND_SEED]})
+  const other = besides({table: here})
+  here.send({kind: ViewEventKind.newDealPicked})
+  here.workAll()
+  turnCards({table: other, count: 2})
+  here.settle()
+  strictEqual(here.board.dealNumber, 1, "the started game is gone on with")
+  counts({actual: here.board.waste.length, count: 2, message: "as the other window left it"})
+  counts({actual: here.storage.stored.record.revision, count: 2, message: "and stands in storage"})
+  strictEqual(here.lastSaid, CAUGHT_UP_TEXT, "which is said")
+}
+
+// Another try after a search that found nothing deals at once where the rider
+// has agreed to end the game, and asks where another one is under way.
+{
+  const storage = {stored: NO_STORED_GAME}
+  turnCards({table: dealt({storage}), count: 1})
+  const here = new Table({seeds: [FIRST_SEED, SECOND_SEED, THIRD_SEED], storage, rules: NO_DEALS})
+  here.settle()
+  press({table: here, kind: ViewEventKind.newDealPicked})
+  press({table: here, kind: ViewEventKind.newDealPicked})
+  strictEqual(here.shown, ShownKind.unavailable, "the search finds nothing")
+  here.game = solitaireGame(binding, drawSecondSeed)
+  const {state, session} = here
+  press({table: here, kind: ViewEventKind.mainPicked})
+  counts({actual: storage.stored.record.dealNumber, count: 2, message: "another try deals at once"})
+  turnCards({table: here, count: 3})
+  const {record} = storage.stored
+  here.state = state
+  here.session = session
+  press({table: here, kind: ViewEventKind.mainPicked})
+  deepStrictEqual([here.board.dealNumber, here.state.isDealQuestioned], [record.dealNumber, true], "and asks over a game begun since")
+  strictEqual(storage.stored.record.dealNumber, record.dealNumber, "which stands")
+}
+
+// What is pressed where there is no board is meant for none that comes.
+{
+  const storage = {stored: NO_STORED_GAME}
+  turnCards({table: dealt({storage}), count: 2})
+  const {record} = storage.stored
+  const screens = {
+    preparing: () => new Table({seeds: [SECOND_SEED], storage}),
+    dealing: () => {
+      const table = new Table({seeds: [SECOND_SEED, SECOND_SEED], storage: {stored: NO_STORED_GAME}})
+      table.work()
+      table.hear()
+      table.storage = storage
+      table.send({kind: ViewEventKind.paused})
+      table.send({kind: ViewEventKind.reopened})
+      return table
+    },
+    failed: () => {
+      const table = new Table({seeds: [SECOND_SEED], storage})
+      table.settle()
+      table.send({kind: ViewEventKind.failed})
+      return table
+    }
+  }
+
+  for (const [name, open] of Object.entries(screens)) {
+    const table = open()
+    strictEqual(table.shown, ShownKind[name], `a window that is ${name}`)
+    const sentCount = table.sent.length
+    table.send({kind: ViewEventKind.undoPicked})
+    table.send({kind: ViewEventKind.newDealPicked})
+    table.tap(STOCK)
+    table.press("Escape")
+    deepStrictEqual([table.sent.length, table.state.held], [sentCount, []], `holds and sends nothing: ${name}`)
+
+    if (name === "failed") {
+      table.toWorker = []
+      table.send({kind: ViewEventKind.mainPicked})
+    }
+
+    table.settle()
+    counts({actual: table.board.waste.length, count: 2, message: `the board comes as it was: ${name}`})
+    strictEqual(table.state.isDealQuestioned, false, `with no question: ${name}`)
+    strictEqual(storage.stored.record.revision, record.revision, `and nothing changed: ${name}`)
+  }
+}
+
+// An undo pressed on a covered board is not done as the cover goes.
+{
+  const table = dealt()
+  turnCards({table, count: 2})
+  table.send({kind: ViewEventKind.paused})
+  table.send({kind: ViewEventKind.undoPicked})
+  table.send({kind: ViewEventKind.reopened})
+  table.settle()
+  counts({actual: table.board.waste.length, count: 2, message: "both cards stay turned"})
+}
+
+// A new deal asked for as a pause of the search is on its way is dealt.
+{
+  const table = new Table({seeds: [FIRST_SEED, SECOND_SEED, THIRD_SEED]})
+  table.work()
+  table.hear()
+  table.send({kind: ViewEventKind.paused})
+  table.send({kind: ViewEventKind.newDealPicked})
+  strictEqual(table.shown, ShownKind.dealing, "a press on a covered search searches anew")
+  table.settle()
+  strictEqual(table.shown, ShownKind.playing, "and shows its deal")
+}
+
+// Two presses before an answer: the second one answers no question, since none
+// was shown as it was made.
+{
+  const table = dealt({seeds: [FIRST_SEED, SECOND_SEED]})
+  table.tap(STOCK)
+  table.send({kind: ViewEventKind.newDealPicked})
+  table.send({kind: ViewEventKind.newDealPicked})
+  table.settle()
+  deepStrictEqual([table.board.dealNumber, table.state.isDealQuestioned], [1, true], "the game goes on, and the question is asked")
+}
+
+const PART_OF_SECOND_MS = 500
+
+// One move made in two windows, in this one with less time played, and a pause
+// within a second of it.
+{
+  const here = dealt({seeds: [FIRST_SEED, SECOND_SEED]})
+  turnCards({table: here, count: 1})
+  const other = besides({table: here})
+  other.tick(PART_OF_SECOND_MS)
+  turnCards({table: other, count: 1})
+  turnCards({table: here, count: 1})
+  press({table: here, kind: ViewEventKind.paused})
+  deepStrictEqual(here.state.asks, [], "every action is answered")
+  press({table: here, kind: ViewEventKind.newDealPicked})
+  strictEqual(here.state.isDealQuestioned, true, "and a press asks its question")
+  press({table: here, kind: ViewEventKind.mainPicked})
+  counts({actual: here.storage.stored.record.dealNumber, count: 1, message: "which a resume takes back"})
+}
+
+// Random play of two windows over one storage: taps, drops, moves toward a win,
+// each button, a page hidden and seen, a window closed for another, and each
+// message handed over on its own, so that anything can come between two of them.
+// The seeds are fixed, so a run that fails is the same run again. After every
+// step, no started game has been stored over by another deal whose rider was not
+// asked about it, and no win by the same deal unwon. At the end every action is
+// answered, nothing is held, and both windows show what storage holds.
+const EPISODE_COUNT = 400
+const EPISODE_STEP_COUNT = 90
+const SEED_COUNT = 60
+const SEED_MAX = 500
+const TICK_MS_MAX = 1200
+const SOLVE_COUNT_MAX = 4
+const UINT32_RANGE = 4_294_967_296
+const COIN_SIDE_COUNT = 2
+// A step is an act of the rider's or one message handed over.
+const STEP_KIND_COUNT = 2
+const TIED_COUNT_MAX = 200
+// The numbers of a linear congruential generator of 32 bits.
+const GENERATOR_FACTOR = 1_664_525
+const GENERATOR_STEP = 1_013_904_223
+
+function randomFrom(seed) {
+  let value = seed
+
+  // A whole number from 0 to under `bound`, of the generator's upper bits.
+  return function below(bound) {
+    value = (Math.imul(value, GENERATOR_FACTOR) + GENERATOR_STEP) >>> 0
+    return Math.floor(value / UINT32_RANGE * bound)
+  }
+}
+
+const solutionsByDeal = new Map()
+
+function attemptKept(seed) {
+  const attempt = binding.solitaireAttemptDeal(seed)
+
+  if (attempt.kind === binding.solitaireAttemptKindNames().proved) {
+    solutionsByDeal.set(textOfCards(attempt.deal), Array.from(attempt.solution))
+  }
+
+  return attempt
+}
+
+const KEPT_DEALS = {...binding, solitaireAttemptDeal: attemptKept}
+attemptKept(FIRST_SEED)
+
+function storedAtFirst(below) {
+  const moveCounts = [0, 1, firstDeal.solution.length - 1, firstDeal.solution.length]
+  const choice = below(moveCounts.length + 1)
+
+  if (choice === moveCounts.length) {
+    return NO_STORED_GAME
+  }
+
+  const moveCount = moveCounts[choice]
+  const record = {
+    version: 1,
+    dealNumber: 1,
+    deal: textOfCards(firstDeal.deal),
+    moves: textOfMoves(firstDeal.solution.slice(0, moveCount)),
+    revision: moveCount,
+    elapsedMs: moveCount,
+    isWon: moveCount === firstDeal.solution.length
+  }
+  return {kind: StoredGameKind.found, record}
+}
+
+// `storage` as `table` writes it, each write checked as it is made. `run` notes
+// that two deals have one number.
+class WatchedStorage {
+  constructor({table, storage, run}) {
+    this.table = table
+    this.storage = storage
+    this.run = run
+  }
+
+  get stored() {
+    return this.storage.stored
+  }
+
+  set stored(next) {
+    const {table, storage: {stored}, run: {name}} = this
+    this.storage.stored = next
+
+    if (stored.kind === StoredGameKind.none) {
+      return
+    }
+
+    const change = {before: stored.record, after: next.record}
+    this.run.isTied = this.run.isTied || areTied(change)
+
+    if (!this.run.isTied) {
+      checkStored({table, ...change, name})
+    }
+  }
+}
+
+function randomTable({below, storage, run, nowMs}) {
+  const seeds = Array.from({length: SEED_COUNT}, () => below(SEED_MAX))
+  const table = new Table({seeds, storage, rules: KEPT_DEALS})
+  table.storage = new WatchedStorage({table, storage, run})
+  table.nowMs = nowMs
+  table.agreedDeals = new Set()
+  table.wonDeals = new Set()
+  return table
+}
+
+function pickedOf({below, list}) {
+  return list[below(list.length)]
+}
+
+// A few moves of the deal's solution, where the game has followed it so far.
+function solve({table, below}) {
+  for (let count = below(SOLVE_COUNT_MAX); count > 0; count -= 1) {
+    table.settle()
+    const isIdle = table.shown === ShownKind.playing && table.state.pick.kind === PlaceKind.none
+
+    if (!isIdle) {
+      return
+    }
+
+    const {game} = table.session.held
+    const solution = solutionsByDeal.get(textOfCards(game.deal))
+    const moves = textOfMoves(game.moves)
+    const isFollowed = moves === textOfMoves(solution.slice(0, game.moves.length))
+
+    if (!isFollowed) {
+      return
+    }
+
+    const code = solution[game.moves.length]
+    const isTurn = code === TURN_CODE || code === TURN_OVER_CODE
+
+    if (isTurn) {
+      table.tap(STOCK)
+    } else {
+      carryByTaps({table, ...carryOf({code, board: table.board})})
+    }
+  }
+}
+
+function randomPlace({table, below}) {
+  if (table.state.screen.kind !== ScreenKind.board) {
+    return STOCK
+  }
+
+  const cards = Array.from(table.board.liftableCards, cardPlace)
+  const columns = Array.from(table.board.columns.keys(), columnPlace)
+  const foundations = Array.from(suits, foundationPlace)
+  return pickedOf({below, list: [STOCK, STOCK, ...cards, ...columns, ...foundations]})
+}
+
+function pressNewDeal(table) {
+  if (table.state.isDealQuestioned) {
+    table.agreedDeals.add(table.board.dealNumber)
+  }
+
+  table.send({kind: ViewEventKind.newDealPicked})
+}
+
+const randomActs = [
+  ({table, below}) => { table.tap(randomPlace({table, below})) },
+  ({table, below}) => { table.tap(randomPlace({table, below})) },
+  ({table}) => { table.tap(STOCK) },
+  ({table, below}) => {
+    const place = randomPlace({table, below})
+
+    if (place.kind === PlaceKind.card) {
+      lift({table, card: place.card})
+      release({table, pile: columnPlace(below(TEN_COLUMN))})
+      table.tap(place)
+    }
+  },
+  ({table, below}) => { solve({table, below}) },
+  ({table}) => { table.send({kind: ViewEventKind.undoPicked}) },
+  ({table}) => { pressNewDeal(table) },
+  ({table}) => { pressNewDeal(table) },
+  ({table}) => { pressNewDeal(table) },
+  ({table}) => { table.send({kind: ViewEventKind.mainPicked}) },
+  ({table}) => { table.send({kind: ViewEventKind.paused}) },
+  ({table}) => { table.send({kind: ViewEventKind.reopened}) },
+  ({table}) => { table.settle() },
+  ({table}) => { table.settle() }
+]
+
+// Hands one message over, or has the worker wake.
+function handOver({table, below}) {
+  const isHeard = table.toPage.length > 0 && below(COIN_SIDE_COUNT) === 0
+
+  if (isHeard) {
+    table.hear()
+  } else if (table.isWorkDue()) {
+    table.work()
+  }
+}
+
+// Whether two windows gave two deals one number, which ends the run: storage
+// tells the two apart by nothing.
+function areTied({before, after}) {
+  return before.dealNumber === after.dealNumber && before.deal !== after.deal
+}
+
+function checkStored({table, before, after, name}) {
+  const isKept = before.dealNumber === after.dealNumber
+  const isStarted = before.moves !== "" || before.elapsedMs > 0
+  const isInPlay = isStarted && !before.isWon
+  const isEnded = isInPlay && !isKept
+
+  if (isEnded) {
+    ok(table.agreedDeals.has(before.dealNumber), `no started game ends without its question: ${name}`)
+  }
+
+  if (before.isWon) {
+    ok(after.isWon || after.dealNumber > before.dealNumber, `no win is lost: ${name}`)
+  }
+}
+
+function checkShown({table, name}) {
+  if (table.state.screen.kind !== ScreenKind.board) {
+    return
+  }
+
+  const {dealNumber} = table.board
+
+  if (table.shown === ShownKind.won) {
+    table.wonDeals.add(dealNumber)
+  } else {
+    ok(!table.wonDeals.has(dealNumber), `no win gives way to its own deal: ${name}`)
+  }
+}
+
+function checkSettled({tables, storage, run: {name}}) {
+  for (const table of [...tables, ...tables]) {
+    table.settle()
+    deepStrictEqual([table.state.asks, table.state.held], [[], []], `every action is answered: ${name}`)
+    table.send({kind: ViewEventKind.paused})
+    table.settle()
+  }
+
+  for (const table of [...tables, ...tables]) {
+    table.send({kind: ViewEventKind.reopened})
+    table.settle()
+  }
+
+  for (const table of tables) {
+    const {dealNumber, revision, game} = table.session.held
+    const {record} = storage.stored
+    deepStrictEqual([dealNumber, revision, textOfCards(game.deal)], [record.dealNumber, record.revision, record.deal], `each window holds what storage holds: ${name}`)
+    deepStrictEqual([table.state.asks, table.board.dealNumber], [[], record.dealNumber], `and shows it: ${name}`)
+  }
+}
+
+function playEpisode(seed) {
+  const below = randomFrom(seed)
+  const storage = {stored: storedAtFirst(below)}
+  const run = {isTied: false, name: `seed ${seed}`}
+  const tables = [randomTable({below, storage, run, nowMs: 0}), randomTable({below, storage, run, nowMs: 0})]
+
+  for (let step = 0; step < EPISODE_STEP_COUNT; step += 1) {
+    const index = below(tables.length)
+    const table = tables[index]
+    const choice = below(randomActs.length * STEP_KIND_COUNT)
+
+    if (choice < randomActs.length) {
+      randomActs[choice]({table, below})
+    } else {
+      handOver({table, below})
+    }
+
+    if (run.isTied) {
+      return run
+    }
+
+    checkShown({table, name: run.name})
+
+    if (below(EPISODE_STEP_COUNT) === 0) {
+      table.send({kind: ViewEventKind.paused})
+      table.settle()
+      tables[index] = randomTable({below, storage, run, nowMs: table.nowMs})
+    }
+
+    const passedMs = below(TICK_MS_MAX) * below(COIN_SIDE_COUNT)
+
+    for (const each of tables) {
+      each.nowMs += passedMs
+    }
+  }
+
+  for (const table of tables) {
+    table.settle()
+  }
+
+  if (!run.isTied) {
+    checkSettled({tables, storage, run})
+  }
+
+  return run
+}
+
+{
+  let tiedCount = 0
+
+  for (let seed = 1; seed <= EPISODE_COUNT; seed += 1) {
+    const {isTied} = playEpisode(seed)
+    tiedCount += Number(isTied)
+  }
+
+  ok(tiedCount < TIED_COUNT_MAX, `most runs are played to their end: ${tiedCount} tied`)
 }

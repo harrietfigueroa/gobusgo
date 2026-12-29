@@ -6,7 +6,8 @@
 // first case that differs.
 
 import {deepStrictEqual, strictEqual, throws} from "node:assert/strict"
-import {NO_STORED_GAME, RECORD_VERSION, StoredGameKind, isBehind, isRecordAhead, storedGameOf} from "../../assets/js/solitaire_progress.js"
+import {SolitaireAgreementKind} from "../../assets/js/games_messages.js"
+import {NO_AGREEMENT, NO_STORED_GAME, RECORD_VERSION, StoredGameKind, isBehind, isRecordAhead, isRecordPreferred, storedGameOf} from "../../assets/js/solitaire_progress.js"
 import {cardsOf, movesOf, textOfCards, textOfMoves} from "../../assets/js/solitaire_record_text.js"
 
 const CARD_COUNT = 52
@@ -26,6 +27,10 @@ const played = {version: RECORD_VERSION, dealNumber: 3, deal: DEAL_TEXT, moves: 
 
 function found(record) {
   return {kind: StoredGameKind.found, record}
+}
+
+function agreedTo(dealNumber) {
+  return {kind: SolitaireAgreementKind.deal, dealNumber}
 }
 
 function numbered(_value, index) {
@@ -82,18 +87,37 @@ const orderedCases = [
 for (const {name, record, other} of orderedCases) {
   strictEqual(isRecordAhead({record, other}), true, `${name} is ahead`)
   strictEqual(isRecordAhead({record: other, other: record}), false, `and the other is behind ${name}`)
-  strictEqual(isBehind({stored: found(record), value: {record: other, refused: NO_STORED_GAME}}), true, `${name} is not written over`)
-  strictEqual(isBehind({stored: found(other), value: {record, refused: NO_STORED_GAME}}), false, `${name} is written`)
+  strictEqual(isBehind({stored: found(record), value: {record: other, refused: NO_STORED_GAME, agreed: NO_AGREEMENT}}), true, `${name} is not written over`)
+  strictEqual(isBehind({stored: found(other), value: {record, refused: NO_STORED_GAME, agreed: agreedTo(other.dealNumber)}}), false, `${name} is written`)
 }
 
 strictEqual(isRecordAhead({record: played, other: {...played}}), false, "two alike are not ahead of each other")
-strictEqual(isBehind({stored: NO_STORED_GAME, value: {record: played, refused: NO_STORED_GAME}}), false, "a record is written where there is none")
-strictEqual(isBehind({stored: found(played), value: {record: {...played}, refused: NO_STORED_GAME}}), false, "and over one alike")
+strictEqual(isBehind({stored: NO_STORED_GAME, value: {record: played, refused: NO_STORED_GAME, agreed: NO_AGREEMENT}}), false, "a record is written where there is none")
+strictEqual(isBehind({stored: found(played), value: {record: {...played}, refused: NO_STORED_GAME, agreed: NO_AGREEMENT}}), false, "and over one alike")
+
+// A started game against a later deal that is not begun, by a rider who was
+// asked about no game, that game, or another.
+const unplayed = {...played, dealNumber: 4, moves: "", revision: 0, elapsedMs: 0}
+const preferredCases = [
+  {name: "a started game", record: played, isPreferred: true},
+  {name: "one undone to its deal", record: {...played, moves: ""}, isPreferred: true},
+  {name: "a game asked about", record: played, agreed: agreedTo(played.dealNumber), isPreferred: false},
+  {name: "a game after the one asked about", record: played, agreed: agreedTo(played.dealNumber - 1), isPreferred: true},
+  {name: "a win", record: {...played, isWon: true}, isPreferred: false},
+  {name: "a deal not begun", record: {...unplayed, dealNumber: 3}, isPreferred: false},
+  {name: "a started game, once the later deal is begun", record: played, other: {...unplayed, moves: TURN_TEXT}, isPreferred: false},
+  {name: "a later deal", record: {...unplayed, dealNumber: 5}, isPreferred: true}
+]
+
+for (const {name, record, other = unplayed, agreed = NO_AGREEMENT, isPreferred} of preferredCases) {
+  strictEqual(isRecordPreferred({record, other, agreed}), isPreferred, `gone on with: ${name}`)
+  strictEqual(isBehind({stored: found(record), value: {record: other, refused: NO_STORED_GAME, agreed}}), isPreferred, `kept in storage: ${name}`)
+}
 
 // A record the rules refused.
 {
   const damaged = {...played, dealNumber: LARGE_NUMBER, deal: "?"}
-  const value = {record: {...played, dealNumber: 1, revision: 0}, refused: found(damaged)}
+  const value = {record: {...played, dealNumber: 1, revision: 0}, refused: found(damaged), agreed: NO_AGREEMENT}
   strictEqual(isBehind({stored: found({...damaged}), value}), false, "a refused record is written over, whatever its deal number is")
   strictEqual(isBehind({stored: found(played), value}), true, "a record another tab wrote in its place is not")
   strictEqual(isBehind({stored: found({...damaged, revision: 6}), value}), true, "nor is any but the very one refused")

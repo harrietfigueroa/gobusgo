@@ -2391,6 +2391,10 @@ a.inline-target {
   line-height: 1.43;
 }
 
+.game-view-caption[data-unseen] {
+  visibility: hidden;
+}
+
 /* The button lies over the whole of the clock, its reading included, which
    shows through it. */
 .game-view-clock {
