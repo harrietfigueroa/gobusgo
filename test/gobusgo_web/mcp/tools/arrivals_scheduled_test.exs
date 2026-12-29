@@ -83,10 +83,13 @@ defmodule GobusgoWeb.Mcp.Tools.ArrivalsScheduledTest do
              } = arrival
     end
 
+    # Yesterday's schedule is read first and is fetched again, so the oldest
+    # fetch is neither the first one read nor the last.
     test "names the oldest fetch of the stop's schedules in meta", context do
       publish(%{0 => [call_in("t1", 12, context)]}, context)
       yesterday = Date.add(context.today, -1)
-      oldest = RouteScheduleView.schedule(RouteScheduleView, @route_id, yesterday)
+      :ok = TransitSeeds.schedule(%{route_id: @route_id, service_date: yesterday, calls: []})
+      oldest = RouteScheduleView.schedule(RouteScheduleView, @route_id, context.today)
 
       assert answer()["meta"] == %{
                "fetchedAt" => DateTime.to_iso8601(oldest.fetched_at),

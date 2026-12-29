@@ -5,7 +5,7 @@ defmodule GobusgoWeb.VehicleLive.OpenStops do
 
   @moduledoc """
   The stops a vehicle page has open: their registration in the demand
-  registry, which is what has the arrival source fetch them, and the
+  registry, which is what has a live arrival source fetch them, and the
   arrivals the page sends for each.
 
   A page opens a stop for each rider's favorite, at most

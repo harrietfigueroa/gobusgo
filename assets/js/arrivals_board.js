@@ -4,8 +4,9 @@
 // server it asks the `arrivals` tool again through the host on its own, with
 // no message to the model, until its lifetime passes, the host tears the
 // frame down, or the stop is not known. Where the host proxies none, it
-// shows the arrivals it was opened with and when they were fetched, and
-// sends nothing.
+// sends nothing and shows the arrivals it was opened with: live ones with
+// when they were fetched, and scheduled ones, which name no fetch time,
+// until they have all passed.
 //
 // A call with a `when` makes the board a list of scheduled departures from
 // that time instead: it asks for no arrivals, lists the departures on the

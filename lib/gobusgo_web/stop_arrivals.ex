@@ -90,9 +90,9 @@ defmodule GobusgoWeb.StopArrivals do
             }
 
   @typedoc """
-  What a page shows for a stop: that its arrivals are awaited, that it has
-  none since no agency has the stop, the arrivals of a fetch that is
-  `age_minutes` old, or what the schedules hold.
+  What a page shows for a stop: that its arrivals are awaited, that the stop
+  is not known, the arrivals of a fetch that is `age_minutes` old, or what
+  the schedules hold.
   """
   @type t ::
           %{stop_id: String.t(), status: :waiting | :refused}
@@ -113,11 +113,11 @@ defmodule GobusgoWeb.StopArrivals do
   @spec arrival_count_max() :: pos_integer()
   def arrival_count_max, do: @arrival_count_max
 
-  @doc "What a page shows for a stop that has no fetch yet."
+  @doc "What a page shows for a stop whose fetch, or whose schedules, are still awaited."
   @spec waiting(String.t()) :: t()
   def waiting(stop_id) when is_binary(stop_id), do: %{stop_id: stop_id, status: :waiting}
 
-  @doc "What a page shows for a stop that no agency has."
+  @doc "What a page shows for a stop that is not known."
   @spec refused(String.t()) :: t()
   def refused(stop_id) when is_binary(stop_id), do: %{stop_id: stop_id, status: :refused}
 

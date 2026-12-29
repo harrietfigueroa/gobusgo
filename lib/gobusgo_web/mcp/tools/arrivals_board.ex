@@ -14,9 +14,9 @@ defmodule GobusgoWeb.Mcp.Tools.ArrivalsBoard do
   of `arriveBy` is an error, since the board lists departures from a time.
   `route` lists the routes a list of departures keeps, and the board ignores
   it without a `when`. With a `when` the tool holds no stop and reads no
-  arrivals: it answers `data.status` `scheduled` with the stop's name, or
-  `unknown_stop`, and the app reads the time and routes from the call's
-  arguments and lists the departures on the device from the routing
+  arrivals: it answers `data.status` `scheduled`, or `unknown_stop` for a
+  stop that is not known, and the app reads the time and routes from the
+  call's arguments and lists the departures on the device from the routing
   snapshots, so the server reads no schedule.
   """
 

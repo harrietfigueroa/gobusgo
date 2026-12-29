@@ -104,20 +104,27 @@ defmodule GobusgoWeb.VehicleLive do
   The browser opens a stop with the `stop-arrivals:open` event and closes
   it with `stop-arrivals:close`, each naming the stop. Opening registers
   the stop's arrivals key of `Gobusgo.Transit.DemandKey` in
-  `Gobusgo.Demand`, which is what has the arrival source fetch it; the page
-  makes no OneBusAway request. The page answers with a
-  `stop-arrivals:arrivals` event from `GobusgoWeb.StopArrivals`: `waiting`
-  for a stop with no fetch in the arrivals view, `refused` for a stop the
-  stop view does not hold, `busy` for a stop the registry refuses or does
-  not answer for, or the stop's `arrivals`. A stop opened again is answered
-  again. The page sends an open stop again when the arrivals view or the
-  vehicle view switches and what it shows for the stop differs from what it
-  last sent, of which it keeps a hash and no arrival.
+  `Gobusgo.Demand`, which is what has a live arrival source fetch it; the
+  page makes no OneBusAway request. The page answers with a
+  `stop-arrivals:arrivals` event: the stop's `arrivals`, as
+  `GobusgoWeb.StopArrivals` builds them, `waiting` while they are awaited,
+  `refused` for a stop that is not known, or `busy` for a stop the registry
+  refuses or does not answer for. A stop opened again is answered again. The
+  page sends an open stop again when the arrivals view or the vehicle view
+  switches and what it shows for the stop differs from what it last sent, of
+  which it keeps a hash and no arrival.
 
-  In a region with no live arrival source the `arrivals` are the stop's
-  scheduled departures. While a stop is open there, a timer has the page
-  check its open stops each `OpenStops.check_interval_ms/0` and send those
-  that changed; the timer ends with the last open stop.
+  In a region with a live arrival source the `arrivals` are those of the
+  stop's fetch in the arrivals view, a stop with no fetch there is
+  `waiting`, and one the stop view does not hold when it is opened is
+  `refused`.
+
+  In a region with none the `arrivals` are the stop's scheduled departures,
+  and a stop is `waiting` while a schedule they need is not held. A stop the
+  stop view does not hold is `waiting` too until every agency's stops are
+  published, and `refused` from then on. While a stop is open there, a timer
+  has the page check its open stops each `OpenStops.check_interval_ms/0` and
+  send those that changed; the timer ends with the last open stop.
 
   A connected page registers the vehicles key of
   `Gobusgo.Transit.DemandKey` in `Gobusgo.Demand`, so it counts as one

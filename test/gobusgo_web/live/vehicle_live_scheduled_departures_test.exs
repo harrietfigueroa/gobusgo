@@ -84,6 +84,8 @@ defmodule GobusgoWeb.VehicleLiveScheduledDeparturesTest do
     end
   end
 
+  defp timer(view), do: :sys.get_state(view.pid).socket.assigns.open_stops_timer
+
   describe "opening a stop" do
     test "is answered with its scheduled departures and the region's date", context do
       publish(%{0 => [call_in("t1", 12, context)]}, context)
@@ -298,18 +300,20 @@ defmodule GobusgoWeb.VehicleLiveScheduledDeparturesTest do
 
     test "is one, however many stops are opened", %{view: view} do
       open_stop(view)
-      timer = :sys.get_state(view.pid).socket.assigns.open_stops_timer
+      opening_timer = timer(view)
 
       open_stop(view, "art_8")
 
-      assert :sys.get_state(view.pid).socket.assigns.open_stops_timer == timer
+      assert timer(view) == opening_timer
     end
 
-    test "runs again after a check", %{view: view} do
+    test "is a new one after a check, running for 30 seconds at most", %{view: view} do
       open_stop(view)
+      opening_timer = timer(view)
 
       check(view)
 
+      refute timer(view) == opening_timer
       assert timer_ms(view) in 1..30_000
     end
 

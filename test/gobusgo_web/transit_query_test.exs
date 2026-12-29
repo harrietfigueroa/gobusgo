@@ -365,11 +365,15 @@ defmodule GobusgoWeb.TransitQueryTest do
       assert %{shown: %{schedule: %{kind: :first_tomorrow}}} = answer()
     end
 
+    # Yesterday's schedule is read first and is fetched again, so the oldest
+    # fetch is neither the first one read nor the last.
     test "names the oldest fetch of the stop's schedules" do
       publish("art_41", [[], [~U[2026-12-29 04:10:00Z]], []])
+      yesterday = Date.add(@monday, -1)
+      :ok = TransitSeeds.schedule(%{route_id: "art_41", service_date: yesterday, calls: []})
       schedule_view = Gobusgo.Transit.RouteScheduleView
 
-      oldest = Gobusgo.Transit.RouteScheduleView.schedule(schedule_view, "art_41", ~D[2026-12-27])
+      oldest = Gobusgo.Transit.RouteScheduleView.schedule(schedule_view, "art_41", @monday)
 
       assert answer().fetch == Map.take(oldest, [:request_id, :fetched_at])
     end
@@ -407,39 +411,55 @@ defmodule GobusgoWeb.TransitQueryTest do
     end
   end
 
-  describe "arrivals_version/1 in a region with no live arrival source" do
+  # Reads each version at 11 pm on Monday in the region, which is Tuesday in
+  # UTC, so the days whose schedules count tell the region's date from UTC's.
+  describe "arrivals_version/2 in a region with no live arrival source" do
     setup do
       Regions.put(Region.definition(:washington_dc))
       :ok = TransitSeeds.served_stop("art_7", ["art_41"])
-      :ok = TransitSeeds.schedule(%{route_id: "art_41", service_date: @monday, calls: []})
+      publish_empty(["art_41"], -1..1)
     end
+
+    # Publishes an empty schedule of each route on each day counted from Monday.
+    defp publish_empty(route_ids, day_offsets) do
+      for route_id <- route_ids, day_offset <- day_offsets do
+        date = Date.add(@monday, day_offset)
+        :ok = TransitSeeds.schedule(%{route_id: route_id, service_date: date, calls: []})
+      end
+
+      :ok
+    end
+
+    defp version, do: TransitQuery.arrivals_version("art_7", clock: fn -> @monday_11_pm end)
 
     test "holds while no fetch arrives" do
-      assert TransitQuery.arrivals_version("art_7") == TransitQuery.arrivals_version("art_7")
+      assert version() == version()
     end
 
-    test "changes when a newer fetch of one of the stop's schedules arrives" do
-      before = TransitQuery.arrivals_version("art_7")
+    for {day, day_offset} <- [yesterday: -1, today: 0, tomorrow: 1] do
+      test "changes when a newer fetch of the stop's schedule of #{day} arrives" do
+        before = version()
 
-      :ok = TransitSeeds.schedule(%{route_id: "art_41", service_date: @monday, calls: []})
+        publish_empty(["art_41"], [unquote(day_offset)])
 
-      assert TransitQuery.arrivals_version("art_7") != before
+        assert version() != before
+      end
     end
 
     test "changes when a further route serves the stop" do
-      before = TransitQuery.arrivals_version("art_7")
+      before = version()
 
       :ok = TransitSeeds.served_stop("art_7", ["art_41", "art_42"])
 
-      assert TransitQuery.arrivals_version("art_7") != before
+      assert version() != before
     end
 
     test "holds when the schedule of a route that does not serve the stop arrives" do
-      before = TransitQuery.arrivals_version("art_7")
+      before = version()
 
-      :ok = TransitSeeds.schedule(%{route_id: "art_99", service_date: @monday, calls: []})
+      publish_empty(["art_99"], -1..1)
 
-      assert TransitQuery.arrivals_version("art_7") == before
+      assert version() == before
     end
   end
 
