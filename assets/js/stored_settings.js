@@ -92,7 +92,7 @@
 //   lower one, read at that moment, so of two tabs the higher count stays. No
 //   key, and any text that is not a whole number, read as none, which is the
 //   same as 0 riders. Losing it loses the best run.
-// - `gobusgo:solitaire`: the latest deal of Solitaire and how far it is
+// - `gobusgo:solitaire`: the latest deal of Solitaire stored and how far it is
 //   played, as JSON, `{"version":1,"dealNumber":3,"deal":"…","moves":"…",
 //   "revision":12,"elapsedMs":48000,"isWon":false}`: the version of this
 //   shape; the deal's number, one more than that of the deal before it; the 52

@@ -1,5 +1,5 @@
-// What this browser keeps of Solitaire: one record, of the latest deal and how
-// far it is played. Everything here is pure: what storage holds is handed in.
+// What this browser keeps of Solitaire: one record, of the latest deal stored and
+// how far it is played. Everything here is pure: what storage holds is handed in.
 //
 // Only a record's shape is judged here. Its deal and its moves are text that
 // nothing here reads, so a record of the right shape can still be one that the

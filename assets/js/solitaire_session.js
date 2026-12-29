@@ -400,8 +400,8 @@ export function solitaireGame(binding, drawSeed) {
     return drawn({session: {...session, search: {kind: SearchKind.exhausted}}, reply: NO_REPLY, nowMs})
   }
 
-  // A deal's number is one more than that of the game held, which is the
-  // latest of the session's and of every one read from storage.
+  // A deal's number is one more than that of the game held. Storage, when it was
+  // last read, held no later deal that the rules read.
   function dealNumberAfter(held) {
     if (held.kind === HeldKind.none) {
       return FIRST_DEAL_NUMBER

@@ -8,9 +8,11 @@
 // names its number. A move, an undo, or a new deal is sent from a board only once
 // every action before it is answered, so each is made on the board the worker
 // holds. What the rider does until then is held, in order, and done on the board
-// of the answer. A pause, a resume, and a catch-up are sent at once. Where no
-// board is shown nothing is held, since what is pressed there is meant for no
-// board that comes.
+// of the answer. A pause, a resume, and a catch-up are sent at once. Where there
+// is no board nothing is held, since what is pressed there is meant for no board
+// that comes. A paused game has its board under the cover, so a new deal pressed
+// before the pause is answered is held, and the question over a started game is
+// asked once every action is answered.
 //
 // A new deal says which started game the rider has agreed to end: the one the
 // question stood over as the button was pressed. A worker that finds another
@@ -506,7 +508,7 @@ function agreementOf({screen, isDealQuestioned, agreed}) {
   return {kind: SolitaireAgreementKind.deal, dealNumber: screen.board.dealNumber}
 }
 
-// A new deal is asked for at once where no board is shown, since there is none
+// A new deal is asked for at once where there is no board, since there is none
 // to wait for.
 function onNewDeal(state) {
   const act = {kind: ActKind.newDeal, agreed: agreementOf(state)}
