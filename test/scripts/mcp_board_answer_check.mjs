@@ -9,7 +9,8 @@
 
 import {deepStrictEqual} from "node:assert/strict"
 import {OutcomeKind} from "../../assets/js/mcp_host.js"
-import {AnswerKind, answerOf, answerOfOutcome, boardAfter, fetchedText, shownOf, statusText} from "../../assets/js/mcp_board_answer.js"
+import {ScheduleKind, isAnswerSpent} from "../../assets/js/arrival_countdown.js"
+import {AnswerKind, answerOf, answerOfOutcome, boardAfter, fetchedText, passedText, shownOf, statusText} from "../../assets/js/mcp_board_answer.js"
 
 const FETCHED_AT = "2026-11-11T23:04:00Z"
 const FETCHED_AT_MS = Date.parse(FETCHED_AT)
@@ -164,6 +165,76 @@ const statusCases = [
 for (const {name, answer, isRefreshing, expected} of statusCases) {
   deepStrictEqual(statusText({answer, isRefreshing}), expected, "the status line of " + name)
 }
+
+// The answers of a region with no live arrival source, at 6:04 pm on its
+// own clock.
+const EASTERN = "America/New_York"
+const DATE = "2026-11-11"
+const TOMORROWS_FIRST_MS = Date.parse("2026-11-12T10:12:00Z")
+const TOMORROWS_FIRST = arrivalJson({route: "5", minutes: 668, time: new Date(TOMORROWS_FIRST_MS).toISOString(), predicted: false})
+
+function scheduledResult({schedule, arrivals}) {
+  return resultOf({status: "arrivals", stopId: "ART_1", stopName: "Wilson Blvd", arrivals, schedule: {timeZone: EASTERN, date: DATE, ...schedule}}, null)
+}
+
+const listed = answerOf(scheduledResult({schedule: {kind: "departures"}, arrivals: [LATER]}))
+const tomorrow = answerOf(scheduledResult({schedule: {kind: "first_tomorrow", departure: TOMORROWS_FIRST}, arrivals: []}))
+
+deepStrictEqual(
+  listed,
+  {
+    kind: AnswerKind.scheduled,
+    stopId: "ART_1",
+    stopName: "Wilson Blvd",
+    arrivals: [{route: null, color: "#336699", headsign: "Capitol Hill", minutes: 14, time_ms: LATER_MS, predicted: false}],
+    schedule: {kind: ScheduleKind.departures, time_zone: EASTERN, date: DATE}
+  },
+  "scheduled departures, whose answer reads no fetch time"
+)
+
+deepStrictEqual(
+  tomorrow.schedule,
+  {
+    kind: ScheduleKind.firstTomorrow,
+    time_zone: EASTERN,
+    date: DATE,
+    departure: {route: "5", color: "#336699", headsign: "Capitol Hill", minutes: 668, time_ms: TOMORROWS_FIRST_MS, predicted: false}
+  },
+  "tomorrow's first departure"
+)
+
+for (const kind of ["none_left", "no_route"]) {
+  const {schedule} = answerOf(scheduledResult({schedule: {kind}, arrivals: []}))
+  deepStrictEqual(schedule, {kind, time_zone: EASTERN, date: DATE}, "a schedule that is " + kind)
+}
+
+const unreadableSchedules = [
+  {name: "no object", result: resultOf({status: "arrivals", stopId: "ART_1", arrivals: [], schedule: "departures"}, FETCHED_AT)},
+  {name: "an unknown kind", result: scheduledResult({schedule: {kind: "holiday"}, arrivals: []})},
+  {name: "no time zone", result: scheduledResult({schedule: {kind: "none_left", timeZone: null}, arrivals: []})},
+  {name: "no date", result: scheduledResult({schedule: {kind: "none_left", date: null}, arrivals: []})},
+  {name: "no first departure of tomorrow", result: scheduledResult({schedule: {kind: "first_tomorrow"}, arrivals: []})},
+  {name: "an unreadable departure", result: scheduledResult({schedule: {kind: "departures"}, arrivals: [{...LATER, time: "soon"}]})}
+]
+
+for (const {name, result} of unreadableSchedules) {
+  deepStrictEqual(answerOf(result), {kind: AnswerKind.invalid}, "a schedule with " + name)
+}
+
+const listedShown = shownOf({answer: listed, nowMs: FETCHED_AT_MS, countMax: COUNT_MAX})
+const listedMinutes = Array.from(listedShown.arrivals, minutesOf)
+deepStrictEqual(listedMinutes, [LATER_MINUTES], "scheduled departures counted from the clock")
+deepStrictEqual(Object.hasOwn(listedShown, "age_minutes"), false, "scheduled departures carry no age of a fetch")
+
+const passedShown = shownOf({answer: listed, nowMs: LATER_MS + MINUTE_MS, countMax: COUNT_MAX})
+deepStrictEqual(isAnswerSpent(passedShown), true, "departures that have all passed leave the answer spent")
+deepStrictEqual(statusText({answer: listed, isRefreshing: false}), "", "the status line of scheduled departures")
+deepStrictEqual(passedText(), "These departures have passed. Ask your assistant for the stop again.", "the line of a board that asks for none again")
+
+const scheduledBoard = boardAfter({board: {stopName: null, arrivals: null, latest: null}, answer: listed})
+deepStrictEqual(scheduledBoard, {stopName: "Wilson Blvd", arrivals: listed, latest: listed}, "the board keeps scheduled departures")
+const scheduledKept = boardAfter({board: scheduledBoard, answer: fetching})
+deepStrictEqual(scheduledKept.arrivals, listed, "a fetching answer keeps the scheduled departures")
 
 // The fetch time on the rider's clock.
 deepStrictEqual(fetchedText({fetchedAtMs: FETCHED_AT_MS, timeZone: "America/Los_Angeles"}), "Fetched at 3:04 PM", "the fetch time in Pacific time")

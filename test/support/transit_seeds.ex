@@ -2,7 +2,7 @@ defmodule Gobusgo.Test.TransitSeeds do
   @moduledoc """
   Fills the application's global views for a test with records built the way
   the processors build them, so a test states the agencies, routes, stops,
-  vehicles, and arrivals it needs and nothing else of a fetch.
+  vehicles, arrivals, and schedules it needs and nothing else of a fetch.
 
   Every fetch gets a request identifier no earlier fetch of the run had, so
   an answer held under the identity of one fetch is never found under
@@ -10,6 +10,7 @@ defmodule Gobusgo.Test.TransitSeeds do
   view drops a fetch by the real clock.
   """
 
+  alias Gobusgo.Gtfs.ServiceDays
   alias Gobusgo.Transit.AgencyRecords
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.AlertRecords
@@ -17,6 +18,8 @@ defmodule Gobusgo.Test.TransitSeeds do
   alias Gobusgo.Transit.FetchView
   alias Gobusgo.Transit.RoutePathRecords
   alias Gobusgo.Transit.RouteRecords
+  alias Gobusgo.Transit.RouteScheduleRecords
+  alias Gobusgo.Transit.RouteScheduleView
   alias Gobusgo.Transit.StopRecords
   alias Gobusgo.Transit.StopView
   alias Gobusgo.Transit.VehicleRecords
@@ -27,10 +30,12 @@ defmodule Gobusgo.Test.TransitSeeds do
   @route_path_view Gobusgo.Transit.RoutePathView
   @agency_alert_view Gobusgo.Transit.AgencyAlertView
   @stop_alert_view Gobusgo.Transit.StopAlertView
+  @schedule_time_zone "America/New_York"
   @views [
     AgencyView,
     VehicleView,
     StopView,
+    RouteScheduleView,
     @arrival_view,
     @route_view,
     @route_path_view,
@@ -183,6 +188,109 @@ defmodule Gobusgo.Test.TransitSeeds do
       })
 
     StopView.apply_records(StopView, [record.value])
+  end
+
+  @doc """
+  A fetch of the stop `stop_id` that names `route_ids` as the routes that
+  serve it, or of a station no route serves for none, now.
+  """
+  @spec served_stop(String.t(), [String.t()]) :: :ok
+  def served_stop(stop_id, route_ids) do
+    stop = %{
+      id: stop_id,
+      name: "Stop #{stop_id}",
+      lat: 38.9,
+      lon: -77.1,
+      code: nil,
+      direction: nil,
+      route_ids: route_ids
+    }
+
+    {route_id, stops, parent_stops} =
+      case route_ids do
+        [] -> {"route-of-#{stop_id}", [], [stop]}
+        [route_id | _rest] -> {route_id, [stop], []}
+      end
+
+    record =
+      StopRecords.build(%{
+        route_id: route_id,
+        source: "/gobusgo/processor/test/route-stops",
+        fetched_at: now(),
+        request_id: request_id(),
+        stops: stops,
+        parent_stops: parent_stops
+      })
+
+    StopView.apply_records(StopView, [record.value])
+  end
+
+  @doc """
+  Completes the fetches of `agency_ids`, now, so that the views hold the
+  whole of each agency: every route the route view lists of it, or one route
+  of its own where it lists none, has a path.
+  """
+  @spec whole_agencies([String.t()]) :: :ok
+  def whole_agencies(agency_ids) do
+    for agency_id <- agency_ids do
+      if FetchView.current_fetch(@route_view, agency_id) == nil do
+        :ok = routes(agency_id, [{"#{agency_id}_only", "0", "The only route"}])
+      end
+
+      %{routes: routes} = FetchView.current_fetch(@route_view, agency_id)
+      for route_id <- Map.keys(routes), do: :ok = route_path(route_id, [])
+    end
+
+    :ok
+  end
+
+  @doc """
+  A fetch of the schedule of `route_id` on `service_date`, now. Each of
+  `calls` is a trip, `{trip identifier, stop identifier, instant}`, that
+  calls at the stop at the instant, to the second, and ends an hour later
+  elsewhere, with the headsign "to <trip identifier>". The service day starts
+  as it does in Washington DC.
+  """
+  @spec schedule(%{
+          route_id: String.t(),
+          service_date: Date.t(),
+          calls: [{String.t(), String.t(), DateTime.t()}]
+        }) :: :ok
+  def schedule(%{route_id: route_id, service_date: service_date, calls: calls}) do
+    start_ms = ServiceDays.start_ms(service_date, @schedule_time_zone)
+
+    record =
+      RouteScheduleRecords.build(%{
+        route_id: route_id,
+        service_date: service_date,
+        source: "/gobusgo/processor/test/schedules",
+        fetched_at: now(),
+        request_id: request_id(),
+        service_day_start_ms: start_ms,
+        trips:
+          for {trip_id, stop_id, at} <- calls do
+            call_s = DateTime.to_unix(at) - div(start_ms, 1_000)
+
+            %{
+              id: trip_id,
+              route_id: route_id,
+              headsign: "to #{trip_id}",
+              stop_times: [stop_time(stop_id, call_s), stop_time("end", call_s + 3_600)]
+            }
+          end
+      })
+
+    RouteScheduleView.apply_records(RouteScheduleView, [record.value])
+  end
+
+  defp stop_time(stop_id, time_s) do
+    %{
+      stop_id: stop_id,
+      arrival_s: time_s,
+      departure_s: time_s,
+      arrival_enabled: true,
+      departure_enabled: true
+    }
   end
 
   @doc "A fetch of the vehicles of `agency_id`, each `{id, route id}`, now."

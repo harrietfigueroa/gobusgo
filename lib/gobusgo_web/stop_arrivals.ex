@@ -4,10 +4,11 @@ defmodule GobusgoWeb.StopArrivals do
   @ms_per_minute 60_000
 
   @moduledoc """
-  What a map page shows of the arrivals at one stop, from the stop's fetch
-  in the arrivals view and the vehicles the vehicle view holds now.
-  Everything here is pure, so what a page shows is a function of the two
-  and the time it is.
+  What a map page shows of the arrivals at one stop: `arrivals/1` from the
+  stop's fetch in the arrivals view and the vehicles the vehicle view holds
+  now, and `scheduled/1`, for a region with no live arrival source, from the
+  schedules' next departures. Everything here is pure, so what a page shows
+  is a function of those and the time it is.
 
   An arrival's time is its arrival at the stop, or its departure where
   riders cannot arrive on it, which is a trip's first stop. The time is the
@@ -27,9 +28,14 @@ defmodule GobusgoWeb.StopArrivals do
   twice when it matches two vehicles to it, and the sooner of the two is
   shown. At most #{@arrival_count_max} arrivals are shown, the soonest
   first.
+
+  A schedule's departures become the same rows, none of them predicted, and
+  the answer says by its `schedule` that it comes from the schedules and
+  what they hold for the rest of today and for tomorrow.
   """
 
   alias Gobusgo.Transit.ArrivalRecords
+  alias Gobusgo.Transit.StopDepartures
   alias Gobusgo.Transit.VehicleView
 
   @typedoc """
@@ -60,25 +66,60 @@ defmodule GobusgoWeb.StopArrivals do
         }
 
   @typedoc """
-  What a page shows for a stop: that its arrivals are awaited, or the
-  arrivals of a fetch that is `age_minutes` old.
+  What the schedules hold for a stop on `date`, today in the region's
+  `time_zone`, as an ISO 8601 date.
+
+    * `:departures` — departures are left today, and the answer's
+      `arrivals` holds them. It is empty for every other kind.
+    * `:first_tomorrow` — none is left today, and `departure` is
+      tomorrow's first.
+    * `:none_left` — none is left today and tomorrow has none.
+    * `:no_route` — no route serves the stop.
+  """
+  @type schedule ::
+          %{
+            kind: :departures | :none_left | :no_route,
+            time_zone: Calendar.time_zone(),
+            date: String.t()
+          }
+          | %{
+              kind: :first_tomorrow,
+              time_zone: Calendar.time_zone(),
+              date: String.t(),
+              departure: line()
+            }
+
+  @typedoc """
+  What a page shows for a stop: that its arrivals are awaited, that the stop
+  is not known, the arrivals of a fetch that is `age_minutes` old, or what
+  the schedules hold.
   """
   @type t ::
-          %{stop_id: String.t(), status: :waiting}
+          %{stop_id: String.t(), status: :waiting | :refused}
           | %{
               stop_id: String.t(),
               status: :arrivals,
               age_minutes: non_neg_integer(),
               arrivals: [line()]
             }
+          | %{
+              stop_id: String.t(),
+              status: :arrivals,
+              arrivals: [line()],
+              schedule: schedule()
+            }
 
   @doc "The most arrivals shown for one stop."
   @spec arrival_count_max() :: pos_integer()
   def arrival_count_max, do: @arrival_count_max
 
-  @doc "What a page shows for a stop that has no fetch yet."
+  @doc "What a page shows for a stop whose fetch, or whose schedules, are still awaited."
   @spec waiting(String.t()) :: t()
   def waiting(stop_id) when is_binary(stop_id), do: %{stop_id: stop_id, status: :waiting}
+
+  @doc "What a page shows for a stop that is not known."
+  @spec refused(String.t()) :: t()
+  def refused(stop_id) when is_binary(stop_id), do: %{stop_id: stop_id, status: :refused}
 
   @doc """
   Returns the vehicles whose deviation now can move an arrival of `fetch`:
@@ -134,6 +175,75 @@ defmodule GobusgoWeb.StopArrivals do
       age_minutes: div(max(now_ms - fetched_at_ms, 0), @ms_per_minute),
       arrivals: lines
     }
+  end
+
+  @doc """
+  Returns what a page shows at `now` for the stop `stop_id` by `next`, the
+  stop's next departures at that time, and `waiting/1` where a schedule they
+  need is not held. `routes` holds the route view's routes and
+  `route_colors` their CSS colors, both by identifier; a route that `routes`
+  lacks has no name. `today` is the date in `time_zone` at `now`.
+  """
+  @spec scheduled(%{
+          stop_id: String.t(),
+          next: StopDepartures.t(),
+          routes: %{String.t() => map()},
+          route_colors: %{String.t() => String.t()},
+          time_zone: Calendar.time_zone(),
+          today: Date.t(),
+          now: DateTime.t()
+        }) :: t()
+  def scheduled(%{stop_id: stop_id, next: %{kind: :not_held}}), do: waiting(stop_id)
+
+  def scheduled(%{stop_id: stop_id, next: next, today: %Date{} = today} = request)
+      when is_binary(stop_id) do
+    schedule = %{
+      kind: next.kind,
+      time_zone: request.time_zone,
+      date: Date.to_iso8601(today)
+    }
+
+    {departures, schedule} =
+      case next do
+        %{kind: :departures, departures: departures} ->
+          {departures, schedule}
+
+        %{kind: :first_tomorrow, departure: departure} ->
+          {[], Map.put(schedule, :departure, scheduled_line(departure, request))}
+
+        %{kind: kind} when kind in [:none_left, :no_route] ->
+          {[], schedule}
+      end
+
+    %{
+      stop_id: stop_id,
+      status: :arrivals,
+      arrivals: Enum.map(departures, &scheduled_line(&1, request)),
+      schedule: schedule
+    }
+  end
+
+  defp scheduled_line(%{route_id: route_id, time_ms: time_ms} = departure, request) do
+    route = Map.get(request.routes, route_id, %{})
+
+    named = %{
+      "routeShortName" => route["shortName"],
+      "routeLongName" => route["longName"],
+      "tripHeadsign" => departure.headsign
+    }
+
+    timed = %{
+      trip_id: departure.trip_id,
+      vehicle_id: nil,
+      scheduled_ms: time_ms,
+      time_ms: time_ms,
+      predicted: false,
+      route: route_name(named),
+      color: Map.get(request.route_colors, route_id),
+      headsign: headsign(named)
+    }
+
+    line(timed, DateTime.to_unix(request.now, :millisecond))
   end
 
   defp timed(arrival, vehicles, route_colors) do

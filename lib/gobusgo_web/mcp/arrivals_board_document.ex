@@ -9,10 +9,15 @@ defmodule GobusgoWeb.Mcp.ArrivalsBoardDocument do
   for the routing files the bundle fetches. The credits are text the server
   writes, from `GobusgoWeb.Mcp.TransitCredits`.
 
+  In a region with no live arrival source the document says so in
+  `data-live-arrivals="none"`, so that the board's list of departures sends
+  no one to the `arrivals` tool for live times.
+
   The document credits the transit providers of its region in a footer of
   its own, which a region that serves none does without.
   """
 
+  alias Gobusgo.Credits
   alias Gobusgo.Region
   alias GobusgoWeb.Mcp.TransitCredits
 
@@ -50,13 +55,20 @@ defmodule GobusgoWeb.Mcp.ArrivalsBoardDocument do
     <link rel="stylesheet" href="#{escape(origin <> stylesheet_path)}">
     <script defer src="#{escape(origin <> script_path)}"></script>
     </head>
-    <body class="bg-white text-slate-900" data-file-origin="#{escape(origin)}">
+    <body class="bg-white text-slate-900" data-file-origin="#{escape(origin)}"#{live_arrivals(region)}>
     <main id="mcp-arrivals-board" class="mcp-trip-app">
     <noscript><p>The arrivals board needs scripts.</p></noscript>
     </main>
     #{footer(region)}</body>
     </html>
     """
+  end
+
+  defp live_arrivals(%Region{} = region) do
+    case Credits.serves?(region, :one_bus_away) do
+      true -> ""
+      false -> ~s( data-live-arrivals="none")
+    end
   end
 
   defp footer(%Region{} = region) do

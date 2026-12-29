@@ -1,11 +1,15 @@
 // The texts of a stop's arrivals, as the server sends them with the
 // "stop-arrivals:arrivals" event, in the glanceable style: a row per
 // arrival of its route's chip, its headsign, and its time, with a live dot
-// beside a predicted time, and a key under the rows.
+// beside a predicted time, and a key under the rows. The answer of a region
+// with no live arrival source, which carries a `schedule`, reads as
+// scheduled times, and says when the next one is where none is left today.
 
 import {unreachable} from "#core/assert.js"
 import {appendSpaced, chipElements} from "./route_chips.js"
-import {arrivalsKey} from "./stop_text.js"
+import {ScheduleKind, isAnswerSpent} from "./arrival_countdown.js"
+import {regionClockText, regionTimeText} from "./region_clock.js"
+import {SCHEDULED_KEY, arrivalsKey} from "./stop_text.js"
 import {appendMessage} from "./message.js"
 import {YourBusKind} from "./journey_stop_marks.js"
 import {ArrivalFollowKind, FOLLOW_REQUEST_EVENT_NAME, arrivalFollow, arrivalFollowLabel} from "./vehicle_follow.js"
@@ -15,7 +19,13 @@ const ARRIVALS_NONE = "No arrivals soon"
 const ARRIVALS_REFUSED = "No arrivals for this stop"
 const ARRIVALS_BUSY = "Too many stops open; close one to see this stop's arrivals"
 const ARRIVAL_NOW = "now"
+const NO_ROUTE = "The schedules list no route at this stop"
+const NONE_LEFT = Object.freeze({headline: "No more service today or tomorrow", caption: "Times are shown through tomorrow."})
+const NONE_LEFT_TODAY_HEADLINE = "No more today"
+// A scheduled departure further away than this reads as a clock time.
+const SCHEDULED_MINUTES_MAX = 60
 const ARRIVALS_NEED_CONNECTION = Object.freeze({headline: "Live arrivals need a connection", caption: "They come back when you're online."})
+const DEPARTURES_NEED_CONNECTION = Object.freeze({headline: "More times need a connection", caption: "They come back when you're online."})
 const LIVE_LABEL = "live time"
 const ROWS_CLASS_NAME = "arrival-rows"
 const ROW_CLASS_NAME = "arrival-row"
@@ -34,6 +44,8 @@ const FOLLOW_BUTTON_MARK_CLASS_NAME = "arrival-follow"
 const FOLLOW_BUTTON_CLASS_NAME = `panel-detail-action ${FOLLOW_BUTTON_MARK_CLASS_NAME}`
 const FOLLOW_BUTTON_TEXT = "Follow"
 const FocusKind = Object.freeze({button: "button", none: "none"})
+// Whether a note stands in place of a stop's arrivals while the page is offline.
+const OfflineNoteKind = Object.freeze({shown: "shown", none: "none"})
 // What each element's rows were last written from, so rows that would read
 // the same are not written again.
 const writtenSignatures = new WeakMap()
@@ -53,16 +65,23 @@ export function appendParagraph(element, text) {
   element.appendChild(paragraph)
 }
 
-/**
- * Whether `shown` is a stop's arrivals from the saved schedules, which an
- * offline page writes for itself, and not the server's.
- */
-export function isScheduledShown(shown) {
-  return shown.scheduled === true
+// Where a stop's arrivals come from: the live arrival source; the schedules
+// the server holds, in a region with no live arrival source; or the
+// schedules an offline page saved, which it writes for itself.
+const SourceKind = Object.freeze({live: "live", schedules: "schedules", saved: "saved"})
+
+function sourceOf(shown) {
+  if (shown.scheduled === true) {
+    return SourceKind.saved
+  } else if (shown.schedule !== undefined) {
+    return SourceKind.schedules
+  }
+
+  return SourceKind.live
 }
 
-/** The kinds of what a stop's arrivals show as rows: the rows, or one note in their place. */
-export const ArrivalRowsKind = Object.freeze({rows: "rows", note: "note"})
+/** The kinds of what a stop's arrivals show as rows: the rows, or in their place one note, or a message of a headline and a caption. */
+export const ArrivalRowsKind = Object.freeze({rows: "rows", note: "note", message: "message"})
 
 function arrivalTimeText(minutes) {
   if (minutes === 0) {
@@ -76,9 +95,33 @@ function noteRows(text) {
   return {kind: ArrivalRowsKind.note, text}
 }
 
-// An arrival's row; a text the arrival lacks is null in the row.
-function arrivalRow(arrival) {
-  const row = {route: null, color: null, headsign: null, time: arrivalTimeText(arrival.minutes), isLive: arrival.predicted === true, vehicleId: null}
+function deviceTimeZone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone
+}
+
+// `timeMs` on the clock of the region `schedule` is of, with its weekday on
+// another day.
+function scheduleTimeText({timeMs, schedule}) {
+  return regionTimeText({ms: timeMs, nowMs: schedule.now_ms, timeZone: schedule.time_zone, deviceTimeZone: deviceTimeZone()})
+}
+
+// Whether `arrival` of `shown` reads as a clock time: a scheduled departure
+// over SCHEDULED_MINUTES_MAX away.
+function isOnClock({arrival, shown}) {
+  return sourceOf(shown) === SourceKind.schedules && arrival.minutes > SCHEDULED_MINUTES_MAX
+}
+
+function rowTimeText({arrival, shown}) {
+  if (isOnClock({arrival, shown})) {
+    return scheduleTimeText({timeMs: arrival.time_ms, schedule: shown.schedule})
+  }
+
+  return arrivalTimeText(arrival.minutes)
+}
+
+// The row of `arrival` of `shown`; a text the arrival lacks is null in the row.
+function arrivalRow({arrival, shown}) {
+  const row = {route: null, color: null, headsign: null, time: rowTimeText({arrival, shown}), isLive: arrival.predicted === true, vehicleId: null}
 
   for (const field of ["route", "color", "headsign"]) {
     if (typeof arrival[field] === "string") {
@@ -95,11 +138,31 @@ function arrivalRow(arrival) {
   return row
 }
 
+// What stands in the rows' place where `shown`, an answer with a
+// `schedule`, lists no departure. Departures that have all passed wait for
+// the next answer, since only it says whether one is left.
+function emptyScheduleRows({schedule}) {
+  switch (schedule.kind) {
+    case ScheduleKind.departures:
+      return noteRows(ARRIVALS_WAITING)
+    case ScheduleKind.firstTomorrow: {
+      const nextText = scheduleTimeText({timeMs: schedule.departure.time_ms, schedule})
+      return {kind: ArrivalRowsKind.message, message: {headline: NONE_LEFT_TODAY_HEADLINE, caption: `Next: ${nextText}`}}
+    }
+    case ScheduleKind.noneLeft:
+      return {kind: ArrivalRowsKind.message, message: NONE_LEFT}
+    case ScheduleKind.noRoute:
+      return noteRows(NO_ROUTE)
+    default:
+      return unreachable(schedule.kind, "schedule kind")
+  }
+}
+
 /**
- * What `shown`, a stop's arrivals as the server sends them, shows as rows:
+ * What `shown`, a stop's arrivals as `shownAt` counts them, shows as rows:
  * each arrival's route, its route's color, its headsign, how soon it comes,
- * and whether that is a live prediction; or the note that stands in their
- * place.
+ * and whether that is a live prediction; or the note or the message that
+ * stands in their place.
  */
 export function arrivalRows(shown) {
   const {status, arrivals} = shown
@@ -113,10 +176,14 @@ export function arrivalRows(shown) {
       return noteRows(ARRIVALS_BUSY)
     case "arrivals":
       if (arrivals.length === 0) {
+        if (sourceOf(shown) === SourceKind.schedules) {
+          return emptyScheduleRows(shown)
+        }
+
         return noteRows(ARRIVALS_NONE)
       }
 
-      return {kind: ArrivalRowsKind.rows, rows: Array.from(arrivals, arrivalRow)}
+      return {kind: ArrivalRowsKind.rows, rows: Array.from(arrivals, (arrival) => arrivalRow({arrival, shown}))}
     default:
       return unreachable(status, "arrivals status")
   }
@@ -149,14 +216,14 @@ export function liveDot() {
 // The next arrival of what the server says of a stop's arrivals, as its
 // route and how soon, such as "E 2 min"; an empty text while it says of
 // none.
-export function nextArrivalText({status, arrivals}) {
-  const time = nextArrivalTimeText({status, arrivals})
+export function nextArrivalText(shown) {
+  const time = nextArrivalTimeText(shown)
 
   if (time === "") {
     return ""
   }
 
-  const [{route}] = arrivals
+  const [{route}] = shown.arrivals
 
   if (typeof route === "string") {
     return `${route} ${time}`
@@ -166,16 +233,23 @@ export function nextArrivalText({status, arrivals}) {
 }
 
 // How soon the next arrival of what the server says of a stop's arrivals
-// comes, such as "2 min" or "now"; an empty text while it says of none.
-export function nextArrivalTimeText({status, arrivals}) {
-  const hasArrival = status === "arrivals" && arrivals.length > 0
+// comes, such as "2 min" or "now", or the clock time of a scheduled one
+// over SCHEDULED_MINUTES_MAX away, with no weekday; an empty text while it
+// lists none, as where the next one is tomorrow's first.
+export function nextArrivalTimeText(shown) {
+  const hasArrival = shown.status === "arrivals" && shown.arrivals.length > 0
 
   if (hasArrival === false) {
     return ""
   }
 
-  const [{minutes}] = arrivals
-  return arrivalTimeText(minutes)
+  const [arrival] = shown.arrivals
+
+  if (isOnClock({arrival, shown})) {
+    return regionClockText({ms: arrival.time_ms, timeZone: shown.schedule.time_zone, deviceTimeZone: deviceTimeZone()})
+  }
+
+  return arrivalTimeText(arrival.minutes)
 }
 
 function textElement({tagName, className, text}) {
@@ -294,19 +368,33 @@ function restoreFocus({element, focused}) {
   }
 }
 
+// The texts of the key under `shown`, which comes from `source`.
+function keyOf({shown, source}) {
+  switch (source) {
+    case SourceKind.live:
+      return arrivalsKey({ageMinutes: shown.age_minutes, isScheduled: false})
+    case SourceKind.schedules:
+      return SCHEDULED_KEY
+    case SourceKind.saved:
+      return arrivalsKey({ageMinutes: shown.age_minutes, isScheduled: true})
+    default:
+      return unreachable(source, "arrivals source")
+  }
+}
+
 // The key under a stop's arrivals: the line a sighted rider reads, a live
-// dot before it for the server's arrivals, and the sentences a screen
+// dot before it for the live source's arrivals, and the sentences a screen
 // reader reads in its place.
 function keyElement(shown) {
-  const isScheduled = isScheduledShown(shown)
-  const key = arrivalsKey({ageMinutes: shown.age_minutes, isScheduled})
+  const source = sourceOf(shown)
+  const key = keyOf({shown, source})
   const element = document.createElement("p")
   element.className = KEY_CLASS_NAME
 
   const visible = document.createElement("span")
   visible.setAttribute("aria-hidden", "true")
 
-  if (!isScheduled) {
+  if (source === SourceKind.live) {
     const dot = document.createElement("span")
     dot.className = KEY_DOT_CLASS_NAME
     visible.append(dot, " ")
@@ -317,20 +405,46 @@ function keyElement(shown) {
   return element
 }
 
+// The message that stands in place of `shown` while the page is offline, or
+// none for what stays true with no connection: scheduled times, until those
+// the server sent have all passed.
+function offlineNoteOf({shown, source}) {
+  if (source === SourceKind.live) {
+    return {kind: OfflineNoteKind.shown, message: ARRIVALS_NEED_CONNECTION}
+  } else if (isAnswerSpent(shown)) {
+    return {kind: OfflineNoteKind.shown, message: DEPARTURES_NEED_CONNECTION}
+  }
+
+  return {kind: OfflineNoteKind.none}
+}
+
+// The element that stands in the place of a list of rows: a note or a message.
+function emptyRowsElement({rows, className}) {
+  if (rows.kind === ArrivalRowsKind.note) {
+    return textElement({tagName: "p", className: `${NOTE_CLASS_NAME} ${className}`, text: rows.text})
+  }
+
+  const element = document.createElement("p")
+  element.className = className
+  appendMessage({element, message: rows.message})
+  return element
+}
+
 // Writes a stop's arrivals into `element` as text nodes: the names come
 // from outside the application and are never parsed as HTML. The rows are
 // a list, and the key under them comes `withKey`. The stylesheet shows the
-// server's arrivals while the page is connected and the note that they need
-// a connection while it is offline; the saved schedules' arrivals are shown
-// whatever the connection, with no note. `yourBus`, a `yourBusRow` answer,
-// names the row of the chosen journey's first bus, which says "Your bus" in
-// text beside its headsign. `canFollow` gives each arrival that names a live
-// vehicle a button that asks the map to follow it; focus on one stays on it
-// through the rewrite.
+// live source's arrivals while the page is connected and the note that they
+// need a connection while it is offline; scheduled ones are shown whatever
+// the connection, with no note, until the server's have all passed.
+// `yourBus`, a `yourBusRow` answer, names the row of the chosen journey's
+// first bus, which says "Your bus" in text beside its headsign. `canFollow`
+// gives each arrival that names a live vehicle a button that asks the map to
+// follow it; focus on one stays on it through the rewrite.
 export function writeArrivals({element, shown, withKey, yourBus, canFollow}) {
-  const isScheduled = isScheduledShown(shown)
+  const source = sourceOf(shown)
   const rows = arrivalRows(shown)
-  const signature = JSON.stringify({rows, isScheduled, withKey, yourBus, canFollow, ageMinutes: shown.age_minutes})
+  const offlineNote = offlineNoteOf({shown, source})
+  const signature = JSON.stringify({rows, source, offlineNote, withKey, yourBus, canFollow, ageMinutes: shown.age_minutes})
   const isWritten = writtenSignatures.get(element) === signature && element.childElementCount > 0
 
   // Rows that read as they did stay as they are, so a rider's focus and
@@ -342,15 +456,14 @@ export function writeArrivals({element, shown, withKey, yourBus, canFollow}) {
   writtenSignatures.set(element, signature)
   const focused = focusedVehicleOf(element)
   element.replaceChildren()
-  let className = NEEDS_CONNECTION_CLASS_NAME
+  const isConnectionNeeded = offlineNote.kind === OfflineNoteKind.shown
+  let className = ""
 
-  if (isScheduled) {
-    className = ""
+  if (isConnectionNeeded) {
+    className = NEEDS_CONNECTION_CLASS_NAME
   }
 
-  if (rows.kind === ArrivalRowsKind.note) {
-    element.append(textElement({tagName: "p", className: `${NOTE_CLASS_NAME} ${className}`, text: rows.text}))
-  } else {
+  if (rows.kind === ArrivalRowsKind.rows) {
     const list = document.createElement("ul")
     list.className = `${ROWS_CLASS_NAME} ${className}`
 
@@ -364,14 +477,16 @@ export function writeArrivals({element, shown, withKey, yourBus, canFollow}) {
 
     if (withKey) {
       const key = keyElement(shown)
-      key.classList.toggle(NEEDS_CONNECTION_CLASS_NAME, !isScheduled)
+      key.classList.toggle(NEEDS_CONNECTION_CLASS_NAME, isConnectionNeeded)
       element.append(key)
     }
+  } else {
+    element.append(emptyRowsElement({rows, className}))
   }
 
-  if (!isScheduled) {
+  if (isConnectionNeeded) {
     const note = classedParagraph({text: "", className: OFFLINE_NOTE_CLASS_NAME})
-    appendMessage({element: note, message: ARRIVALS_NEED_CONNECTION})
+    appendMessage({element: note, message: offlineNote.message})
     element.append(note)
   }
 

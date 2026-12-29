@@ -71,6 +71,62 @@ defmodule Gobusgo.Transit.CompactScheduleTest do
     end
   end
 
+  describe "fetch_stop_index/2" do
+    test "gives the index the trips name the stop by" do
+      compact = packed()
+
+      for {stop_id, index} <- compact.stop_ids |> Tuple.to_list() |> Enum.with_index() do
+        assert CompactSchedule.fetch_stop_index(compact, stop_id) == {:ok, index}
+      end
+    end
+
+    test "gives none for a stop no trip serves" do
+      assert CompactSchedule.fetch_stop_index(packed(), "19_elsewhere") == :error
+    end
+  end
+
+  describe "visits/2" do
+    test "give every stop time of a trip as stop_times/2 does" do
+      compact = packed()
+
+      for trip <- compact.trips,
+          {stop_time, sequence} <-
+            trip |> then(&CompactSchedule.stop_times(compact, &1)) |> Enum.with_index() do
+        {:ok, stop_index} = CompactSchedule.fetch_stop_index(compact, stop_time.stop_id)
+
+        assert CompactSchedule.visits(trip, stop_index) == [
+                 %{
+                   sequence: sequence,
+                   final: sequence == byte_size(trip.enabled_flags) - 1,
+                   arrival_s: stop_time.arrival_s,
+                   departure_s: stop_time.departure_s,
+                   boarding: stop_time.departure_enabled,
+                   alighting: stop_time.arrival_enabled
+                 }
+               ]
+      end
+    end
+
+    test "are in the order the trip makes them" do
+      listed = CompactSchedule.list(schedule())
+      [%{stop_indexes: indexes} | _trips] = listed.trips
+      loop = List.replace_at(indexes, -1, hd(indexes))
+      {:ok, compact} = CompactSchedule.pack(with_first_trip(listed, %{stop_indexes: loop}))
+      visits = compact.trips |> hd() |> CompactSchedule.visits(hd(indexes))
+
+      assert Enum.map(visits, &{&1.sequence, &1.final}) == [
+               {0, false},
+               {length(indexes) - 1, true}
+             ]
+    end
+
+    test "are none for a stop the trip does not serve" do
+      [trip | _trips] = packed().trips
+
+      assert CompactSchedule.visits(trip, CompactSchedule.stop_count_max() - 1) == []
+    end
+  end
+
   describe "pack/1 refusals" do
     test "refuses a trip whose lists differ in length" do
       listed = CompactSchedule.list(schedule())

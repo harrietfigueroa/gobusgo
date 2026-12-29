@@ -33,16 +33,20 @@ defmodule GobusgoWeb.Mcp.AnswerCache do
 
   @doc """
   The answer held under `key`, or the result of `compute_callback`, held
-  under `key` from then on. Computes without holding while the cache is not
+  under `key` from then on where `keep_callback` is true of it, as it is of
+  every answer by default. Computes without holding while the cache is not
   running.
   """
-  @spec fetch(term(), (-> value)) :: value when value: term()
-  def fetch(key, compute_callback) when is_function(compute_callback, 0) do
+  @spec fetch(term(), (-> value), (value -> boolean())) :: value when value: term()
+  def fetch(key, compute_callback, keep_callback \\ &keep_every/1)
+      when is_function(compute_callback, 0) and is_function(keep_callback, 1) do
     case :ets.whereis(@table) do
       :undefined -> compute_callback.()
-      table -> fetch_from(table, key, compute_callback)
+      table -> fetch_from(table, key, %{compute: compute_callback, keep: keep_callback})
     end
   end
+
+  defp keep_every(_value), do: true
 
   @doc "How many answers the cache holds, `0` while it is not running."
   @spec entry_count() :: non_neg_integer()
@@ -59,20 +63,27 @@ defmodule GobusgoWeb.Mcp.AnswerCache do
     {:ok, :no_state}
   end
 
-  defp fetch_from(table, key, compute_callback) do
+  defp fetch_from(table, key, callbacks) do
     case :ets.lookup(table, key) do
       [{^key, value}] ->
         value
 
       [] ->
-        value = compute_callback.()
+        value = callbacks.compute.()
 
-        if :ets.info(table, :size) >= @entry_count_max do
-          :ets.delete_all_objects(table)
+        if callbacks.keep.(value) do
+          hold(table, key, value)
         end
 
-        :ets.insert(table, {key, value})
         value
     end
+  end
+
+  defp hold(table, key, value) do
+    if :ets.info(table, :size) >= @entry_count_max do
+      :ets.delete_all_objects(table)
+    end
+
+    :ets.insert(table, {key, value})
   end
 end

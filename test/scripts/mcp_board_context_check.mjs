@@ -36,8 +36,8 @@ function departure({timeMs, route, headsign}) {
 const SOON = departure({timeMs: NOW_MS + SOON_OFFSET_MS, route: "44", headsign: "Ballard"})
 const LAST = departure({timeMs: FROM_MS + LAST_OFFSET_MS, route: "44", headsign: null})
 
-function contextOf({loaded, routeIds = []}) {
-  return departuresContext({loaded, stopId: "1_100", fromMs: FROM_MS, routeIds, nowMs: NOW_MS, timeZone: TIME_ZONE})
+function contextOf({loaded, routeIds = [], hasLiveArrivals = true}) {
+  return departuresContext({loaded, stopId: "1_100", fromMs: FROM_MS, routeIds, nowMs: NOW_MS, timeZone: TIME_ZONE, hasLiveArrivals})
 }
 
 const listed = {kind: DepartureLoadKind.listed, stopName: "Pine St & 3rd Ave", departures: [SOON, LAST], isBounded: false}
@@ -70,6 +70,9 @@ deepStrictEqual(JSON.parse(serialized), context, "the object is JSON")
 
 const bounded = contextOf({loaded: {...listed, isBounded: true}})
 deepStrictEqual([bounded.isBounded, bounded.routeIds], [true, []], "a bounded list says so, and no route asked for is every route")
+
+const scheduled = contextOf({loaded: listed, hasLiveArrivals: false})
+deepStrictEqual(Object.hasOwn(scheduled.departures[0], "note"), false, "a region whose arrivals are all scheduled has no live answer to name")
 
 const empty = contextOf({loaded: {...listed, departures: []}})
 deepStrictEqual([empty.status, empty.departures, departuresProblem(empty)], [DeparturesStatus.listed, [], {kind: ProblemKind.valid}], "a list of none is the model's answer that the schedule holds none")

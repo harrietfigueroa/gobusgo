@@ -71,7 +71,7 @@ const SOON = departure({timeMs: NOW_MS + SOON_OFFSET_MS})
 const TONIGHT = departure({timeMs: TODAY_2300_MS, headsign: "Montlake"})
 const NEXT_MORNING = departure({timeMs: TOMORROW_0500_MS, route: "8", color: null, headsign: null})
 
-const rows = departureRows({departures: [SOON, TONIGHT, NEXT_MORNING], fromMs: NOW_MS, nowMs: NOW_MS, timeZone: TIME_ZONE})
+const rows = departureRows({departures: [SOON, TONIGHT, NEXT_MORNING], fromMs: NOW_MS, nowMs: NOW_MS, timeZone: TIME_ZONE, hasLiveArrivals: true})
 
 deepStrictEqual(
   rows,
@@ -83,8 +83,11 @@ deepStrictEqual(
   "a row's clock time on the rider's clock, its day where it is not the day the list starts, and a note only within the live window"
 )
 
-const laterRows = departureRows({departures: [SOON], fromMs: NOW_MS + LATER_OFFSET_MS, nowMs: NOW_MS, timeZone: TIME_ZONE})
+const laterRows = departureRows({departures: [SOON], fromMs: NOW_MS + LATER_OFFSET_MS, nowMs: NOW_MS, timeZone: TIME_ZONE, hasLiveArrivals: true})
 deepStrictEqual(laterRows[0].note, LIVE_NOTE, "the live window counts from now, not from the time asked for")
+
+const scheduledRows = departureRows({departures: [SOON], fromMs: NOW_MS, nowMs: NOW_MS, timeZone: TIME_ZONE, hasLiveArrivals: false})
+deepStrictEqual(scheduledRows[0].note, "", "a region whose arrivals are all scheduled has no live time to ask for")
 
 // The line under the heading says what the list is from, with the day where it is not today.
 const fromTextCases = [

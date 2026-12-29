@@ -4,23 +4,26 @@
 // server it asks the `arrivals` tool again through the host on its own, with
 // no message to the model, until its lifetime passes, the host tears the
 // frame down, or the stop is not known. Where the host proxies none, it
-// shows the arrivals it was opened with and when they were fetched, and
-// sends nothing.
+// sends nothing and shows the arrivals it was opened with: live ones with
+// when they were fetched, and scheduled ones, which name no fetch time,
+// until they have all passed.
 //
 // A call with a `when` makes the board a list of scheduled departures from
 // that time instead: it asks for no arrivals, lists the departures on the
 // device from the routing files, and hands them to the model's context. The
 // live board's requests all go through the host; the list's go to the origin
-// the document names in `data-file-origin`, and name only a file. Every text
-// is a text node: names come from outside the application and are never
-// parsed as HTML.
+// the document names in `data-file-origin`, and name only a file. A document
+// whose `data-live-arrivals` is "none" is of a region with no live times, so
+// its list sends no one to the arrivals tool for them. Every text is a text
+// node: names come from outside the application and are never parsed as HTML.
 
 import {startArrivalTicker} from "./arrival_ticker.js"
+import {isAnswerSpent} from "./arrival_countdown.js"
 import {assertCondition, unreachable} from "#core/assert.js"
 import {element} from "./dom_element.js"
 import {NO_YOUR_BUS} from "./journey_stop_marks.js"
 import {showDepartures} from "./board_departures.js"
-import {answerOfOutcome, answerOf, boardAfter, fetchedText, shownOf, statusText} from "./mcp_board_answer.js"
+import {AnswerKind, answerOfOutcome, answerOf, boardAfter, fetchedText, passedText, shownOf, statusText} from "./mcp_board_answer.js"
 import {BoardInputKind, boardInput} from "./mcp_board_input.js"
 import {StepKind, expiredText, stepOf} from "./mcp_board_refresh.js"
 import {applyTheme, reportSize} from "./mcp_frame.js"
@@ -32,6 +35,7 @@ const ARRIVALS_TOOL_NAME = "arrivals"
 const ARRIVALS_SHOWN_MAX = 100
 const HEADING_DEFAULT = "Arrivals board"
 const STANDALONE_TEXT = "This board opens inside an AI assistant that supports MCP Apps."
+const NO_LIVE_ARRIVALS = "none"
 const PROTOCOL_PREFIX = /^https?:\/\//
 const EMPTY_BOARD = Object.freeze({stopName: null, arrivals: null, latest: null})
 
@@ -60,11 +64,20 @@ function boardView(root) {
 
       setText(heading, headingText)
 
+      let isSpent = false
+
       if (board.arrivals === null) {
         arrivals.replaceChildren()
       } else {
         const shown = shownOf({answer: board.arrivals, nowMs, countMax: ARRIVALS_SHOWN_MAX})
-        writeArrivals({element: arrivals, shown, withKey: true, yourBus: NO_YOUR_BUS, canFollow: false})
+        isSpent = isAnswerSpent(shown) && isRefreshing === false
+
+        // No further answer comes, so nothing says it is waited for.
+        if (isSpent) {
+          arrivals.replaceChildren()
+        } else {
+          writeArrivals({element: arrivals, shown, withKey: true, yourBus: NO_YOUR_BUS, canFollow: false})
+        }
       }
 
       let statusLine = ""
@@ -73,13 +86,18 @@ function boardView(root) {
         statusLine = statusText({answer: board.latest, isRefreshing})
       }
 
+      if (isSpent) {
+        statusLine = passedText()
+      }
+
       if (isExpired) {
         statusLine = expiredText()
       }
 
       setText(status, statusLine)
 
-      const hasFetchTime = board.arrivals !== null && isRefreshing === false
+      const isLiveAnswer = board.arrivals !== null && board.arrivals.kind === AnswerKind.arrivals
+      const hasFetchTime = isLiveAnswer && isRefreshing === false
       let fetchedLine = ""
 
       if (hasFetchTime) {
@@ -97,7 +115,7 @@ function showStandalone(root) {
 }
 
 // Holds the board's state and the one loop that refreshes it; the decisions are `stepOf`'s.
-function startBoard({root, host, origin}) {
+function startBoard({root, host, origin, hasLiveArrivals}) {
   const view = boardView(root)
   const state = {
     board: EMPTY_BOARD,
@@ -203,7 +221,7 @@ function startBoard({root, host, origin}) {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
     try {
-      await showDepartures({root, host, origin, input, isContextAccepted, timeZone})
+      await showDepartures({root, host, origin, input, isContextAccepted, timeZone, hasLiveArrivals})
     } catch (error) {
       console.warn("Departures not shown", error)
     }
@@ -272,7 +290,8 @@ async function main() {
   assertCondition(PROTOCOL_PREFIX.test(origin), "arrivals board: the file origin is not an http address: " + origin)
   const timers = {setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window)}
   const host = createHost({target: window.parent, events: window, appInfo: APP_INFO, timers})
-  const board = startBoard({root, host, origin})
+  const hasLiveArrivals = document.body.dataset.liveArrivals !== NO_LIVE_ARRIVALS
+  const board = startBoard({root, host, origin, hasLiveArrivals})
 
   host.onNotification(HostMethod.toolInput, (params) => { board.takeInput(params) })
   host.onNotification(HostMethod.toolResult, (params) => { board.takeResult(params) })

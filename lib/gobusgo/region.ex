@@ -7,6 +7,7 @@ defmodule Gobusgo.Region do
   it runs, and the segments its store is under. Everything here is pure.
   """
 
+  alias Gobusgo.Assert
   alias Gobusgo.Credits
   alias Gobusgo.Credits.Entry
 
@@ -44,6 +45,7 @@ defmodule Gobusgo.Region do
   defstruct @enforce_keys
 
   @names [:puget_sound, :washington_dc]
+  @time_zone_database Tz.TimeZoneDatabase
 
   # Magnetic declination at Seattle, 47.6062° N 122.3321° W, east of true
   # north: 14.86° ± 0.39° on 2026-11-08 by the World Magnetic Model of 2025,
@@ -61,6 +63,18 @@ defmodule Gobusgo.Region do
   @doc "The names of every region, in a fixed order."
   @spec names() :: [name(), ...]
   def names, do: @names
+
+  @doc """
+  The date on the calendar of `time_zone` at `now`. Raises for a zone the
+  time zone database lacks.
+  """
+  @spec local_date(DateTime.t(), Calendar.time_zone()) :: Date.t()
+  def local_date(%DateTime{} = now, time_zone) when is_binary(time_zone) do
+    local = DateTime.shift_zone(now, time_zone, @time_zone_database)
+    Assert.condition(match?({:ok, _local}, local), "no time zone is named #{time_zone}")
+    {:ok, local} = local
+    DateTime.to_date(local)
+  end
 
   @doc """
   The region named `name`, which must be one of `names/0`.

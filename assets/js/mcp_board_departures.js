@@ -8,6 +8,7 @@ import {assertCondition, unreachable} from "#core/assert.js"
 import {DepartureLoadKind} from "./departure_files.js"
 import {ARRIVAL_HORIZON_SECONDS} from "#core/scheduled_service.js"
 import {ClockKind, TimeMode, clockText, wallClockMs} from "#core/trip_plan.js"
+import {dayText} from "./region_clock.js"
 
 /** The kinds of the instant a time asked for names. */
 export const FromKind = Object.freeze({found: "found", invalid: "invalid"})
@@ -55,38 +56,29 @@ export function isInLiveWindow({timeMs, nowMs}) {
   return timeMs >= nowMs && timeMs <= nowMs + LIVE_WINDOW_MS
 }
 
-// The day of `ms` on the calendar of `timeZone`, as "YYYY-MM-DD".
-function dayKey({ms, timeZone}) {
-  return new Intl.DateTimeFormat("en-CA", {year: "numeric", month: "2-digit", day: "2-digit", timeZone}).format(new Date(ms))
-}
-
-function weekdayText({ms, timeZone}) {
-  return new Intl.DateTimeFormat("en-US", {weekday: "short", timeZone}).format(new Date(ms))
-}
-
-// The weekday of `ms` where its day is not the day of `referenceMs`, and an empty text on that day.
-function dayText({ms, referenceMs, timeZone}) {
-  if (dayKey({ms, timeZone}) === dayKey({ms: referenceMs, timeZone})) {
-    return ""
-  }
-
-  return weekdayText({ms, timeZone})
+/**
+ * Whether the live answer for a departure at `timeMs` comes from the
+ * arrivals tool: it falls in the live window counted from `nowMs`, in a
+ * region that `hasLiveArrivals`.
+ */
+export function isLiveElsewhere({timeMs, nowMs, hasLiveArrivals}) {
+  return hasLiveArrivals && isInLiveWindow({timeMs, nowMs})
 }
 
 /**
  * The rows of `departures`, as `scheduledDepartures` lists them: each row's
  * `key`, its clock `time` on `timeZone`, its `day` where it is not the day
- * of `fromMs`, its route and color, its headsign, and a `note` that the live
- * answer comes from the arrivals tool where the departure falls in the live
- * window counted from `nowMs`, or an empty text.
+ * of `fromMs`, its route and color, its headsign, and a `note`, as
+ * `isLiveElsewhere` says, that the live answer comes from the arrivals tool,
+ * or an empty text.
  */
-export function departureRows({departures, fromMs, nowMs, timeZone}) {
+export function departureRows({departures, fromMs, nowMs, timeZone, hasLiveArrivals}) {
   const rows = []
 
   for (const departure of departures) {
     let note = ""
 
-    if (isInLiveWindow({timeMs: departure.timeMs, nowMs})) {
+    if (isLiveElsewhere({timeMs: departure.timeMs, nowMs, hasLiveArrivals})) {
       note = LIVE_NOTE
     }
 

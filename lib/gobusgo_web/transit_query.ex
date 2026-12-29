@@ -20,10 +20,14 @@ defmodule GobusgoWeb.TransitQuery do
   """
 
   alias Gobusgo.Assert
+  alias Gobusgo.Credits
+  alias Gobusgo.Region
   alias Gobusgo.Transit.VehicleView
   alias Gobusgo.Routing.Snapshots
   alias Gobusgo.Transit.AgencyView
   alias Gobusgo.Transit.FetchView
+  alias Gobusgo.Transit.RouteScheduleView
+  alias Gobusgo.Transit.StopDepartures
   alias Gobusgo.Transit.StopView
   alias GobusgoWeb.FilterBar
   alias GobusgoWeb.ServiceAlerts
@@ -64,7 +68,11 @@ defmodule GobusgoWeb.TransitQuery do
           markers: [{String.t(), GobusgoWeb.VehicleMarkers.marker()}]
         }
 
-  @typedoc "A stop's arrivals as a page shows them, with the fetch they come from, if any."
+  @typedoc """
+  A stop's arrivals as a page shows them, with the fetch they come from, if
+  any: the arrivals' own, or the oldest of the schedules' fetches, which
+  every departure is at least as fresh as.
+  """
   @type stop_answer :: %{shown: StopArrivals.t(), fetch: fetch_header() | nil}
 
   @typedoc "One direction of a route: its destination name and its stops, in the order the route serves them."
@@ -219,9 +227,45 @@ defmodule GobusgoWeb.TransitQuery do
   @spec vehicle_version() :: %{String.t() => String.t()}
   def vehicle_version, do: VehicleView.current_request_ids(VehicleView)
 
-  @doc "Whether the stop view holds the stop `stop_id`."
-  @spec stop_known?(String.t()) :: boolean()
-  def stop_known?(stop_id) when is_binary(stop_id), do: StopView.stop(StopView, stop_id) != nil
+  @doc """
+  Whether the views hold the stop `stop_id`.
+
+    * `:held` — the stop view holds it.
+    * `:unread` — the stop view does not hold it, and an agency's stops are
+      not all published yet, as just after a start, so the stop can still
+      come. Said only in a region with no live arrival source, whose
+      agencies each publish all their stops at once.
+    * `:unknown` — the stop view does not hold it.
+  """
+  @spec stop_presence(String.t()) :: :held | :unread | :unknown
+  def stop_presence(stop_id) when is_binary(stop_id) do
+    case StopView.stop(StopView, stop_id) do
+      nil -> absent_stop_presence(region())
+      _held_stop -> :held
+    end
+  end
+
+  defp absent_stop_presence(region) do
+    case live_arrivals?(region) or every_agency_published?(region) do
+      true -> :unknown
+      false -> :unread
+    end
+  end
+
+  # An agency's routes are published before the stops and its route paths
+  # after them, so the stops of an agency are held once a path of each of its
+  # routes is. Its identifier is its provider's.
+  defp every_agency_published?(region) do
+    Enum.all?(Credits.served_transit(region), fn %{id: agency_id} ->
+      case FetchView.current_fetch(@route_view, agency_id) do
+        nil ->
+          false
+
+        %{routes: routes} ->
+          Enum.all?(Map.keys(routes), &(FetchView.request_id(@route_path_view, &1) != nil))
+      end
+    end)
+  end
 
   @doc "The name the stop view holds for the stop `stop_id`, or `:unknown` where it holds none."
   @spec stop_name(String.t()) :: {:ok, String.t()} | :unknown
@@ -233,15 +277,31 @@ defmodule GobusgoWeb.TransitQuery do
   end
 
   @doc """
-  What a page shows for the stop `stop_id` now, from the stop's fetch in the
-  arrivals view and the vehicles the vehicle view holds, with that fetch.
-  `options[:clock]`, a zero-arity function, gives the time it is and
-  defaults to `DateTime.utc_now/0`.
+  Whether the region the instance serves has a live arrival source. In one
+  without, a stop's arrivals come from the schedules.
+  """
+  @spec live_arrivals?() :: boolean()
+  def live_arrivals?, do: live_arrivals?(region())
+
+  @doc """
+  What a page shows for the stop `stop_id` now, with the fetch it comes from:
+  the stop's fetch in the arrivals view and the vehicles the vehicle view
+  holds, or, in a region with no live arrival source, the schedules of the
+  routes that serve the stop. `options[:clock]`, a zero-arity function, gives
+  the time it is and defaults to `DateTime.utc_now/0`.
   """
   @spec stop_answer(String.t(), Keyword.t()) :: stop_answer()
   def stop_answer(stop_id, options \\ []) when is_binary(stop_id) and is_list(options) do
     clock = clock(options)
+    region = region()
 
+    case live_arrivals?(region) do
+      true -> live_answer(stop_id, clock)
+      false -> scheduled_answer(%{stop_id: stop_id, region: region, now: clock.()})
+    end
+  end
+
+  defp live_answer(stop_id, clock) do
     case FetchView.current_fetch(@arrival_view, stop_id) do
       nil ->
         %{shown: StopArrivals.waiting(stop_id), fetch: nil}
@@ -266,17 +326,103 @@ defmodule GobusgoWeb.TransitQuery do
     end
   end
 
-  @doc "What a page shows for the stop `stop_id` now."
-  @spec stop_arrivals(String.t()) :: StopArrivals.t()
-  def stop_arrivals(stop_id) when is_binary(stop_id) do
-    %{shown: shown} = stop_answer(stop_id)
+  defp scheduled_answer(%{stop_id: stop_id, region: region, now: now}) do
+    case StopView.stop(StopView, stop_id) do
+      nil ->
+        %{shown: absent_stop_shown(stop_id, region), fetch: nil}
+
+      %{stop: %{"routeIds" => route_ids}} ->
+        today = Region.local_date(now, region.time_zone)
+
+        schedules =
+          for {route_id, date} <- schedule_keys(route_ids, today),
+              schedule = RouteScheduleView.schedule(RouteScheduleView, route_id, date),
+              do: schedule
+
+        next =
+          StopDepartures.next(%{
+            stop_id: stop_id,
+            route_ids: route_ids,
+            schedules: schedules,
+            today: today,
+            now: now,
+            departure_count_max: StopArrivals.arrival_count_max()
+          })
+
+        route_fetches = route_fetches()
+
+        shown =
+          StopArrivals.scheduled(%{
+            stop_id: stop_id,
+            next: next,
+            routes:
+              for(%{routes: routes} <- route_fetches, route <- routes, into: %{}, do: route),
+            route_colors: StopMarkers.route_colors(route_fetches),
+            time_zone: region.time_zone,
+            today: today,
+            now: now
+          })
+
+        %{shown: shown, fetch: schedule_fetch(next, schedules)}
+    end
+  end
+
+  defp absent_stop_shown(stop_id, region) do
+    case absent_stop_presence(region) do
+      :unread -> StopArrivals.waiting(stop_id)
+      :unknown -> StopArrivals.refused(stop_id)
+    end
+  end
+
+  # The schedules `StopDepartures.next/1` reads of a stop's routes: those of
+  # today, of the day before it, and of the day after it.
+  defp schedule_keys(route_ids, today) do
+    for route_id <- route_ids, day_offset <- -1..1, do: {route_id, Date.add(today, day_offset)}
+  end
+
+  defp schedule_fetch(%{kind: kind}, _schedules) when kind in [:not_held, :no_route], do: nil
+
+  defp schedule_fetch(_next, schedules) do
+    schedules |> Enum.min_by(& &1.fetched_at, DateTime) |> Map.take([:request_id, :fetched_at])
+  end
+
+  @doc "What a page shows for the stop `stop_id` now. `options` are those of `stop_answer/2`."
+  @spec stop_arrivals(String.t(), Keyword.t()) :: StopArrivals.t()
+  def stop_arrivals(stop_id, options \\ []) when is_binary(stop_id) do
+    %{shown: shown} = stop_answer(stop_id, options)
     shown
   end
 
-  @doc "The identity of the fetches `stop_answer/1` draws on."
-  @spec arrivals_version(String.t()) :: term()
-  def arrivals_version(stop_id) when is_binary(stop_id) do
-    {FetchView.request_id(@arrival_view, stop_id), vehicle_version(), route_request_ids()}
+  @doc """
+  The identity of the fetches `stop_answer/2` draws on: in a region with no
+  live arrival source, the request of each schedule by its route and date.
+  `options` are those of `stop_answer/2`.
+  """
+  @spec arrivals_version(String.t(), Keyword.t()) :: term()
+  def arrivals_version(stop_id, options \\ []) when is_binary(stop_id) and is_list(options) do
+    clock = clock(options)
+    region = region()
+
+    case live_arrivals?(region) do
+      true ->
+        {FetchView.request_id(@arrival_view, stop_id), vehicle_version(), route_request_ids()}
+
+      false ->
+        today = Region.local_date(clock.(), region.time_zone)
+        {schedule_request_ids(stop_id, today), route_request_ids()}
+    end
+  end
+
+  defp schedule_request_ids(stop_id, today) do
+    case StopView.stop(StopView, stop_id) do
+      nil ->
+        :unknown
+
+      %{stop: %{"routeIds" => route_ids}} ->
+        for {route_id, date} = key <- schedule_keys(route_ids, today) do
+          {key, RouteScheduleView.request_id(RouteScheduleView, route_id, date)}
+        end
+    end
   end
 
   @doc """
@@ -357,6 +503,13 @@ defmodule GobusgoWeb.TransitQuery do
   @doc "The body of `GET /api/routing/manifest`: the canonical JSON of the manifest."
   @spec routing_manifest() :: binary()
   def routing_manifest, do: Gobusgo.CanonicalJson.encode(Snapshots.manifest(Snapshots))
+
+  defp region do
+    {:ok, region} = Gobusgo.Config.region()
+    region
+  end
+
+  defp live_arrivals?(region), do: Credits.serves?(region, :one_bus_away)
 
   defp clock(options) do
     clock = options |> Keyword.validate!(clock: &DateTime.utc_now/0) |> Keyword.fetch!(:clock)

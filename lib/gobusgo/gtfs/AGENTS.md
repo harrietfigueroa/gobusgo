@@ -31,7 +31,7 @@ Where each feed's address comes from is cited beside it in `feeds.ex`.
 - `zip_directory.ex`, `Gobusgo.Gtfs.ZipDirectory`, reads an archive's directory and decides whether its members may be expanded. Pure.
 - `csv.ex`, `Gobusgo.Gtfs.Csv`, reads the rows of one file. Pure.
 - `service_calendar.ex`, `Gobusgo.Gtfs.ServiceCalendar`, reads a feed's calendar and gives the services that run on a date, and checks that it has those the trips name. Pure.
-- `service_days.ex`, `Gobusgo.Gtfs.ServiceDays`, gives the service dates wanted at a moment and the instant each starts, and checks a feed's time zone. Pure.
+- `service_days.ex`, `Gobusgo.Gtfs.ServiceDays`, gives the service dates wanted at a moment, around the date `Gobusgo.Region.local_date/2` gives, and the instant each starts, and checks a feed's time zone. Pure.
 - `trips.ex`, `Gobusgo.Gtfs.Trips`, reads a feed's trips and refuses a feed that repeats them at a frequency. Pure.
 - `stop_times.ex`, `Gobusgo.Gtfs.StopTimes`, reads the stops each trip serves and the times of the trips that are wanted. Pure.
 - `identifiers.ex`, `Gobusgo.Gtfs.Identifiers`, makes every identifier a feed's records are published under. Pure.
@@ -114,7 +114,7 @@ spec =
 3. **Its last publication failed, a view was started anew since, or older copies were left to try:** the stored copies are processed, those that cannot be used left out.
 4. **Otherwise nothing.**
 
-**A feed no copy is stored of is asked for sooner.** A request that brings no copy is made again after 5 minutes, then 10, 20, and 40, and then an hour after each, counted from the request before it. The notes in the store carry the count and the time over a restart, so a node that starts again and again asks no more often than one that runs, and `GTFS feed requests recalled` is logged. A store that cannot say when the last request was made holds the feed back for 5 minutes. Once a copy is stored, refused or not, the feed is asked for once an hour of the clock, and stays so while the store cannot be listed or read.
+**A feed no copy is stored of is asked for sooner.** A request that brings no copy is made again after 5 minutes, then 10, 20, and 40, and then an hour after each, counted from the request before it. The notes in the store carry the count and the time over a restart, so a node that starts again and again asks no more often than one that runs, and `GTFS feed requests recalled` is logged. A store that cannot say when the last request was made holds the feed back for 5 minutes. Once a copy is stored, refused or not, the feed is asked for once an hour of the clock. It stays so while the store cannot be listed or read, as long as the application keeps running. After a restart nothing is known of a feed whose files cannot be listed, so it has the growing delays, whether a copy is stored or not, until one is found or fetched: an agency that is down too is asked 5 minutes after the first check, then 10, 20, and 40 minutes after the request before, and then an hour after each.
 
 **A copy is settled** once its SHA-256 was published to the views that run now, or was refused, for the same service dates. So a refused copy is processed again, and its refusal logged again, only when its hash or the dates change. A copy whose process was killed or crashed is not settled and is processed again with the next request, within the hour, and one whose publication failed at the next check.
 
@@ -170,7 +170,7 @@ It logs a `GTFS stored feed processed` line for each feed it found a copy of and
 
 A start with nothing stored fills the views from the first check, and the routing snapshots and the route and stop tile archive, whose first checks find the views empty, follow at their next one, 10 minutes later ("A run against the agencies").
 
-**What the feeds leave empty.** They are schedules, so no vehicle, arrival, or alert record is published. Online, a stop opened on the page keeps saying that it waits for arrivals, and the MCP tools `arrivals`, `vehicles`, and `alerts` answer that nothing has been fetched yet. The scheduled times of a stop are shown offline, from the saved schedules, and on the arrivals board for a time the rider names, from the routing snapshots.
+**What the feeds leave empty.** They are schedules, so no vehicle, arrival, or alert record is published. The MCP tools `vehicles` and `alerts` answer that nothing has been fetched yet. A stop's scheduled departures stand in for its arrivals (GOB-569): online on the page and in the MCP tools `arrivals` and `arrivals_board`, from the route schedule view (`lib/gobusgo/transit/AGENTS.md`, "Stop departures"); offline, from the saved schedules; and on the arrivals board for a time the rider names, from the routing snapshots.
 
 **A stop without service today is not found.** The page's destination search lists the stops served on the day it is opened, whatever day the trip is planned for. So on a Sunday no station of Virginia Railway Express is found, for a trip on Monday either.
 
@@ -406,6 +406,20 @@ end
 | Memory before the snapshots | 216 MiB at most | 217 MiB at most |
 | Memory at the peak | 353 MiB at 602 s | 296 MiB at 8 s |
 | Memory once settled | 191 MiB | 185 to 194 MiB |
+
+**A run of the stops**, on 2026-12-28 (GOB-569): a development build as a Washington DC instance on an Apple silicon laptop, its requests answered with the three agencies' files as downloaded on 2026-12-25, and its clock moved for the days other than that Monday. What each of the 3,713 stops answered was compared with a separate reading of the files at the same instant, by kind, route, headsign, time, and trip.
+
+| At, in Washington | Departures compared | Stops that differed |
+| --- | --- | --- |
+| Monday 2026-12-28, 7:27 pm | 16,302 | 0 |
+| Monday 2026-12-28, 8:02 pm | 14,385 | 0 |
+| Friday 2027-01-08, 11:48 pm | 3,539 | 0 |
+| Saturday 2027-01-09, 12:03 am | 19,517 | 0 |
+| Saturday 2027-01-09, 10:01 am | 19,514 | 0 |
+
+- **The offline service's list differs in one way seen.** Of 67 stops read online and then offline for the 35 minutes both cover, every difference was a trip's last stop, which the saved schedules list and the server does not. Departures of the same minute can stand in another order.
+- **Time.** An answer of a stop takes 0.1 ms in the median of all stops, 0.3 ms at the 99th percentile, and 0.4 ms at the three that 7 routes serve.
+- **Memory.** The virtual machine held 105 to 137 MB and the process 239 MB, 269 MB at its peak, which is the machine's physical footprint of a development build and no measure of the container's.
 
 - **What the views held** was what a separate reading of the stored archives counted: 88, 14, and 2 routes, 3,103, 570, and 21 stops with Virginia Railway Express's 19 stations beside them, and 312 schedules, one for each route and date. For 2026-12-26 to 2026-12-28 they had 8,775 trips and 301,644 stop times, and for 2026-12-27 to 2026-12-29 11,064 and 361,967.
 - **The files** of the first build were 294 for the snapshots of three dates, 9.1 MB together, and one tile archive of 0.96 MB.

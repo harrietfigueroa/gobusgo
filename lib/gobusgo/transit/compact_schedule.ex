@@ -337,6 +337,76 @@ defmodule Gobusgo.Transit.CompactSchedule do
   end
 
   @doc """
+  Returns the index of the stop `stop_id` in the `stop_ids` of `schedule`,
+  or `:error` for a stop none of its trips serves.
+  """
+  @spec fetch_stop_index(%{:stop_ids => tuple(), optional(atom()) => term()}, String.t()) ::
+          {:ok, non_neg_integer()} | :error
+  def fetch_stop_index(%{stop_ids: stop_ids}, stop_id) when is_binary(stop_id) do
+    case Enum.find(0..(tuple_size(stop_ids) - 1)//1, &(elem(stop_ids, &1) == stop_id)) do
+      nil -> :error
+      index -> {:ok, index}
+    end
+  end
+
+  @typedoc """
+  One stop time of a trip at a stop asked for: `sequence` is its position in
+  the trip, `final` says that it is the trip's last, and `alighting` and
+  `boarding` say whether riders may leave and board there.
+  """
+  @type visit :: %{
+          sequence: non_neg_integer(),
+          final: boolean(),
+          arrival_s: non_neg_integer(),
+          departure_s: non_neg_integer(),
+          alighting: boolean(),
+          boarding: boolean()
+        }
+
+  @doc """
+  Returns the stop times of `trip` at the stop `stop_index` names among the
+  schedule's `stop_ids`, in the order the trip serves them, more than one for
+  a trip that serves the stop again and none for one that does not. Only the
+  times of those stops are read from the trip's binaries.
+  """
+  @spec visits(trip(), non_neg_integer()) :: [visit()]
+  def visits(%{stop_indexes: stop_indexes} = trip, stop_index) when is_integer(stop_index) do
+    sequence_last = byte_size(trip.enabled_flags) - 1
+
+    for sequence <- sequences(stop_indexes, stop_index, 0) do
+      visit(trip, sequence, sequence_last)
+    end
+  end
+
+  # The positions in the trip at which `stop_index` stands, the first index
+  # left being at `sequence`. Each step takes one index off the binary.
+  defp sequences(<<stop_index::16, rest::binary>>, stop_index, sequence) do
+    [sequence | sequences(rest, stop_index, sequence + 1)]
+  end
+
+  defp sequences(<<_index::16, rest::binary>>, stop_index, sequence) do
+    sequences(rest, stop_index, sequence + 1)
+  end
+
+  defp sequences(<<>>, _stop_index, _sequence), do: []
+
+  defp visit(trip, sequence, sequence_last) do
+    time_bytes = sequence * 4
+    <<_before::binary-size(^time_bytes), arrival_s::32, _rest::binary>> = trip.arrival_s
+    <<_before::binary-size(^time_bytes), departure_s::32, _rest::binary>> = trip.departure_s
+    <<_before::binary-size(^sequence), flags::8, _rest::binary>> = trip.enabled_flags
+
+    %{
+      sequence: sequence,
+      final: sequence == sequence_last,
+      arrival_s: arrival_s,
+      departure_s: departure_s,
+      alighting: Bitwise.band(flags, @arrival_enabled_bit) != 0,
+      boarding: Bitwise.band(flags, @departure_enabled_bit) != 0
+    }
+  end
+
+  @doc """
   Returns the stop times of `trip`, whose stop indexes are into the
   `stop_ids` beside it, as maps, in the order the trip serves them.
   """

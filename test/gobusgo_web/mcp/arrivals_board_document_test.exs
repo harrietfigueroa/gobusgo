@@ -33,6 +33,13 @@ defmodule GobusgoWeb.Mcp.ArrivalsBoardDocumentTest do
   end
 
   for region_name <- Region.names() do
+    test "the #{region_name} region's document says that arrivals has no live time only where it has none" do
+      region = Region.definition(unquote(region_name))
+
+      assert String.contains?(render(region), ~s( data-live-arrivals="none")) !=
+               Credits.serves?(region, :one_bus_away)
+    end
+
     test "the #{region_name} region's document has a credits footer" do
       assert render(Region.definition(unquote(region_name))) =~ "mcp-trip-credits"
     end
