@@ -105,16 +105,16 @@
   --train-snake-board-size-min: 200px;
   --train-snake-board-size-max: 486px;
   --train-snake-steer-height-min: 48px;
-  --solitaire-card-fill: #ffffff;
-  --solitaire-card-ink: #0f172a;
-  --solitaire-card-red: #b91c1c;
-  --solitaire-card-edge-color: #64748b;
+  --playing-card-fill: #ffffff;
+  --playing-card-ink: #0f172a;
+  --playing-card-red: #b91c1c;
+  --playing-card-edge-color: #64748b;
+  --playing-card-back-fill: #15803d;
+  --playing-card-back-frame-color: #bbf7d0;
+  --playing-card-back-line-color: #4ade80;
+  --playing-card-back-stop-fill: #ffffff;
+  --playing-card-back-stop-color: #14532d;
   --solitaire-picked-color: #15803d;
-  --solitaire-back-fill: #15803d;
-  --solitaire-back-frame-color: #bbf7d0;
-  --solitaire-back-line-color: #4ade80;
-  --solitaire-back-stop-fill: #ffffff;
-  --solitaire-back-stop-color: #14532d;
   --solitaire-slot-color: #64748b;
   --solitaire-control-height-min: 48px;
   --solitaire-board-height-max: 696px;
@@ -3073,6 +3073,100 @@ a.inline-target {
   }
 }
 
+/* A table of playing cards, whose view writes `--playing-card-width`. What is
+   drawn on a card is as large as the card has room for, whatever the text size
+   the rider sets. */
+.playing-cards {
+  --playing-card-inset: calc(var(--playing-card-width) * 0.08);
+  --playing-card-rank-size: min(21px, var(--playing-card-width) * 0.375);
+  --playing-card-pip-size: min(19px, var(--playing-card-width) * 0.29);
+  --playing-card-art-size: calc(var(--playing-card-width) * 0.58);
+}
+
+.playing-card-face,
+.playing-card-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  /* One that slides passes over other cards, and a press there is theirs. */
+  pointer-events: none;
+}
+
+.playing-card-face {
+  border: 1px solid var(--playing-card-edge-color);
+  background-color: var(--playing-card-fill);
+  color: var(--playing-card-ink);
+}
+
+.playing-card-face:is([data-suit="hearts"], [data-suit="diamonds"]) {
+  color: var(--playing-card-red);
+}
+
+.playing-card-rank {
+  position: absolute;
+  top: 3px;
+  left: var(--playing-card-inset);
+  font-size: var(--playing-card-rank-size);
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1;
+}
+
+.playing-card-pip {
+  position: absolute;
+  top: calc(3px + (var(--playing-card-rank-size) - var(--playing-card-pip-size)) / 2);
+  right: var(--playing-card-inset);
+  width: var(--playing-card-pip-size);
+  height: var(--playing-card-pip-size);
+  fill: currentColor;
+}
+
+.playing-card-art {
+  position: absolute;
+  bottom: calc(var(--playing-card-width) * 0.15);
+  left: calc(50% - var(--playing-card-art-size) / 2);
+  width: var(--playing-card-art-size);
+  height: var(--playing-card-art-size);
+  fill: currentColor;
+}
+
+.playing-card-line-art {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.playing-card-back {
+  overflow: hidden;
+  border: 1px solid var(--playing-card-back-frame-color);
+  background-color: var(--playing-card-back-fill);
+}
+
+.playing-card-back-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+
+.playing-card-back-frame {
+  stroke: var(--playing-card-back-frame-color);
+  stroke-width: 1;
+}
+
+.playing-card-back-lines {
+  stroke: var(--playing-card-back-line-color);
+  stroke-width: 3;
+}
+
+.playing-card-back-stops {
+  fill: var(--playing-card-back-stop-fill);
+  stroke: var(--playing-card-back-stop-color);
+  stroke-width: 1.5;
+}
+
 /* The board's room is what the window leaves between the header, whose height
    the view writes, and the two buttons, and a board that needs more is higher
    and scrolls. The board is no wider than leaves a column of six cards face
@@ -3127,13 +3221,7 @@ a.inline-target {
   height: max(0px, var(--solitaire-room-height));
 }
 
-/* What is drawn on a card is as large as the card has room for, whatever the
-   text size the rider sets. */
 .solitaire-board {
-  --solitaire-inset: calc(var(--solitaire-card-width) * 0.08);
-  --solitaire-rank-size: min(21px, var(--solitaire-card-width) * 0.375);
-  --solitaire-pip-size: min(19px, var(--solitaire-card-width) * 0.29);
-  --solitaire-art-size: calc(var(--solitaire-card-width) * 0.58);
   position: relative;
   user-select: none;
 }
@@ -3143,8 +3231,8 @@ a.inline-target {
 .solitaire-slot,
 .solitaire-back {
   position: absolute;
-  width: var(--solitaire-card-width);
-  height: var(--solitaire-card-height);
+  width: var(--playing-card-width);
+  height: var(--playing-card-height);
   border-radius: 6px;
 }
 
@@ -3152,22 +3240,6 @@ a.inline-target {
 .solitaire-stock,
 .solitaire-slot {
   cursor: pointer;
-}
-
-.solitaire-face {
-  position: absolute;
-  inset: 0;
-  border: 1px solid var(--solitaire-card-edge-color);
-  border-radius: 6px;
-  background-color: var(--solitaire-card-fill);
-  color: var(--solitaire-card-ink);
-  /* A face that slides passes over other cards, and a press there is theirs. */
-  pointer-events: none;
-}
-
-.solitaire-card[data-suit="hearts"] .solitaire-face,
-.solitaire-card[data-suit="diamonds"] .solitaire-face {
-  color: var(--solitaire-card-red);
 }
 
 /* A touch on a card that can be lifted moves the card, and one anywhere else
@@ -3181,7 +3253,7 @@ a.inline-target {
   z-index: 2;
 }
 
-.solitaire-card:is([data-picked], [data-lifted]) .solitaire-face {
+.solitaire-card:is([data-picked], [data-lifted]) .playing-card-face {
   border-color: var(--solitaire-picked-color);
   box-shadow: inset 0 0 0 2px var(--solitaire-picked-color);
 }
@@ -3192,76 +3264,20 @@ a.inline-target {
   outline: none;
 }
 
-.solitaire-card:focus-visible .solitaire-face,
+.solitaire-card:focus-visible .playing-card-face,
 .solitaire .solitaire-stock:not([data-empty]):focus-visible {
-  outline: 3px solid var(--solitaire-card-ink);
+  outline: 3px solid var(--playing-card-ink);
   outline-offset: -3px;
 }
 
-.solitaire-rank {
-  position: absolute;
-  top: 3px;
-  left: var(--solitaire-inset);
-  font-size: var(--solitaire-rank-size);
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  line-height: 1;
+/* Forced colors can give a button's ring a color of its own, so the stock's
+   ring is on its button, and the back lies under it. */
+.solitaire-stock {
+  isolation: isolate;
 }
 
-.solitaire-pip {
-  position: absolute;
-  top: calc(3px + (var(--solitaire-rank-size) - var(--solitaire-pip-size)) / 2);
-  right: var(--solitaire-inset);
-  width: var(--solitaire-pip-size);
-  height: var(--solitaire-pip-size);
-  fill: currentColor;
-}
-
-.solitaire-art {
-  position: absolute;
-  bottom: calc(var(--solitaire-card-width) * 0.15);
-  left: calc(50% - var(--solitaire-art-size) / 2);
-  width: var(--solitaire-art-size);
-  height: var(--solitaire-art-size);
-  fill: currentColor;
-}
-
-.solitaire-picture {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
-}
-
-.solitaire-back,
-.solitaire-stock:not([data-empty]) {
-  overflow: hidden;
-  border: 1px solid var(--solitaire-back-frame-color);
-  background-color: var(--solitaire-back-fill);
-}
-
-.solitaire-back-picture {
-  display: block;
-  width: 100%;
-  height: 100%;
-  fill: none;
-}
-
-.solitaire-back-frame {
-  stroke: var(--solitaire-back-frame-color);
-  stroke-width: 1;
-}
-
-.solitaire-back-lines {
-  stroke: var(--solitaire-back-line-color);
-  stroke-width: 3;
-}
-
-.solitaire-back-stops {
-  fill: var(--solitaire-back-stop-fill);
-  stroke: var(--solitaire-back-stop-color);
-  stroke-width: 1.5;
+.solitaire-stock .playing-card-back {
+  z-index: -1;
 }
 
 .solitaire-slot,
@@ -3274,11 +3290,11 @@ a.inline-target {
 }
 
 .solitaire-slot-shape {
-  width: var(--solitaire-art-size);
-  height: var(--solitaire-art-size);
+  width: var(--playing-card-art-size);
+  height: var(--playing-card-art-size);
 }
 
-.solitaire-slot-shape:not(.solitaire-picture) {
+.solitaire-slot-shape:not(.playing-card-line-art) {
   fill: currentColor;
 }
 
@@ -3537,15 +3553,15 @@ a.inline-target {
     --train-snake-lamp-fill: Canvas;
   }
 
-  .solitaire-board {
-    --solitaire-back-fill: Canvas;
-    --solitaire-back-frame-color: ButtonText;
-    --solitaire-back-line-color: ButtonText;
-    --solitaire-back-stop-fill: Canvas;
-    --solitaire-back-stop-color: ButtonText;
+  .playing-cards {
+    --playing-card-back-fill: Canvas;
+    --playing-card-back-frame-color: ButtonText;
+    --playing-card-back-line-color: ButtonText;
+    --playing-card-back-stop-fill: Canvas;
+    --playing-card-back-stop-color: ButtonText;
   }
 
-  .solitaire-card:is([data-picked], [data-lifted]) .solitaire-face {
+  .solitaire-card:is([data-picked], [data-lifted]) .playing-card-face {
     border: 4px solid Highlight;
   }
 

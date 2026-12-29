@@ -5,7 +5,8 @@
 import {assertCondition, unreachable} from "#core/assert.js"
 import {timeText} from "./game_time_text.js"
 import {SolitaireRefusal} from "./games_messages.js"
-import {PlaceKind, SUITS, WASTE_PLACE, cardPlace, cardsIn, columnPlace, foundationPlace, isSamePlace, pileOf, suitAndRankOf, topPlaceOf} from "./solitaire_board.js"
+import {SUITS, cardName} from "./playing_card.js"
+import {PlaceKind, WASTE_PLACE, cardPlace, cardsIn, columnPlace, foundationPlace, isSamePlace, pileOf, topPlaceOf} from "./solitaire_board.js"
 
 /** The text that says nothing. */
 export const NO_TEXT = ""
@@ -19,7 +20,6 @@ export const CAUGHT_UP_TEXT = "The board shows newer progress from another tab."
 export const QUESTION_TEXT = "Press again to end this game."
 
 const ONE_CARD = 1
-const RANK_NAMES = Object.freeze(["Ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Jack", "Queen", "King"])
 
 const refusalTexts = new Map([
   [SolitaireRefusal.noBoard, "The next deal is still being made."],
@@ -40,12 +40,6 @@ const refusalTexts = new Map([
   [SolitaireRefusal.nothingToUndo, "There is nothing to undo."],
   [SolitaireRefusal.historyFull, "This game has reached its most moves."]
 ])
-
-/** The spoken name of `card`. */
-export function cardName(card) {
-  const {suitIndex, rank} = suitAndRankOf(card)
-  return `${RANK_NAMES[rank]} of ${SUITS[suitIndex]}`
-}
 
 function cardCountText(count) {
   if (count === ONE_CARD) {

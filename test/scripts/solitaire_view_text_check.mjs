@@ -1,4 +1,4 @@
-// Checks the words of Solitaire's view: the name of each card, pile, and column,
+// Checks the words of Solitaire's view: the name of each place and column,
 // what a screen reader is told of the difference between two boards, and why a
 // move is refused. The boards are written out by hand. Run it with
 // `node test/scripts/solitaire_view_text_check.mjs`; it exits non-zero on the
@@ -6,9 +6,9 @@
 
 import {notStrictEqual, ok, strictEqual, throws} from "node:assert/strict"
 import {AssertionError} from "../../assets/js/core/assert.js"
-import {SolitairePhase, SolitaireRefusal, SolitaireStateKind, SolitaireSuit} from "../../assets/js/games_messages.js"
+import {CardSuit, SolitairePhase, SolitaireRefusal, SolitaireStateKind} from "../../assets/js/games_messages.js"
 import {PlaceKind} from "../../assets/js/solitaire_board.js"
-import {cardName, columnName, movedText, newDealText, placeName, refusalText, undoneText, wonText} from "../../assets/js/solitaire_view_text.js"
+import {columnName, movedText, newDealText, placeName, refusalText, undoneText, wonText} from "../../assets/js/solitaire_view_text.js"
 
 const COLUMN_COUNT = 7
 const ACE_OF_SPADES = 0
@@ -34,21 +34,6 @@ function boardOf({columns = {}, waste = [], stockCount = 0, foundationCounts = [
   return {kind: SolitaireStateKind.board, phase: SolitairePhase.running, columns: every, waste, stockCount, foundationCounts, ...rest}
 }
 
-const cardCases = [
-  {card: ACE_OF_SPADES, text: "Ace of spades"},
-  {card: TEN_OF_SPADES, text: "10 of spades"},
-  {card: JACK_OF_HEARTS, text: "Jack of hearts"},
-  {card: QUEEN_OF_HEARTS, text: "Queen of hearts"},
-  {card: EIGHT_OF_CLUBS, text: "8 of clubs"},
-  {card: KING_OF_DIAMONDS, text: "King of diamonds"}
-]
-
-for (const {card, text} of cardCases) {
-  strictEqual(cardName(card), text, `the card ${card}`)
-}
-
-throws(() => cardName(KING_OF_DIAMONDS + 1), AssertionError, "a deck has no card past the king of diamonds")
-
 const named = boardOf({
   columns: {2: {faceDownCount: 2, faceUpCards: [KING_OF_SPADES, QUEEN_OF_HEARTS]}, 3: {faceDownCount: 1, faceUpCards: [EIGHT_OF_CLUBS]}},
   waste: [TEN_OF_SPADES, NINE_OF_HEARTS],
@@ -59,7 +44,7 @@ const placeCases = [
   {place: {kind: PlaceKind.card, card: QUEEN_OF_HEARTS}, text: "Queen of hearts, column 3"},
   {place: {kind: PlaceKind.card, card: NINE_OF_HEARTS}, text: "9 of hearts, from the deck"},
   {place: {kind: PlaceKind.card, card: ACE_OF_SPADES}, text: "Ace of spades, spades pile"},
-  {place: {kind: PlaceKind.foundation, suit: SolitaireSuit.diamonds}, text: "Empty diamonds pile"},
+  {place: {kind: PlaceKind.foundation, suit: CardSuit.diamonds}, text: "Empty diamonds pile"},
   {place: {kind: PlaceKind.column, column: 0}, text: "Empty column 1"},
   {place: STOCK, text: "Turn a card, 24 left"},
   {place: STOCK, board: {...named, stockCount: 0}, text: "Turn the deck over"},

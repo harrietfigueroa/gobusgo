@@ -4,7 +4,8 @@
 // a session that has ended is known by its number.
 //
 // A game defines what its own `options`, `action`, `state`, and `value`
-// hold; Sudoku's, Train Snake's, and then Solitaire's are at the end.
+// hold; Sudoku's, Train Snake's, and then Solitaire's are at the end, the last
+// after the cards.
 //
 // A time never crosses as a reading of a clock. The worker's clock and the
 // page's each count from their own start, and the time origins they give do
@@ -170,14 +171,13 @@ export const TrainSnakeActionKind = Object.freeze({
 export const TrainSnakeStateKind = Object.freeze({ready: "ready", running: "running", paused: "paused", over: "over"})
 
 /**
- * How many cards a suit of Solitaire has, the core's number. A card is a
- * number from 0 to 51: its suit's place in `SolitaireSuit` times this, plus its
- * rank, 0 for the ace.
+ * How many cards a suit has, the core's number. A card is a number from 0 to
+ * 51: its suit's place in `CardSuit` times this, plus its rank, 0 for the ace.
  */
-export const SOLITAIRE_RANK_COUNT = 13
+export const CARD_RANK_COUNT = 13
 
-/** The suits of Solitaire, under the core's names and in the order of their cards' numbers. */
-export const SolitaireSuit = Object.freeze({spades: "spades", hearts: "hearts", clubs: "clubs", diamonds: "diamonds"})
+/** The suits of the cards, under the core's names and in the order of their cards' numbers. */
+export const CardSuit = Object.freeze({spades: "spades", hearts: "hearts", clubs: "clubs", diamonds: "diamonds"})
 
 /**
  * The moves of Solitaire, under the core's names: `{kind: turnStock}`,

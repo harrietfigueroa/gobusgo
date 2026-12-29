@@ -1,6 +1,6 @@
 // Checks what the browser keeps of Solitaire: which stored values have a
 // record's shape, which of two records is ahead, whether a record is written
-// over what storage holds at that moment, and the deal and the moves as text.
+// over what storage holds at that moment, and the moves as text.
 // Records are stand-ins, as none of these rules plays a deal. Run it with
 // `node test/scripts/solitaire_progress_check.mjs`; it exits non-zero on the
 // first case that differs.
@@ -8,9 +8,8 @@
 import {deepStrictEqual, strictEqual, throws} from "node:assert/strict"
 import {SolitaireAgreementKind} from "../../assets/js/games_messages.js"
 import {NO_AGREEMENT, NO_STORED_GAME, RECORD_VERSION, StoredGameKind, isBehind, isRecordAhead, isRecordPreferred, storedGameOf} from "../../assets/js/solitaire_progress.js"
-import {cardsOf, movesOf, textOfCards, textOfMoves} from "../../assets/js/solitaire_record_text.js"
+import {movesOf, textOfMoves} from "../../assets/js/solitaire_record_text.js"
 
-const CARD_COUNT = 52
 const DEAL_TEXT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 const NO_NUMBER = -1
 const TURN_CODE = 257
@@ -20,7 +19,6 @@ const CARRY_CODE_MAX = 3583
 const CODE_MAX = 4095
 const MOVE_CODES = Object.freeze([0, TURN_CODE, CARRY_CODE_MAX, CODE_MAX])
 const MOVES_TEXT = "AAEB3///"
-const DIGIT_COUNT = 64
 const MOVE_CODE_COUNT = 4096
 const LARGE_NUMBER = 1_000_000_000
 const played = {version: RECORD_VERSION, dealNumber: 3, deal: DEAL_TEXT, moves: TURN_TEXT, revision: 5, elapsedMs: 9000, isWon: false}
@@ -31,14 +29,6 @@ function found(record) {
 
 function agreedTo(dealNumber) {
   return {kind: SolitaireAgreementKind.deal, dealNumber}
-}
-
-function numbered(_value, index) {
-  return index
-}
-
-function writeCardPastDigits() {
-  textOfCards([DIGIT_COUNT])
 }
 
 function writeMovePastDigits() {
@@ -123,19 +113,14 @@ for (const {name, record, other = unplayed, agreed = NO_AGREEMENT, isPreferred} 
   strictEqual(isBehind({stored: found({...damaged, revision: 6}), value}), true, "nor is any but the very one refused")
 }
 
-// The deal and the moves as text.
+// The moves as text.
 {
-  const cards = Array.from({length: CARD_COUNT}, numbered)
-  strictEqual(textOfCards(cards), DEAL_TEXT, "a deal is a character a card")
-  deepStrictEqual(cardsOf(DEAL_TEXT), cards, "and is read back")
   strictEqual(textOfMoves(MOVE_CODES), MOVES_TEXT, "a move is two characters")
   deepStrictEqual(movesOf(MOVES_TEXT), Array.from(MOVE_CODES), "and is read back")
   strictEqual(textOfMoves([]), "", "a game with no move has no text")
   deepStrictEqual(movesOf(""), [], "which reads as no move")
-  deepStrictEqual(cardsOf("A?é"), [0, NO_NUMBER, NO_NUMBER], "a character that is no digit is no card")
-  deepStrictEqual(movesOf("?AA?EB"), [NO_NUMBER, NO_NUMBER, TURN_CODE], "nor is it part of a move")
+  deepStrictEqual(movesOf("?AA?EB"), [NO_NUMBER, NO_NUMBER, TURN_CODE], "a character that is no digit is no part of a move")
   deepStrictEqual(movesOf("EBE"), [TURN_CODE, NO_NUMBER], "half a move is none")
-  throws(writeCardPastDigits, {message: /one digit/}, "a card past the digits")
   throws(writeMovePastDigits, {message: /two digits/}, "a move past two digits")
 }
 
