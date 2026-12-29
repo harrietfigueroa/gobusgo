@@ -50,6 +50,7 @@ function reportFailure({reason, err}) {
 
 const link = createGamesLink({
   openWorker,
+  now: () => performance.now(),
   setTimer: (callback, delayMs) => window.setTimeout(callback, delayMs),
   clearTimer: (timer) => { window.clearTimeout(timer) },
   reportFailure

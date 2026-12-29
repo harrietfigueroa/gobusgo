@@ -1,15 +1,32 @@
 //! The columns of a game's state that comes back from JavaScript, each of which
-//! must be the type it crossed as.
+//! must be the type it crossed as, and the fields of a stored game, which can be
+//! anything.
 
 use gobusgo_core::assert;
 use gobusgo_wasm_values::{caught, type_name};
 use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
 
 // A typed array as the numbers it holds, and a list as the text of each of its
-// entries, an empty place included.
+// entries, an empty place included. A stored value comes from outside the
+// application, so any of them has an answer: a value that is no number is NaN,
+// and a column that is no array is one NaN, which the core refuses.
 #[wasm_bindgen(inline_js = "
 export function column(value) { return value }
 export function texts(value) { return Array.from(value, String) }
+function storedNumber(value) {
+  if (typeof value === 'number') {
+    return value
+  }
+  return Number.NaN
+}
+export function storedNumberAt(stored, key) { return storedNumber(Object(stored)[key]) }
+export function storedColumn(stored, key) {
+  const value = Object(stored)[key]
+  if (Array.isArray(value)) {
+    return Float64Array.from(value, storedNumber)
+  }
+  return Float64Array.of(Number.NaN)
+}
 ")]
 extern "C" {
     #[wasm_bindgen(catch, js_name = column)]
@@ -20,6 +37,12 @@ extern "C" {
 
     #[wasm_bindgen(catch, js_name = texts)]
     fn try_texts(value: &JsValue) -> Result<Vec<String>, JsValue>;
+
+    #[wasm_bindgen(catch, js_name = storedNumberAt)]
+    fn try_stored_number(stored: &JsValue, key: &str) -> Result<f64, JsValue>;
+
+    #[wasm_bindgen(catch, js_name = storedColumn)]
+    fn try_stored_column(stored: &JsValue, key: &str) -> Result<Vec<f64>, JsValue>;
 }
 
 // The names `Object.prototype.toString` gives the types of a column.
@@ -44,6 +67,17 @@ pub fn half_column(value: &JsValue, name: &str) -> Vec<u16> {
 pub fn text_column(value: &JsValue, name: &str) -> Vec<String> {
     assert_type(value, name, LIST_TYPE_NAME);
     caught(try_texts(value), "reading a column")
+}
+
+/// The number a stored value holds under `key`, NaN where it holds none.
+pub fn stored_number(stored: &JsValue, key: &str) -> f64 {
+    caught(try_stored_number(stored, key), "reading a stored number")
+}
+
+/// The numbers of the plain array a stored value holds under `key`, one NaN
+/// where it holds none.
+pub fn stored_column(stored: &JsValue, key: &str) -> Vec<f64> {
+    caught(try_stored_column(stored, key), "reading a stored column")
 }
 
 fn assert_type(value: &JsValue, name: &str, expected: &str) {

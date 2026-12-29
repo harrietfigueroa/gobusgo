@@ -13,7 +13,8 @@
     "motionPermission": "gobusgo:motion-permission",
     "sudoku": "gobusgo:sudoku",
     "gamesPrompt": "gobusgo:games-prompt",
-    "trainSnakeBest": "gobusgo:train-snake-best"
+    "trainSnakeBest": "gobusgo:train-snake-best",
+    "solitaire": "gobusgo:solitaire"
   },
   "retiredKeys": {
     "offlineSchedules": "gobusgo:offline-schedules",

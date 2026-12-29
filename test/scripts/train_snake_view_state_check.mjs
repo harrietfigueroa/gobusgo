@@ -7,6 +7,7 @@
 // on the first case that differs.
 
 import {deepStrictEqual, ok, strictEqual} from "node:assert/strict"
+import {isPointerClick} from "../../assets/js/game_view_parts.js"
 import {TrainSnakeActionKind, TrainSnakeEnding, TrainSnakeHeading, TrainSnakeStateKind} from "../../assets/js/games_messages.js"
 import {
   FocusTarget,
@@ -16,7 +17,6 @@ import {
   ViewEffectKind,
   ViewEventKind,
   focusTargetOf,
-  isPointerClick,
   isTrainMoving,
   keyUseOf,
   openedView,

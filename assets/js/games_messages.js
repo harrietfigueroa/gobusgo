@@ -4,7 +4,7 @@
 // a session that has ended is known by its number.
 //
 // A game defines what its own `options`, `action`, `state`, and `value`
-// hold; Sudoku's and then Train Snake's are at the end.
+// hold; Sudoku's, Train Snake's, and then Solitaire's are at the end.
 //
 // A time never crosses as a reading of a clock. The worker's clock and the
 // page's each count from their own start, and the time origins they give do
@@ -16,7 +16,7 @@
 // https://developer.mozilla.org/en-US/docs/Web/API/Performance/timeOrigin — checked 2026-12-27
 
 /** The games the worker plays, by the name a page registers each under. */
-export const GameName = Object.freeze({sudoku: "sudoku", trainSnake: "train-snake"})
+export const GameName = Object.freeze({sudoku: "sudoku", trainSnake: "train-snake", solitaire: "solitaire"})
 
 /**
  * What the page sends:
@@ -47,6 +47,13 @@ export const GAME_START_MS_MAX = 10 * 1000
 
 /** The longest the worker is kept for the last session's end, which delivers what that session stored last. */
 export const GAME_END_MS_MAX = 2 * 1000
+
+/**
+ * The longest a worker that is ready leaves the oldest of the messages sent to
+ * it unanswered. A message waits for the task under way, one attempt at a puzzle
+ * or at a deal at most, and then for its own.
+ */
+export const GAME_ANSWER_MS_MAX = 5 * 1000
 
 /** Sudoku's levels, under the core's names. */
 export const SudokuLevel = Object.freeze({easy: "easy", medium: "medium", hard: "hard"})
@@ -161,3 +168,140 @@ export const TrainSnakeActionKind = Object.freeze({
  * the best one the session knows of. The run is never stored.
  */
 export const TrainSnakeStateKind = Object.freeze({ready: "ready", running: "running", paused: "paused", over: "over"})
+
+/**
+ * How many cards a suit of Solitaire has, the core's number. A card is a
+ * number from 0 to 51: its suit's place in `SolitaireSuit` times this, plus its
+ * rank, 0 for the ace.
+ */
+export const SOLITAIRE_RANK_COUNT = 13
+
+/** The suits of Solitaire, under the core's names and in the order of their cards' numbers. */
+export const SolitaireSuit = Object.freeze({spades: "spades", hearts: "hearts", clubs: "clubs", diamonds: "diamonds"})
+
+/**
+ * The moves of Solitaire, under the core's names: `{kind: turnStock}`,
+ * `{kind: turnWasteOver}`, and `{kind: carry, source, target}`, whose ends are
+ * piles.
+ */
+export const SolitaireMoveKind = Object.freeze({turnStock: "turnStock", turnWasteOver: "turnWasteOver", carry: "carry"})
+
+/**
+ * The piles cards are carried between, under the core's names:
+ * `{kind: waste}`, which is only a source, `{kind: foundation, suit}`, and
+ * `{kind: column, column}`, whose `column` is an index from 0. A source column
+ * holds `cardCount` too, how many of its last cards are carried.
+ */
+export const SolitairePileKind = Object.freeze({waste: "waste", foundation: "foundation", column: "column"})
+
+/** Whether a game of Solitaire waits for its first move, runs, is paused, or is won, under the core's names. */
+export const SolitairePhase = Object.freeze({ready: "ready", running: "running", paused: "paused", won: "won"})
+
+/**
+ * Why a move, an undo, or a new deal is refused: the core's names, `noBoard`,
+ * where the session draws no board, and `notAsked`, where a new deal would end a
+ * started game that the rider was not asked about.
+ */
+export const SolitaireRefusal = Object.freeze({
+  noBoard: "noBoard",
+  notAsked: "notAsked",
+  ready: "ready",
+  running: "running",
+  paused: "paused",
+  won: "won",
+  emptySource: "emptySource",
+  stockLeft: "stockLeft",
+  notFaceUp: "notFaceUp",
+  samePile: "samePile",
+  severalCards: "severalCards",
+  otherSuit: "otherSuit",
+  notNext: "notNext",
+  notKing: "notKing",
+  doesNotFollow: "doesNotFollow",
+  nothingToUndo: "nothingToUndo",
+  historyFull: "historyFull"
+})
+
+/**
+ * What a rider has agreed to end by a new deal, once asked: nothing, `{kind:
+ * none}`, or the started game of one deal, `{kind: deal, dealNumber}`, however
+ * far another window has played it since.
+ */
+export const SolitaireAgreementKind = Object.freeze({none: "none", deal: "deal"})
+
+/**
+ * What a rider does in a session of Solitaire, whose start takes
+ * `{number, stored}`:
+ *
+ * - `{kind: play, number, move}` and `{kind: undo, number}`: change the game.
+ *   The first change of a game starts its clock.
+ * - `{kind: newDeal, number, stored, agreed}`: looks for another deal, also
+ *   after a search that found none. The game in play is paused and kept until a
+ *   deal is found. `agreed` is of a `SolitaireAgreementKind`, and a started game
+ *   that is not won and that it does not name is drawn in place of a search,
+ *   the action refused as `notAsked`.
+ * - `{kind: pause, number}`: stops the clock, or ends a search for a deal.
+ * - `{kind: resume, number, stored}`: starts the clock of a paused game, or
+ *   searches again where a deal is still to be found.
+ * - `{kind: catchUp, number, stored}`: takes a stored game that is ahead of the
+ *   session's, and starts neither a clock nor a search.
+ *
+ * Each `number` is the page's own, and the `reply` of the one state that answers
+ * the start or the action names it.
+ *
+ * Each `stored` is what storage holds at that moment, `{kind: none}` or
+ * `{kind: found, record}`. Where its record is ahead of the session's game, that
+ * record is played on, and a search for a deal ends where the record is of a
+ * started game that the rider has not agreed to end.
+ */
+export const SolitaireActionKind = Object.freeze({
+  play: "play",
+  undo: "undo",
+  newDeal: "newDeal",
+  pause: "pause",
+  resume: "resume",
+  catchUp: "catchUp"
+})
+
+/**
+ * What a session of Solitaire draws:
+ *
+ * - `dealing`: a deal that can be won is searched for.
+ * - `dealPaused`: a pause ended that search, and `resume` starts another.
+ * - `unavailable`: the search made every attempt it has and found none.
+ * - `board`: a game, with:
+ *   - `dealNumber`, which each new deal raises, its `phase`, its `elapsedMs`,
+ *     and `canUndo`. A stored game opens paused, and its clock starts at
+ *     `resume`.
+ *   - `columns`, seven of `{faceDownCount, faceUpCards}`, `waste`,
+ *     `stockCount`, and `foundationCounts`, how many cards each suit's
+ *     foundation holds from its ace up. Cards are in lists, the top one last.
+ *   - `liftableCards`, each card a move can take, with the cards on it: none in
+ *     a game that is paused or won.
+ *
+ * Each holds a `reply`, of a `SolitaireReplyKind`. No state names a card that
+ * lies face down.
+ *
+ * Its value to store is `{record, refused, agreed}`, which is for storage and
+ * not for drawing, since a record holds the whole deal. It is sent at a new
+ * deal, before the state that draws it, and after the state of each change and
+ * of each pause of a running clock. `refused` is what storage held, as it was
+ * read, where the rules refuse it, and `{kind: none}` otherwise. `agreed` is
+ * that of the last new deal, so the page stores no deal over a started game that
+ * the rider was not asked about.
+ */
+export const SolitaireStateKind = Object.freeze({
+  dealing: "dealing",
+  dealPaused: "dealPaused",
+  unavailable: "unavailable",
+  board: "board"
+})
+
+/**
+ * What a state of Solitaire answers: `{kind: none}` for nothing, as one that the
+ * clock or a search sends, `{kind: accepted, number}` for the start or an action
+ * that is done, one that had nothing to change among them, or `{kind: refused,
+ * number, reason}` for a play, an undo, or a new deal, whose `reason` is of
+ * `SolitaireRefusal`.
+ */
+export const SolitaireReplyKind = Object.freeze({none: "none", accepted: "accepted", refused: "refused"})

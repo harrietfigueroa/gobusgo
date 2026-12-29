@@ -10,6 +10,7 @@
 // game, writes into it.
 
 import {button, element} from "./dom_element.js"
+import {timeText} from "./game_time_text.js"
 import {
   HIDDEN_TEXT_CLASS_NAME,
   RESUME_TEXT,
@@ -43,7 +44,7 @@ import {
   openedView,
   transition
 } from "./sudoku_view_state.js"
-import {DIGITS, LEVELS, LEVEL_NAMES, NO_TEXT, SIDE_COUNT, cellLooks, dateText, restText, solvedText, timeText} from "./sudoku_view_text.js"
+import {DIGITS, LEVELS, LEVEL_NAMES, NO_TEXT, SIDE_COUNT, cellLooks, dateText, restText, solvedText} from "./sudoku_view_text.js"
 import {unreachable} from "#core/assert.js"
 
 const TITLE = "Sudoku"

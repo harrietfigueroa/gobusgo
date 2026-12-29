@@ -15,6 +15,8 @@ const SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 const ICON_VIEW_BOX = "0 0 16 16"
 const PAUSE_ICON_PATH = "M3 1H6.5V15H3Z M9.5 1H13V15H9.5Z"
 const RESUME_ICON_PATH = "M3 1L14 8L3 15Z"
+const NO_CLICK_COUNT = 0
+const NO_POINTER_TYPE = ""
 
 /** Writes `text` into `target` where it holds another, so a draw of what stands touches nothing. */
 export function writeText({target, text}) {
@@ -95,15 +97,20 @@ export function drawClockButton({header, isRunnable, isStopped}) {
 }
 
 // Firefox leaves a control that takes focus where it is while part of it
-// shows, under the header too.
-function showFocused(event) {
-  event.target.scrollIntoView({block: "nearest", inline: "nearest"})
+// shows, under the header too. A control that takes focus as it is pressed
+// stays where it is, so that the press ends on it and is a click.
+function showFocused({target}) {
+  const isPressed = target.matches(":active")
+
+  if (!isPressed) {
+    target.scrollIntoView({block: "nearest", inline: "nearest"})
+  }
 }
 
 /**
- * Keeps each control of `body` that takes focus below `header`, which stays
- * over what scrolls: its height, which grows with the text, goes to `root` as
- * the controls' scroll margin. Returns the call that ends it.
+ * Keeps each control of `body` that takes focus with no press below `header`,
+ * which stays over what scrolls: its height, which grows with the text, goes to
+ * `root` as the controls' scroll margin. Returns the call that ends it.
  */
 export function keepFocusedInView({root, header, body}) {
   const headerResizes = new ResizeObserver(() => {
@@ -128,6 +135,23 @@ export function hearPress(pressable, press) {
     pressable.focus()
     press()
   })
+}
+
+/**
+ * Whether a click was made with a pointer, by its `detail`, which counts a
+ * pointer's clicks from 1, and its `pointerType`, which is empty for a click no
+ * pointing device made. A keyboard and a script make a click that counts none.
+ * A press through Firefox's accessibility service makes one with a `detail` of
+ * 1 and an empty `pointerType`. A click whose event has no `pointerType`, as an
+ * older browser sends, is judged by its `detail` alone.
+ *
+ * https://developer.mozilla.org/en-US/docs/Web/API/UIEvent/detail — checked 2026-12-27
+ * https://www.w3.org/TR/pointerevents3/#event-attributes — checked 2026-12-27
+ */
+export function isPointerClick({detail, pointerType}) {
+  const isCounted = detail !== NO_CLICK_COUNT
+  const isOfPointerType = pointerType !== NO_POINTER_TYPE
+  return isCounted && isOfPointerType
 }
 
 /** Whether focus has no use on `target`, which is hidden, inert, or disabled. */

@@ -3,6 +3,9 @@
 
 pub mod outcome;
 mod random;
+pub mod solitaire;
+pub mod solitaire_deal;
+mod solitaire_solver;
 pub mod sudoku_play;
 pub mod sudoku_puzzle;
 mod sudoku_solutions;
