@@ -8,7 +8,6 @@
 import {describe, expect, test} from "vitest"
 import {fixtureJson, fixtureNumber} from "../fixtures.mjs"
 import {bothImplementationsWith} from "../implementations.mjs"
-import {FAILURE_BUDGET_MS} from "../repeated_failures.mjs"
 
 const cases = await fixtureJson("math/geodesy.json")
 const TOLERANCE_METERS = cases.toleranceMeters
@@ -28,11 +27,6 @@ const refusedCoordinates = [
   {name: "a longitude of null", position: [null, 6]},
   {name: "a longitude of undefined", position: [undefined, 6]}
 ]
-
-// A failure's count large enough to use up a binding that leaks a little on
-// each, such as a slot of wasm-bindgen's table of JavaScript values.
-const REPEATED_FAILURE_COUNT = 1000
-const repeatedFailureTimeoutMs = REPEATED_FAILURE_COUNT * FAILURE_BUDGET_MS
 
 function place(name) {
   return cases.places[name]
@@ -124,17 +118,6 @@ describe.for(bothImplementationsWith("geodesy"))("geodesy ($name)", ({AssertionE
     expect(failing).toThrow(AssertionError)
     expect(failing).toThrow(/undefined/)
   })
-
-  // A position of null throws, a TypeError in JavaScript and an
-  // AssertionError through the binding, and a distance follows a long run of
-  // such throws.
-  test("a distance after many positions of null", () => {
-    for (let index = 0; index < REPEATED_FAILURE_COUNT; index++) {
-      expect(() => geodesy.distanceMeters(null, place("origin"))).toThrow()
-    }
-    const meters = geodesy.distanceMeters(place("origin"), place("oneNorth"))
-    expect(Math.abs(meters - geodesy.METERS_PER_DEGREE)).toBeLessThanOrEqual(TOLERANCE_METERS)
-  }, repeatedFailureTimeoutMs)
 
   test.each(cases.planes)("$name", ({referenceLatitudeDegrees}) => {
     const plane = geodesy.tangentPlane({referenceLatitudeDegrees})

@@ -6,14 +6,8 @@
 import {describe, expect, test} from "vitest"
 import {fixtureJson, fixtureNumber} from "../fixtures.mjs"
 import {bothImplementationsWith} from "../implementations.mjs"
-import {FAILURE_BUDGET_MS} from "../repeated_failures.mjs"
 
 const cases = await fixtureJson("math/checks.json")
-
-// A failure's count large enough to use up a binding that leaks a little on
-// each, such as a slot of wasm-bindgen's table of JavaScript values.
-const REPEATED_FAILURE_COUNT = 1000
-const repeatedFailureTimeoutMs = REPEATED_FAILURE_COUNT * FAILURE_BUDGET_MS
 
 // Values a caller hands as numbers that are none, which JavaScript's types
 // alone can write, so their cases live here rather than in the shared fixture.
@@ -57,13 +51,4 @@ describe.for(bothImplementationsWith("checks"))("checks ($name)", ({AssertionErr
     expect(failing).toThrow(AssertionError)
     expect(failing).toThrow(new AssertionError("undefined: 1 is above 0"))
   })
-
-  // Each failure leaves the implementation as it found it, so a pass follows
-  // a long run of them.
-  test("a pass after many refusals", () => {
-    for (let index = 0; index < REPEATED_FAILURE_COUNT; index++) {
-      expect(() => checks.assertOrdered({low: 1, high: 0})).toThrow(AssertionError)
-    }
-    expect(() => checks.assertOrdered({low: 0, high: 1, label: "a pair"})).not.toThrow()
-  }, repeatedFailureTimeoutMs)
 })

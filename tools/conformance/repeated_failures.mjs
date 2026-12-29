@@ -2,14 +2,9 @@
 // and how long that may take, the values whose reading throws, and the count
 // of the calls refused.
 
-// About three times the 16 ms a refusal through the WebAssembly binding took
-// on CI's WebKit, measured 2026-11-20 in
-// https://github.com/harrietfigueroa/gobusgo/actions/runs/44824925872.
-export const FAILURE_BUDGET_MS = 50
-
-// About ten times the 1.5 ms a refusal took in the slowest refused case of
-// WebKit without its fast memories, in Playwright's Linux image on four
-// processors, measured 2026-12-28.
+// About eight times the 1.9 ms a refusal took in the slowest refused case on
+// CI's WebKit without its fast memories, measured 2026-12-28 in
+// https://github.com/harrietfigueroa/gobusgo/actions/runs/52456341467.
 const REFUSED_CALL_BUDGET_MS = 15
 
 /** More calls than the 1,024 slots of wasm-bindgen's table of JavaScript values. */
