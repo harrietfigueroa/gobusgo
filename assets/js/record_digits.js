@@ -27,3 +27,26 @@ export function numberAt({text, index}) {
   // `indexOf` gives -1 for a character that is no digit.
   return DIGITS.indexOf(text.charAt(index))
 }
+
+/** The text of `numbers`, one digit for each. */
+export function textOfNumbers(numbers) {
+  let text = ""
+
+  for (const number of numbers) {
+    text += digitOf(number)
+  }
+
+  return text
+}
+
+/** The number of each character of `text`, any text at all. */
+export function numbersOf(text) {
+  const numbers = []
+
+  for (let index = 0; index < text.length; index += 1) {
+    const number = numberAt({text, index})
+    numbers.push(number)
+  }
+
+  return numbers
+}

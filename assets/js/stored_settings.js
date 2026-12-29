@@ -111,9 +111,26 @@
 //   JSON, and a value of another shape or version read as no game, which deals a
 //   new one, and so does a record the rules refuse. Losing it loses the game in
 //   play.
+// - `gobusgo:blackjack`: the run of Blackjack and the hand dealt last, as JSON,
+//   `{"version":1,"runId":"…","handNumber":7,"chipsBefore":140,"hand":
+//   {"bet":20,"cards":"…","actions":"AB"}}`: the version of this shape; a text
+//   drawn at random that no other run has; the hand's number, from 1; the chips
+//   before its bet; and its bet, its first 43 cards in the order they are dealt,
+//   and the actions made, a character each. Before the first deal `hand` is null.
+//   The characters are those of Solitaire's record, a card is the number it is
+//   there, and an action is the core's code of it. The cards hold the dealer's
+//   hidden one and those not drawn yet, so neither the record nor a part of its
+//   text is shown or logged. A write names the record it was made from, reads the
+//   key again, and stores nothing over any other record but an earlier one of its
+//   own run: one of fewer hands, or of as many and fewer actions. A write that
+//   storage refuses, or does not hold, removes the key, so no reload goes back to
+//   an earlier hand. A run that is over stays until the next one. No key, text
+//   that is not JSON, and a value of another shape or version read as no run,
+//   which begins a new one, and so does a record the rules refuse. Losing it
+//   loses the run in play.
 // - `gobusgo:stored-settings-version`: the schema version of the keys
 //   above, as decimal text, now "2". A key added whose absence reads as its
-//   default, as the recent trips and the last seven are, leaves the stored
+//   default, as the recent trips and the last eight are, leaves the stored
 //   values as they are and needs no migration, so it keeps the version.
 //
 // The retired keys, which only a migration reads, and which it removes:
@@ -140,6 +157,7 @@
 
 import contract from "./stored_settings.json" with {type: "json"}
 import {assertCondition} from "#core/assert.js"
+import {NO_STORED_RUN, RunWriteKind, isWriteBehind, storedRunOf} from "./blackjack_progress.js"
 import {GameWriteKind, NO_STORED_GAME, isBehind, storedGameOf} from "./solitaire_progress.js"
 import {NO_PROGRESS, ProgressChangeKind, progressAfter, progressOpened} from "./sudoku_progress.js"
 import {Theme, ThemeSetting, parseSetting} from "./theme.js"
@@ -313,6 +331,10 @@ export function openStoredSettings({storage, warn}) {
 
   function readSolitaireGame() {
     return guarded({description: "Solitaire game not readable", fallback: NO_STORED_GAME, operation: readSolitaireGameFrom})
+  }
+
+  function readBlackjackRun() {
+    return guarded({description: "Blackjack run not readable", fallback: NO_STORED_RUN, operation: readBlackjackRunFrom})
   }
 
   // Stores the favorites of `change` when it changed them, and returns it.
@@ -510,6 +532,35 @@ export function openStoredSettings({storage, warn}) {
         fallback: GameWriteKind.failed,
         operation: (reached) => writeSolitaireGameTo({reached, record: value.record})
       })
+    },
+
+    /** What this browser keeps of Blackjack, of a `StoredRunKind`: the record of its run, or none. */
+    readBlackjackRun,
+
+    /**
+     * Stores the record of `value`, `{record, madeFrom}`, a value to store of a
+     * Blackjack session, and returns the `RunWriteKind` of what became of it. It
+     * is `behind`, and not stored, where `isWriteBehind` says that storage holds
+     * a record of another window. Where it is `failed`, no record is kept.
+     */
+    writeBlackjackRun(value) {
+      const stored = readBlackjackRun()
+
+      if (isWriteBehind({stored, value})) {
+        return RunWriteKind.behind
+      }
+
+      const written = guarded({
+        description: "Blackjack run not stored",
+        fallback: RunWriteKind.failed,
+        operation: (reached) => writeBlackjackRunTo({reached, record: value.record})
+      })
+
+      if (written === RunWriteKind.failed) {
+        guarded({description: "Stored Blackjack run not removed", fallback: undefined, operation: removeBlackjackRunFrom})
+      }
+
+      return written
     },
 
     /** The stored favorites, each once, at most `countMax` of them. */
@@ -725,6 +776,38 @@ function writeSolitaireGameTo({reached, record}) {
   const text = JSON.stringify(record)
   reached.setItem(StorageKey.solitaire, text)
   return GameWriteKind.stored
+}
+
+// No key is null, which parses as the null it is and reads as no run.
+function readBlackjackRunFrom(reached) {
+  const text = reached.getItem(StorageKey.blackjack)
+  const value = blackjackValueOf(text)
+  return storedRunOf(value)
+}
+
+// A browser's own parse error can quote the text, which names the dealer's
+// hidden card, so the error that is logged is one that says nothing of it.
+function blackjackValueOf(text) {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new SyntaxError("the stored text is not JSON")
+  }
+}
+
+function writeBlackjackRunTo({reached, record}) {
+  const text = JSON.stringify(record)
+  reached.setItem(StorageKey.blackjack, text)
+
+  if (reached.getItem(StorageKey.blackjack) === text) {
+    return RunWriteKind.stored
+  }
+
+  return RunWriteKind.failed
+}
+
+function removeBlackjackRunFrom(reached) {
+  reached.removeItem(StorageKey.blackjack)
 }
 
 function migrateStorage(reached) {

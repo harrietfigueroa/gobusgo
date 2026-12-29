@@ -20,9 +20,10 @@ const NO_TIMER = Object.freeze({kind: TimerKind.none})
  * A game is `{start, act, wake}`, whose calls take `{options, nowMs}`,
  * `{session, action, nowMs}`, and `{session, nowMs}`, and return a step,
  * `{session, answers, wake}`: the session to hold, the state and store
- * answers in order, and a wake of `WakeKind`. `now` gives the time in
- * milliseconds and never goes back, and `setTimer` takes a callback and a
- * delay in milliseconds and returns what `clearTimer` takes.
+ * answers in order, and a wake of `WakeKind`. A game no step of which asks for
+ * a wake needs no `wake`. `now` gives the time in milliseconds and never goes
+ * back, and `setTimer` takes a callback and a delay in milliseconds and returns
+ * what `clearTimer` takes.
  */
 export function createWorkerSessions({games, post, now, setTimer, clearTimer}) {
   const entries = new Map()
