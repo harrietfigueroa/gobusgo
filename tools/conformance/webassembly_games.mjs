@@ -80,3 +80,20 @@ export const solitaire = Object.freeze({
   pause: binding.solitairePause,
   resume: binding.solitaireResume
 })
+
+/** Blackjack, under the core's names, read as Sudoku is. */
+export const blackjack = Object.freeze({
+  BETS: binding.blackjackBets(),
+  HAND_COUNT_MAX: binding.blackjackHandCountMax(),
+  Action: binding.blackjackActionNames(),
+  OutcomeKind: binding.blackjackOutcomeKindNames(),
+  Phase: binding.blackjackPhaseNames(),
+  PlayRefusal: binding.blackjackPlayRefusalNames(),
+  ResultKind: binding.blackjackResultKindNames(),
+  StoredRefusal: binding.blackjackStoredRefusalNames(),
+  newRun: binding.blackjackNewRun,
+  readStored: binding.blackjackReadStored,
+  deal: binding.blackjackDeal,
+  play: binding.blackjackPlay,
+  table: binding.blackjackTable
+})
