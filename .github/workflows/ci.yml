@@ -125,6 +125,9 @@ jobs:
       - run: node test/scripts/train_snake_session_check.mjs
       - run: node test/scripts/solitaire_session_check.mjs
       - run: node test/scripts/blackjack_session_check.mjs
+      - run: node test/scripts/blackjack_view_state_check.mjs
+      - run: node test/scripts/blackjack_view_text_check.mjs
+      - run: node test/scripts/blackjack_layout_check.mjs
 
   # The accessibility checks: the ExUnit rules of Gobusgo.Test.Accessibility over the rendered pages, html-eslint over the files that test writes, the node scan of the front end's JavaScript, and the visual checks of the stylesheet and the route chip rule.
   accessibility:
