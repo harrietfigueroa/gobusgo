@@ -1,18 +1,20 @@
 // A session of Train Snake as the games' worker holds it: one run at a time,
 // and how many riders the best of the other runs picked up. The rules are the
-// core's, handed in as the games' binding, and the seed of each run comes from
-// what is handed in beside it. Nothing else here reads anything but its
-// arguments: a call takes the session, what happened, and the time in
-// milliseconds of a clock that never goes back, and returns a step,
+// core's, handed in as the games' binding, and the seed of each run and the id of
+// its finish come from what is handed in beside it. Nothing else here reads
+// anything but its arguments: a call takes the session, what happened, and the
+// time in milliseconds of a clock that never goes back, and returns a step,
 // `{session, answers, wake}`: the next session, what to send the page in
 // order, and when to call `wake`, if at all.
 //
 // Only a running run wakes, at the time of its next step. The run itself is
 // never sent to be stored; how many riders it picked up is, at each rider past
-// the best run, so a page that ends in the middle of a run keeps them.
+// the best run, so a page that ends in the middle of a run keeps them. The end of
+// a run sends its finish, whether it is the best run or not.
 
 import {assertCondition, unreachable} from "#core/assert.js"
-import {AnswerKind, TrainSnakeActionKind} from "./games_messages.js"
+import {NO_FINISH, finishOf} from "./game_finish.js"
+import {AnswerKind, FinishKind, HighScoreList, TrainSnakeActionKind, TrainSnakeValueKind} from "./games_messages.js"
 import {WakeKind} from "./games_worker_sessions.js"
 
 const NO_WAKE = Object.freeze({kind: WakeKind.none})
@@ -25,9 +27,9 @@ function assertRiderCount(riderCount) {
 /**
  * Train Snake for the games' worker, over the rules of `binding`, the games'
  * loaded WebAssembly binding. `drawSeed` gives the seed of each run, a whole
- * number under 2^32.
+ * number under 2^32, and `drawRunId` a text that no other run has.
  */
-export function trainSnakeGame(binding, drawSeed) {
+export function trainSnakeGame({binding, drawSeed, drawRunId}) {
   const OutcomeKind = binding.trainSnakeOutcomeKindNames()
   const PhaseKind = binding.trainSnakePhaseKindNames()
   const PlayRefusal = binding.trainSnakePlayRefusalNames()
@@ -189,6 +191,31 @@ export function trainSnakeGame(binding, drawSeed) {
     }
   }
 
+  // The answers that store what the step to `next` came to: the riders of the
+  // best run, and the finish of a run it ended.
+  function storeAnswersOf({session, next}) {
+    const riderCount = binding.trainSnakeRiderCount(next.run)
+    const isBoarded = riderCount > binding.trainSnakeRiderCount(session.run)
+    const isBestStored = isBoarded && isBestRun(next)
+    const answers = []
+
+    if (isBestStored) {
+      answers.push({kind: AnswerKind.store, value: {kind: TrainSnakeValueKind.best, riderCount}, finish: NO_FINISH})
+    }
+
+    if (next.run.phase.kind !== PhaseKind.over) {
+      return answers
+    }
+
+    const finish = finishOf({finishId: drawRunId(), list: HighScoreList.trainSnake, score: riderCount})
+
+    if (finish.kind === FinishKind.finished) {
+      answers.push({kind: AnswerKind.store, value: {kind: TrainSnakeValueKind.none}, finish})
+    }
+
+    return answers
+  }
+
   function wake({session, nowMs}) {
     const outcome = binding.trainSnakeTick(session.run, nowMs)
 
@@ -200,16 +227,8 @@ export function trainSnakeGame(binding, drawSeed) {
 
     const next = {...session, run: outcome.run}
     const step = drawn({session: next, nowMs})
-    const riderCount = binding.trainSnakeRiderCount(next.run)
-    const isBoarded = riderCount > binding.trainSnakeRiderCount(session.run)
-    const isStored = isBoarded && isBestRun(next)
-
-    if (!isStored) {
-      return step
-    }
-
-    const answers = [...step.answers, {kind: AnswerKind.store, value: {riderCount}}]
-    return {...step, answers}
+    const stored = storeAnswersOf({session, next})
+    return {...step, answers: [...step.answers, ...stored]}
   }
 
   return Object.freeze({

@@ -35,7 +35,8 @@ export const RequestKind = Object.freeze({load: "load", start: "start", act: "ac
  *
  * - `{kind: ready}`, once: the module is loaded.
  * - `{kind: state, game, session, state}`: the state to draw.
- * - `{kind: store, game, session, value}`: what to store of the session.
+ * - `{kind: store, game, session, value, finish}`: what to store of the session,
+ *   and the finish of its game, of a `FinishKind`.
  * - `{kind: ended, game, session}`: the session has ended, after every other
  *   answer of it.
  * - `{kind: received}`: one start, act, or end is handled, after its answers.
@@ -55,6 +56,26 @@ export const GAME_END_MS_MAX = 2 * 1000
  * or at a deal at most, and then for its own.
  */
 export const GAME_ANSWER_MS_MAX = 5 * 1000
+
+/** The high score lists, under the names the server gives them. */
+export const HighScoreList = Object.freeze({
+  sudokuEasy: "sudoku-easy",
+  sudokuMedium: "sudoku-medium",
+  sudokuHard: "sudoku-hard",
+  trainSnake: "train-snake",
+  solitaire: "solitaire",
+  blackjack: "blackjack"
+})
+
+/**
+ * Whether the game of a store answer ended in its session with a score: `{kind:
+ * none}`, or `{kind: finished, finishId, list, score}`. The score is a whole number
+ * from 1, of seconds, riders, or chips, in the `HighScoreList` it is for, and the
+ * `finishId` is a text that no other game of that list has. Every value stored of
+ * the game from its end on has its finish, and a game that storage held over has
+ * none.
+ */
+export const FinishKind = Object.freeze({none: "none", finished: "finished"})
 
 /** Sudoku's levels, under the core's names. */
 export const SudokuLevel = Object.freeze({easy: "easy", medium: "medium", hard: "hard"})
@@ -165,10 +186,16 @@ export const TrainSnakeActionKind = Object.freeze({
  *
  * An `over` state holds the run's `ending` too.
  *
- * Its value to store is `{riderCount}`, sent at each rider that makes the run
- * the best one the session knows of. The run is never stored.
+ * Its value to store is of a `TrainSnakeValueKind`. The run is never stored.
  */
 export const TrainSnakeStateKind = Object.freeze({ready: "ready", running: "running", paused: "paused", over: "over"})
+
+/**
+ * What a session of Train Snake has to store: `{kind: best, riderCount}`, at each
+ * rider that makes the run the best one the session knows of, and `{kind: none}`,
+ * at the end of a run with a rider, whose finish it is sent for.
+ */
+export const TrainSnakeValueKind = Object.freeze({best: "best", none: "none"})
 
 /**
  * How many cards a suit has, the core's number. A card is a number from 0 to

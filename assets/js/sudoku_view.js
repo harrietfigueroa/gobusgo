@@ -27,6 +27,7 @@ import {
 } from "./game_view_parts.js"
 import {startGame} from "./games_client.js"
 import {GameName, SudokuActionKind} from "./games_messages.js"
+import {gamesStore} from "./games_store.js"
 import {writeMessage} from "./message.js"
 import {storedSettings} from "./stored_settings.js"
 import {ProgressChangeKind, dateOf} from "./sudoku_progress.js"
@@ -454,11 +455,11 @@ function start({container}) {
   }
 
   // Where another tab is ahead on the level, the board goes on from there.
-  function store(value) {
-    const change = storedSettings.writeSudokuLevel(value)
+  function store(answer) {
+    const change = gamesStore.storeSudoku(answer)
 
     if (change === ProgressChangeKind.behind) {
-      reopenSession(value.date)
+      reopenSession(answer.value.date)
     }
   }
 

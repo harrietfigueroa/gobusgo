@@ -18,7 +18,8 @@
 // taken on ends the search instead.
 
 import {assertCondition, unreachable} from "#core/assert.js"
-import {AnswerKind, SolitaireActionKind, SolitaireRefusal, SolitaireReplyKind, SolitaireStateKind} from "./games_messages.js"
+import {NO_FINISH, timedFinishOf} from "./game_finish.js"
+import {AnswerKind, HighScoreList, SolitaireActionKind, SolitaireRefusal, SolitaireReplyKind, SolitaireStateKind} from "./games_messages.js"
 import {WakeKind} from "./games_worker_sessions.js"
 import {cardsOf, textOfCards} from "./playing_card_record_text.js"
 import {NO_AGREEMENT, NO_STORED_GAME, RECORD_VERSION, StoredGameKind, isAgreedToEnd, isRecordPreferred} from "./solitaire_progress.js"
@@ -164,7 +165,7 @@ export function solitaireGame(binding, drawSeed) {
   // What storage held and the rules refused goes with each value until it is
   // read again, since a value sent can still fail to be stored.
   function storeAnswerOf({held, refused, agreed}) {
-    return {kind: AnswerKind.store, value: {record: recordOf(held), refused, agreed}}
+    return {kind: AnswerKind.store, value: {record: recordOf(held), refused, agreed}, finish: held.finish}
   }
 
   function drawnAndStored({session, reply, nowMs}) {
@@ -194,7 +195,7 @@ export function solitaireGame(binding, drawSeed) {
       return {kind: ReadKind.refused}
     }
 
-    return {kind: ReadKind.found, held: {kind: HeldKind.playing, game, dealNumber, revision}}
+    return {kind: ReadKind.found, held: {kind: HeldKind.playing, game, dealNumber, revision, finish: NO_FINISH}}
   }
 
   function isPreferredToHeld({record, held, agreed}) {
@@ -349,6 +350,16 @@ export function solitaireGame(binding, drawSeed) {
     return drawn({session: next, reply, nowMs})
   }
 
+  // A move is what wins a game, and a won one takes no other. A deal's number is
+  // counted anew by each browser, so its cards are what tell it from another.
+  function finishAfterChange(game) {
+    if (binding.solitairePhase(game) !== Phase.won) {
+      return NO_FINISH
+    }
+
+    return timedFinishOf({finishId: textOfCards(game.deal), list: HighScoreList.solitaire, elapsedMs: game.elapsedMs})
+  }
+
   function change({session, number, rule, nowMs}) {
     const {session: ruledSession, outcome} = ruled({session, rule})
 
@@ -358,7 +369,8 @@ export function solitaireGame(binding, drawSeed) {
     }
 
     const {held} = ruledSession
-    const next = {...ruledSession, held: {...held, revision: held.revision + 1}}
+    const finish = finishAfterChange(held.game)
+    const next = {...ruledSession, held: {...held, revision: held.revision + 1, finish}}
     return drawnAndStored({session: next, reply: acceptedReply(number), nowMs})
   }
 
@@ -415,7 +427,7 @@ export function solitaireGame(binding, drawSeed) {
   // way to a started game.
   function dealt({session, nowMs}) {
     const game = binding.solitaireNewGame(session.search.deal)
-    const held = {kind: HeldKind.playing, game, dealNumber: dealNumberAfter(session.held), revision: 0}
+    const held = {kind: HeldKind.playing, game, dealNumber: dealNumberAfter(session.held), revision: 0, finish: NO_FINISH}
     const next = withoutSearch({...session, held})
     const step = drawn({session: next, reply: NO_REPLY, nowMs})
     return {...step, answers: [storeAnswerOf(next), ...step.answers]}

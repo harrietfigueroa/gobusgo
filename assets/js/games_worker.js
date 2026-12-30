@@ -67,7 +67,7 @@ async function load(moduleAddress) {
   await initialize({module_or_path: response})
   const games = {
     [GameName.sudoku]: sudokuGame(binding),
-    [GameName.trainSnake]: trainSnakeGame(binding, drawSeed),
+    [GameName.trainSnake]: trainSnakeGame({binding, drawSeed, drawRunId}),
     [GameName.solitaire]: solitaireGame(binding, drawSeed),
     [GameName.blackjack]: blackjackGame({binding, drawSeed, drawRunId})
   }

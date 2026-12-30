@@ -36,6 +36,7 @@ import {
 } from "./game_view_parts.js"
 import {startGame} from "./games_client.js"
 import {BlackjackMove, GameName} from "./games_messages.js"
+import {gamesStore} from "./games_store.js"
 import {writeMessage} from "./message.js"
 import {storedSettings} from "./stored_settings.js"
 import {unreachable} from "#core/assert.js"
@@ -263,7 +264,7 @@ function start({container}) {
       game: GameName.blackjack,
       options: {number, stored: storedSettings.readBlackjackRun()},
       onState(received) { send({kind: ViewEventKind.received, state: received}) },
-      onStore(value) { send({kind: ViewEventKind.wrote, outcome: storedSettings.writeBlackjackRun(value)}) },
+      onStore(answer) { send({kind: ViewEventKind.wrote, outcome: gamesStore.storeBlackjack(answer)}) },
       onFailure() { send({kind: ViewEventKind.failed}) }
     })
   }

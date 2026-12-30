@@ -28,6 +28,7 @@ import {
 } from "./game_view_parts.js"
 import {startGame} from "./games_client.js"
 import {GameName, TRAIN_SNAKE_BOARD_SIDE, TrainSnakeActionKind, TrainSnakeHeading} from "./games_messages.js"
+import {BestWriteKind, gamesStore} from "./games_store.js"
 import {writeMessage} from "./message.js"
 import {storedSettings} from "./stored_settings.js"
 import {STREETS_PATH, cellTransform, trainDrawing} from "./train_snake_drawing.js"
@@ -391,11 +392,11 @@ function start({container}) {
   }
 
   // Where another tab's run is ahead, this one is told of it.
-  function store({riderCount}) {
-    const bestRiderCount = storedSettings.storeTrainSnakeBest(riderCount)
+  function store(answer) {
+    const write = gamesStore.storeTrainSnake(answer)
 
-    if (bestRiderCount > riderCount) {
-      reopenSession(bestRiderCount)
+    if (write.kind === BestWriteKind.outdone) {
+      reopenSession(write.bestRiderCount)
     }
   }
 

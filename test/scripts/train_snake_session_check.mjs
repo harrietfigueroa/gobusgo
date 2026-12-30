@@ -10,11 +10,14 @@ import {deepStrictEqual, fail, notDeepStrictEqual, ok, strictEqual, throws} from
 import {readFileSync} from "node:fs"
 import {
   AnswerKind,
+  FinishKind,
+  HighScoreList,
   TRAIN_SNAKE_BOARD_SIDE,
   TrainSnakeActionKind,
   TrainSnakeEnding,
   TrainSnakeHeading,
-  TrainSnakeStateKind
+  TrainSnakeStateKind,
+  TrainSnakeValueKind
 } from "../../assets/js/games_messages.js"
 import {WakeKind} from "../../assets/js/games_worker_sessions.js"
 import {trainSnakeGame} from "../../assets/js/train_snake_session.js"
@@ -23,6 +26,8 @@ import * as binding from "../../priv/static/assets/games/gobusgo_games.js"
 const MODULE_URL = new URL("../../priv/static/assets/games/gobusgo_games_bg.wasm", import.meta.url)
 const FIRST_SEED = 7
 const SECOND_SEED = 4_294_967_295
+const RUN_ID = "a run"
+const NO_FINISH = Object.freeze({kind: FinishKind.none})
 const INTERVAL_MS_FIRST = 190
 const INTERVAL_MS_AFTER_ONE = 186
 const START_MS = 1000
@@ -57,6 +62,14 @@ function drawFirstSeed() {
   return FIRST_SEED
 }
 
+function drawRunId() {
+  return RUN_ID
+}
+
+function finishOfRiders(score) {
+  return {kind: FinishKind.finished, finishId: RUN_ID, list: HighScoreList.trainSnake, score}
+}
+
 // A game whose runs take `seeds` in order.
 function gameOf(seeds) {
   const remaining = Array.from(seeds)
@@ -66,7 +79,7 @@ function gameOf(seeds) {
     return remaining.shift()
   }
 
-  return trainSnakeGame(binding, drawSeed)
+  return trainSnakeGame({binding, drawSeed, drawRunId})
 }
 
 function started({seeds = [FIRST_SEED], bestRiderCount = 0} = {}) {
@@ -349,10 +362,11 @@ strictEqual(TRAIN_SNAKE_BOARD_SIDE, binding.trainSnakeBoardSide(), "the side of 
   strictEqual(stateOf(one).bestRiderCount, 1, "the best run is told")
   strictEqual(stateOf(one).isBestRun, false, "and that another run set it")
   deepStrictEqual(kindsOf(two), [AnswerKind.state, AnswerKind.store], "a rider past the best run is stored")
-  deepStrictEqual(storeOf(two), {riderCount: 2}, "as the best run's riders, and nothing else of the run")
+  deepStrictEqual(storeOf(two), {kind: TrainSnakeValueKind.best, riderCount: 2}, "as the best run's riders, and nothing else of the run")
+  deepStrictEqual(two.answers.find(isStoreAnswer).finish, NO_FINISH, "which goes on")
   strictEqual(stateOf(two).bestRiderCount, stateOf(two).riderCount, "this run is the best")
   strictEqual(stateOf(two).isBestRun, true, "and is told as such")
-  deepStrictEqual(storeOf(three), {riderCount: 3}, "each further rider is stored")
+  deepStrictEqual(storeOf(three), {kind: TrainSnakeValueKind.best, riderCount: 3}, "each further rider is stored")
   const onward = woken({game, step: three})
   deepStrictEqual(kindsOf(onward), [AnswerKind.state], "a step with no rider stores nothing")
 }
@@ -367,10 +381,14 @@ strictEqual(TRAIN_SNAKE_BOARD_SIDE, binding.trainSnakeBoardSide(), "the side of 
   strictEqual(ending, TrainSnakeEnding.crashed, "as a crash")
   strictEqual(stepAgeMs, stepIntervalMs, "with the train arrived in its cells")
   deepStrictEqual({riderCount, bestRiderCount, isBestRun}, {riderCount: 1, bestRiderCount: 1, isBestRun: true}, "with its riders, the best run, and that this run set it")
-  deepStrictEqual(kindsOf(over), [AnswerKind.state], "the best run was stored before the crash")
+  deepStrictEqual(kindsOf(over), [AnswerKind.state, AnswerKind.store], "the end is drawn, and its finish sent")
+  const endStore = over.answers.find(isStoreAnswer)
+  const endFinish = finishOfRiders(1)
+  deepStrictEqual(endStore, {kind: AnswerKind.store, value: {kind: TrainSnakeValueKind.none}, finish: endFinish}, "with nothing to store, since the best run was stored before the crash")
   deepStrictEqual(over.wake, NO_WAKE, "a run that is over wakes for nothing")
   const reopened = act({game, step: over, action: {kind: TrainSnakeActionKind.reopen, bestRiderCount: 1}, nowMs: 80_000})
   deepStrictEqual(stateOf(reopened), stateOf(over), "a run opened again long after its end is drawn as it ended")
+  deepStrictEqual(kindsOf(reopened), [AnswerKind.state], "and sends its finish no more")
 
   const refused = [
     {kind: TrainSnakeActionKind.turn, heading: UP},
@@ -389,6 +407,17 @@ strictEqual(TRAIN_SNAKE_BOARD_SIDE, binding.trainSnakeBoardSide(), "the side of 
   strictEqual(stateOf(anew).bestRiderCount, 1, "the best run is kept where storage gives none, as blocked storage does")
   strictEqual(stateOf(anew).isBestRun, false, "and is no longer this run")
   deepStrictEqual(anew.wake, NO_WAKE, "and wakes for nothing")
+}
+
+// An end with no rider, and one of a run that another beat.
+{
+  const {game, step} = running()
+  const empty = crashed({game, step})
+  deepStrictEqual(kindsOf(empty), [AnswerKind.state], "a run with no rider has no finish")
+  const {game: other, step: begun} = running({bestRiderCount: OTHER_BEST})
+  const [boarded] = boardings({game: other, step: begun, riderCount: 1})
+  const over = crashed({game: other, step: boarded})
+  deepStrictEqual(over.answers.find(isStoreAnswer).finish, finishOfRiders(1), "a run that is not the best has one all the same")
 }
 
 // The best run other tabs stored since, over a run with two riders that the
@@ -442,7 +471,7 @@ strictEqual(TRAIN_SNAKE_BOARD_SIDE, binding.trainSnakeBoardSide(), "the side of 
   const platform = cells.pop()
   cells.reverse()
   const nearlyFull = {...binding.trainSnakeNewRun(FIRST_SEED), train: Uint16Array.from(cells), platform}
-  const game = trainSnakeGame({...binding, trainSnakeNewRun: () => nearlyFull}, drawFirstSeed)
+  const game = trainSnakeGame({binding: {...binding, trainSnakeNewRun: () => nearlyFull}, drawSeed: drawFirstSeed, drawRunId})
   const ready = game.start({options: {bestRiderCount: 0}, nowMs: 0})
   const step = turn({game, step: ready, heading: RIGHT, nowMs: START_MS})
   const full = woken({game, step})
@@ -450,7 +479,10 @@ strictEqual(TRAIN_SNAKE_BOARD_SIDE, binding.trainSnakeBoardSide(), "the side of 
   deepStrictEqual({kind, ending}, {kind: TrainSnakeStateKind.over, ending: TrainSnakeEnding.boardFull}, "a full board ends the run")
   strictEqual(stateOf(full).platform, null, "with no platform left")
   strictEqual(stepAgeMs, 0, "and its last step still to draw")
-  deepStrictEqual(storeOf(full), {riderCount}, "the last rider is stored")
+  deepStrictEqual(full.answers.slice(1), [
+    {kind: AnswerKind.store, value: {kind: TrainSnakeValueKind.best, riderCount}, finish: NO_FINISH},
+    {kind: AnswerKind.store, value: {kind: TrainSnakeValueKind.none}, finish: finishOfRiders(riderCount)}
+  ], "the last rider is stored, and then the finish is sent")
   deepStrictEqual(full.wake, NO_WAKE, "and nothing wakes")
 }
 

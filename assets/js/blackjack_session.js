@@ -20,7 +20,8 @@ import {
   isEarlierRecord,
   isSameRecord
 } from "./blackjack_progress.js"
-import {AnswerKind, BlackjackActionKind, BlackjackReplyKind} from "./games_messages.js"
+import {NO_FINISH, finishOf} from "./game_finish.js"
+import {AnswerKind, BlackjackActionKind, BlackjackReplyKind, HighScoreList} from "./games_messages.js"
 import {WakeKind} from "./games_worker_sessions.js"
 import {cardsOf, textOfCards} from "./playing_card_record_text.js"
 import {numbersOf, textOfNumbers} from "./record_digits.js"
@@ -67,6 +68,7 @@ function riderHandOf({cards, total, bet, result}) {
  */
 export function blackjackGame({binding, drawSeed, drawRunId}) {
   const OutcomeKind = binding.blackjackOutcomeKindNames()
+  const Phase = binding.blackjackPhaseNames()
   const takenBets = binding.blackjackBets()
 
   function stateOf({run, reply}) {
@@ -101,11 +103,11 @@ export function blackjackGame({binding, drawSeed, drawRunId}) {
   function storedAndDrawn({session, reply}) {
     const value = {record: recordOf(session), madeFrom: session.madeFrom}
     const step = drawn({session, reply})
-    return {...step, answers: [{kind: AnswerKind.store, value}, ...step.answers]}
+    return {...step, answers: [{kind: AnswerKind.store, value, finish: session.finish}, ...step.answers]}
   }
 
   function newRunFrom(madeFrom) {
-    return {runId: drawRunId(), run: binding.blackjackNewRun(), madeFrom}
+    return {runId: drawRunId(), run: binding.blackjackNewRun(), madeFrom, finish: NO_FINISH}
   }
 
   // The session of the run that `stored` holds. A record the rules refuse is none.
@@ -123,7 +125,7 @@ export function blackjackGame({binding, drawSeed, drawRunId}) {
       return {kind: ReadKind.none}
     }
 
-    return {kind: ReadKind.found, session: {runId: record.runId, run: outcome.run, madeFrom: NO_STORED_RUN}}
+    return {kind: ReadKind.found, session: {runId: record.runId, run: outcome.run, madeFrom: NO_STORED_RUN, finish: NO_FINISH}}
   }
 
   // Whether the run of `record` is one the session already holds or has moved on
@@ -163,6 +165,17 @@ export function blackjackGame({binding, drawSeed, drawRunId}) {
     return drawn({session: newRunFrom(NO_STORED_RUN), reply})
   }
 
+  // A deal or a move is what ends a run, and one that is over takes neither.
+  function finishAfterChange({runId, run}) {
+    const {phase, chips} = binding.blackjackTable(run)
+
+    if (phase !== Phase.over) {
+      return NO_FINISH
+    }
+
+    return finishOf({finishId: runId, list: HighScoreList.blackjack, score: chips})
+  }
+
   // The step of a deal or a move, by the `outcome` the rules gave it.
   function changed({session, action, outcome}) {
     const {number, stored} = action
@@ -172,7 +185,9 @@ export function blackjackGame({binding, drawSeed, drawRunId}) {
       return drawn({session, reply})
     }
 
-    const next = {...session, run: outcome.run, madeFrom: stored}
+    const {runId} = session
+    const {run} = outcome
+    const next = {runId, run, madeFrom: stored, finish: finishAfterChange({runId, run})}
     return storedAndDrawn({session: next, reply: acceptedReply(number)})
   }
 

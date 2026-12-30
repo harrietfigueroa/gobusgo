@@ -35,7 +35,9 @@ import {
   BlackjackReplyKind,
   BlackjackResultKind,
   BlackjackStateKind,
+  FinishKind,
   GameName,
+  HighScoreList,
   RequestKind
 } from "../../assets/js/games_messages.js"
 import {WakeKind, createWorkerSessions} from "../../assets/js/games_worker_sessions.js"
@@ -94,6 +96,7 @@ const LOW_BIT_COUNT = 8
 
 const {hit, stand, double, split} = BlackjackMove
 const NO_WAKE = Object.freeze({kind: WakeKind.none})
+const NO_FINISH = Object.freeze({kind: FinishKind.none})
 // Stands for the reply of a state whose table alone is compared.
 const NO_REPLY = Object.freeze({kind: "none"})
 
@@ -250,6 +253,17 @@ function valueOf(step) {
   return step.answers.find(isStoreAnswer).value
 }
 
+// The finish that goes with `record`, whose table is `state`.
+function finishOfRecord({record: {runId}, state: {kind, chips}}) {
+  const isFinished = kind === BlackjackStateKind.over && chips > 0
+
+  if (!isFinished) {
+    return NO_FINISH
+  }
+
+  return {kind: FinishKind.finished, finishId: runId, list: HighScoreList.blackjack, score: chips}
+}
+
 // The record of the first hand of a run, dealt from `seed` with `moves` made.
 function dealtRecord({runId = "here", seed = HIT_SEED, bet = BET, moves = []} = {}) {
   const {game, step: first} = started({seeds: [seed], runIds: [runId]})
@@ -357,7 +371,7 @@ strictEqual(binding.blackjackHandCountMax(), BLACKJACK_HAND_COUNT_MAX, "the coun
   const {record, madeFrom} = valueOf(dealt)
   const dealtState = stateOfRecord(record)
   deepStrictEqual(dealt.answers, [
-    {kind: AnswerKind.store, value: {record, madeFrom: NO_STORED_RUN}},
+    {kind: AnswerKind.store, value: {record, madeFrom: NO_STORED_RUN}, finish: NO_FINISH},
     {kind: AnswerKind.state, state: {...dealtState, reply: accepted(ACTION_NUMBER)}}
   ], "a deal is stored, and then drawn")
   deepStrictEqual(dealt.wake, NO_WAKE, "and wakes for nothing")
@@ -452,6 +466,8 @@ strictEqual(binding.blackjackHandCountMax(), BLACKJACK_HAND_COUNT_MAX, "the coun
       const read = plain(valueOf(step).record)
       stored = storedRunOf(read)
       const before = withoutReply(stateOf(step))
+      const {finish} = step.answers.find(isStoreAnswer)
+      deepStrictEqual(finish, finishOfRecord({record: read, state: before}), "a run that ends with chips has its finish, and no other does")
       const reloaded = game.start({options: {number: 0, stored}})
       deepStrictEqual(reloaded.answers, [{kind: AnswerKind.state, state: {...before, reply: accepted(0)}}], "a reload shows the same table, and stores nothing")
       step = reloaded
@@ -525,7 +541,7 @@ strictEqual(binding.blackjackHandCountMax(), BLACKJACK_HAND_COUNT_MAX, "the coun
   // Where the write was `behind` and storage holds no run by now.
   const unstored = act({game, step: hitStep, action: {kind: BlackjackActionKind.takeStored, stored: NO_STORED_RUN}})
   deepStrictEqual(unstored.answers, [
-    {kind: AnswerKind.store, value: {record: held, madeFrom: NO_STORED_RUN}},
+    {kind: AnswerKind.store, value: {record: held, madeFrom: NO_STORED_RUN}, finish: NO_FINISH},
     {kind: AnswerKind.state, state: {...heldState, reply: accepted(ACTION_NUMBER)}}
   ], "with no run to take, the session stores its own and then draws it")
 }

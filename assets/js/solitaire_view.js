@@ -22,6 +22,7 @@ import {
 } from "./game_view_parts.js"
 import {startGame} from "./games_client.js"
 import {GameName, SolitaireActionKind} from "./games_messages.js"
+import {gamesStore} from "./games_store.js"
 import {writeMessage} from "./message.js"
 import {NO_PLACE, isSamePlace} from "./solitaire_board.js"
 import {hearDrags} from "./solitaire_drag.js"
@@ -276,8 +277,8 @@ function start({container}) {
   }
 
   // Where another window's game is ahead, this one goes on from there.
-  function store(value) {
-    const change = storedSettings.writeSolitaireGame(value)
+  function store(answer) {
+    const change = gamesStore.storeSolitaire(answer)
 
     if (change === GameWriteKind.behind) {
       send({kind: ViewEventKind.fellBehind})

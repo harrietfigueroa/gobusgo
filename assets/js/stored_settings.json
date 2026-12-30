@@ -15,7 +15,8 @@
     "gamesPrompt": "gobusgo:games-prompt",
     "trainSnakeBest": "gobusgo:train-snake-best",
     "solitaire": "gobusgo:solitaire",
-    "blackjack": "gobusgo:blackjack"
+    "blackjack": "gobusgo:blackjack",
+    "highScores": "gobusgo:high-scores"
   },
   "retiredKeys": {
     "offlineSchedules": "gobusgo:offline-schedules",

@@ -226,9 +226,9 @@ export function createGamesLink({openWorker, now, setTimer, clearTimer, reportFa
     }
   }
 
-  function hearStore({session: number, value}) {
+  function hearStore({session: number, value, finish}) {
     if (entries.has(number)) {
-      entries.get(number).onStore(value)
+      entries.get(number).onStore({value, finish})
     }
   }
 
@@ -306,9 +306,9 @@ export function createGamesLink({openWorker, now, setTimer, clearTimer, reportFa
     /**
      * Starts a session of `game` with the game's `options` and returns it at
      * once, before the worker has answered. `onState` is given each state to
-     * draw and `onStore` each value to store, and `onFailure` is called once
-     * where the worker is given up, which ends the session; the game goes on
-     * by another start. None is called before this returns.
+     * draw and `onStore` each `{value, finish}` to store, and `onFailure` is
+     * called once where the worker is given up, which ends the session; the game
+     * goes on by another start. None is called before this returns.
      *
      * A session is `{act, destroy}`: `act` sends what the rider did, an
      * action of the game's, and `destroy` ends it, after which `onStore`
