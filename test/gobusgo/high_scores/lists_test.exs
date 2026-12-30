@@ -75,6 +75,20 @@ defmodule Gobusgo.HighScores.ListsTest do
     end
   end
 
+  describe "possible_somewhere?/1" do
+    for score <- [1, 7, 286, 360_000] do
+      test "takes #{score}" do
+        assert Lists.possible_somewhere?(unquote(score))
+      end
+    end
+
+    for value <- [0, -1, 360_001, 20.0, "20", nil, true, [20]] do
+      test "refuses #{inspect(value)}" do
+        refute Lists.possible_somewhere?(unquote(value))
+      end
+    end
+  end
+
   describe "better?/2" do
     for {name, better, worse} <- [
           {"sudoku-easy", 20, 21},

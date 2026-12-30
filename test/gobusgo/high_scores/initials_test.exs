@@ -42,5 +42,15 @@ defmodule Gobusgo.HighScores.InitialsTest do
     test "refuses #{inspect(value)}" do
       refute Initials.acceptable?(unquote(Macro.escape(value)))
     end
+
+    test "does not take #{inspect(value)} as three letters" do
+      refute Initials.three_letters?(unquote(Macro.escape(value)))
+    end
+  end
+
+  for initials <- ["AAA", "ZZZ", "KKK"] do
+    test "takes #{initials} as three letters, blocked or not" do
+      assert Initials.three_letters?(unquote(initials))
+    end
   end
 end

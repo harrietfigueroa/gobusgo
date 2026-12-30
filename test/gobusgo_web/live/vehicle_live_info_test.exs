@@ -319,6 +319,7 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
           {"app-info-location-more", "How your location is used"},
           {"app-info-favorite-stop-more", "How favorites are kept"},
           {"app-info-recorded-more", "What a record holds, and the cookie"},
+          {"app-info-recorded-scores", "What is kept of a high score"},
           {"app-info-licenses-more", "Licenses"}
         ] do
       test "holds the full sentences of #{disclosure} behind a closed disclosure" do
@@ -624,6 +625,15 @@ defmodule GobusgoWeb.VehicleLiveInfoTest do
 
       assert view |> element(@panel <> " #app-info-recorded-retention") |> render() =~
                AppInfo.recorded_retention(Gobusgo.RetentionPolicy.usage_day_count())
+    end
+
+    test "says what is kept of a high score beside the usage record's text and not in it" do
+      {:ok, view, _html} = live(build_conn(), "/vehicles")
+
+      assert text(view, @panel <> " #app-info-recorded > #app-info-recorded-scores") =~
+               AppInfo.recorded_scores()
+
+      refute text(view, @panel <> " #app-info-recorded-more") =~ ~r/score|initials/
     end
 
     test "says what the usage record never holds" do

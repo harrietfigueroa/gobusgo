@@ -12,9 +12,10 @@ defmodule Gobusgo.HighScores.Initials do
 
   @doc "Whether a list may show `value`, which is any term, as initials."
   @spec acceptable?(term()) :: boolean()
-  def acceptable?(value) when is_binary(value) do
-    Regex.match?(@pattern, value) and value not in @blocked
-  end
+  def acceptable?(value), do: three_letters?(value) and value not in @blocked
 
-  def acceptable?(_value), do: false
+  @doc "Whether `value`, which is any term, is three letters from A to Z, blocked or not."
+  @spec three_letters?(term()) :: boolean()
+  def three_letters?(value) when is_binary(value), do: Regex.match?(@pattern, value)
+  def three_letters?(_value), do: false
 end

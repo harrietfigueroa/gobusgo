@@ -233,7 +233,11 @@ defmodule GobusgoWeb.VehicleLiveGamesTest do
       assert String.trim(text) == ""
     end
 
-    test "no part of the games sends the server an event" do
+    test "the list of games says that the page answers the high score events" do
+      assert has_element?(vehicle_page(), "ul#games[data-high-scores]")
+    end
+
+    test "no element of the games is bound to a server event" do
       view = vehicle_page()
 
       refute has_element?(view, "#panel-tab-games[phx-click]")

@@ -11,7 +11,8 @@ defmodule GobusgoWeb.AppInfoPanel do
   a donation address is configured, how to read the map, how
   OneBusAway data is used, how shared scooter and bike data is used, with
   the credit its operator's terms ask for, how the rider's location is used, how favorite
-  stops are kept, what is recorded of a connection, the credits, with the
+  stops are kept, what is recorded of a connection and what is kept of a
+  high score, the credits, with the
   button that opens the popup of `GobusgoWeb.CreditsDialog`, which holds
   them in full, and the application's license with the commit it was built
   from where the build names one, from `GobusgoWeb.AppInfo` and the statuses
@@ -508,6 +509,9 @@ defmodule GobusgoWeb.AppInfoPanel do
         <p>{AppInfo.recorded_never()}</p>
         <p id="app-info-recorded-retention">{@retention}</p>
         <p id="app-info-session-cookie">{@session_cookie}</p>
+      </.more>
+      <.more id="app-info-recorded-scores" summary="What is kept of a high score">
+        <p>{AppInfo.recorded_scores()}</p>
       </.more>
     </section>
     """

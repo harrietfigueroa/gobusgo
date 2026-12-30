@@ -14,7 +14,8 @@ defmodule GobusgoWeb.AppInfo do
   what works offline and what needs a connection,
   how it uses shared scooter and bike data,
   what donations fund,
-  what it records of a page connection, what its session cookie holds,
+  what it records of a page connection, what it keeps of a high score,
+  what its session cookie holds,
   the terms that data is provided under, and
   the licenses of the application and of the files it makes from map data.
   Everything here is pure, so the cadences a text states are the ones it is
@@ -180,6 +181,12 @@ defmodule GobusgoWeb.AppInfo do
                     "device, and not the text your browser identifies itself with. Records " <>
                     "of different visits cannot be told to be from the same visitor."
 
+  @recorded_scores "If you add your initials to a high score, Gobusgo's server keeps the " <>
+                     "three letters, the score, the date, a random number, and an order " <>
+                     "number. It keeps them with no end date, for as long as the score is " <>
+                     "in the top ten, and deletes them when it drops out. The two numbers " <>
+                     "say nothing about you. Everyone can see the letters and the score."
+
   # The data terms forbid an agency's name or mark in the name of an
   # application or business, so the donation texts name Gobusgo alone.
   # https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use — checked 2026-10-06
@@ -218,12 +225,13 @@ defmodule GobusgoWeb.AppInfo do
     arrivals: %{headline: "Live arrivals need a connection", caption: @back_online},
     alerts: %{headline: "Service alerts need a connection", caption: @back_online},
     suggestions: %{headline: "Suggestions need a connection", caption: @back_online},
+    high_scores: %{headline: "High scores need a connection", caption: @back_online},
     shared_vehicles: %{headline: "Scooters and bikes need a connection", caption: @back_online}
   }
 
   # The parts of the page that need a connection, in the order the offline
   # section lists them.
-  @needs_connection_order [:arrivals, :alerts, :suggestions, :shared_vehicles]
+  @needs_connection_order [:arrivals, :alerts, :suggestions, :high_scores, :shared_vehicles]
 
   @offline_works [
     "With Save for offline use on, the map keeps its route lines and stops, and shows the " <>
@@ -530,6 +538,10 @@ defmodule GobusgoWeb.AppInfo do
   @spec recorded_never() :: String.t()
   def recorded_never, do: @recorded_never
 
+  @doc "The statement of what is kept of a high score, until when, and who sees it."
+  @spec recorded_scores() :: String.t()
+  def recorded_scores, do: @recorded_scores
+
   @doc """
   The statement of what the session cookie holds and how long it lasts, for
   a cookie that lasts `age_seconds`, a whole count of days.
@@ -618,10 +630,11 @@ defmodule GobusgoWeb.AppInfo do
   The message a part of a map page says in place while the page is
   offline: a headline that names what needs a connection, and a caption.
   """
-  @spec needs_connection(:arrivals | :alerts | :suggestions | :shared_vehicles) :: %{
-          headline: String.t(),
-          caption: String.t()
-        }
+  @spec needs_connection(:arrivals | :alerts | :suggestions | :high_scores | :shared_vehicles) ::
+          %{
+            headline: String.t(),
+            caption: String.t()
+          }
   def needs_connection(part), do: Map.fetch!(@needs_connection, part)
 
   @doc "The statement of how a map page keeps a rider's theme setting."

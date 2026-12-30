@@ -79,6 +79,8 @@ defmodule Gobusgo.HighScores.Lists do
 
   @names Enum.map(@lists, & &1.name)
   @lists_by_name Map.new(@lists, &{&1.name, &1})
+  @score_min @lists |> Enum.map(& &1.score_min) |> Enum.min()
+  @score_max @lists |> Enum.map(& &1.score_max) |> Enum.max()
 
   @doc "The name of every list, in the order they are shown."
   @spec names() :: [name(), ...]
@@ -107,6 +109,14 @@ defmodule Gobusgo.HighScores.Lists do
     Assert.condition(name?(name), "the name must be one of #{inspect(@names)}")
     false
   end
+
+  @doc """
+  Whether `value`, which is any term, is a whole number from #{@score_min} to
+  #{@score_max}, the lowest and the highest score of all the lists.
+  """
+  @spec possible_somewhere?(term()) :: boolean()
+  def possible_somewhere?(value) when is_integer(value), do: value in @score_min..@score_max
+  def possible_somewhere?(_value), do: false
 
   @doc "Whether `score` is strictly better than the score `than` in the list `name`."
   @spec better?(name(), %{score: integer(), than: integer()}) :: boolean()

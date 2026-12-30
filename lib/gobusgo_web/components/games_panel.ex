@@ -10,8 +10,8 @@ defmodule GobusgoWeb.GamesPanel do
   The rest is the browser's, across patches: whether a game's row is hidden,
   whether the line that asks for a reload is, whether the window is open, its
   name, and what it holds. The list's `GameWindow` hook does all of it.
-  Whether the prompt is shown is its `GamesPrompt` hook's. No part sends the
-  server an event.
+  Whether the prompt is shown is its `GamesPrompt` hook's. No element here is
+  bound to a server event.
   """
 
   use Phoenix.Component
@@ -24,6 +24,9 @@ defmodule GobusgoWeb.GamesPanel do
   `game-open-<name>`, whose `data-game` is the name and whose one text is the
   game's title.
 
+  The attribute `data-high-scores`, on every list, says that the page answers
+  the high score events of `GobusgoWeb.VehicleLive.HighScores`.
+
   The line `games-reload` under the list is hidden. The browser shows it on a
   page whose script holds none of the games, as one left open across a
   release can be.
@@ -32,7 +35,7 @@ defmodule GobusgoWeb.GamesPanel do
 
   def list(assigns) do
     ~H"""
-    <ul id="games" class="game-rows" phx-hook="GameWindow">
+    <ul id="games" class="game-rows" phx-hook="GameWindow" data-high-scores>
       <li
         :for={game <- @games}
         id={"game-row-" <> game.name}
