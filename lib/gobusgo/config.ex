@@ -43,6 +43,9 @@ defmodule Gobusgo.Config do
   @type ingestion :: %{scheduled: boolean()}
   @type ingestion_error :: {:invalid, :scheduled}
 
+  @type high_scores :: %{kept: boolean()}
+  @type high_scores_error :: {:invalid, :kept}
+
   @type usage :: %{recorded: boolean()}
   @type usage_error :: {:invalid, :recorded}
 
@@ -199,6 +202,24 @@ defmodule Gobusgo.Config do
   @spec ingestion() :: {:ok, ingestion()} | {:error, ingestion_error()}
   def ingestion do
     :gobusgo |> Application.get_env(:ingestion, []) |> fetch_ingestion()
+  end
+
+  @doc """
+  Returns the high score settings from `env`: `:kept`, whether the instance
+  keeps high score lists. A missing value is not valid.
+  """
+  @spec fetch_high_scores(Keyword.t()) :: {:ok, high_scores()} | {:error, high_scores_error()}
+  def fetch_high_scores(env) when is_list(env) do
+    case Keyword.get(env, :kept) do
+      kept when is_boolean(kept) -> {:ok, %{kept: kept}}
+      _other -> {:error, {:invalid, :kept}}
+    end
+  end
+
+  @doc "Reads the high score settings configured for the running application."
+  @spec high_scores() :: {:ok, high_scores()} | {:error, high_scores_error()}
+  def high_scores do
+    :gobusgo |> Application.get_env(:high_scores, []) |> fetch_high_scores()
   end
 
   @doc """

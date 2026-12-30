@@ -1,6 +1,6 @@
 # Amazon S3: the bucket the backends store in
 
-Gobusgo stores every destination of the writer, the reader, and the deleter as one object of one S3 general purpose bucket, when a bucket is configured: the raw OneBusAway responses, the usage records, and the route and stop tile archives, which production serves to browsers from the bucket through CloudFront (GOB-218). With no bucket configured the three use their local file backends, and nothing in this directory runs. The application creates no bucket and changes no bucket setting; the bucket and the role that reaches it belong to the infrastructure repository.
+Gobusgo stores every destination of the writer, the reader, and the deleter as one object of one S3 general purpose bucket, when a bucket is configured: the raw OneBusAway responses, the usage records, the high score files, and the route and stop tile archives, which production serves to browsers from the bucket through CloudFront (GOB-218). With no bucket configured the three use their local file backends, and nothing in this directory runs. The application creates no bucket and changes no bucket setting; the bucket and the role that reaches it belong to the infrastructure repository.
 
 ## Documentation sources
 
@@ -41,6 +41,8 @@ No credential is logged or put into an error, and the process reports its state 
 - The statuses 409, 500, 502, 503, and 504 are retried. The delay before a retry is a random time inside a window that doubles from 100 ms to a cap of 2 seconds, and a `Retry-After` header takes its place, up to 5 seconds.
 - A network fault is retried for a read, a listing, a lookup, and a deletion. It is not retried for a write: the object may be stored, and a second conditional write would then answer 412.
 - A body longer than the caller's bound is cut off and returned as `:body_too_large`.
+- A request lasts at most `Gobusgo.S3.Client.duration_ms_max/0`, 25 seconds: up to 10 for the credentials process to answer, then the 15 above. A caller with a timeout of its own, such as `Gobusgo.HighScores` with 60 seconds for an operation of at most two requests, sets it past that, so it sees the backend's own outcome.
+- What the request's task raises is raised in the caller, and the task logs nothing: a task's log prints the arguments of its stack, which hold the key, the body, and the credentials.
 
 ## Operations and outcomes
 
@@ -63,7 +65,7 @@ Every call answers `:io_failure` for a transient status that outlasts the retrie
 
 ## Using the module
 
-Callers use `Gobusgo.Writer`, `Gobusgo.Reader`, and `Gobusgo.Deleter` and name no backend. Only `config/runtime.exs` names the S3 backends. Tests reach the backends through `Gobusgo.Test.FakeS3`, a bucket held in memory that answers the client through a plug; no test sends a request to AWS, and the local environment has no S3 mock.
+Callers use `Gobusgo.Writer`, `Gobusgo.Reader`, and `Gobusgo.Deleter` and name no backend. Only `config/runtime.exs` names the S3 backends. Tests reach the backends through `Gobusgo.Test.FakeS3`, a bucket held in memory that answers the client through a plug, and that can store a write and lose its answer; no test sends a request to AWS, and the local environment has no S3 mock.
 
 ## Open items
 

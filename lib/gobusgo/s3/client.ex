@@ -99,9 +99,12 @@ defmodule Gobusgo.S3.Client do
       {:ok, credentials} ->
         # The request runs in a task so that the deadline bounds every
         # attempt and every wait between attempts together.
-        task = Task.async(fn -> send_request(request, credentials, settings) end)
+        task = Task.async(fn -> try_request(request, credentials, settings) end)
 
         case Task.yield(task, @deadline_ms) || Task.shutdown(task, :brutal_kill) do
+          {:ok, {:raised, exception, stacktrace}} ->
+            reraise exception, stacktrace
+
           {:ok, outcome} ->
             outcome
 
@@ -116,6 +119,13 @@ defmodule Gobusgo.S3.Client do
         {:error, :credentials_unavailable}
     end
   end
+
+  @doc """
+  Milliseconds a request lasts at most: the wait for the credentials the
+  application holds, then the deadline of its attempts together.
+  """
+  @spec duration_ms_max() :: pos_integer()
+  def duration_ms_max, do: Credentials.fetch_timeout_ms() + @deadline_ms
 
   @doc """
   The address S3 serves `location.bucket` at in `location.region`: the
@@ -155,6 +165,15 @@ defmodule Gobusgo.S3.Client do
   end
 
   defp held_credentials, do: Credentials.fetch(Credentials)
+
+  # A task that raises logs the arguments of its stack, which are the
+  # request's key, its body, and the credentials, so what is raised goes to
+  # the caller as a value and is raised there.
+  defp try_request(request, credentials, settings) do
+    send_request(request, credentials, settings)
+  rescue
+    exception -> {:raised, exception, __STACKTRACE__}
+  end
 
   defp send_request(request, credentials, settings) do
     request_options =

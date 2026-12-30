@@ -57,6 +57,19 @@ defmodule Gobusgo.RetentionPolicyTest do
     end
   end
 
+  describe "the high scores" do
+    for list <- Gobusgo.HighScores.Lists.names() do
+      test "of #{list} are under no rule, so nothing deletes them by age" do
+        prefix = Gobusgo.HighScores.Entry.prefix(unquote(list))
+
+        for within <- Enum.map(RetentionPolicy.rules(), &Retention.within/1) do
+          refute String.starts_with?(prefix, within)
+          refute String.starts_with?(within, prefix)
+        end
+      end
+    end
+  end
+
   describe "usage_day_count/0" do
     test "is the days of the usage rule" do
       assert RetentionPolicy.usage_day_count() == day_count("usage/page-connections")

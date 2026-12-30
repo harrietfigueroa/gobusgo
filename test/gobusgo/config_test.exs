@@ -286,6 +286,20 @@ defmodule Gobusgo.ConfigTest do
     end
   end
 
+  describe "fetch_high_scores/1" do
+    for kept <- [true, false] do
+      test "returns kept as #{kept} when it is configured so" do
+        assert Config.fetch_high_scores(kept: unquote(kept)) == {:ok, %{kept: unquote(kept)}}
+      end
+    end
+
+    for env <- [[], [kept: "true"], [kept: 1], [kept: nil]] do
+      test "reports kept as invalid for #{inspect(env)}" do
+        assert Config.fetch_high_scores(unquote(env)) == {:error, {:invalid, :kept}}
+      end
+    end
+  end
+
   describe "fetch_ingestion/1" do
     for scheduled <- [true, false] do
       test "returns scheduled as #{scheduled} when it is configured so" do

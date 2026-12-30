@@ -173,6 +173,10 @@ config :gobusgo, GobusgoWeb.Mcp,
     GobusgoWeb.Mcp.Resources.TripApp
   ]
 
+# The high score lists are kept everywhere except under test, where they
+# would be read from and written into the data directory.
+config :gobusgo, :high_scores, kept: config_env() != :test
+
 # The sources run on their schedule everywhere except under test, where no
 # request may leave the machine.
 config :gobusgo, :ingestion, scheduled: config_env() != :test
@@ -191,6 +195,12 @@ config :gobusgo, :usage, recorded: config_env() != :test
 # `:straight` measures it by the straight line between two positions, which a
 # snapshot also falls back to while no walk graph is published.
 config :gobusgo, :walk, basis: :streets
+
+# LiveView logs the parameters of a page's events at `debug`. A high score's
+# initials, its score, and its entry id are left out beside Phoenix's own
+# default, the passwords.
+# deps/phoenix/lib/phoenix/logger.ex, "Parameter filtering" — checked 2026-12-30
+config :phoenix, :filter_parameters, ["password", "entryId", "initials", "score"]
 
 # Phoenix's list with `.mjs` and `.wasm` added, so the digest writes a gzip
 # copy of MapLibre's ES module files and of the core's WebAssembly module as it

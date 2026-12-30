@@ -4,6 +4,8 @@ defmodule Gobusgo.S3.ClientTest do
   # each takes.
   use ExUnit.Case, async: true
 
+  import ExUnit.CaptureLog
+
   alias Gobusgo.S3.Client
 
   @stub_name __MODULE__
@@ -161,6 +163,27 @@ defmodule Gobusgo.S3.ClientTest do
                {:error, {:transport, :closed}}
 
       assert :counters.get(attempts, 1) == 1
+    end
+  end
+
+  describe "a request that raises" do
+    test "raises in its caller and logs nothing of its own" do
+      Req.Test.stub(@stub_name, fn _conn -> raise ArgumentError, "the key a/b" end)
+
+      log =
+        capture_log(fn ->
+          assert_raise ArgumentError, "the key a/b", fn ->
+            Client.request(request(), options())
+          end
+        end)
+
+      refute log =~ "the key a/b"
+    end
+  end
+
+  describe "duration_ms_max/0" do
+    test "is the wait for credentials and the deadline of all attempts" do
+      assert Client.duration_ms_max() == 25_000
     end
   end
 end

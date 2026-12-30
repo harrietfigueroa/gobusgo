@@ -71,13 +71,14 @@ defmodule Mix.Tasks.Gobusgo.Pace.Seed do
     end
   end
 
-  # The settings are read first and the sources, the usage records, and the
-  # HTTP server turned off after, so the views and the storage start and
-  # nothing fetches or listens.
+  # The settings are read first and the sources, the usage records, the high
+  # scores, and the HTTP server turned off after, so the views and the storage
+  # start and nothing fetches or listens.
   defp start_application do
     Mix.Task.run("app.config")
     Application.put_env(:gobusgo, :ingestion, scheduled: false)
     Application.put_env(:gobusgo, :usage, recorded: false)
+    Application.put_env(:gobusgo, :high_scores, kept: false)
     endpoint = Application.get_env(:gobusgo, GobusgoWeb.Endpoint, [])
     Application.put_env(:gobusgo, GobusgoWeb.Endpoint, Keyword.put(endpoint, :server, false))
     Mix.Task.run("app.start")
