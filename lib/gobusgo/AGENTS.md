@@ -1,6 +1,6 @@
 # Application core
 
-`lib/gobusgo/` holds the OTP application and what the sources, the views, and the pages share: settings, cadences and schedulers, the demand registry, usage records, storage, the publisher, the filter contract, the basemap extraction, and the start-memory check. This file also holds the data flow every dataset follows. What the datasets share whatever their source is in `transit/AGENTS.md`. The integrations have area files of their own beside their code: `one_bus_away/`, `gtfs/`, `gbfs/`, `routing/`, `addresses/`, `s3/`, and `vendor_assets/`.
+`lib/gobusgo/` holds the OTP application and what the sources, the views, and the pages share: settings, cadences and schedulers, the demand registry, usage records, the rules of the high score lists, storage, the publisher, the filter contract, the basemap extraction, and the start-memory check. This file also holds the data flow every dataset follows. What the datasets share whatever their source is in `transit/AGENTS.md`. The integrations have area files of their own beside their code: `one_bus_away/`, `gtfs/`, `gbfs/`, `routing/`, `addresses/`, `s3/`, and `vendor_assets/`.
 
 ## Files
 
@@ -13,6 +13,7 @@
 - `scheduler.ex` runs one source at its cadence, and `scheduler/state.ex` holds its cadence and backoff rules and is pure.
 - `demand.ex` is the registry of what the node's processes want kept fresh, and `demand/state.ex` holds its rules and bounds and is pure.
 - `usage.ex` records page connections and counts MCP requests; `usage/state.ex`, `usage/records.ex`, and `usage/user_agent.ex` are pure.
+- `high_scores/` holds the rules of the games' high score lists, all pure: the table of lists (`lists.ex`), a score and its file (`entry.ex`), the initials and their blocklist (`initials.ex`), the order and the ten kept (`ranking.ex`), the rates (`budget.ex`), and what a list does next (`state.ex`); see "High scores" below.
 - `writer.ex`, `reader.ex`, and `deleter.ex` are the backend-neutral storage contracts, with local file backends under `writer/`, `reader/`, and `deleter/`, and S3 backends described in `s3/AGENTS.md`. `local_file/` holds what the local file backends share.
 - `destination.ex` owns the logical destination and prefix rules that the writer and the reader share.
 - `compression.ex` names the destinations that hold compressed content, those ending in `.gz`, and encodes and decodes gzip with a bound on the expanded size; it is pure.
@@ -112,6 +113,18 @@ A vehicle page holds the keys of its open stops, and the MCP `arrivals` tool hol
 `Gobusgo.Usage` records page connections and MCP requests. A page registers its connection, the registration ends when the page's process exits, and `count/2` records a request that has no connection to keep as a connection that ended as it began, with a duration of 0, which the MCP endpoint does for each request under the page name `mcp` (GOB-393). The recorder writes the ended connections through the writer, at most once a minute and when it shuts down, as one compressed file under `usage/page-connections/dt=<date>/`. It logs `Usage records written` at `info` per file with the counts written and dropped, and `Usage records not written` at `error` for a write that fails, whose records it keeps.
 
 A record names no visitor: it has no field for an address, a user agent, or an identifier. `usage/user_agent.ex` reduces a user agent to a device class and a browser family. A field added to a record needs its sentence in `GobusgoWeb.AppInfo.recorded/0`, which a test enforces. The page side, `GobusgoWeb.UsageHook` and `GobusgoWeb.ConnectionFacts`, is in `lib/gobusgo_web/AGENTS.md`.
+
+## High scores
+
+`Gobusgo.HighScores.State` holds the rules of six lists of ten, one each for Sudoku's three levels, Train, Solitaire, and Blackjack (GOB-520). Nothing in the application calls it: no process runs it, no list is stored, and no page shows one. Its functions take a state and return the next one with effects, which tell the caller which storage operation to run, at most one at a time per list, which rows to publish, whom to answer, and what to log. The time, the date, and a random number are handed in as a moment, whose date is the one in the region's time zone.
+
+- **The lists.** `Gobusgo.HighScores.Lists` is one table with a row per list: its name, whether the lower or the higher score is better, its unit, its lowest and highest score, and its step. A new list is a new row. `test/gobusgo/high_scores/lists_test.exs` derives the bounds from the constants in `core/gobusgo-core/src/games/`, so a change of a game's rule there fails until the table follows.
+- **A score's file** is `high-scores/<list>/<entry id>.json`, canonical JSON of the format version, the initials, the score, the date it was accepted, and a number, with no time of day. The number is one more than the last the list gave out and orders equal scores. The entry id is 128 random bits as 32 lowercase hexadecimal digits. A file that does not parse or breaks a bound is left out and never deleted.
+- **Adding a score.** An id the list holds is answered with its place and stored contents, whatever is sent with it. Any other score waits its turn, at most 10 to a list, and is then judged: a possible score, acceptable initials, better than the tenth, and the list's budget of 10 writes a minute with a burst of 20. A score equal to the tenth does not enter.
+- **Failures.** A list is unavailable until its files are read, which is tried again after 5 seconds, doubling to 5 minutes, less up to half at random. More than 100 files leave it unavailable. After a write that ends in `:already_exists` or `:io_failure` the destination is read back, and one that cannot be read is unsettled. Unsettled destinations and failed deletes are tried again each minute. A list with 20 files it has still to settle or delete, or with 100 files in all, writes no new score.
+- **Privacy.** No log's metadata holds initials, a score, or an entry id, and no assertion's message holds initials or an entry id.
+
+`Gobusgo.HighScores.Budget` also holds the rate of the scores one page sends, 3 a minute with a burst of 6. `test/gobusgo/high_scores/state_play_test.exs` plays the lists at random from written seeds against a storage that fails, and compares them with a plain model after each step.
 
 ## Storage
 
