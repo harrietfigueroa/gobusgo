@@ -11,7 +11,8 @@ export const NO_TEXT = ""
 const NO_RIDERS = 0
 const ONE_RIDER = 1
 
-function ridersText(riderCount) {
+/** `riderCount` riders, in words. */
+export function ridersText(riderCount) {
   if (riderCount === ONE_RIDER) {
     return "1 rider"
   }

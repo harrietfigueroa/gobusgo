@@ -618,6 +618,11 @@ export function openStoredSettings({storage, warn}) {
       return highScoresNow().scores
     },
 
+    /** Whether storage holds the last change of the high scores, which otherwise ends with the page. */
+    isHighScoresStored() {
+      return ownScores.kind === OwnScoresKind.none
+    },
+
     /**
      * Changes the high scores by `rule`, which takes them as they are now and
      * returns `{scores, outcome}`, and returns the outcome. A change that storage

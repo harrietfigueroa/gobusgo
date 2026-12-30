@@ -30,6 +30,11 @@ export function openUnsentScores({settings, drawEntryId}) {
       return settings.readHighScores().unsent
     },
 
+    /** Whether they outlast the page. Where storage refuses them, the page alone keeps them. */
+    isStored() {
+      return settings.isHighScoresStored()
+    },
+
     /** The scores that wait for an answer, `{entryId, list, score, initials}`, to be sent on each live connection. */
     listGiven() {
       return givenScoresOf(settings.readHighScores())

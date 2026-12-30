@@ -870,6 +870,7 @@ function noting() {
 // A full storage.
 {
   const {settings, warnings} = settingsOver(new FullStorage({[StorageKey.sudoku]: JSON.stringify(sudokuStored), [StorageKey.schemaVersion]: VERSION_TEXT}))
+  strictEqual(settings.isHighScoresStored(), true, "high scores: none has been refused before a change")
   settings.writeSudokuLevel(sudokuHard)
   deepStrictEqual(settings.readSudokuProgress(), sudokuStored, "sudoku: a full storage keeps what it held")
   deepStrictEqual(warnings, ["Sudoku progress not stored"], "sudoku: a write a full storage refuses is warned of")
@@ -880,6 +881,7 @@ function noting() {
   strictEqual(settings.writeBlackjackRun(blackjackValue), RunWriteKind.failed, "blackjack: a write a full storage refuses says so")
   strictEqual(warnings.pop(), "Blackjack run not stored", "blackjack: and is warned of")
   strictEqual(settings.changeHighScores(noting), "noted", "high scores: a change a full storage refuses is made all the same")
+  strictEqual(settings.isHighScoresStored(), false, "high scores: and is known to end with the page")
   strictEqual(warnings.pop(), "High scores not stored", "high scores: and is warned of")
   deepStrictEqual(settings.readHighScores(), notedScores, "high scores: and the page goes on with it")
 }
@@ -913,6 +915,7 @@ for (const throwingCase of throwingCases) {
   const blackjackWritten = settings.writeBlackjackRun(blackjackValue)
   const scoresRead = settings.readHighScores()
   const scoresChanged = settings.changeHighScores(noting)
+  const isScoresStored = settings.isHighScoresStored()
   const wasPromptShown = settings.readGamesPromptShown()
   const isPromptStored = settings.storeGamesPromptShown()
   const removed = settings.removeFavorite({stopId: favoriteA.stopId, countMax: COUNT_MAX})
@@ -930,6 +933,7 @@ for (const throwingCase of throwingCases) {
   strictEqual(blackjackWritten, RunWriteKind.failed, `${throwingCase.name}: blackjack not stored`)
   deepStrictEqual(scoresRead, NO_SCORES, `${throwingCase.name}: high scores`)
   strictEqual(scoresChanged, "noted", `${throwingCase.name}: high scores changed`)
+  strictEqual(isScoresStored, false, `${throwingCase.name}: high scores not stored`)
   deepStrictEqual(recentAdded, [tripA], `${throwingCase.name}: recent trip added`)
   deepStrictEqual(wasPromptShown, true, `${throwingCase.name}: games prompt reads as shown`)
   deepStrictEqual(isPromptStored, false, `${throwingCase.name}: games prompt not stored`)

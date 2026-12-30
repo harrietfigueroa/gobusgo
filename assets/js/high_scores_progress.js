@@ -83,7 +83,8 @@ function isObject(value) {
   return typeof value === "object" && value !== null
 }
 
-function isScore(value) {
+/** Whether `value`, of any kind, is a score that some list takes. */
+export function isScore(value) {
   const isPositive = Number.isSafeInteger(value) && value >= 1
   return isPositive && value <= SCORE_MAX
 }
@@ -95,6 +96,11 @@ function isFinishId(value) {
 
 function matches({value, pattern}) {
   return typeof value === "string" && pattern.test(value)
+}
+
+/** Whether `value`, of any kind, is three letters from A to Z. */
+export function isInitials(value) {
+  return matches({value, pattern: INITIALS_PATTERN})
 }
 
 // Whether `value`, of any shape, holds what an open score does.
@@ -109,7 +115,7 @@ function isOpenScore(value) {
 }
 
 function isGivenScore(value) {
-  return isOpenScore(value) && matches({value: value.initials, pattern: INITIALS_PATTERN})
+  return isOpenScore(value) && isInitials(value.initials)
 }
 
 function unsentFrom(value) {
@@ -257,7 +263,7 @@ export function finishNoted({scores, finish, entryId}) {
  * given score already.
  */
 export function initialsGiven({scores, list, entryId, initials}) {
-  assertCondition(matches({value: initials, pattern: INITIALS_PATTERN}), "high scores: initials are three letters from A to Z")
+  assertCondition(isInitials(initials), "high scores: initials are three letters from A to Z")
   const {open, given} = scores.unsent[list]
   const isOpen = open !== null && open.entryId === entryId
 

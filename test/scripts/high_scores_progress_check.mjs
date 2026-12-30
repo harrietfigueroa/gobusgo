@@ -489,6 +489,7 @@ for (const {name, storage, warning} of [
   const {unsent, warnings} = windowOver({storage})
   strictEqual(unsent.note(finishOf({finishId: "won"})).kind, HighScoreChangeKind.opened, `${name}: a finish is noted`)
   strictEqual(unsent.note(finishOf({finishId: "won"})).kind, HighScoreChangeKind.seen, `${name}: once`)
+  strictEqual(unsent.isStored(), false, `${name}: by the page alone, which it tells`)
   const {open} = unsent.read()[solitaire]
   const {sending} = unsent.giveInitials({list: solitaire, entryId: open.entryId, initials: INITIALS})
   deepStrictEqual(unsent.listGiven(), [sending], `${name}: its initials are kept`)
@@ -511,7 +512,9 @@ for (const {name, storage, warning} of [
   storage.isFull = true
   first.unsent.note(finishOf({finishId: "refused"}))
   storage.isFull = false
+  strictEqual(first.unsent.isStored(), false, "a score that a write was refused for is the page's")
   first.unsent.note(finishOf({finishId: "run", list: trainSnake}))
+  strictEqual(first.unsent.isStored(), true, "until a later write is taken")
   strictEqual(second.unsent.read()[solitaire].open.finishId, "refused", "a later write stores what one before it could not")
   second.unsent.note(finishOf({finishId: "hands", list: blackjack}))
   strictEqual(first.unsent.read()[blackjack].open.finishId, "hands", "after which the page reads storage again")
@@ -523,6 +526,7 @@ for (const {name, storage, warning} of [
   const text = storage.scoresText()
   first.unsent.note(finishOf({finishId: "medium", list: sudokuMedium}))
   strictEqual(storage.scoresText(), text, "a page that kept a score of its own writes over no other window's")
+  deepStrictEqual([first.unsent.isStored(), second.unsent.isStored()], [false, true], "which alone are stored")
   const {[sudokuEasy]: easy, [sudokuMedium]: medium} = first.unsent.read()
   deepStrictEqual([easy.open.finishId, medium.open.finishId], ["easy", "medium"], "and goes on with its own")
 }
@@ -597,6 +601,7 @@ for (const {name, storage, warning} of [
   unsent.note(finishOf({finishId: "older"}))
   strictEqual(unsent.read()[solitaire].open.finishId, "older", "a page keeps its own scores beside a later version's value")
   strictEqual(storage.scoresText(), later, "which stays as it is")
+  strictEqual(unsent.isStored(), false, "and are told to be the page's")
 }
 
 // The longest value there can be is one that is read back.
