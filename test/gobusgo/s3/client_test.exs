@@ -6,6 +6,7 @@ defmodule Gobusgo.S3.ClientTest do
 
   import ExUnit.CaptureLog
 
+  alias Gobusgo.Assert.AssertionError
   alias Gobusgo.S3.Client
 
   @stub_name __MODULE__
@@ -167,12 +168,12 @@ defmodule Gobusgo.S3.ClientTest do
   end
 
   describe "a request that raises" do
-    test "raises in its caller and logs nothing of its own" do
+    test "raises in its caller by the exception's name and logs nothing of its own" do
       Req.Test.stub(@stub_name, fn _conn -> raise ArgumentError, "the key a/b" end)
 
       log =
         capture_log(fn ->
-          assert_raise ArgumentError, "the key a/b", fn ->
+          assert_raise AssertionError, "the request raised ArgumentError", fn ->
             Client.request(request(), options())
           end
         end)

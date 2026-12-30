@@ -42,7 +42,7 @@ No credential is logged or put into an error, and the process reports its state 
 - A network fault is retried for a read, a listing, a lookup, and a deletion. It is not retried for a write: the object may be stored, and a second conditional write would then answer 412.
 - A body longer than the caller's bound is cut off and returned as `:body_too_large`.
 - A request lasts at most `Gobusgo.S3.Client.duration_ms_max/0`, 25 seconds: up to 10 for the credentials process to answer, then the 15 above. A caller with a timeout of its own, such as `Gobusgo.HighScores` with 60 seconds for an operation of at most two requests, sets it past that, so it sees the backend's own outcome.
-- What the request's task raises is raised in the caller, and the task logs nothing: a task's log prints the arguments of its stack, which hold the key, the body, and the credentials.
+- What the request's task raises is raised in the caller as a `Gobusgo.Assert.AssertionError` that names the exception, with each stack frame's arguments reduced to their arity (`Gobusgo.Crash.arities/1`), and the task logs nothing. An ordinary raise has no arguments in its stack, but a `FunctionClauseError`, an `UndefinedFunctionError`, and a failed built-in function have those of the first frame, and an exception can hold a term, any of which can be the key, the body, or the credentials. An exit or a throw is not caught: the task logs its value, and the linked caller ends with it. The one exit of the HTTP client's pool names the pool alone. `test/gobusgo/s3/client_log_test.exs` reads everything the VM logs.
 
 ## Operations and outcomes
 

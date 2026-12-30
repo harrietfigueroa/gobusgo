@@ -18,6 +18,11 @@ defmodule Gobusgo.CrashTest do
     refute stack =~ "key"
   end
 
+  test "a stacktrace keeps its frames, each with its arity" do
+    frames = [{Crash, :read, ["a rider's key", 1], [line: 3]}, {Crash, :err, 1, []}]
+    assert Crash.arities(frames) == [{Crash, :read, 2, [line: 3]}, {Crash, :err, 1, []}]
+  end
+
   for {reason, message} <- [
         {:killed, ":killed"},
         {{:shutdown, "a rider's key"}, ":shutdown"},
