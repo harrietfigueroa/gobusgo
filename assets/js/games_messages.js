@@ -35,7 +35,8 @@ export const RequestKind = Object.freeze({load: "load", start: "start", act: "ac
  *
  * - `{kind: ready}`, once: the module is loaded.
  * - `{kind: state, game, session, state}`: the state to draw.
- * - `{kind: store, game, session, value}`: what to store of the session.
+ * - `{kind: store, game, session, value, finish}`: what to store of the session,
+ *   and the finish of its game, of a `FinishKind`.
  * - `{kind: ended, game, session}`: the session has ended, after every other
  *   answer of it.
  * - `{kind: received}`: one start, act, or end is handled, after its answers.
@@ -55,6 +56,30 @@ export const GAME_END_MS_MAX = 2 * 1000
  * or at a deal at most, and then for its own.
  */
 export const GAME_ANSWER_MS_MAX = 5 * 1000
+
+/** The high score lists, under the names the server gives them. */
+export const HighScoreList = Object.freeze({
+  sudokuEasy: "sudoku-easy",
+  sudokuMedium: "sudoku-medium",
+  sudokuHard: "sudoku-hard",
+  trainSnake: "train-snake",
+  solitaire: "solitaire",
+  blackjack: "blackjack"
+})
+
+/**
+ * Whether the game of a store answer ended in its session with a score: `{kind:
+ * none}`, or `{kind: finished, finishId, list, score}`. The score is a whole number
+ * from 1, of seconds, riders, or chips, in the `HighScoreList` it is for, and the
+ * `finishId` is a text that no other game of that list has. Every value stored of
+ * the game from its end on has its finish, and a game that storage held over has
+ * none.
+ *
+ * Every state of a game that is over has a `finishKey`, the `{list, finishId}` of
+ * its finish, whichever session it ended in and whether it came to a score or not. A
+ * state of a game in play has none.
+ */
+export const FinishKind = Object.freeze({none: "none", finished: "finished"})
 
 /** Sudoku's levels, under the core's names. */
 export const SudokuLevel = Object.freeze({easy: "easy", medium: "medium", hard: "hard"})
@@ -95,7 +120,8 @@ export const SudokuActionKind = Object.freeze({
  * - `preparing`: the puzzle is being made.
  * - `board`: a game, with its `phase`, its `givens`, `digits`, and `notes`,
  *   a number for each of 81 cells, its `repeatedCells`, its `elapsedMs`,
- *   and `canUndo`. A level opens paused, and its clock starts at `resume`.
+ *   and `canUndo`. A level opens paused, and its clock starts at `resume`. A
+ *   solved one has its `finishKey`.
  * - `unavailable`: no puzzle was found for that date and level.
  *
  * Its value to store is `{date, level, record, isOverwriting}`, sent after
@@ -163,12 +189,18 @@ export const TrainSnakeActionKind = Object.freeze({
  * - `riderCount`, of this run, `bestRiderCount`, of the best run, this one
  *   included, and `isBestRun`, whether this run set it.
  *
- * An `over` state holds the run's `ending` too.
+ * An `over` state holds the run's `ending` and its `finishKey` too.
  *
- * Its value to store is `{riderCount}`, sent at each rider that makes the run
- * the best one the session knows of. The run is never stored.
+ * Its value to store is of a `TrainSnakeValueKind`. The run is never stored.
  */
 export const TrainSnakeStateKind = Object.freeze({ready: "ready", running: "running", paused: "paused", over: "over"})
+
+/**
+ * What a session of Train Snake has to store: `{kind: best, riderCount}`, at each
+ * rider that makes the run the best one the session knows of, and `{kind: none}`,
+ * at the end of a run with a rider, whose finish it is sent for.
+ */
+export const TrainSnakeValueKind = Object.freeze({best: "best", none: "none"})
 
 /**
  * How many cards a suit has, the core's number. A card is a number from 0 to
@@ -278,6 +310,7 @@ export const SolitaireActionKind = Object.freeze({
  *     foundation holds from its ace up. Cards are in lists, the top one last.
  *   - `liftableCards`, each card a move can take, with the cards on it: none in
  *     a game that is paused or won.
+ *   - `finishKey`, of a won game alone, since its id names every card of the deal.
  *
  * Each holds a `reply`, of a `SolitaireReplyKind`. No state names a card that
  * lies face down.
@@ -374,7 +407,7 @@ export const BlackjackActionKind = Object.freeze({
  *   face up.
  * - `bets`, each bet a hand takes, the lowest first, as `{bet, isOffered}`, and
  *   `moves`, those the hand in play takes.
- * - `reply`, of a `BlackjackReplyKind`.
+ * - `reply`, of a `BlackjackReplyKind`, and in an `over` state the `finishKey`.
  *
  * No state names the dealer's card that lies face down, or a card not drawn yet.
  *

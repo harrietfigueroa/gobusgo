@@ -42,6 +42,10 @@ defmodule Gobusgo.S3.Client do
     * `:body_too_large`: the response exceeds the request's `:bytes_max`
     * `:credentials_unavailable`: the credentials function returned an error
 
+  Whatever a request raises is raised in the caller as a
+  `Gobusgo.Assert.AssertionError` that names the exception, with each frame's
+  arity in place of its arguments, so it holds no key, body, or credentials.
+
   ## Options
 
   Each defaults to its value under `config :gobusgo, Gobusgo.S3`.
@@ -58,6 +62,7 @@ defmodule Gobusgo.S3.Client do
   """
 
   alias Gobusgo.Assert
+  alias Gobusgo.Crash
   alias Gobusgo.S3.Credentials
 
   # https://docs.aws.amazon.com/AmazonS3/latest/API/ErrorResponses.html — checked 2026-10-11
@@ -99,9 +104,12 @@ defmodule Gobusgo.S3.Client do
       {:ok, credentials} ->
         # The request runs in a task so that the deadline bounds every
         # attempt and every wait between attempts together.
-        task = Task.async(fn -> send_request(request, credentials, settings) end)
+        task = Task.async(fn -> try_request(request, credentials, settings) end)
 
         case Task.yield(task, @deadline_ms) || Task.shutdown(task, :brutal_kill) do
+          {:ok, {:raised, message, stacktrace}} ->
+            reraise Assert.AssertionError, [message: message], stacktrace
+
           {:ok, outcome} ->
             outcome
 
@@ -116,6 +124,13 @@ defmodule Gobusgo.S3.Client do
         {:error, :credentials_unavailable}
     end
   end
+
+  @doc """
+  Milliseconds a request lasts at most: the wait for the credentials the
+  application holds, then the deadline of its attempts together.
+  """
+  @spec duration_ms_max() :: pos_integer()
+  def duration_ms_max, do: Credentials.fetch_timeout_ms() + @deadline_ms
 
   @doc """
   The address S3 serves `location.bucket` at in `location.region`: the
@@ -155,6 +170,22 @@ defmodule Gobusgo.S3.Client do
   end
 
   defp held_credentials, do: Credentials.fetch(Credentials)
+
+  # What is raised can hold the request's key, its body, or the credentials.
+  # The first frame of a FunctionClauseError, an UndefinedFunctionError, or a
+  # failed built-in function has its arguments, and an exception can have a
+  # term, or a message made of one. An assertion's message is the one
+  # `send_request/3` writes, which names a module alone.
+  defp try_request(request, credentials, settings) do
+    send_request(request, credentials, settings)
+  rescue
+    error in Assert.AssertionError ->
+      {:raised, error.message, Crash.arities(__STACKTRACE__)}
+
+    exception ->
+      message = "the request raised #{inspect(exception.__struct__)}"
+      {:raised, message, Crash.arities(__STACKTRACE__)}
+  end
 
   defp send_request(request, credentials, settings) do
     request_options =

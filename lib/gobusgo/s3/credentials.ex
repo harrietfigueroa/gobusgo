@@ -85,6 +85,10 @@ defmodule Gobusgo.S3.Credentials do
   @spec fetch(GenServer.server()) :: {:ok, t()} | {:error, :unavailable}
   def fetch(server), do: GenServer.call(server, :fetch, @call_timeout_ms)
 
+  @doc "Milliseconds `fetch/1` waits for its answer at most."
+  @spec fetch_timeout_ms() :: pos_integer()
+  def fetch_timeout_ms, do: @call_timeout_ms
+
   @impl GenServer
   def init(server), do: {:ok, server}
 

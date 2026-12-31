@@ -12,6 +12,7 @@ defmodule Gobusgo.Application do
   alias Gobusgo.Gbfs.VehicleTiles
   alias Gobusgo.Gbfs.VehicleTypeRecords
   alias Gobusgo.Gtfs.FeedProgress
+  alias Gobusgo.HighScores
   alias Gobusgo.OneBusAway.RequestGate
   alias Gobusgo.Region
   alias Gobusgo.S3.Credentials
@@ -75,6 +76,7 @@ defmodule Gobusgo.Application do
          {:ok, public_host} <- Config.public_host(),
          {:ok, %{scheduled: scheduled}} <- Config.ingestion(),
          {:ok, %{recorded: recorded}} <- Config.usage(),
+         {:ok, %{kept: kept}} <- Config.high_scores(),
          {:ok, shared_vehicles} <- Config.shared_vehicles(),
          {:ok, _vehicle_motion} <- Config.vehicle_motion(),
          {:ok, storage} <- Config.storage(),
@@ -162,6 +164,7 @@ defmodule Gobusgo.Application do
              holder_item_count_max: GobusgoWeb.VehicleLive.OpenStops.open_count_max()}
           ] ++
           usage_children(recorded) ++
+          high_score_children(kept, region) ++
           pace_children(scheduled) ++
           [
             {RequestGate, name: RequestGate},
@@ -221,6 +224,15 @@ defmodule Gobusgo.Application do
   # connections the endpoint's shutdown ends are in the recorder's last file.
   defp usage_children(true), do: [{Usage, name: Usage}]
   defp usage_children(false), do: []
+
+  # The lists are read through the storage the credentials above open, in
+  # tasks the start does not wait for, and the endpoint starts after their
+  # table exists.
+  defp high_score_children(true, %Region{time_zone: time_zone}) do
+    [{HighScores.Supervisor, name: HighScores, time_zone: time_zone}]
+  end
+
+  defp high_score_children(false, _region), do: []
 
   # The pace table writes its day through the storage the credentials above
   # open, so it starts after them and stops before them.

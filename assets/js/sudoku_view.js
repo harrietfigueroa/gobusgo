@@ -10,6 +10,7 @@
 // game, writes into it.
 
 import {button, element} from "./dom_element.js"
+import {finishOffer} from "./finish_offer.js"
 import {timeText} from "./game_time_text.js"
 import {
   HIDDEN_TEXT_CLASS_NAME,
@@ -27,6 +28,7 @@ import {
 } from "./game_view_parts.js"
 import {startGame} from "./games_client.js"
 import {GameName, SudokuActionKind} from "./games_messages.js"
+import {gamesStore} from "./games_store.js"
 import {writeMessage} from "./message.js"
 import {storedSettings} from "./stored_settings.js"
 import {ProgressChangeKind, dateOf} from "./sudoku_progress.js"
@@ -419,6 +421,7 @@ function start({container}) {
   const date = today()
   const stored = storedSettings.openSudokuDay(date)
   const opened = openedView({date, stored})
+  const offer = finishOffer({name: GameName.sudoku, takeFocus})
   let {state} = opened
   let session = null
 
@@ -427,6 +430,7 @@ function start({container}) {
     const isHeld = elements.root.contains(focused)
     state = step.state
     draw({elements, state})
+    offer.show(state.screen.board)
     // The cover holds focus itself only while it has no button to hold it.
     const isUnplaced = focused === elements.cover.root || isOutOfReach(focused)
     const isLost = isHeld && isUnplaced
@@ -454,11 +458,11 @@ function start({container}) {
   }
 
   // Where another tab is ahead on the level, the board goes on from there.
-  function store(value) {
-    const change = storedSettings.writeSudokuLevel(value)
+  function store(answer) {
+    const change = gamesStore.storeSudoku(answer)
 
     if (change === ProgressChangeKind.behind) {
-      reopenSession(value.date)
+      reopenSession(answer.value.date)
     }
   }
 
@@ -576,6 +580,8 @@ function start({container}) {
   }
 
   listen()
+  elements.solved.root.append(offer.button)
+  elements.solved.root.after(offer.note)
   const endKeeping = keepFocusedInView({root: elements.root, header: elements.header.root, body: elements.body})
   container.append(elements.root)
   follow(opened)
@@ -585,6 +591,7 @@ function start({container}) {
     // Every listener is on an element of this session, which leaves the page
     // with it.
     destroy() {
+      offer.end()
       endKeeping()
       session.destroy()
     }

@@ -7,7 +7,7 @@
 
 import {deepStrictEqual, throws} from "node:assert/strict"
 import {AssertionError} from "../../assets/js/core/assert.js"
-import {EffectKind, WindowEventKind, WindowKind, closedWindow, isReloadShown, isRowShown, transition} from "../../assets/js/game_window_state.js"
+import {EffectKind, WindowEventKind, WindowKind, closedWindow, isOpenOn, isReloadShown, isRowShown, transition} from "../../assets/js/game_window_state.js"
 
 const CHESS = "chess"
 const CHECKERS = "checkers"
@@ -114,6 +114,18 @@ for (const [index, {event, effects}] of run.entries()) {
 
 deepStrictEqual(runState, checkersOpenOfBoth, "a run of opens keeps one session per game")
 
+// A page that is hidden has not closed its window.
+const shownCases = [
+  {name: "an open window shows its game", state: chessOpen, shown: CHESS, isShown: true},
+  {name: "and no other that has a session", state: checkersOpenOfBoth, shown: CHESS, isShown: false},
+  {name: "a window on a hidden page still shows it", state: chessOpenHidden, shown: CHESS, isShown: true},
+  {name: "a closed window shows none", state: closedPlayed, shown: CHESS, isShown: false}
+]
+
+for (const {name, state, shown, isShown} of shownCases) {
+  deepStrictEqual(isOpenOn({state, name: shown}), isShown, name)
+}
+
 const rowCases = [
   {name: "a row of a registered game is shown", row: CHECKERS, names: gameNames, isShown: true},
   {name: "a row of a game the script does not hold is hidden", row: UNKNOWN, names: gameNames, isShown: false},
@@ -151,5 +163,5 @@ for (const {name, state, event} of refusedCases) {
 }
 
 const START_CASE_COUNT = 2
-const caseCount = START_CASE_COUNT + transitionCases.length + run.length + rowCases.length + reloadCases.length + refusedCases.length
+const caseCount = START_CASE_COUNT + transitionCases.length + run.length + shownCases.length + rowCases.length + reloadCases.length + refusedCases.length
 console.log(`game window state: ${caseCount} cases pass`)

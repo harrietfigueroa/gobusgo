@@ -8,7 +8,9 @@
 import {deepStrictEqual, fail, strictEqual, throws} from "node:assert/strict"
 import {AssertionError} from "../../assets/js/core/assert.js"
 import {FailureReason, MESSAGE_WAITING_COUNT_MAX, createGamesLink} from "../../assets/js/games_link.js"
-import {AnswerKind, GAME_ANSWER_MS_MAX, GAME_END_MS_MAX, GAME_START_MS_MAX, GameName, RequestKind} from "../../assets/js/games_messages.js"
+import {AnswerKind, FinishKind, GAME_ANSWER_MS_MAX, GAME_END_MS_MAX, GAME_START_MS_MAX, GameName, RequestKind} from "../../assets/js/games_messages.js"
+
+const finish = Object.freeze({kind: FinishKind.none})
 
 const game = GameName.sudoku
 const add = {kind: "add"}
@@ -55,7 +57,7 @@ function harness() {
       game,
       options,
       onState(state) { heard.push({state}) },
-      onStore(value) { heard.push({value}) },
+      onStore(stored) { heard.push(stored) },
       onFailure() { heard.push("failure") }
     })
     return {session, heard}
@@ -136,7 +138,7 @@ function stateOf({session, state}) {
 }
 
 function storeOf({session, value}) {
-  return {kind: AnswerKind.store, game, session, value}
+  return {kind: AnswerKind.store, game, session, value, finish}
 }
 
 function endOf(session) {
@@ -164,7 +166,7 @@ function endedOf(session) {
   worker.answered(stateOf({session: 1, state: "drawn"}))
   deepStrictEqual(sessionWaits(), [], "a first state ends the wait")
   worker.answered(storeOf({session: 1, value: "kept"}))
-  deepStrictEqual(heard, [{state: "drawn"}, {value: "kept"}], "a session hears its states and its values to store")
+  deepStrictEqual(heard, [{state: "drawn"}, {value: "kept", finish}], "a session hears its states and its values to store")
   worker.answered(received)
   worker.answered(received)
   strictEqual(timers.size, 1, "a message without its answer is waited for")
@@ -227,7 +229,7 @@ function endedHarness({beforeEnd}) {
   strictEqual(worker.isTerminated, false, "the worker goes on until the end is answered")
   worker.answered(endedOf(1))
   worker.answered(received)
-  deepStrictEqual(heard, [{state: "drawn"}, {value: "paused"}], "the value is delivered and the state is not")
+  deepStrictEqual(heard, [{state: "drawn"}, {value: "paused", finish}], "the value is delivered and the state is not")
   strictEqual(worker.isTerminated, true, "the worker is ended")
   strictEqual(timers.size, 0, "nothing is left waiting")
   deepStrictEqual(reports, [], "and nothing failed")
@@ -262,7 +264,7 @@ function endedHarness({beforeEnd}) {
   worker.answered(storeOf({session: 1, value: "kept"}))
   worker.answered(endedOf(1))
   strictEqual(worker.isTerminated, false, "the worker goes on")
-  deepStrictEqual(heard, [{state: "drawn"}, {value: "kept"}], "the ended session's value is delivered")
+  deepStrictEqual(heard, [{state: "drawn"}, {value: "kept", finish}], "the ended session's value is delivered")
   worker.answered(stateOf({session: SECOND, state: "second"}))
   deepStrictEqual(second.heard, [{state: "second"}], "the new session is heard")
 }

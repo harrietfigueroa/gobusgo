@@ -8,7 +8,7 @@
 
 import {deepStrictEqual, fail, ok, strictEqual, throws} from "node:assert/strict"
 import {readFileSync} from "node:fs"
-import {AnswerKind, SudokuActionKind, SudokuLevel, SudokuPhase, SudokuStateKind} from "../../assets/js/games_messages.js"
+import {AnswerKind, FinishKind, HighScoreList, SudokuActionKind, SudokuLevel, SudokuPhase, SudokuStateKind} from "../../assets/js/games_messages.js"
 import {WakeKind} from "../../assets/js/games_worker_sessions.js"
 import {sudokuGame} from "../../assets/js/sudoku_session.js"
 import * as binding from "../../priv/static/assets/games/gobusgo_games.js"
@@ -315,11 +315,13 @@ deepStrictEqual({...binding.sudokuPhaseNames()}, {...SudokuPhase}, "the phases a
   const solved = act({step: resumed, action: {kind: SudokuActionKind.enterDigit, cell: 0, digit: 1}, nowMs: 500})
   strictEqual(boardOf(solved).phase, SudokuPhase.solved, "the last digit solves it")
   strictEqual(storeOf(solved).record.isSolved, true, "and is stored as solved")
+  deepStrictEqual(solved.answers.find(isStoreAnswer).finish, {kind: FinishKind.finished, finishId: `${DATE} easy`, list: HighScoreList.sudokuEasy, score: 60}, "with its finish, in the whole seconds its clock shows")
   deepStrictEqual(solved.wake, {kind: WakeKind.none}, "a solved game's clock stands")
   const older = {date: DATE, levels: {easy: {...nearlySolved, puzzleVersion: 0}}}
   const goneOn = act({step: start({stored: older}), action: {kind: SudokuActionKind.resume}, nowMs: 0})
   const paused = act({step: goneOn, action: {kind: SudokuActionKind.pause}, nowMs: 10})
   strictEqual(storeOf(paused).record.puzzleVersion, 0, "a game of another version goes on, and keeps its version")
+  deepStrictEqual(paused.answers.find(isStoreAnswer).finish, {kind: FinishKind.none}, "and a pause has no finish")
   const solvedDigits = nearlySolved.digits.with(0, 1)
   const solvedStart = start({stored: {date: DATE, levels: {easy: {...nearlySolved, digits: solvedDigits}}}})
   strictEqual(boardOf(solvedStart).phase, SudokuPhase.solved, "a stored solved game is drawn solved")

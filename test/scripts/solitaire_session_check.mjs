@@ -15,7 +15,9 @@ import {
   AnswerKind,
   CARD_RANK_COUNT,
   CardSuit,
+  FinishKind,
   GameName,
+  HighScoreList,
   RequestKind,
   SolitaireActionKind,
   SolitaireAgreementKind,
@@ -42,6 +44,7 @@ const SECOND_SEED = 2
 const THIRD_SEED = 3
 const MISSED_SEED = 4
 const NO_WAKE = Object.freeze({kind: WakeKind.none})
+const NO_FINISH = Object.freeze({kind: FinishKind.none})
 const NO_REPLY = Object.freeze({kind: SolitaireReplyKind.none})
 // The number of an action whose case names none, and the answer to it.
 const ACTION_NUMBER = 1
@@ -61,6 +64,7 @@ const SECOND_DEAL_NUMBER = 2
 // A move and the undo that takes it back.
 const REVISIONS_PER_MOVE_UNDONE = 2
 const SESSION = 1
+const SECOND_MS = 1000
 // A code's count of cards, and the numbers of the piles it moves them between.
 const CARD_COUNT_UNIT = 256
 const PLACE_UNIT = 16
@@ -256,7 +260,7 @@ strictEqual(binding.solitaireRankCount(), CARD_RANK_COUNT, "the count of ranks i
     reply: NO_REPLY
   }
   const value = {record: recordOf(), refused: NO_STORED_GAME, agreed: NO_AGREEMENT}
-  deepStrictEqual(step.answers, [{kind: AnswerKind.store, value}, {kind: AnswerKind.state, state: expected}], "a deal is stored, and then drawn in plain lists")
+  deepStrictEqual(step.answers, [{kind: AnswerKind.store, value, finish: NO_FINISH}, {kind: AnswerKind.state, state: expected}], "a deal is stored, and then drawn in plain lists")
   deepStrictEqual(step.wake, NO_WAKE, "a game that waits for its first move wakes for nothing")
   strictEqual(columns.length, COLUMN_COUNT, "there are seven columns")
   strictEqual(cardsNamedIn(stateOf(step)).size, DEAL_FACE_UP_COUNT, "and a state names no card that lies face down")
@@ -426,6 +430,9 @@ strictEqual(binding.solitaireRankCount(), CARD_RANK_COUNT, "the count of ranks i
   deepStrictEqual(step.wake, NO_WAKE, "and wakes for nothing")
   const {record} = storeOf(step)
   deepStrictEqual(record, recordOf({codes: firstDeal.solution, elapsedMs, isWon: true}), "a win is stored")
+  const {finish} = step.answers.find(isStoreAnswer)
+  deepStrictEqual(finish, {kind: FinishKind.finished, finishId: textOfCards(firstDeal.deal), list: HighScoreList.solitaire, score: Math.floor(elapsedMs / SECOND_MS)}, "with its finish, in whole seconds")
+  deepStrictEqual(before.answers.find(isStoreAnswer).finish, NO_FINISH, "which the move before it had not")
   const refused = act({game, step, action: {kind: SolitaireActionKind.undo, number: 900}, nowMs})
   deepStrictEqual(stateOf(refused).reply, {kind: SolitaireReplyKind.refused, number: 900, reason: SolitaireRefusal.won}, "an undo after a win is refused")
   const resumed = act({game, step, action: {kind: SolitaireActionKind.resume, stored: found(record)}, nowMs})
@@ -559,7 +566,7 @@ strictEqual(binding.solitaireRankCount(), CARD_RANK_COUNT, "the count of ranks i
     deepStrictEqual(storeOf(step), {record: recordOf(), refused: stored, agreed: NO_AGREEMENT}, `the first deal is stored as such over it: ${name}`)
     const {game: other, step: ready} = dealt()
     const caughtUp = act({game: other, step: ready, action: {kind: SolitaireActionKind.catchUp, stored}, nowMs: 0})
-    const healing = {kind: AnswerKind.store, value: {record: recordOf(), refused: stored, agreed: NO_AGREEMENT}}
+    const healing = {kind: AnswerKind.store, value: {record: recordOf(), refused: stored, agreed: NO_AGREEMENT}, finish: NO_FINISH}
     deepStrictEqual(caughtUp.answers, [{kind: AnswerKind.state, state: {...stateOf(ready), reply: ACCEPTED}}, healing], `a game held is stored over it at once: ${name}`)
     const healed = act({game: other, step: caughtUp, action: {kind: SolitaireActionKind.resume, stored: found(recordOf())}, nowMs: 0})
     deepStrictEqual(kindsOf(healed), [AnswerKind.state], `and not once storage holds it: ${name}`)

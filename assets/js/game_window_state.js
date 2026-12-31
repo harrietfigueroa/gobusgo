@@ -49,6 +49,11 @@ export function isReloadShown({rowNames, gameNames}) {
   return true
 }
 
+/** Whether the window is open on `name`, on a page that is hidden too. */
+export function isOpenOn({state, name}) {
+  return state.kind === WindowKind.open && state.name === name
+}
+
 /**
  * The state after `event`, and the effects it asks for, to be applied in
  * order. `gameNames` names every registered game, and an open names one of

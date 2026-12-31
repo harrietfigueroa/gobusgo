@@ -15,7 +15,8 @@
 // where storage has none of it, or one that is not ahead.
 
 import {assertCondition, unreachable} from "#core/assert.js"
-import {AnswerKind, SudokuActionKind, SudokuStateKind} from "./games_messages.js"
+import {NO_FINISH, timedFinishOf} from "./game_finish.js"
+import {AnswerKind, HighScoreList, SudokuActionKind, SudokuLevel, SudokuStateKind} from "./games_messages.js"
 import {WakeKind} from "./games_worker_sessions.js"
 import {changeCountOf, isRecordAhead} from "./sudoku_progress.js"
 
@@ -28,6 +29,15 @@ const SECOND_MS = 1000
 const STORE_GAP_SECONDS = 10
 const NO_WAKE = Object.freeze({kind: WakeKind.none})
 const NO_RECORD = Object.freeze({kind: RecordKind.missing})
+const listOfLevel = Object.freeze({
+  [SudokuLevel.easy]: HighScoreList.sudokuEasy,
+  [SudokuLevel.medium]: HighScoreList.sudokuMedium,
+  [SudokuLevel.hard]: HighScoreList.sudokuHard
+})
+
+function finishKeyOf({date, level}) {
+  return {list: listOfLevel[level], finishId: `${date} ${level}`}
+}
 
 function wholeSecondsOf(elapsedMs) {
   return Math.floor(elapsedMs / SECOND_MS)
@@ -119,11 +129,12 @@ export function sudokuGame(binding) {
     const {game} = entry
     const {givens, digits, notes, history, elapsedMs} = recordOf(entry)
     const repeated = binding.sudokuRepeatedCells(game)
-    return {
+    const phase = binding.sudokuPhase(game)
+    const board = {
       kind: SudokuStateKind.board,
       date,
       level,
-      phase: binding.sudokuPhase(game),
+      phase,
       givens,
       digits,
       notes,
@@ -131,6 +142,12 @@ export function sudokuGame(binding) {
       elapsedMs,
       canUndo: history.length > 0
     }
+
+    if (phase === Phase.solved) {
+      return {...board, finishKey: finishKeyOf({date, level})}
+    }
+
+    return board
   }
 
   function stateAnswer(session) {
@@ -142,8 +159,8 @@ export function sudokuGame(binding) {
   function storing(session) {
     const {date, level} = session
     const entry = openLevelOf(session)
-    const {isOverwriting, game} = entry
-    const answer = {kind: AnswerKind.store, value: {date, level, record: recordOf(entry), isOverwriting}}
+    const {isOverwriting, game, finish} = entry
+    const answer = {kind: AnswerKind.store, value: {date, level, record: recordOf(entry), isOverwriting}, finish}
     const next = withOpenLevel({session, entry: {...entry, storedMs: game.elapsedMs, isOverwriting: false}})
     return {session: next, answer}
   }
@@ -205,7 +222,8 @@ export function sudokuGame(binding) {
       puzzleVersion: record.puzzleVersion,
       changeCount: changeCountOf(record),
       storedMs: game.elapsedMs,
-      isOverwriting
+      isOverwriting,
+      finish: NO_FINISH
     }
     return {kind: RecordKind.found, entry, isOverwriting}
   }
@@ -361,6 +379,15 @@ export function sudokuGame(binding) {
     return drawnAndStored({session: next, nowMs})
   }
 
+  // A change is what solves a level, and a solved one takes no other.
+  function finishAfterChange({session, game}) {
+    if (binding.sudokuPhase(game) !== Phase.solved) {
+      return NO_FINISH
+    }
+
+    return timedFinishOf({...finishKeyOf(session), elapsedMs: game.elapsedMs})
+  }
+
   function change({session, rule, nowMs}) {
     const {session: next, isAccepted} = ruled({session, rule})
 
@@ -369,7 +396,8 @@ export function sudokuGame(binding) {
     }
 
     const entry = openLevelOf(next)
-    const counted = withOpenLevel({session: next, entry: {...entry, changeCount: entry.changeCount + 1}})
+    const finish = finishAfterChange({session: next, game: entry.game})
+    const counted = withOpenLevel({session: next, entry: {...entry, changeCount: entry.changeCount + 1, finish}})
     return drawnAndStored({session: counted, nowMs})
   }
 
@@ -408,7 +436,7 @@ export function sudokuGame(binding) {
       }
       case AttemptKind.found: {
         const game = binding.sudokuNewGame(outcome.puzzle.givens)
-        const entry = {kind: LevelKind.playing, game, puzzleVersion: puzzleVersionNow, changeCount: 0, storedMs: 0, isOverwriting}
+        const entry = {kind: LevelKind.playing, game, puzzleVersion: puzzleVersionNow, changeCount: 0, storedMs: 0, isOverwriting, finish: NO_FINISH}
         const next = withOpenLevel({session, entry})
         return stepOf({session: next, answers: [stateAnswer(next)], nowMs})
       }

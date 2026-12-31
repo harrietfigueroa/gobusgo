@@ -128,6 +128,7 @@ jobs:
       - run: node test/scripts/blackjack_view_state_check.mjs
       - run: node test/scripts/blackjack_view_text_check.mjs
       - run: node test/scripts/blackjack_layout_check.mjs
+      - run: node test/scripts/high_scores_finish_check.mjs
 
   # The accessibility checks: the ExUnit rules of Gobusgo.Test.Accessibility over the rendered pages, html-eslint over the files that test writes, the node scan of the front end's JavaScript, and the visual checks of the stylesheet and the route chip rule.
   accessibility:

@@ -123,6 +123,10 @@ defmodule Gobusgo.ApplicationTest do
            ]
   end
 
+  test "no high score is kept under test" do
+    assert Gobusgo.Config.high_scores() == {:ok, %{kept: false}}
+  end
+
   test "no source and no cleanup is scheduled under test" do
     assert Supervisor.which_children(Gobusgo.SchedulerSupervisor) == []
   end

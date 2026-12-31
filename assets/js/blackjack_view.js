@@ -21,6 +21,7 @@ import {
 } from "./blackjack_view_state.js"
 import {DEAL_TEXT, betText, chipsText, handCountText, moveText, newRunText} from "./blackjack_view_text.js"
 import {button, element} from "./dom_element.js"
+import {finishOffer} from "./finish_offer.js"
 import {
   HIDDEN_TEXT_CLASS_NAME,
   focusOn,
@@ -36,6 +37,7 @@ import {
 } from "./game_view_parts.js"
 import {startGame} from "./games_client.js"
 import {BlackjackMove, GameName} from "./games_messages.js"
+import {gamesStore} from "./games_store.js"
 import {writeMessage} from "./message.js"
 import {storedSettings} from "./stored_settings.js"
 import {unreachable} from "#core/assert.js"
@@ -201,6 +203,7 @@ function start({container}) {
   const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY)
   const roomResizes = new ResizeObserver(draw)
   const opened = openedView({atMs: now()})
+  const offer = finishOffer({name: GameName.blackjack, takeFocus})
   let {state} = opened
   let session = null
 
@@ -231,6 +234,7 @@ function start({container}) {
     const isHeld = elements.root.contains(focused)
     state = step.state
     draw()
+    offer.show(state.screen.table)
 
     if (isHeld) {
       settleFocus(focused)
@@ -245,13 +249,17 @@ function start({container}) {
   // can have grown above a control that keeps it.
   function settleFocus(focused) {
     if (isOutOfReach(focused)) {
-      focusOn(focusTargetElement({elements, state}))
+      takeFocus()
       return
     }
 
     if (elements.body.contains(focused)) {
       showInView(focused)
     }
+  }
+
+  function takeFocus() {
+    focusOn(focusTargetElement({elements, state}))
   }
 
   function send(event) {
@@ -263,7 +271,7 @@ function start({container}) {
       game: GameName.blackjack,
       options: {number, stored: storedSettings.readBlackjackRun()},
       onState(received) { send({kind: ViewEventKind.received, state: received}) },
-      onStore(value) { send({kind: ViewEventKind.wrote, outcome: storedSettings.writeBlackjackRun(value)}) },
+      onStore(answer) { send({kind: ViewEventKind.wrote, outcome: gamesStore.storeBlackjack(answer)}) },
       onFailure() { send({kind: ViewEventKind.failed}) }
     })
   }
@@ -280,7 +288,7 @@ function start({container}) {
         elements.status.textContent = effect.text
         break
       case ViewEffectKind.focus:
-        focusOn(focusTargetElement({elements, state}))
+        takeFocus()
         break
       default:
         unreachable(effect.kind, "blackjack view: an effect of unknown kind")
@@ -314,6 +322,8 @@ function start({container}) {
   }
 
   listen()
+  elements.controls.newRun.after(offer.button)
+  elements.controls.root.prepend(offer.note)
   const endKeeping = keepFocusedInView({root: elements.root, header: elements.header.root, body: elements.body})
   container.append(elements.root)
   follow(opened)
@@ -323,6 +333,7 @@ function start({container}) {
     // Every listener is on an element of this session, which leaves the page
     // with it.
     destroy() {
+      offer.end()
       roomResizes.disconnect()
       endKeeping()
       session.destroy()

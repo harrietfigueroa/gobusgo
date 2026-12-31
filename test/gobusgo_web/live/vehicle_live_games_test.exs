@@ -67,6 +67,7 @@ defmodule GobusgoWeb.VehicleLiveGamesTest do
     refute has_element?(view, "#panel-games")
     refute has_element?(view, @window)
     refute has_element?(view, "[id^=games-prompt]")
+    refute has_element?(view, "[id^=high-scores]")
   end
 
   test "a page with no registered game holds no tab, no panel, no window, and no prompt",
@@ -233,13 +234,64 @@ defmodule GobusgoWeb.VehicleLiveGamesTest do
       assert String.trim(text) == ""
     end
 
-    test "no part of the games sends the server an event" do
+    test "the list of games says that the page answers the high score events" do
+      assert has_element?(vehicle_page(), "ul#games[data-high-scores]")
+    end
+
+    test "no element of the games is bound to a server event" do
       view = vehicle_page()
 
       refute has_element?(view, "#panel-tab-games[phx-click]")
-      refute has_element?(view, "#games [phx-click]")
+      refute has_element?(view, "#panel-games [phx-click]")
       refute has_element?(view, @window <> " [phx-click]")
       refute has_element?(view, "#games-prompt [phx-click]")
+    end
+
+    test "the High scores button stands under the list of games and outside it" do
+      view = vehicle_page()
+
+      button = "#panel-games > #games ~ #high-scores-tab > button#high-scores-open[type=button]"
+      assert [text] = texts(view, button)
+      assert String.trim(text) == "High scores"
+      refute has_element?(view, "#games #high-scores-open")
+    end
+
+    # A page with no script, and one of a script that knows no high scores,
+    # leaves both as they are rendered.
+    test "the button and the line about a score are hidden until the browser shows them" do
+      view = vehicle_page()
+
+      assert has_element?(view, "#high-scores-open[hidden]")
+      assert has_element?(view, "#high-scores-offer[hidden]")
+    end
+
+    test "the button and the line about a score are left to the browser across patches" do
+      view = vehicle_page()
+
+      assert has_element?(view, "#high-scores-tab[phx-update=ignore] #high-scores-open")
+      assert has_element?(view, "#high-scores-tab[phx-update=ignore] #high-scores-offer")
+    end
+
+    test "the line about a score stands before the High scores button, with a button of its own" do
+      view = vehicle_page()
+
+      offer = "#high-scores-offer:has(~ #high-scores-open)"
+      assert [text] = texts(view, offer <> " > button#high-scores-offer-open[type=button]")
+      assert String.trim(text) == "Add your initials"
+    end
+
+    test "the line's button is described by the line" do
+      view = vehicle_page()
+
+      id = attribute(view, "#high-scores-offer-open", "aria-describedby")
+      assert texts(view, "#high-scores-offer > p##{id}") == ["You have a score for the top ten"]
+    end
+
+    test "the line about a score is no live region" do
+      view = vehicle_page()
+
+      refute has_element?(view, "#panel-games [role=status]")
+      refute has_element?(view, "#panel-games [aria-live]")
     end
   end
 end

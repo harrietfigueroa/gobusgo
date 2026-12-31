@@ -7,7 +7,8 @@ defmodule GobusgoWeb.RenderedPagesTest do
   # non-async case. What the browser builds after it connects is not here.
   # The Games tab, its window, and the prompt about the games are rendered
   # with sample games, the window once with the `open` attribute the browser
-  # sets, and the prompt once without the `hidden` one it removes.
+  # sets, and the prompt and what the tab offers of the high scores once each
+  # without the `hidden` one it removes.
   use ExUnit.Case, async: false
 
   import Phoenix.ConnTest
@@ -153,6 +154,20 @@ defmodule GobusgoWeb.RenderedPagesTest do
 
       assert shown != hidden
       check("vehicles-games-prompt", shown)
+    end
+
+    test "with the High scores button and the line about a score shown" do
+      AppEnv.put(Games, games: @games)
+      hidden = page("/vehicles")
+
+      with_button = String.replace(hidden, ~r/(<button id="high-scores-open"[^>]*) hidden/, "\\1")
+
+      with_line =
+        String.replace(with_button, ~r/(<div id="high-scores-offer"[^>]*) hidden/, "\\1")
+
+      assert with_button != hidden
+      assert with_line != with_button
+      check("vehicles-high-scores", with_line)
     end
   end
 

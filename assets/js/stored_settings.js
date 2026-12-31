@@ -128,9 +128,26 @@
 //   that is not JSON, and a value of another shape or version read as no run,
 //   which begins a new one, and so does a record the rules refuse. Losing it
 //   loses the run in play.
+// - `gobusgo:high-scores`: the scores that are in no high score list yet, and the
+//   ends of games already noted, as JSON, `{"version":1,"unsent":{"solitaire":
+//   {"open":{"finishId":"…","entryId":"…","score":312},"given":null}},"noted":
+//   {"solitaire":["…"]}}`: the version of this shape, and under the name of each
+//   list its two scores and its noted ids. `open` waits for the rider's initials,
+//   and `given` holds them as `initials`, three letters from A to Z, and waits for
+//   the server's answer; each is null for none. A `finishId`, 1 to 64 characters,
+//   tells one game's end from another; an `entryId`, 32 lowercase hexadecimal
+//   digits drawn at random, is the score's to the server; and a `score` is a whole
+//   number from 1 to 360000, of seconds, riders, or chips. The last 20 ids of a
+//   list are kept, the oldest first. A score or an id of another shape is left
+//   out. No key, text that is not JSON or is longer than 65536 characters, and a
+//   value of another shape read as nothing kept, and so does one of a later
+//   version, which is not written over. A write reads the key again and changes
+//   what it holds then, in one task. Where the key is blocked, or refuses a write,
+//   the page goes on with a value of its own, and stores it at a later change
+//   where the key still holds what it did. Losing it loses the scores not sent.
 // - `gobusgo:stored-settings-version`: the schema version of the keys
 //   above, as decimal text, now "2". A key added whose absence reads as its
-//   default, as the recent trips and the last eight are, leaves the stored
+//   default, as the recent trips and the last nine are, leaves the stored
 //   values as they are and needs no migration, so it keeps the version.
 //
 // The retired keys, which only a migration reads, and which it removes:
@@ -158,6 +175,7 @@
 import contract from "./stored_settings.json" with {type: "json"}
 import {assertCondition} from "#core/assert.js"
 import {NO_STORED_RUN, RunWriteKind, isWriteBehind, storedRunOf} from "./blackjack_progress.js"
+import {NO_SCORES, storedScoresOf, textOfScores} from "./high_scores_progress.js"
 import {GameWriteKind, NO_STORED_GAME, isBehind, storedGameOf} from "./solitaire_progress.js"
 import {NO_PROGRESS, ProgressChangeKind, progressAfter, progressOpened} from "./sudoku_progress.js"
 import {Theme, ThemeSetting, parseSetting} from "./theme.js"
@@ -189,6 +207,11 @@ const SHARED_VEHICLES_SHOWN = "on"
 const GAMES_PROMPT_SHOWN = "shown"
 const UNVERSIONED = 0
 const NO_RIDERS = 0
+
+// Whether a page goes on with high scores of its own, which storage did not take.
+const OwnScoresKind = Object.freeze({none: "none", kept: "kept"})
+const NO_OWN_SCORES = Object.freeze({kind: OwnScoresKind.none})
+const UNREADABLE_SCORES = Object.freeze({scores: NO_SCORES, isWritable: false, text: null})
 
 // The kinds of a stored entry read back as a favorite, a recent trip, or an
 // end of one.
@@ -258,6 +281,8 @@ export function migrateValues({version, values}) {
  */
 export function openStoredSettings({storage, warn}) {
   let isMigrated = false
+  // The high scores that a write did not store, with the text storage held then.
+  let ownScores = NO_OWN_SCORES
 
   // Runs `operation` on the storage, after the migration on first use, and
   // returns `fallback` when storage or the parse of what it holds throws.
@@ -335,6 +360,31 @@ export function openStoredSettings({storage, warn}) {
 
   function readBlackjackRun() {
     return guarded({description: "Blackjack run not readable", fallback: NO_STORED_RUN, operation: readBlackjackRunFrom})
+  }
+
+  // The high scores the page goes on with, and whether they can be written: over
+  // another window's, which is any text but the one a write was refused over, a
+  // page writes none of its own.
+  function highScoresNow() {
+    const read = guarded({description: "High scores not readable", fallback: UNREADABLE_SCORES, operation: readHighScoresFrom})
+
+    if (ownScores.kind === OwnScoresKind.none) {
+      return read
+    }
+
+    return {...read, scores: ownScores.scores, isWritable: read.isWritable && read.text === ownScores.text}
+  }
+
+  function writeHighScores({scores, isWritable}) {
+    if (!isWritable) {
+      return false
+    }
+
+    return guarded({
+      description: "High scores not stored",
+      fallback: false,
+      operation: (reached) => writeHighScoresTo({reached, scores})
+    })
   }
 
   // Stores the favorites of `change` when it changed them, and returns it.
@@ -561,6 +611,38 @@ export function openStoredSettings({storage, warn}) {
       }
 
       return written
+    },
+
+    /** The high scores this browser keeps, `{unsent, noted}`, each by the name of a list. */
+    readHighScores() {
+      return highScoresNow().scores
+    },
+
+    /** Whether storage holds the last change of the high scores, which otherwise ends with the page. */
+    isHighScoresStored() {
+      return ownScores.kind === OwnScoresKind.none
+    },
+
+    /**
+     * Changes the high scores by `rule`, which takes them as they are now and
+     * returns `{scores, outcome}`, and returns the outcome. A change that storage
+     * does not take is kept for as long as the page is.
+     */
+    changeHighScores(rule) {
+      const {scores: before, isWritable, text} = highScoresNow()
+      const {scores, outcome} = rule(before)
+
+      if (scores === before) {
+        return outcome
+      }
+
+      if (writeHighScores({scores, isWritable})) {
+        ownScores = NO_OWN_SCORES
+      } else {
+        ownScores = {kind: OwnScoresKind.kept, scores, text}
+      }
+
+      return outcome
     },
 
     /** The stored favorites, each once, at most `countMax` of them. */
@@ -808,6 +890,17 @@ function writeBlackjackRunTo({reached, record}) {
 
 function removeBlackjackRunFrom(reached) {
   reached.removeItem(StorageKey.blackjack)
+}
+
+function readHighScoresFrom(reached) {
+  const text = reached.getItem(StorageKey.highScores)
+  return {...storedScoresOf(text), text}
+}
+
+function writeHighScoresTo({reached, scores}) {
+  const text = textOfScores(scores)
+  reached.setItem(StorageKey.highScores, text)
+  return reached.getItem(StorageKey.highScores) === text
 }
 
 function migrateStorage(reached) {

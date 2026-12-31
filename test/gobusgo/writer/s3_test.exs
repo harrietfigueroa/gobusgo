@@ -114,6 +114,22 @@ defmodule Gobusgo.Writer.S3Test do
     assert FakeS3.get(bucket, @destination) == "content"
   end
 
+  test "answers already exists where S3 stored the object and answered the first attempt 500",
+       %{bucket: bucket} do
+    FakeS3.answer_next(bucket, [{:after_put, 500}])
+
+    assert write(bucket, @destination, "content") == {:error, :already_exists}
+    assert FakeS3.get(bucket, @destination) == "content"
+  end
+
+  test "answers io failure where S3 stored the object and the connection dropped",
+       %{bucket: bucket} do
+    FakeS3.answer_next(bucket, [{:after_put, :closed}])
+
+    assert write(bucket, @destination, "content") == {:error, :io_failure}
+    assert FakeS3.get(bucket, @destination) == "content"
+  end
+
   test "raises for a status S3 does not document for a write", %{bucket: bucket} do
     FakeS3.answer_next(bucket, [418])
 

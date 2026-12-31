@@ -63,6 +63,10 @@ defmodule Gobusgo.RetentionPolicy do
   The places file and its manifest under `places/` have no rule: nothing
   deletes them, and an old file stays until it is removed by hand.
 
+  The high score files under `high-scores/` have no rule either: an entry
+  stays for as long as it is among the ten of its list, whatever its age, and
+  `Gobusgo.HighScores` deletes the file of one that is pushed out.
+
   The cleanup is one `Gobusgo.Cleanup.run/2` every #{@cleanup_interval_ms}
   ms, with #{@cleanup_deadline_ms} ms to finish.
   """

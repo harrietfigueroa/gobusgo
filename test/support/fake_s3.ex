@@ -8,20 +8,28 @@ defmodule Gobusgo.Test.FakeS3 do
 
   `start/0` starts a bucket under the test's supervisor and returns it, and
   `options/1` are the backend options that reach it. `answer_next/2` makes
-  the bucket answer its next requests with given statuses and leave its
-  objects as they are, and `requests/1` returns what it was asked, the
-  oldest first. `cache_control/2` is the `Cache-Control` an object was
-  stored with, which S3 keeps with the object and answers it with.
+  the bucket give its next requests the answers it is given, and
+  `requests/1` returns what it was asked, the oldest first.
+  `cache_control/2` is the `Cache-Control` an object was stored with, which
+  S3 keeps with the object and answers it with.
   """
 
   import ExUnit.Callbacks, only: [start_supervised!: 1]
 
   @key_count_default 1000
 
+  @typedoc """
+  An answer in place of the bucket's own. A status leaves the objects as
+  they are. `{:after_put, status}` stores the object of a `PutObject` first,
+  and `{:after_put, :closed}` stores it and then drops the connection, so the
+  answer is lost.
+  """
+  @type forced_answer :: pos_integer() | {:after_put, pos_integer() | :closed}
+
   @doc "Starts an empty bucket."
   @spec start() :: pid()
   def start do
-    {Agent, fn -> %{objects: %{}, cache_controls: %{}, statuses: [], requests: []} end}
+    {Agent, fn -> %{objects: %{}, cache_controls: %{}, forced: [], requests: []} end}
     |> Supervisor.child_spec(id: make_ref())
     |> start_supervised!()
   end
@@ -70,9 +78,9 @@ defmodule Gobusgo.Test.FakeS3 do
     end)
   end
 
-  @doc "Makes the bucket answer one request with each of `statuses`, in order."
-  @spec answer_next(pid(), [pos_integer()]) :: :ok
-  def answer_next(bucket, statuses), do: Agent.update(bucket, &%{&1 | statuses: statuses})
+  @doc "Makes the bucket give one request each of `answers`, in order."
+  @spec answer_next(pid(), [forced_answer()]) :: :ok
+  def answer_next(bucket, answers), do: Agent.update(bucket, &%{&1 | forced: answers})
 
   @doc "Every request the bucket was asked, as `{method, path, query}`, the oldest first."
   @spec requests(pid()) :: [{String.t(), String.t(), %{String.t() => String.t()}}]
@@ -89,15 +97,22 @@ defmodule Gobusgo.Test.FakeS3 do
         Agent.get_and_update(bucket, fn state ->
           state = %{state | requests: [request | state.requests]}
 
-          case state.statuses do
-            [status | rest] -> {status, %{state | statuses: rest}}
+          case state.forced do
+            [answer | rest] -> {answer, %{state | forced: rest}}
             [] -> {nil, state}
           end
         end)
 
       case forced do
-        nil -> answer(conn, bucket, %{key: key, body: body})
-        status -> Plug.Conn.send_resp(conn, status, "")
+        nil ->
+          answer(conn, bucket, %{key: key, body: body})
+
+        {:after_put, answer} ->
+          true = put_object(conn, bucket, %{key: key, body: body})
+          answer_after_put(conn, answer)
+
+        status ->
+          Plug.Conn.send_resp(conn, status, "")
       end
     end
   end
@@ -113,20 +128,8 @@ defmodule Gobusgo.Test.FakeS3 do
     end
   end
 
-  defp answer(%{method: "PUT"} = conn, bucket, %{key: key, body: body}) do
-    conditional = Plug.Conn.get_req_header(conn, "if-none-match") == ["*"]
-    cache_controls = Plug.Conn.get_req_header(conn, "cache-control")
-
-    stored =
-      Agent.get_and_update(bucket, fn state ->
-        if conditional and is_map_key(state.objects, key) do
-          {false, state}
-        else
-          {true, store(state, %{key: key, body: body, cache_controls: cache_controls})}
-        end
-      end)
-
-    if stored do
+  defp answer(%{method: "PUT"} = conn, bucket, object) do
+    if put_object(conn, bucket, object) do
       Plug.Conn.send_resp(conn, 200, "")
     else
       Plug.Conn.send_resp(conn, 412, error("PreconditionFailed"))
@@ -136,6 +139,24 @@ defmodule Gobusgo.Test.FakeS3 do
   defp answer(%{method: "DELETE"} = conn, bucket, %{key: key}) do
     Agent.update(bucket, &%{&1 | objects: Map.delete(&1.objects, key)})
     Plug.Conn.send_resp(conn, 204, "")
+  end
+
+  defp answer_after_put(conn, :closed), do: Req.Test.transport_error(conn, :closed)
+  defp answer_after_put(conn, status), do: Plug.Conn.send_resp(conn, status, "")
+
+  # Whether the object was stored, which a conditional request is not where
+  # the key holds one.
+  defp put_object(%{method: "PUT"} = conn, bucket, %{key: key, body: body}) do
+    conditional = Plug.Conn.get_req_header(conn, "if-none-match") == ["*"]
+    cache_controls = Plug.Conn.get_req_header(conn, "cache-control")
+
+    Agent.get_and_update(bucket, fn state ->
+      if conditional and is_map_key(state.objects, key) do
+        {false, state}
+      else
+        {true, store(state, %{key: key, body: body, cache_controls: cache_controls})}
+      end
+    end)
   end
 
   defp store(state, %{key: key, body: body, cache_controls: cache_controls}) do

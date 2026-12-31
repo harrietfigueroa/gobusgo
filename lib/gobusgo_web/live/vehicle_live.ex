@@ -12,8 +12,8 @@ defmodule GobusgoWeb.VehicleLive do
   Where `GobusgoWeb.Games` registers a game, a page with a basemap also
   offers a Games tab, between Alerts and Settings, with the list of games
   and, outside the sheet, the window of `GobusgoWeb.GamesPanel` one is
-  played in. The browser opens and runs the games, and no event of this page
-  carries anything of them.
+  played in. The browser opens and runs the games, and the page hears of them
+  only by the high score events.
   Above the tabs a line names the filter the map shows. The Filter tab's badge counts the agencies and the
   routes the filter names and the Alerts tab's the current alerts, and the
   Favorites tab's badge is the browser's to write. A page with a basemap
@@ -166,6 +166,17 @@ defmodule GobusgoWeb.VehicleLive do
   changes, and when the route view switches, which renames routes. The
   stop and vehicle views of the sheet read the current alerts of their
   routes from an element the page patches; no event carries them.
+
+  The page answers the browser's high score events with
+  `GobusgoWeb.VehicleLive.HighScores`, whatever their parameters hold.
+  `high-scores:read` is answered with what each list of
+  `Gobusgo.HighScores` shows, and `high-scores:add` with whether a score was
+  received. What came of a received score follows as the
+  `high-scores:answer` event. The page keeps how many scores it may still
+  send and nothing else of them, and renders none of it. With the lists off
+  or their process gone, every list and every score is answered as
+  unavailable. The page's process is marked as sensitive, so a report of its
+  crash leaves out the messages that waited, a score or an answer among them.
   """
 
   use Phoenix.LiveView
@@ -202,6 +213,7 @@ defmodule GobusgoWeb.VehicleLive do
   alias GobusgoWeb.VehicleFilterForm
   alias GobusgoWeb.VehicleLive.AgencyMarkers
   alias GobusgoWeb.VehicleLive.Filter
+  alias GobusgoWeb.VehicleLive.HighScores
   alias GobusgoWeb.VehicleLive.MapDescription
   alias GobusgoWeb.VehicleLive.OpenStops
   alias GobusgoWeb.VehicleLive.Routes
@@ -215,9 +227,11 @@ defmodule GobusgoWeb.VehicleLive do
   @arrival_view Gobusgo.Transit.ArrivalView
   @agency_alert_view Gobusgo.Transit.AgencyAlertView
   @stop_alert_view Gobusgo.Transit.StopAlertView
+  @high_scores Gobusgo.HighScores
   @vehicle_markers_event "vehicle-markers:agency"
   @stop_arrivals_event "stop-arrivals:arrivals"
   @trip_filter_ended_event "trip:filter-ended"
+  @high_score_answer_event "high-scores:answer"
   @routing_manifest_url "/api/routing/manifest"
   @shared_vehicles_hidden %{
     shown: false,
@@ -252,11 +266,15 @@ defmodule GobusgoWeb.VehicleLive do
         service_alerts: %{current: [], upcoming: [], routes: %{}},
         shared_vehicles: @shared_vehicles_hidden,
         region: region,
-        shared_vehicles_offered: SharedVehicles.offered?(region)
+        shared_vehicles_offered: SharedVehicles.offered?(region),
+        high_score_sends: HighScores.sends(monotonic_ms())
       )
 
     case connected?(socket) do
       true ->
+        # A crash report prints the messages that wait for the process, high
+        # scores among them, except for a process that is sensitive.
+        Process.flag(:sensitive, true)
         :ok = AgencyView.subscribe(%{view: AgencyView, pubsub: @pubsub})
         :ok = VehicleView.subscribe(%{view: VehicleView, pubsub: @pubsub})
         :ok = FetchView.subscribe(%{view: @route_view, pubsub: @pubsub})
@@ -369,6 +387,10 @@ defmodule GobusgoWeb.VehicleLive do
     {:noreply, refresh_shared_vehicles(socket)}
   end
 
+  def handle_info({:high_score_answer, answer}, socket) do
+    {:noreply, push_event(socket, @high_score_answer_event, HighScores.answer(answer))}
+  end
+
   # A check of an earlier showing of the layer, or of a layer turned off,
   # schedules nothing more.
   def handle_info({:shared_vehicles_check, generation}, socket) do
@@ -456,6 +478,19 @@ defmodule GobusgoWeb.VehicleLive do
       %{shown: false} -> {:noreply, socket}
     end
   end
+
+  def handle_event("high-scores:read", _params, socket) do
+    {:reply, HighScores.lists(@high_scores), socket}
+  end
+
+  def handle_event("high-scores:add", params, socket) do
+    sent = %{params: params, sends: socket.assigns.high_score_sends, now_ms: monotonic_ms()}
+    %{reply: reply, sends: sends} = HighScores.add(@high_scores, sent)
+    {:reply, reply, assign(socket, high_score_sends: sends)}
+  end
+
+  # Another event of the name is the browser's error and changes nothing.
+  def handle_event("high-scores:" <> _action, _params, socket), do: {:noreply, socket}
 
   def handle_event("trip:names", params, socket) do
     case Trip.names_request(params) do

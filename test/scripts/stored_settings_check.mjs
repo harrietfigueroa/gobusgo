@@ -9,6 +9,7 @@
 // the game of Solitaire read, and stored by two tabs and over a damaged value;
 // the run of Blackjack read, stored by two tabs and over a damaged value, and
 // removed where a write of it is refused, with nothing of it in a warning;
+// the high scores' key changed over storage that refuses the write;
 // whether the prompt about the games was shown, stored and read back; and
 // storage that is full and that throws. It also runs the theme
 // script of the service
@@ -33,6 +34,7 @@ import {
 } from "../../assets/js/stored_settings.js"
 import {NO_STORED_RUN, RunWriteKind, StoredRunKind} from "../../assets/js/blackjack_progress.js"
 import {GameWriteKind, NO_AGREEMENT, NO_STORED_GAME, StoredGameKind} from "../../assets/js/solitaire_progress.js"
+import {NO_SCORES} from "../../assets/js/high_scores_progress.js"
 import {NO_PROGRESS, ProgressChangeKind} from "../../assets/js/sudoku_progress.js"
 import {OFFLINE_SCREEN} from "../../assets/js/offline_screen.js"
 
@@ -42,8 +44,9 @@ const VERSION_TEXT = String(SCHEMA_VERSION)
 // Under storage that throws: one warning for the migration, one per read
 // and per write, and the adds, the remove, the two Sudoku writes, the write of
 // the best run, and the writes of the Solitaire game and of the Blackjack run
-// each read before they write, the last removing its key after.
-const THROWING_WARNING_COUNT = 38
+// each read before they write, the last removing its key after. The change of the
+// high scores reads, and writes nothing over a key it could not read.
+const THROWING_WARNING_COUNT = 40
 
 // Every key the module reads, the retired keys its migrations read among
 // them, each held as null until it is written, since Storage's getItem
@@ -486,6 +489,7 @@ const OFFLINE_SPLIT_VERSION = OFFLINE_MERGE_VERSION - 1
 const OFFLINE_SPLIT_VERSION_TEXT = String(OFFLINE_SPLIT_VERSION)
 
 deepStrictEqual(RetiredStorageKey.offlineSchedules, "gobusgo:offline-schedules", "the retired offline schedules key")
+deepStrictEqual(StorageKey.highScores, "gobusgo:high-scores", "the high scores key")
 deepStrictEqual(RetiredStorageKey.offlineBasemap, "gobusgo:offline-basemap", "the retired offline map key")
 
 {
@@ -856,9 +860,17 @@ for (const {name, storage, refusals} of unheldGamesPromptCases) {
   deepStrictEqual(warnings, refusals, `games prompt, warnings: ${name}`)
 }
 
+// A change of the high scores that notes one finish.
+const notedScores = {...NO_SCORES, noted: {...NO_SCORES.noted, solitaire: ["won"]}}
+
+function noting() {
+  return {scores: notedScores, outcome: "noted"}
+}
+
 // A full storage.
 {
   const {settings, warnings} = settingsOver(new FullStorage({[StorageKey.sudoku]: JSON.stringify(sudokuStored), [StorageKey.schemaVersion]: VERSION_TEXT}))
+  strictEqual(settings.isHighScoresStored(), true, "high scores: none has been refused before a change")
   settings.writeSudokuLevel(sudokuHard)
   deepStrictEqual(settings.readSudokuProgress(), sudokuStored, "sudoku: a full storage keeps what it held")
   deepStrictEqual(warnings, ["Sudoku progress not stored"], "sudoku: a write a full storage refuses is warned of")
@@ -868,6 +880,10 @@ for (const {name, storage, refusals} of unheldGamesPromptCases) {
   strictEqual(warnings.pop(), "Solitaire game not stored", "solitaire: and is warned of")
   strictEqual(settings.writeBlackjackRun(blackjackValue), RunWriteKind.failed, "blackjack: a write a full storage refuses says so")
   strictEqual(warnings.pop(), "Blackjack run not stored", "blackjack: and is warned of")
+  strictEqual(settings.changeHighScores(noting), "noted", "high scores: a change a full storage refuses is made all the same")
+  strictEqual(settings.isHighScoresStored(), false, "high scores: and is known to end with the page")
+  strictEqual(warnings.pop(), "High scores not stored", "high scores: and is warned of")
+  deepStrictEqual(settings.readHighScores(), notedScores, "high scores: and the page goes on with it")
 }
 
 for (const throwingCase of throwingCases) {
@@ -897,6 +913,9 @@ for (const throwingCase of throwingCases) {
   const solitaireWritten = settings.writeSolitaireGame(solitaireValue)
   const blackjackRead = settings.readBlackjackRun()
   const blackjackWritten = settings.writeBlackjackRun(blackjackValue)
+  const scoresRead = settings.readHighScores()
+  const scoresChanged = settings.changeHighScores(noting)
+  const isScoresStored = settings.isHighScoresStored()
   const wasPromptShown = settings.readGamesPromptShown()
   const isPromptStored = settings.storeGamesPromptShown()
   const removed = settings.removeFavorite({stopId: favoriteA.stopId, countMax: COUNT_MAX})
@@ -912,6 +931,9 @@ for (const throwingCase of throwingCases) {
   strictEqual(solitaireWritten, GameWriteKind.failed, `${throwingCase.name}: solitaire not stored`)
   deepStrictEqual(blackjackRead, NO_STORED_RUN, `${throwingCase.name}: blackjack`)
   strictEqual(blackjackWritten, RunWriteKind.failed, `${throwingCase.name}: blackjack not stored`)
+  deepStrictEqual(scoresRead, NO_SCORES, `${throwingCase.name}: high scores`)
+  strictEqual(scoresChanged, "noted", `${throwingCase.name}: high scores changed`)
+  strictEqual(isScoresStored, false, `${throwingCase.name}: high scores not stored`)
   deepStrictEqual(recentAdded, [tripA], `${throwingCase.name}: recent trip added`)
   deepStrictEqual(wasPromptShown, true, `${throwingCase.name}: games prompt reads as shown`)
   deepStrictEqual(isPromptStored, false, `${throwingCase.name}: games prompt not stored`)

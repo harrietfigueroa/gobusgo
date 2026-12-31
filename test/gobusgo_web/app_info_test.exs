@@ -7,6 +7,7 @@ defmodule GobusgoWeb.AppInfoTest do
 
   alias Gobusgo.Credits
   alias Gobusgo.Credits.Providers
+  alias Gobusgo.HighScores.Entry
   alias Gobusgo.Region
   alias Gobusgo.Test.Regions
   alias GobusgoWeb.AppInfo
@@ -377,6 +378,42 @@ defmodule GobusgoWeb.AppInfoTest do
     end
   end
 
+  # The words are the ones agreed for riders, so the whole text is compared.
+  describe "recorded_scores/0" do
+    test "says what a high score keeps, that it has no end date, and that it is public" do
+      assert AppInfo.recorded_scores() ==
+               "If you add your initials to a high score, Gobusgo's server keeps the three " <>
+                 "letters, the score, the date, a random number, and an order number. It keeps " <>
+                 "them with no end date, for as long as the score is in the top ten, and " <>
+                 "deletes them when it drops out. The two numbers say nothing about you. " <>
+                 "Everyone can see the letters and the score."
+    end
+
+    test "names each thing a score's file holds" do
+      entry = %{
+        id: "5ec2e7b0000000000000000000000002",
+        initials: "ADA",
+        score: 40,
+        date: ~D[2026-12-30],
+        number: 1
+      }
+
+      file = Entry.file("train-snake", entry)
+      assert file.destination == "high-scores/train-snake/#{entry.id}.json"
+
+      words = %{
+        "initials" => "three letters",
+        "score" => "the score",
+        "date" => "the date",
+        "number" => "an order number"
+      }
+
+      stored = file.content |> JSON.decode!() |> Map.delete("schemaVersion")
+      assert Enum.sort(Map.keys(stored)) == Enum.sort(Map.keys(words))
+      for {_field, text} <- words, do: assert(AppInfo.recorded_scores() =~ text)
+    end
+  end
+
   describe "session_cookie/1" do
     @fourteen_days_seconds 1_209_600
     @one_day_seconds 86_400
@@ -574,7 +611,7 @@ defmodule GobusgoWeb.AppInfoTest do
 
       assert needs_connection ==
                Enum.map(
-                 [:arrivals, :alerts, :suggestions, :shared_vehicles],
+                 [:arrivals, :alerts, :suggestions, :high_scores, :shared_vehicles],
                  &(AppInfo.needs_connection(&1).headline <> ".")
                )
     end
@@ -604,6 +641,7 @@ defmodule GobusgoWeb.AppInfoTest do
         arrivals: %{headline: "Live arrivals need a connection", caption: back_online},
         alerts: %{headline: "Service alerts need a connection", caption: back_online},
         suggestions: %{headline: "Suggestions need a connection", caption: back_online},
+        high_scores: %{headline: "High scores need a connection", caption: back_online},
         shared_vehicles: %{headline: "Scooters and bikes need a connection", caption: back_online}
       }
 
