@@ -3,8 +3,9 @@
 // here is pure, and nothing here says which card can be lifted or where one can
 // go, which are the worker's to say.
 
-import {assertCondition, unreachable} from "#core/assert.js"
-import {SOLITAIRE_RANK_COUNT, SolitairePileKind, SolitaireSuit} from "./games_messages.js"
+import {unreachable} from "#core/assert.js"
+import {CARD_RANK_COUNT, SolitairePileKind} from "./games_messages.js"
+import {SUITS, suitAndRankOf} from "./playing_card.js"
 
 /**
  * A place on the board: `{kind: card, card}`, a card that lies face up, or a
@@ -17,20 +18,6 @@ export const NO_PLACE = Object.freeze({kind: PlaceKind.none})
 export const STOCK_PLACE = Object.freeze({kind: PlaceKind.stock})
 export const WASTE_PLACE = Object.freeze({kind: PlaceKind.waste})
 
-/** The suits in the order of their cards' numbers, which is that of a board's `foundationCounts`. */
-export const SUITS = Object.freeze(Object.values(SolitaireSuit))
-
-const CARD_COUNT = SUITS.length * SOLITAIRE_RANK_COUNT
-
-/** The number of a card's suit, an index into `SUITS`, and its `rank`, 0 for the ace. */
-export function suitAndRankOf(card) {
-  const isWhole = Number.isSafeInteger(card)
-  assertCondition(isWhole, `solitaire board: the card ${String(card)}`)
-  assertCondition(card >= 0, `solitaire board: the card ${card} is in the deck`)
-  assertCondition(card < CARD_COUNT, `solitaire board: the card ${card} is in the deck`)
-  return {suitIndex: Math.floor(card / SOLITAIRE_RANK_COUNT), rank: card % SOLITAIRE_RANK_COUNT}
-}
-
 export function cardPlace(card) {
   return {kind: PlaceKind.card, card}
 }
@@ -39,6 +26,7 @@ export function columnPlace(column) {
   return {kind: PlaceKind.column, column}
 }
 
+/** The foundation of the suit at `suitIndex` of `SUITS`, the order of a board's `foundationCounts`. */
 export function foundationPlace(suitIndex) {
   return {kind: PlaceKind.foundation, suit: SUITS[suitIndex]}
 }
@@ -85,7 +73,7 @@ function foundationCards({board, suit}) {
   const cards = []
 
   for (let rank = 0; rank < board.foundationCounts[suitIndex]; rank += 1) {
-    cards.push(suitIndex * SOLITAIRE_RANK_COUNT + rank)
+    cards.push(suitIndex * CARD_RANK_COUNT + rank)
   }
 
   return cards

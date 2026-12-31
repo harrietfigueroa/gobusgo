@@ -13,9 +13,10 @@ import {deepStrictEqual, fail, ok, strictEqual, throws} from "node:assert/strict
 import {readFileSync} from "node:fs"
 import {
   AnswerKind,
+  CARD_RANK_COUNT,
+  CardSuit,
   GameName,
   RequestKind,
-  SOLITAIRE_RANK_COUNT,
   SolitaireActionKind,
   SolitaireAgreementKind,
   SolitaireMoveKind,
@@ -23,12 +24,12 @@ import {
   SolitairePileKind,
   SolitaireRefusal,
   SolitaireReplyKind,
-  SolitaireStateKind,
-  SolitaireSuit
+  SolitaireStateKind
 } from "../../assets/js/games_messages.js"
 import {WakeKind, createWorkerSessions} from "../../assets/js/games_worker_sessions.js"
+import {cardsOf, textOfCards} from "../../assets/js/playing_card_record_text.js"
 import {GameWriteKind, NO_AGREEMENT, NO_STORED_GAME, RECORD_VERSION, StoredGameKind} from "../../assets/js/solitaire_progress.js"
-import {cardsOf, textOfCards, textOfMoves} from "../../assets/js/solitaire_record_text.js"
+import {textOfMoves} from "../../assets/js/solitaire_record_text.js"
 import {solitaireGame} from "../../assets/js/solitaire_session.js"
 import {RetiredStorageKey, StorageKey, openStoredSettings} from "../../assets/js/stored_settings.js"
 import * as binding from "../../priv/static/assets/games/gobusgo_games.js"
@@ -68,7 +69,7 @@ const FOUNDATION_NUMBER_FIRST = 2
 const COLUMN_NUMBER_FIRST = 6
 const TURN_CODE = 257
 const TURN_OVER_CODE = 272
-const suits = Object.values(SolitaireSuit)
+const suits = Object.values(CardSuit)
 
 const module = readFileSync(MODULE_URL)
 binding.initSync({module})
@@ -224,7 +225,7 @@ deepStrictEqual({...binding.solitairePileKindNames()}, {...SolitairePileKind}, "
 deepStrictEqual({...binding.solitairePhaseNames()}, {...SolitairePhase}, "the phases are the core's")
 const {noBoard, notAsked} = SolitaireRefusal
 deepStrictEqual({noBoard, notAsked, ...binding.solitairePlayRefusalNames()}, {...SolitaireRefusal}, "the refusals are the core's and two more")
-strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ranks is the core's")
+strictEqual(binding.solitaireRankCount(), CARD_RANK_COUNT, "the count of ranks is the core's")
 
 // A first start says that a deal is made, and then draws and stores it.
 {
@@ -414,7 +415,7 @@ strictEqual(binding.solitaireRankCount(), SOLITAIRE_RANK_COUNT, "the count of ra
       foundationCount += count
     }
 
-    const foundationTops = state.liftableCards.filter((card) => state.foundationCounts[Math.floor(card / SOLITAIRE_RANK_COUNT)] === card % SOLITAIRE_RANK_COUNT + 1)
+    const foundationTops = state.liftableCards.filter((card) => state.foundationCounts[Math.floor(card / CARD_RANK_COUNT)] === card % CARD_RANK_COUNT + 1)
     strictEqual(cardsNamedIn(state).size - foundationTops.length + foundationCount + hiddenCount, CARD_COUNT, `the move ${number} leaves each hidden card a count`)
   }
 

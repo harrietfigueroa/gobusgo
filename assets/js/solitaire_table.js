@@ -15,8 +15,10 @@
 // so focus on it scrolls nothing to where the card was dropped.
 
 import {button, element} from "./dom_element.js"
-import {group, svgElement, writeAttribute} from "./game_view_parts.js"
-import {PlaceKind, STOCK_PLACE, SUITS, WASTE_PLACE, cardPlace, cardsIn, columnPlace, foundationPlace, isSamePlace, suitAndRankOf} from "./solitaire_board.js"
+import {group, writeAttribute, writeStyle} from "./game_view_parts.js"
+import {SUITS} from "./playing_card.js"
+import {backElement, endSlides, faceElement, offsetOf, shapeElement, standAt, startSlide, suitElement} from "./playing_card_elements.js"
+import {PlaceKind, STOCK_PLACE, WASTE_PLACE, cardPlace, cardsIn, columnPlace, foundationPlace, isSamePlace} from "./solitaire_board.js"
 import {dropPlaceOf, layoutOf} from "./solitaire_layout.js"
 import {columnName, placeName} from "./solitaire_view_text.js"
 import {assertCondition, unreachable} from "#core/assert.js"
@@ -27,79 +29,16 @@ const COLUMN_COUNT = 7
 // A deal lays one card more face down on each column than on the one before it,
 // from none on the first.
 const BACK_COUNT_MAX = 21
-const SLIDE_MS = 160
-const SLIDE_EASING = "ease-out"
 const TAB_STOP = "0"
 const NO_TAB_STOP = "-1"
 // What `drawn` holds while the board is out of sight, which is of no deal.
 const NOTHING_DRAWN = Object.freeze({dealNumber: 0, width: 0, height: 0, places: new Map(), layout: null})
 
-const RANK_TEXTS = Object.freeze(["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"])
-const SHAPE_VIEW_BOX = "0 0 24 24"
-const BACK_VIEW_BOX = "0 0 48 68"
-
-// The shapes of the suits, in the order of `SUITS`.
-const SUIT_PATHS = Object.freeze([
-  "M12 2C17 7 21 10.5 21 14.5A4.5 4.5 0 0 1 13 17L14.5 22H9.5L11 17A4.5 4.5 0 0 1 3 14.5C3 10.5 7 7 12 2Z",
-  "M12 21C5 15.5 2 12 2 8A5 5 0 0 1 12 6A5 5 0 0 1 22 8C22 12 19 15.5 12 21Z",
-  "M12 2A4.5 4.5 0 0 1 15.9 8.8A4.5 4.5 0 1 1 13 16L14.5 22H9.5L11 16A4.5 4.5 0 1 1 8.1 8.8A4.5 4.5 0 0 1 12 2Z",
-  "M12 2L20 12L12 22L4 12Z"
-])
-
-const JACK_RANK = 10
-const QUEEN_RANK = 11
-const KING_RANK = 12
-
-// The jack rides a bike, the queen a ferry, and the king a train.
-const picturePaths = new Map([
-  [JACK_RANK, "M2 16a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M14 16a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M6 16L9 8H15L18 16 M9 8L12 16L15 8 M7.5 8H10 M15 8L14.5 5H17"],
-  [QUEEN_RANK, "M2 14H22L19.5 20H4.5Z M5 14V9H19V14 M9 9V5H15V9 M8.5 11.5H8.6 M12 11.5H12.1 M15.5 11.5H15.6"],
-  [KING_RANK, "M8 3H16A3 3 0 0 1 19 6V14A3 3 0 0 1 16 17H8A3 3 0 0 1 5 14V6A3 3 0 0 1 8 3Z M5 11H19 M12 3V11 M8.5 14H8.6 M15.5 14H15.6 M8 17L5.5 21 M16 17L18.5 21"]
-])
-
 const TURN_OVER_PATH = "M5 12A7 7 0 1 1 7.5 17.4 M4 8L5 12.5L9.5 11.5"
 
-// A map of two lines that cross, with a stop on each, in a frame.
-const BACK_FRAME_PATH = "M4 4H44V64H4Z"
-const BACK_LINES_PATH = "M12 -2V20L36 36V70 M36 -2V14L12 40V70"
-const BACK_STOPS_PATH = "M12 12a3 3 0 1 0 .01 0 M36 48a3 3 0 1 0 .01 0"
-
-function shapeElement({className, path}) {
-  const shape = svgElement({tag: "svg", attributes: {class: className, viewBox: SHAPE_VIEW_BOX, "aria-hidden": "true"}})
-  const outline = svgElement({tag: "path", attributes: {d: path}})
-  shape.append(outline)
-  return shape
-}
-
-function backPicture() {
-  const attributes = {class: "solitaire-back-picture", viewBox: BACK_VIEW_BOX, preserveAspectRatio: "none", "aria-hidden": "true"}
-  const picture = svgElement({tag: "svg", attributes})
-  picture.append(
-    svgElement({tag: "path", attributes: {class: "solitaire-back-frame", d: BACK_FRAME_PATH}}),
-    svgElement({tag: "path", attributes: {class: "solitaire-back-lines", d: BACK_LINES_PATH}}),
-    svgElement({tag: "path", attributes: {class: "solitaire-back-stops", d: BACK_STOPS_PATH}})
-  )
-  return picture
-}
-
-function artElement({suitIndex, rank}) {
-  if (picturePaths.has(rank)) {
-    return shapeElement({className: "solitaire-art solitaire-picture", path: picturePaths.get(rank)})
-  }
-
-  return shapeElement({className: "solitaire-art", path: SUIT_PATHS[suitIndex]})
-}
-
 function cardElements(card) {
-  const {suitIndex, rank} = suitAndRankOf(card)
   const control = button({className: "solitaire-card"})
-  control.dataset.suit = SUITS[suitIndex]
-  const face = element({tag: "span", className: "solitaire-face"})
-  face.setAttribute("aria-hidden", "true")
-  const rankElement = element({tag: "span", className: "solitaire-rank", text: RANK_TEXTS[rank]})
-  const pip = shapeElement({className: "solitaire-pip", path: SUIT_PATHS[suitIndex]})
-  const art = artElement({suitIndex, rank})
-  face.append(rankElement, pip, art)
+  const face = faceElement(card)
   control.append(face)
   return {control, face}
 }
@@ -109,10 +48,10 @@ function backElements() {
   root.setAttribute("aria-hidden", "true")
 
   for (let index = 0; index < BACK_COUNT_MAX; index += 1) {
-    const back = element({tag: "div", className: "solitaire-back"})
-    const picture = backPicture()
-    back.append(picture)
-    root.append(back)
+    const place = element({tag: "div", className: "solitaire-back"})
+    const back = backElement()
+    place.append(back)
+    root.append(place)
   }
 
   return root
@@ -120,21 +59,10 @@ function backElements() {
 
 function stockElements() {
   const control = button({className: "solitaire-stock"})
-  const back = backPicture()
-  const turnOver = shapeElement({className: "solitaire-slot-shape solitaire-picture", path: TURN_OVER_PATH})
+  const back = backElement()
+  const turnOver = shapeElement({className: "solitaire-slot-shape playing-card-line-art", path: TURN_OVER_PATH})
   control.append(back, turnOver)
   return {control, back, turnOver}
-}
-
-function writeStyle({target, name, value}) {
-  if (target.style.getPropertyValue(name) !== value) {
-    target.style.setProperty(name, value)
-  }
-}
-
-function standAt({target, x, y}) {
-  writeStyle({target, name: "left", value: `${x}px`})
-  writeStyle({target, name: "top", value: `${y}px`})
 }
 
 // Makes `children` the children of `parent`, in order. One that stands in its
@@ -153,27 +81,6 @@ function arrange({parent, children}) {
       parent.insertBefore(child, standing)
     }
   }
-}
-
-// How far `face` is drawn from its place, in the middle of a slide or lifted.
-function offsetOf(face) {
-  const {transform} = getComputedStyle(face)
-  const {m41: x, m42: y} = new DOMMatrixReadOnly(transform)
-  return {x, y}
-}
-
-function endSlides(face) {
-  for (const animation of face.getAnimations()) {
-    animation.cancel()
-  }
-}
-
-// A card on its way is over all the others.
-function startSlide({face, x, y}) {
-  endSlides(face)
-  const from = {transform: `translate(${x}px, ${y}px)`, zIndex: 1}
-  const to = {transform: "none", zIndex: 1}
-  face.animate([from, to], {duration: SLIDE_MS, easing: SLIDE_EASING})
 }
 
 // Where a layout's `standings` have `pile`, the stock or an empty pile, as a
@@ -206,7 +113,7 @@ function shiftsOf(lifts) {
  * makes, with the place it is the control of for good.
  */
 export function createTable({hearControl}) {
-  const root = element({tag: "div", className: "solitaire-board"})
+  const root = element({tag: "div", className: "solitaire-board playing-cards"})
   const backs = backElements()
   const suitGroup = group({className: "solitaire-pile", label: SUIT_PILES_NAME})
   const deckGroup = group({className: "solitaire-pile", label: DECK_NAME})
@@ -218,7 +125,7 @@ export function createTable({hearControl}) {
 
   function addSuitSlot(suitIndex) {
     const slot = button({className: "solitaire-slot"})
-    const shape = shapeElement({className: "solitaire-slot-shape", path: SUIT_PATHS[suitIndex]})
+    const shape = suitElement({className: "solitaire-slot-shape", suitIndex})
     slot.append(shape)
     suitSlots.set(SUITS[suitIndex], slot)
     hearControl({control: slot, place: foundationPlace(suitIndex)})
@@ -257,8 +164,8 @@ export function createTable({hearControl}) {
   }
 
   function writeSizes({cardWidth, cardHeight, height}) {
-    writeStyle({target: root, name: "--solitaire-card-width", value: `${cardWidth}px`})
-    writeStyle({target: root, name: "--solitaire-card-height", value: `${cardHeight}px`})
+    writeStyle({target: root, name: "--playing-card-width", value: `${cardWidth}px`})
+    writeStyle({target: root, name: "--playing-card-height", value: `${cardHeight}px`})
     writeStyle({target: root, name: "height", value: `${height}px`})
   }
 
@@ -403,7 +310,7 @@ export function createTable({hearControl}) {
 
       if (isSlideDue) {
         const offset = offsetOf(face)
-        slides.push({face, x: before.x + offset.x - x, y: before.y + offset.y - y})
+        slides.push({side: face, x: before.x + offset.x - x, y: before.y + offset.y - y})
       }
     }
 

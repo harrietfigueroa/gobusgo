@@ -105,20 +105,22 @@
   --train-snake-board-size-min: 200px;
   --train-snake-board-size-max: 486px;
   --train-snake-steer-height-min: 48px;
-  --solitaire-card-fill: #ffffff;
-  --solitaire-card-ink: #0f172a;
-  --solitaire-card-red: #b91c1c;
-  --solitaire-card-edge-color: #64748b;
+  --playing-card-fill: #ffffff;
+  --playing-card-ink: #0f172a;
+  --playing-card-red: #b91c1c;
+  --playing-card-edge-color: #64748b;
+  --playing-card-back-fill: #15803d;
+  --playing-card-back-frame-color: #bbf7d0;
+  --playing-card-back-line-color: #4ade80;
+  --playing-card-back-stop-fill: #ffffff;
+  --playing-card-back-stop-color: #14532d;
   --solitaire-picked-color: #15803d;
-  --solitaire-back-fill: #15803d;
-  --solitaire-back-frame-color: #bbf7d0;
-  --solitaire-back-line-color: #4ade80;
-  --solitaire-back-stop-fill: #ffffff;
-  --solitaire-back-stop-color: #14532d;
   --solitaire-slot-color: #64748b;
   --solitaire-control-height-min: 48px;
   --solitaire-board-height-max: 696px;
   --solitaire-board-width-min: 366px;
+  --blackjack-table-fill: #dcfce7;
+  --blackjack-control-height-min: 48px;
   --trip-origin-color: #16a34a;
   --trip-destination-color: #dc2626;
   /* MapLibre's location dot is #1da1f2, which the cone repeats. */
@@ -190,6 +192,7 @@
   --train-snake-platform-fill: #92400e;
   --train-snake-casing-color: #e2e8f0;
   --solitaire-slot-color: #94a3b8;
+  --blackjack-table-fill: #10291b;
   --trip-origin-color: #22c55e;
   --trip-destination-color: #f87171;
   --rider-heading-color: rgb(56 189 248);
@@ -2226,6 +2229,8 @@ a.inline-target {
 .train-snake-cover:focus-visible,
 .solitaire button:focus-visible,
 .solitaire-cover:focus-visible,
+.blackjack button:focus-visible,
+.blackjack-cover:focus-visible,
 .trip-strip-main:focus-visible,
 .trip-strip-end:focus-visible,
 .trip-strip-all:focus-visible,
@@ -2371,7 +2376,9 @@ a.inline-target {
 .train-snake-board,
 .train-snake-cover,
 .solitaire-body button,
-.solitaire-cover {
+.solitaire-cover,
+.blackjack-body button,
+.blackjack-cover {
   scroll-margin-top: calc(var(--game-view-header-height) + 4px);
 }
 
@@ -2465,7 +2472,8 @@ a.inline-target {
 
 /* Equal parts of one line, which wrap where a larger text needs it. */
 .sudoku-levels,
-.sudoku-modes {
+.sudoku-modes,
+.blackjack-bets {
   display: flex;
   flex-wrap: wrap;
   overflow: hidden;
@@ -2474,7 +2482,8 @@ a.inline-target {
 }
 
 .sudoku-level,
-.sudoku-mode {
+.sudoku-mode,
+.blackjack-bet {
   flex: 1 1 0;
   min-width: max-content;
   min-height: var(--sudoku-control-height-min);
@@ -2484,7 +2493,8 @@ a.inline-target {
   cursor: pointer;
 }
 
-.sudoku-level[aria-pressed="true"] {
+.sudoku-level[aria-pressed="true"],
+.blackjack-bet[aria-pressed="true"] {
   background-color: var(--panel-detail-action-pressed-fill);
   font-weight: 700;
 }
@@ -2626,7 +2636,8 @@ a.inline-target {
 .sudoku-cover[data-cover="preparing"] .sudoku-message,
 .train-snake-cover[data-cover="preparing"] .train-snake-message,
 .solitaire-cover[data-cover="preparing"] .solitaire-message,
-.solitaire-cover[data-cover="dealing"] .solitaire-message {
+.solitaire-cover[data-cover="dealing"] .solitaire-message,
+.blackjack[data-shown="preparing"] .blackjack-cover-message {
   animation: game-view-message-appear 1ms 300ms both;
 }
 
@@ -2644,7 +2655,8 @@ a.inline-target {
   .sudoku-cover[data-cover="preparing"] .sudoku-message,
   .train-snake-cover[data-cover="preparing"] .train-snake-message,
   .solitaire-cover[data-cover="preparing"] .solitaire-message,
-  .solitaire-cover[data-cover="dealing"] .solitaire-message {
+  .solitaire-cover[data-cover="dealing"] .solitaire-message,
+  .blackjack[data-shown="preparing"] .blackjack-cover-message {
     animation: none;
   }
 }
@@ -2678,6 +2690,8 @@ a.inline-target {
 .sudoku-controls[inert],
 .sudoku-edit[aria-disabled="true"],
 .solitaire-control[aria-disabled="true"],
+.blackjack-bet[aria-disabled="true"],
+.blackjack-control[aria-disabled="true"],
 .train-snake-steering[inert] {
   opacity: 0.5;
 }
@@ -2694,7 +2708,8 @@ a.inline-target {
 
 .sudoku-edit,
 .sudoku-digit,
-.solitaire-control {
+.solitaire-control,
+.blackjack-control:not(.game-view-primary) {
   border: var(--surface-border-width) solid var(--panel-sheet-rule-color);
   border-radius: var(--surface-radius);
   background-color: var(--panel-detail-action-fill);
@@ -3073,6 +3088,100 @@ a.inline-target {
   }
 }
 
+/* A table of playing cards, whose view writes `--playing-card-width`. What is
+   drawn on a card is as large as the card has room for, whatever the text size
+   the rider sets. */
+.playing-cards {
+  --playing-card-inset: calc(var(--playing-card-width) * 0.08);
+  --playing-card-rank-size: min(21px, var(--playing-card-width) * 0.375);
+  --playing-card-pip-size: min(19px, var(--playing-card-width) * 0.29);
+  --playing-card-art-size: calc(var(--playing-card-width) * 0.58);
+}
+
+.playing-card-face,
+.playing-card-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  /* One that slides passes over other cards, and a press there is theirs. */
+  pointer-events: none;
+}
+
+.playing-card-face {
+  border: 1px solid var(--playing-card-edge-color);
+  background-color: var(--playing-card-fill);
+  color: var(--playing-card-ink);
+}
+
+.playing-card-face:is([data-suit="hearts"], [data-suit="diamonds"]) {
+  color: var(--playing-card-red);
+}
+
+.playing-card-rank {
+  position: absolute;
+  top: 3px;
+  left: var(--playing-card-inset);
+  font-size: var(--playing-card-rank-size);
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1;
+}
+
+.playing-card-pip {
+  position: absolute;
+  top: calc(3px + (var(--playing-card-rank-size) - var(--playing-card-pip-size)) / 2);
+  right: var(--playing-card-inset);
+  width: var(--playing-card-pip-size);
+  height: var(--playing-card-pip-size);
+  fill: currentColor;
+}
+
+.playing-card-art {
+  position: absolute;
+  bottom: calc(var(--playing-card-width) * 0.15);
+  left: calc(50% - var(--playing-card-art-size) / 2);
+  width: var(--playing-card-art-size);
+  height: var(--playing-card-art-size);
+  fill: currentColor;
+}
+
+.playing-card-line-art {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.playing-card-back {
+  overflow: hidden;
+  border: 1px solid var(--playing-card-back-frame-color);
+  background-color: var(--playing-card-back-fill);
+}
+
+.playing-card-back-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+
+.playing-card-back-frame {
+  stroke: var(--playing-card-back-frame-color);
+  stroke-width: 1;
+}
+
+.playing-card-back-lines {
+  stroke: var(--playing-card-back-line-color);
+  stroke-width: 3;
+}
+
+.playing-card-back-stops {
+  fill: var(--playing-card-back-stop-fill);
+  stroke: var(--playing-card-back-stop-color);
+  stroke-width: 1.5;
+}
+
 /* The board's room is what the window leaves between the header, whose height
    the view writes, and the two buttons, and a board that needs more is higher
    and scrolls. The board is no wider than leaves a column of six cards face
@@ -3127,13 +3236,7 @@ a.inline-target {
   height: max(0px, var(--solitaire-room-height));
 }
 
-/* What is drawn on a card is as large as the card has room for, whatever the
-   text size the rider sets. */
 .solitaire-board {
-  --solitaire-inset: calc(var(--solitaire-card-width) * 0.08);
-  --solitaire-rank-size: min(21px, var(--solitaire-card-width) * 0.375);
-  --solitaire-pip-size: min(19px, var(--solitaire-card-width) * 0.29);
-  --solitaire-art-size: calc(var(--solitaire-card-width) * 0.58);
   position: relative;
   user-select: none;
 }
@@ -3143,8 +3246,8 @@ a.inline-target {
 .solitaire-slot,
 .solitaire-back {
   position: absolute;
-  width: var(--solitaire-card-width);
-  height: var(--solitaire-card-height);
+  width: var(--playing-card-width);
+  height: var(--playing-card-height);
   border-radius: 6px;
 }
 
@@ -3152,22 +3255,6 @@ a.inline-target {
 .solitaire-stock,
 .solitaire-slot {
   cursor: pointer;
-}
-
-.solitaire-face {
-  position: absolute;
-  inset: 0;
-  border: 1px solid var(--solitaire-card-edge-color);
-  border-radius: 6px;
-  background-color: var(--solitaire-card-fill);
-  color: var(--solitaire-card-ink);
-  /* A face that slides passes over other cards, and a press there is theirs. */
-  pointer-events: none;
-}
-
-.solitaire-card[data-suit="hearts"] .solitaire-face,
-.solitaire-card[data-suit="diamonds"] .solitaire-face {
-  color: var(--solitaire-card-red);
 }
 
 /* A touch on a card that can be lifted moves the card, and one anywhere else
@@ -3181,7 +3268,7 @@ a.inline-target {
   z-index: 2;
 }
 
-.solitaire-card:is([data-picked], [data-lifted]) .solitaire-face {
+.solitaire-card:is([data-picked], [data-lifted]) .playing-card-face {
   border-color: var(--solitaire-picked-color);
   box-shadow: inset 0 0 0 2px var(--solitaire-picked-color);
 }
@@ -3192,76 +3279,20 @@ a.inline-target {
   outline: none;
 }
 
-.solitaire-card:focus-visible .solitaire-face,
+.solitaire-card:focus-visible .playing-card-face,
 .solitaire .solitaire-stock:not([data-empty]):focus-visible {
-  outline: 3px solid var(--solitaire-card-ink);
+  outline: 3px solid var(--playing-card-ink);
   outline-offset: -3px;
 }
 
-.solitaire-rank {
-  position: absolute;
-  top: 3px;
-  left: var(--solitaire-inset);
-  font-size: var(--solitaire-rank-size);
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  line-height: 1;
+/* Forced colors can give a button's ring a color of its own, so the stock's
+   ring is on its button, and the back lies under it. */
+.solitaire-stock {
+  isolation: isolate;
 }
 
-.solitaire-pip {
-  position: absolute;
-  top: calc(3px + (var(--solitaire-rank-size) - var(--solitaire-pip-size)) / 2);
-  right: var(--solitaire-inset);
-  width: var(--solitaire-pip-size);
-  height: var(--solitaire-pip-size);
-  fill: currentColor;
-}
-
-.solitaire-art {
-  position: absolute;
-  bottom: calc(var(--solitaire-card-width) * 0.15);
-  left: calc(50% - var(--solitaire-art-size) / 2);
-  width: var(--solitaire-art-size);
-  height: var(--solitaire-art-size);
-  fill: currentColor;
-}
-
-.solitaire-picture {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
-}
-
-.solitaire-back,
-.solitaire-stock:not([data-empty]) {
-  overflow: hidden;
-  border: 1px solid var(--solitaire-back-frame-color);
-  background-color: var(--solitaire-back-fill);
-}
-
-.solitaire-back-picture {
-  display: block;
-  width: 100%;
-  height: 100%;
-  fill: none;
-}
-
-.solitaire-back-frame {
-  stroke: var(--solitaire-back-frame-color);
-  stroke-width: 1;
-}
-
-.solitaire-back-lines {
-  stroke: var(--solitaire-back-line-color);
-  stroke-width: 3;
-}
-
-.solitaire-back-stops {
-  fill: var(--solitaire-back-stop-fill);
-  stroke: var(--solitaire-back-stop-color);
-  stroke-width: 1.5;
+.solitaire-stock .playing-card-back {
+  z-index: -1;
 }
 
 .solitaire-slot,
@@ -3274,11 +3305,11 @@ a.inline-target {
 }
 
 .solitaire-slot-shape {
-  width: var(--solitaire-art-size);
-  height: var(--solitaire-art-size);
+  width: var(--playing-card-art-size);
+  height: var(--playing-card-art-size);
 }
 
-.solitaire-slot-shape:not(.solitaire-picture) {
+.solitaire-slot-shape:not(.playing-card-line-art) {
   fill: currentColor;
 }
 
@@ -3350,6 +3381,238 @@ a.inline-target {
 
   .solitaire-room {
     max-height: var(--solitaire-board-height-max);
+  }
+}
+
+/* Cards that lie over each other sideways, each with its suit under its rank, so
+   the strip that shows of a covered one holds both. */
+.playing-cards-fanned {
+  --playing-card-pip-size: calc(var(--playing-card-width) * 0.235);
+  --playing-card-art-size: calc(var(--playing-card-width) * 0.5);
+}
+
+.playing-cards-fanned .playing-card-pip {
+  top: calc(7px + var(--playing-card-rank-size));
+  right: auto;
+  left: var(--playing-card-inset);
+}
+
+.playing-cards-fanned .playing-card-art {
+  right: var(--playing-card-inset);
+  bottom: calc(var(--playing-card-width) * 0.12);
+  left: auto;
+}
+
+/* The game is as high as the window lets it be, on a wide viewport up to the
+   height a hand has room in, and the table takes what its controls leave. */
+.blackjack {
+  --blackjack-gap: 16px;
+  --blackjack-table-padding: 16px;
+  --blackjack-window-frame: calc(2 * var(--game-window-padding));
+  --blackjack-height-max: 100dvh;
+  --game-view-header-height: var(--game-window-close-room);
+  min-height: min(
+    var(--blackjack-height-max),
+    100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--blackjack-window-frame)
+  );
+  isolation: isolate;
+}
+
+.blackjack:focus {
+  outline: none;
+}
+
+/* Narrower room makes the cards beside a second hand smaller and the table lower,
+   so a scroll bar that takes room keeps it whether it shows or not. */
+@variant max-md {
+  .game-window-sessions:has(> :not([hidden]) > .blackjack) {
+    scrollbar-gutter: stable;
+  }
+}
+
+.blackjack,
+.blackjack-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--blackjack-gap);
+}
+
+.blackjack .game-view-clock {
+  border: var(--surface-border-width) solid var(--panel-sheet-rule-color);
+  border-radius: var(--surface-radius);
+}
+
+.blackjack:is([data-shown="preparing"], [data-shown="failed"]) :is(.game-view-caption, .game-view-clock) {
+  visibility: hidden;
+}
+
+.blackjack-body {
+  flex: 1;
+  width: 100%;
+  max-width: 572px;
+  margin-inline: auto;
+}
+
+.blackjack-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--blackjack-table-padding) 12px;
+  overflow: clip;
+  border: 1px solid var(--panel-sheet-rule-color);
+  border-radius: var(--surface-radius);
+  background-color: var(--blackjack-table-fill);
+  text-align: center;
+}
+
+.blackjack-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-block: auto;
+}
+
+.blackjack-table {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  isolation: isolate;
+}
+
+/* What the width of the cards' room is read from. */
+.blackjack-room {
+  position: absolute;
+  inset-inline: 0;
+}
+
+.blackjack-hand {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 4px;
+}
+
+.blackjack-title {
+  margin-block: 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.blackjack-cards {
+  position: relative;
+}
+
+.blackjack-card {
+  position: absolute;
+  width: var(--playing-card-width);
+  height: var(--playing-card-height);
+}
+
+/* The strip that shows of a covered card has no room for its picture. */
+.blackjack-card[data-covered] .playing-card-art {
+  display: none;
+}
+
+.blackjack-message {
+  margin-block: auto;
+}
+
+.blackjack-headline {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.blackjack-detail {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.blackjack-rider {
+  display: flex;
+}
+
+/* Of two hands the one in play has a ring, in the gap between them. */
+.blackjack-hand[data-in-play]:not(:only-child) {
+  outline: 3px solid var(--surface-border-color);
+  outline-offset: 5px;
+}
+
+/* Each row of buttons keeps its place from the first bet to the end of a run, so
+   none comes under a pointer that has just pressed one of another row. */
+.blackjack-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: calc(3 * var(--blackjack-control-height-min) + 16px);
+}
+
+.blackjack-betting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.blackjack-moves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.blackjack-control {
+  min-height: var(--blackjack-control-height-min);
+  padding: 4px 8px;
+  font-size: 1.0625rem;
+  line-height: 1.2;
+}
+
+.blackjack-controls > .blackjack-control {
+  margin-top: auto;
+}
+
+@media (max-height: 700px) {
+  .blackjack {
+    --blackjack-gap: 8px;
+    --blackjack-table-padding: 10px;
+  }
+}
+
+/* A turned phone has no height to spare, so its buttons stand beside the table.
+   They stay in view as it scrolls where all of them fit in the window with the
+   header, which takes 18rem; the product is far below zero where they do not. */
+@media (max-height: 540px) and (min-width: 480px) {
+  .blackjack-body {
+    flex-direction: row;
+    max-width: none;
+  }
+
+  .blackjack-controls {
+    flex: none;
+    align-self: flex-start;
+    position: sticky;
+    top: min(var(--game-view-header-height) + var(--blackjack-gap), (100% - 18rem) * 1000);
+    width: 12.5rem;
+    min-height: calc(4 * var(--blackjack-control-height-min) + 24px);
+  }
+
+  .blackjack-bet {
+    flex-basis: 50%;
+  }
+}
+
+@variant md {
+  .blackjack {
+    --blackjack-window-frame: calc(
+      2 * (var(--game-window-padding) + var(--game-window-margin) + var(--surface-border-width))
+    );
+    --blackjack-height-max: 716px;
   }
 }
 
@@ -3481,6 +3744,7 @@ a.inline-target {
   .trip-sort[aria-pressed="true"],
   .sudoku-level[aria-pressed="true"],
   .sudoku-mode[aria-pressed="true"],
+  .blackjack-bet[aria-pressed="true"],
   .filter-suggestion[aria-selected="true"],
   .trip-suggestion[aria-selected="true"] {
     background-color: Highlight;
@@ -3537,15 +3801,15 @@ a.inline-target {
     --train-snake-lamp-fill: Canvas;
   }
 
-  .solitaire-board {
-    --solitaire-back-fill: Canvas;
-    --solitaire-back-frame-color: ButtonText;
-    --solitaire-back-line-color: ButtonText;
-    --solitaire-back-stop-fill: Canvas;
-    --solitaire-back-stop-color: ButtonText;
+  .playing-cards {
+    --playing-card-back-fill: Canvas;
+    --playing-card-back-frame-color: ButtonText;
+    --playing-card-back-line-color: ButtonText;
+    --playing-card-back-stop-fill: Canvas;
+    --playing-card-back-stop-color: ButtonText;
   }
 
-  .solitaire-card:is([data-picked], [data-lifted]) .solitaire-face {
+  .solitaire-card:is([data-picked], [data-lifted]) .playing-card-face {
     border: 4px solid Highlight;
   }
 

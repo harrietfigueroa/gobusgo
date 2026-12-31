@@ -4,7 +4,8 @@
 // a session that has ended is known by its number.
 //
 // A game defines what its own `options`, `action`, `state`, and `value`
-// hold; Sudoku's, Train Snake's, and then Solitaire's are at the end.
+// hold; Sudoku's, Train Snake's, and then Solitaire's and Blackjack's are at the
+// end, the last two after the cards.
 //
 // A time never crosses as a reading of a clock. The worker's clock and the
 // page's each count from their own start, and the time origins they give do
@@ -16,7 +17,7 @@
 // https://developer.mozilla.org/en-US/docs/Web/API/Performance/timeOrigin — checked 2026-12-27
 
 /** The games the worker plays, by the name a page registers each under. */
-export const GameName = Object.freeze({sudoku: "sudoku", trainSnake: "train-snake", solitaire: "solitaire"})
+export const GameName = Object.freeze({sudoku: "sudoku", trainSnake: "train-snake", solitaire: "solitaire", blackjack: "blackjack"})
 
 /**
  * What the page sends:
@@ -170,14 +171,13 @@ export const TrainSnakeActionKind = Object.freeze({
 export const TrainSnakeStateKind = Object.freeze({ready: "ready", running: "running", paused: "paused", over: "over"})
 
 /**
- * How many cards a suit of Solitaire has, the core's number. A card is a
- * number from 0 to 51: its suit's place in `SolitaireSuit` times this, plus its
- * rank, 0 for the ace.
+ * How many cards a suit has, the core's number. A card is a number from 0 to
+ * 51: its suit's place in `CardSuit` times this, plus its rank, 0 for the ace.
  */
-export const SOLITAIRE_RANK_COUNT = 13
+export const CARD_RANK_COUNT = 13
 
-/** The suits of Solitaire, under the core's names and in the order of their cards' numbers. */
-export const SolitaireSuit = Object.freeze({spades: "spades", hearts: "hearts", clubs: "clubs", diamonds: "diamonds"})
+/** The suits of the cards, under the core's names and in the order of their cards' numbers. */
+export const CardSuit = Object.freeze({spades: "spades", hearts: "hearts", clubs: "clubs", diamonds: "diamonds"})
 
 /**
  * The moves of Solitaire, under the core's names: `{kind: turnStock}`,
@@ -305,3 +305,91 @@ export const SolitaireStateKind = Object.freeze({
  * `SolitaireRefusal`.
  */
 export const SolitaireReplyKind = Object.freeze({none: "none", accepted: "accepted", refused: "refused"})
+
+/** How many hands a run of Blackjack has, the core's number. */
+export const BLACKJACK_HAND_COUNT_MAX = 20
+
+/** What a rider does with a hand of Blackjack, under the core's names. */
+export const BlackjackMove = Object.freeze({hit: "hit", stand: "stand", double: "double", split: "split"})
+
+/** How a hand of Blackjack ends, under the core's names: `blackjack` is a natural, which pays 3 to 2. */
+export const BlackjackResultKind = Object.freeze({blackjack: "blackjack", won: "won", pushed: "pushed", lost: "lost", bust: "bust"})
+
+/** Why a deal or a move of Blackjack is refused, under the core's names. */
+export const BlackjackRefusal = Object.freeze({
+  betting: "betting",
+  playing: "playing",
+  over: "over",
+  notCovered: "notCovered",
+  notFirstCards: "notFirstCards",
+  notPair: "notPair",
+  alreadySplit: "alreadySplit"
+})
+
+/**
+ * What a rider does in a session of Blackjack, whose start takes
+ * `{number, stored}`:
+ *
+ * - `{kind: deal, number, stored, bet}`: deals the next hand.
+ * - `{kind: play, number, stored, move}`: makes a `BlackjackMove` on the hand in
+ *   play.
+ * - `{kind: newRun, number, stored}`: begins another run in place of the one
+ *   drawn, which the rider has agreed to end where it is not over.
+ * - `{kind: reopen, number, stored}`: draws the run again.
+ * - `{kind: takeStored, number, stored}`: follows a write that was `behind`, at
+ *   once. The stored run is taken, or where there is none that the rules read,
+ *   the session's own is stored.
+ *
+ * Each `number` is the page's own, and the `reply` of the one state that answers
+ * the start or the action names it. After a write that was `behind`, a page draws
+ * no state until the one that answers its `takeStored`, since those before it can
+ * show a card that was never stored.
+ *
+ * Each `stored` is what storage holds at that moment, `{kind: none}` or
+ * `{kind: found, record}`. Where that is another run, or this one at another
+ * point that is not behind the session's, the session takes it and does nothing
+ * else.
+ */
+export const BlackjackActionKind = Object.freeze({
+  deal: "deal",
+  play: "play",
+  newRun: "newRun",
+  reopen: "reopen",
+  takeStored: "takeStored"
+})
+
+/**
+ * What a session of Blackjack draws, by the phase of its run, under the core's
+ * names: `betting`, which waits for a deal, `playing`, and `over`. Each holds:
+ *
+ * - `handNumber`, of the hand on the table, from 1, and `chips`, those the rider
+ *   holds without those on the table.
+ * - `handBet`, the bet the hand was dealt at, or `null` before the first deal.
+ * - `riderHands`, each `{cards, total, bet, result}`: none before the first deal,
+ *   and two after a split. A `bet` holds a double's second one too. A `result` is
+ *   `{kind, netChips}`, of a `BlackjackResultKind`, or `null` while the hand is
+ *   open.
+ * - `handInPlay`, the index of the hand that takes the next move, or `null`.
+ * - `dealer`, `{faceUpCards, total, hasFaceDownCard}`, the total that of the cards
+ *   face up.
+ * - `bets`, each bet a hand takes, the lowest first, as `{bet, isOffered}`, and
+ *   `moves`, those the hand in play takes.
+ * - `reply`, of a `BlackjackReplyKind`.
+ *
+ * No state names the dealer's card that lies face down, or a card not drawn yet.
+ *
+ * Its value to store is `{record, madeFrom}`, sent before the state that shows
+ * it. It is for storage alone, since a record holds the hidden card and every
+ * card to come. `madeFrom` is the `stored` of the action the record comes from,
+ * so the page writes it over no record that another window has stored since.
+ */
+export const BlackjackStateKind = Object.freeze({betting: "betting", playing: "playing", over: "over"})
+
+/**
+ * What a state of Blackjack answers: `{kind: accepted, number}` for the start or
+ * an action that is done, `{kind: refused, number, reason}` for a deal or a move
+ * the rules refuse, whose `reason` is of `BlackjackRefusal`, and `{kind:
+ * playedElsewhere, number}` for an action in whose place a run that another
+ * window stored is taken.
+ */
+export const BlackjackReplyKind = Object.freeze({accepted: "accepted", refused: "refused", playedElsewhere: "playedElsewhere"})

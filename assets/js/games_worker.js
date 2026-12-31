@@ -8,6 +8,7 @@
 
 import initialize, * as binding from "../../priv/static/assets/games/gobusgo_games.js"
 import {assertCondition} from "#core/assert.js"
+import {blackjackGame} from "./blackjack_session.js"
 import {AnswerKind, GAME_START_MS_MAX, GameName, RequestKind} from "./games_messages.js"
 import {createWorkerSessions} from "./games_worker_sessions.js"
 import {solitaireGame} from "./solitaire_session.js"
@@ -15,6 +16,8 @@ import {sudokuGame} from "./sudoku_session.js"
 import {trainSnakeGame} from "./train_snake_session.js"
 
 const StageKind = Object.freeze({unloaded: "unloaded", loading: "loading", ready: "ready"})
+// 128 bits at random, which no two runs of a browser share.
+const RUN_ID_NUMBER_COUNT = 4
 let stage = Object.freeze({kind: StageKind.unloaded})
 
 function post(answer) {
@@ -32,6 +35,11 @@ function now() {
 function drawSeed() {
   const [seed] = crypto.getRandomValues(new Uint32Array(1))
   return seed
+}
+
+function drawRunId() {
+  const numbers = crypto.getRandomValues(new Uint32Array(RUN_ID_NUMBER_COUNT))
+  return numbers.join("-")
 }
 
 function setTimer(callback, delayMs) {
@@ -60,7 +68,8 @@ async function load(moduleAddress) {
   const games = {
     [GameName.sudoku]: sudokuGame(binding),
     [GameName.trainSnake]: trainSnakeGame(binding, drawSeed),
-    [GameName.solitaire]: solitaireGame(binding, drawSeed)
+    [GameName.solitaire]: solitaireGame(binding, drawSeed),
+    [GameName.blackjack]: blackjackGame({binding, drawSeed, drawRunId})
   }
   stage = {kind: StageKind.ready, sessions: createWorkerSessions({games, post, now, setTimer, clearTimer})}
   post({kind: AnswerKind.ready})

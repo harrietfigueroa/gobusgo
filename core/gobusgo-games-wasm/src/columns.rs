@@ -19,6 +19,7 @@ function storedNumber(value) {
   }
   return Number.NaN
 }
+export function storedValueAt(stored, key) { return Object(stored)[key] }
 export function storedNumberAt(stored, key) { return storedNumber(Object(stored)[key]) }
 export function storedColumn(stored, key) {
   const value = Object(stored)[key]
@@ -40,6 +41,9 @@ extern "C" {
 
     #[wasm_bindgen(catch, js_name = storedNumberAt)]
     fn try_stored_number(stored: &JsValue, key: &str) -> Result<f64, JsValue>;
+
+    #[wasm_bindgen(catch, js_name = storedValueAt)]
+    fn try_stored_value(stored: &JsValue, key: &str) -> Result<JsValue, JsValue>;
 
     #[wasm_bindgen(catch, js_name = storedColumn)]
     fn try_stored_column(stored: &JsValue, key: &str) -> Result<Vec<f64>, JsValue>;
@@ -67,6 +71,11 @@ pub fn half_column(value: &JsValue, name: &str) -> Vec<u16> {
 pub fn text_column(value: &JsValue, name: &str) -> Vec<String> {
     assert_type(value, name, LIST_TYPE_NAME);
     caught(try_texts(value), "reading a column")
+}
+
+/// Whatever a stored value holds under `key`, `undefined` where it holds nothing.
+pub fn stored_value(stored: &JsValue, key: &str) -> JsValue {
+    caught(try_stored_value(stored, key), "reading a stored value")
 }
 
 /// The number a stored value holds under `key`, NaN where it holds none.

@@ -34,6 +34,13 @@ export function writeAttribute({target, name, value}) {
   }
 }
 
+/** Writes `value` into the style `name` of `target`, a custom property too, where it holds another. */
+export function writeStyle({target, name, value}) {
+  if (target.style.getPropertyValue(name) !== value) {
+    target.style.setProperty(name, value)
+  }
+}
+
 /** An element of `className` that groups controls under the name `label`. */
 export function group({className, label}) {
   const created = element({tag: "div", className})
@@ -96,10 +103,11 @@ export function drawClockButton({header, isRunnable, isStopped}) {
   }
 }
 
-// Firefox leaves a control that takes focus where it is while part of it
-// shows, under the header too. A control that takes focus as it is pressed
-// stays where it is, so that the press ends on it and is a click.
-function showFocused({target}) {
+/**
+ * Scrolls `target` into view. A control that is being pressed stays where it is,
+ * so that the press ends on it and is a click.
+ */
+export function showInView(target) {
   const isPressed = target.matches(":active")
 
   if (!isPressed) {
@@ -107,21 +115,99 @@ function showFocused({target}) {
   }
 }
 
+// Firefox leaves a control that takes focus where it is while part of it
+// shows, under the header too.
+function showFocused({target}) {
+  showInView(target)
+}
+
+/**
+ * Follows whether a pointer is down anywhere on the page, until `signal`
+ * aborts. Returns the call that tells it.
+ */
+function followPointers(signal) {
+  let isButtonDown = false
+  let isTouched = false
+
+  // A press can end where the page does not hear it, as under a menu of the
+  // browser, and the next move tells it.
+  function readButtons(event) {
+    isButtonDown = event.buttons !== 0
+  }
+
+  // A finger that scrolls has its pointer canceled and stays down.
+  function readTouches(event) {
+    isTouched = event.touches.length > 0
+  }
+
+  const options = {capture: true, passive: true, signal}
+
+  for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
+    window.addEventListener(type, readButtons, options)
+  }
+
+  for (const type of ["touchstart", "touchend", "touchcancel"]) {
+    window.addEventListener(type, readTouches, options)
+  }
+
+  return () => isButtonDown || isTouched
+}
+
+/**
+ * Whether `header`, which was `heightBefore` high, covers part of `control` by
+ * having grown. A browser that anchors its scrolling keeps the control in place
+ * as the header grows over it, so where it stands now is where it stood. One
+ * that does not moves the control down with the header, which then covers
+ * something by growing only as its window opens.
+ *
+ * https://drafts.csswg.org/css-scroll-anchoring/ — checked 2026-12-29
+ */
+function isCoveredByGrowth({control, header, heightBefore}) {
+  const isOpening = heightBefore === 0
+  const isAnchored = CSS.supports("overflow-anchor", "auto")
+  const canCover = isOpening || isAnchored
+
+  if (!canCover) {
+    return false
+  }
+
+  const {top, bottom} = header.getBoundingClientRect()
+  const controlTop = control.getBoundingClientRect().top
+  const wasBelow = controlTop >= top + heightBefore
+  return wasBelow && controlTop < bottom
+}
+
 /**
  * Keeps each control of `body` that takes focus with no press below `header`,
  * which stays over what scrolls: its height, which grows with the text, goes to
- * `root` as the controls' scroll margin. Returns the call that ends it.
+ * `root` as the controls' scroll margin. A header that grows over the focused
+ * control has it shown again, unless a pointer is down, and any other control
+ * stays where the rider scrolled it. Returns the call that ends it.
  */
 export function keepFocusedInView({root, header, body}) {
+  const listening = new AbortController()
+  const isPointerDown = followPointers(listening.signal)
+  // A header in a closed window has no height, so one that opens grows from 0.
+  let heightBefore = 0
+
   const headerResizes = new ResizeObserver(() => {
-    root.style.setProperty("--game-view-header-height", `${header.offsetHeight}px`)
+    const focused = document.activeElement
+    const isCovered = body.contains(focused) && isCoveredByGrowth({control: focused, header, heightBefore})
+    heightBefore = header.offsetHeight
+    root.style.setProperty("--game-view-header-height", `${heightBefore}px`)
+
+    const isFreeToMove = isCovered && !isPointerDown()
+
+    if (isFreeToMove) {
+      showInView(focused)
+    }
   })
   headerResizes.observe(header)
-  body.addEventListener("focusin", showFocused)
+  body.addEventListener("focusin", showFocused, {signal: listening.signal})
 
   return () => {
     headerResizes.disconnect()
-    body.removeEventListener("focusin", showFocused)
+    listening.abort()
   }
 }
 

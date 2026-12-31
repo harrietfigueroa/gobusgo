@@ -12,19 +12,20 @@ import {deepStrictEqual, fail, ok, strictEqual} from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import {
   AnswerKind,
+  CardSuit,
   SolitaireActionKind,
   SolitaireAgreementKind,
   SolitaireMoveKind,
   SolitairePhase,
   SolitaireRefusal,
-  SolitaireReplyKind,
-  SolitaireSuit
+  SolitaireReplyKind
 } from "../../assets/js/games_messages.js"
 import {WakeKind} from "../../assets/js/games_worker_sessions.js"
+import {textOfCards} from "../../assets/js/playing_card_record_text.js"
 import {NO_PLACE, PlaceKind, controlOfPile, isControl, isSamePlace, pileOf, runFrom} from "../../assets/js/solitaire_board.js"
 import {NO_AGREEMENT, NO_STORED_GAME, StoredGameKind, isBehind} from "../../assets/js/solitaire_progress.js"
 import {solitaireGame} from "../../assets/js/solitaire_session.js"
-import {textOfCards, textOfMoves} from "../../assets/js/solitaire_record_text.js"
+import {textOfMoves} from "../../assets/js/solitaire_record_text.js"
 import {
   FocusTarget,
   HELD_COUNT_MAX,
@@ -69,7 +70,7 @@ const PLACE_UNIT = 16
 const WASTE_NUMBER = 1
 const FOUNDATION_NUMBER_FIRST = 2
 const COLUMN_NUMBER_FIRST = 6
-const suits = Object.values(SolitaireSuit)
+const suits = Object.values(CardSuit)
 const storingActions = [SolitaireActionKind.newDeal, SolitaireActionKind.resume, SolitaireActionKind.catchUp]
 const STOCK = Object.freeze({kind: PlaceKind.stock})
 
@@ -646,7 +647,7 @@ function wonDeal({carry, turn}) {
   deepStrictEqual(table.sent, [], "and sends nothing")
   table.tap(cardPlace(TEN_OF_SPADES))
   deepStrictEqual(table.state.pick, NO_PLACE, "a tap on the picked card puts it down")
-  table.tap(foundationPlace(SolitaireSuit.spades))
+  table.tap(foundationPlace(CardSuit.spades))
   deepStrictEqual([table.state.pick, table.sent], [NO_PLACE, []], "a tap on an empty pile with nothing picked does nothing")
 
   table.tap(cardPlace(TEN_OF_SPADES))
@@ -658,7 +659,7 @@ function wonDeal({carry, turn}) {
   deepStrictEqual(table.state.pick, cardPlace(TEN_OF_HEARTS), "and the card tapped is picked in its place")
   deepStrictEqual(table.state.focus, cardPlace(TEN_OF_HEARTS), "where focus stays")
 
-  table.tap(foundationPlace(SolitaireSuit.hearts))
+  table.tap(foundationPlace(CardSuit.hearts))
   table.settle()
   strictEqual(table.lastSaid, refusalText(SolitaireRefusal.notNext), "a refusal on an empty pile")
   deepStrictEqual(table.state.pick, NO_PLACE, "leaves nothing picked")
@@ -735,7 +736,7 @@ function wonDeal({carry, turn}) {
   table.tap(cardPlace(NINE_OF_CLUBS))
   table.tap(cardPlace(NINE_OF_SPADES))
   table.tap(cardPlace(TEN_OF_HEARTS))
-  table.tap(foundationPlace(SolitaireSuit.hearts))
+  table.tap(foundationPlace(CardSuit.hearts))
   table.settle()
   const last = table.lastSent.move
   counts({actual: last.source.cardCount, count: 2, message: "a held tap is worked out on the new board"})
@@ -936,7 +937,7 @@ function wonDeal({carry, turn}) {
   deepStrictEqual(lifted.sent, [], "and their release moves nothing")
 
   idle.press("ArrowUp")
-  deepStrictEqual(idle.state.focus, foundationPlace(SolitaireSuit.spades), "an arrow moves focus")
+  deepStrictEqual(idle.state.focus, foundationPlace(CardSuit.spades), "an arrow moves focus")
   deepStrictEqual(idle.effects, [{kind: ViewEffectKind.focus}], "and asks for it")
 }
 
@@ -984,7 +985,7 @@ function wonDeal({carry, turn}) {
   deepStrictEqual(table.state.pick, cardPlace(NINE_OF_SPADES), "and the next click is a tap")
 
   lift({table, card: TEN_OF_HEARTS})
-  release({table, pile: foundationPlace(SolitaireSuit.hearts)})
+  release({table, pile: foundationPlace(CardSuit.hearts)})
   table.tap(cardPlace(TEN_OF_HEARTS), false)
   table.settle()
   deepStrictEqual(liftsOf(table.state), [], "a refused drop puts the cards back")
@@ -1092,7 +1093,7 @@ function wonDeal({carry, turn}) {
   other.tap(cardPlace(NINE_OF_SPADES))
   other.tap(cardPlace(TEN_OF_HEARTS))
   lift({table: other, card: TEN_OF_HEARTS})
-  release({table: other, pile: foundationPlace(SolitaireSuit.hearts)})
+  release({table: other, pile: foundationPlace(CardSuit.hearts)})
   other.settle()
   strictEqual(other.sent.length, 1, "a held drop of a card that another now lies on moves nothing")
   deepStrictEqual(liftsOf(other.state), [], "and its card goes back")

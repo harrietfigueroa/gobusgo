@@ -8,7 +8,8 @@
 // seventh.
 
 import {assertCondition, unreachable} from "#core/assert.js"
-import {NO_PLACE, PlaceKind, STOCK_PLACE, SUITS, WASTE_PLACE, cardPlace, cardsIn, columnPlace, controlOfPile, foundationPlace, pileOf} from "./solitaire_board.js"
+import {SUITS} from "./playing_card.js"
+import {NO_PLACE, PlaceKind, STOCK_PLACE, WASTE_PLACE, cardPlace, cardsIn, columnPlace, controlOfPile, foundationPlace, pileOf} from "./solitaire_board.js"
 
 /** The ways an arrow key goes. */
 export const Direction = Object.freeze({up: "up", down: "down", left: "left", right: "right"})

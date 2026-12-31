@@ -9,6 +9,7 @@
 //! JavaScript throws while the binding reads an argument, throws this module's
 //! `AssertionError`, which `assertionErrorClass` returns.
 
+mod blackjack;
 mod columns;
 mod solitaire;
 mod sudoku;

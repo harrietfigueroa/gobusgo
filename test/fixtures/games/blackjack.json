@@ -1,0 +1,595 @@
+{
+  "handCountMax": 20,
+  "chipsFirst": 100,
+  "chipsMax": 8100,
+  "bets": [10, 20, 50, 100],
+  "shoeCardCount": 43,
+  "riderCardCountMax": 20,
+  "dealerCardCountMax": 12,
+  "actionCountMax": 33,
+  "actionCodes": {"hit": 0, "stand": 1, "double": 2, "split": 3},
+  "undrawn": "AS 2S 3S 4S 5S 6S 7S 8S 9S 10S JS QS KS AH 2H 3H 4H 5H 6H 7H 8H 9H 10H JH QH KH AC 2C 3C 4C 5C 6C 7C 8C 9C 10C JC QC KC AD 2D 3D 4D",
+  "newRun": {"phase": "betting", "hand": 1, "chips": 100, "rider": [], "dealer": {"cards": "", "total": 0, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""},
+  "hands": [
+    {"name": "a win at a bet of 10", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 10H 9S 8H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 110,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 10, "result": "won", "net": 10}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a natural at a bet of 10", "hand": 1, "chips": 100, "bet": 10, "cards": "AS 10H KS 8H", "actions": "",
+     "expected": {"phase": "betting", "hand": 1, "chips": 115,
+       "rider": [
+         {"cards": "AS KS", "total": 21, "bet": 10, "result": "blackjack", "net": 15}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a loss at a bet of 10", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 10H 8S 9H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "KS 8S", "total": 18, "bet": 10, "result": "lost", "net": -10}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "a push at a bet of 10", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 10H 9S 9H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 100,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 10, "result": "pushed", "net": 0}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a win at a bet of 20", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 10H 9S 8H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 120,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 20, "result": "won", "net": 20}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a natural at a bet of 20", "hand": 1, "chips": 100, "bet": 20, "cards": "AS 10H KS 8H", "actions": "",
+     "expected": {"phase": "betting", "hand": 1, "chips": 130,
+       "rider": [
+         {"cards": "AS KS", "total": 21, "bet": 20, "result": "blackjack", "net": 30}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a loss at a bet of 20", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 10H 8S 9H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 80,
+       "rider": [
+         {"cards": "KS 8S", "total": 18, "bet": 20, "result": "lost", "net": -20}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "a push at a bet of 20", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 10H 9S 9H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 100,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 20, "result": "pushed", "net": 0}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a win at a bet of 50", "hand": 1, "chips": 100, "bet": 50, "cards": "KS 10H 9S 8H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 150,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 50, "result": "won", "net": 50}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a natural at a bet of 50", "hand": 1, "chips": 100, "bet": 50, "cards": "AS 10H KS 8H", "actions": "",
+     "expected": {"phase": "betting", "hand": 1, "chips": 175,
+       "rider": [
+         {"cards": "AS KS", "total": 21, "bet": 50, "result": "blackjack", "net": 75}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a loss at a bet of 50", "hand": 1, "chips": 100, "bet": 50, "cards": "KS 10H 8S 9H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 50,
+       "rider": [
+         {"cards": "KS 8S", "total": 18, "bet": 50, "result": "lost", "net": -50}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "a push at a bet of 50", "hand": 1, "chips": 100, "bet": 50, "cards": "KS 10H 9S 9H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 100,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 50, "result": "pushed", "net": 0}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a win at a bet of 100", "hand": 1, "chips": 100, "bet": 100, "cards": "KS 10H 9S 8H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 200,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 100, "result": "won", "net": 100}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a natural at a bet of 100", "hand": 1, "chips": 100, "bet": 100, "cards": "AS 10H KS 8H", "actions": "",
+     "expected": {"phase": "betting", "hand": 1, "chips": 250,
+       "rider": [
+         {"cards": "AS KS", "total": 21, "bet": 100, "result": "blackjack", "net": 150}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a loss at a bet of 100", "hand": 1, "chips": 100, "bet": 100, "cards": "KS 10H 8S 9H", "actions": "stand",
+     "expected": {"phase": "over", "hand": 1, "chips": 0,
+       "rider": [
+         {"cards": "KS 8S", "total": 18, "bet": 100, "result": "lost", "net": -100}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [], "actions": ""}},
+    {"name": "a push at a bet of 100", "hand": 1, "chips": 100, "bet": 100, "cards": "KS 10H 9S 9H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 100,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 100, "result": "pushed", "net": 0}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a natural is paid before the dealer draws to 21 of three cards", "hand": 1, "chips": 100, "bet": 10, "cards": "AS 6H KS 5H", "actions": "",
+     "expected": {"phase": "betting", "hand": 1, "chips": 115,
+       "rider": [
+         {"cards": "AS KS", "total": 21, "bet": 10, "result": "blackjack", "net": 15}
+       ],
+       "dealer": {"cards": "6H 5H", "total": 11, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a natural of a ten first and an ace second", "hand": 1, "chips": 100, "bet": 10, "cards": "10S 9H AS 9C", "actions": "",
+     "expected": {"phase": "betting", "hand": 1, "chips": 115,
+       "rider": [
+         {"cards": "10S AS", "total": 21, "bet": 10, "result": "blackjack", "net": 15}
+       ],
+       "dealer": {"cards": "9H 9C", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "two naturals push", "hand": 1, "chips": 100, "bet": 10, "cards": "AS KH KS AH", "actions": "",
+     "expected": {"phase": "betting", "hand": 1, "chips": 100,
+       "rider": [
+         {"cards": "AS KS", "total": 21, "bet": 10, "result": "pushed", "net": 0}
+       ],
+       "dealer": {"cards": "KH AH", "total": 21, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a dealer's natural under an ace", "hand": 1, "chips": 100, "bet": 10, "cards": "KS AH QS KH", "actions": "",
+     "expected": {"phase": "betting", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "KS QS", "total": 20, "bet": 10, "result": "lost", "net": -10}
+       ],
+       "dealer": {"cards": "AH KH", "total": 21, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "a dealer's natural under a ten", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 10H QS AH", "actions": "",
+     "expected": {"phase": "betting", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "KS QS", "total": 20, "bet": 10, "result": "lost", "net": -10}
+       ],
+       "dealer": {"cards": "10H AH", "total": 21, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "a dealer's natural takes the bet alone from a pair", "hand": 1, "chips": 100, "bet": 50, "cards": "8S AH 8H JC", "actions": "",
+     "expected": {"phase": "betting", "hand": 1, "chips": 50,
+       "rider": [
+         {"cards": "8S 8H", "total": 16, "bet": 50, "result": "lost", "net": -50}
+       ],
+       "dealer": {"cards": "AH JC", "total": 21, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "21 of three cards is paid even and stands by itself", "hand": 1, "chips": 100, "bet": 10, "cards": "7S 10H 5S 9H 9C", "actions": "hit",
+     "expected": {"phase": "betting", "hand": 1, "chips": 110,
+       "rider": [
+         {"cards": "7S 5S 9C", "total": 21, "bet": 10, "result": "won", "net": 10}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "21 of three cards on either side pushes", "hand": 1, "chips": 100, "bet": 10, "cards": "7S 10H 5S 6H 9C 5D", "actions": "hit",
+     "expected": {"phase": "betting", "hand": 1, "chips": 100,
+       "rider": [
+         {"cards": "7S 5S 9C", "total": 21, "bet": 10, "result": "pushed", "net": 0}
+       ],
+       "dealer": {"cards": "10H 6H 5D", "total": 21, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a hand just dealt", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 10H 9S 8H", "actions": "",
+     "expected": {"phase": "playing", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 10}
+       ],
+       "inPlay": 0, "dealer": {"cards": "10H", "total": 10, "hidden": true}, "bets": [], "actions": "hit stand double"}},
+    {"name": "the dealer's ace counts 11 over a hidden card", "hand": 1, "chips": 100, "bet": 10, "cards": "KS AH 9S 8H", "actions": "",
+     "expected": {"phase": "playing", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 10}
+       ],
+       "inPlay": 0, "dealer": {"cards": "AH", "total": 11, "hidden": true}, "bets": [], "actions": "hit stand double"}},
+    {"name": "a hand after a hit offers no double", "hand": 1, "chips": 100, "bet": 10, "cards": "2S 10H 3S 8H 4C", "actions": "hit",
+     "expected": {"phase": "playing", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "2S 3S 4C", "total": 9, "bet": 10}
+       ],
+       "inPlay": 0, "dealer": {"cards": "10H", "total": 10, "hidden": true}, "bets": [], "actions": "hit stand"}},
+    {"name": "a pair after a hit offers no split", "hand": 1, "chips": 100, "bet": 10, "cards": "4S 10H 4H 8H 2C", "actions": "hit",
+     "expected": {"phase": "playing", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "4S 4H 2C", "total": 10, "bet": 10}
+       ],
+       "inPlay": 0, "dealer": {"cards": "10H", "total": 10, "hidden": true}, "bets": [], "actions": "hit stand"}},
+    {"name": "a pair just dealt offers a split", "hand": 1, "chips": 100, "bet": 10, "cards": "8S 10H 8H 8C", "actions": "",
+     "expected": {"phase": "playing", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "8S 8H", "total": 16, "bet": 10}
+       ],
+       "inPlay": 0, "dealer": {"cards": "10H", "total": 10, "hidden": true}, "bets": [], "actions": "hit stand double split"}},
+    {"name": "a king and a ten offer a split", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 9H 10S 8H", "actions": "",
+     "expected": {"phase": "playing", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "KS 10S", "total": 20, "bet": 10}
+       ],
+       "inPlay": 0, "dealer": {"cards": "9H", "total": 9, "hidden": true}, "bets": [], "actions": "hit stand double split"}},
+    {"name": "a pair of aces counts 12", "hand": 1, "chips": 100, "bet": 10, "cards": "AS 9H AH 8H", "actions": "",
+     "expected": {"phase": "playing", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "AS AH", "total": 12, "bet": 10}
+       ],
+       "inPlay": 0, "dealer": {"cards": "9H", "total": 9, "hidden": true}, "bets": [], "actions": "hit stand double split"}},
+    {"name": "an ace and a six count 17", "hand": 1, "chips": 100, "bet": 10, "cards": "AS 10H 6S 8H", "actions": "",
+     "expected": {"phase": "playing", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "AS 6S", "total": 17, "bet": 10}
+       ],
+       "inPlay": 0, "dealer": {"cards": "10H", "total": 10, "hidden": true}, "bets": [], "actions": "hit stand double"}},
+    {"name": "an ace turns to 1 where 11 passes 21", "hand": 1, "chips": 100, "bet": 10, "cards": "AS 10H 6S 8H KC", "actions": "hit",
+     "expected": {"phase": "playing", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "AS 6S KC", "total": 17, "bet": 10}
+       ],
+       "inPlay": 0, "dealer": {"cards": "10H", "total": 10, "hidden": true}, "bets": [], "actions": "hit stand"}},
+    {"name": "a soft hand hits to 21", "hand": 1, "chips": 100, "bet": 10, "cards": "AS 10H 6S 8H 4C", "actions": "hit",
+     "expected": {"phase": "betting", "hand": 1, "chips": 110,
+       "rider": [
+         {"cards": "AS 6S 4C", "total": 21, "bet": 10, "result": "won", "net": 10}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "two aces and a nine count 21", "hand": 1, "chips": 100, "bet": 10, "cards": "AS 10H 9S 8H AC", "actions": "hit",
+     "expected": {"phase": "betting", "hand": 1, "chips": 110,
+       "rider": [
+         {"cards": "AS 9S AC", "total": 21, "bet": 10, "result": "won", "net": 10}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "the dealer stands on a soft 17", "hand": 1, "chips": 100, "bet": 10, "cards": "KS AH 8S 6H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 110,
+       "rider": [
+         {"cards": "KS 8S", "total": 18, "bet": 10, "result": "won", "net": 10}
+       ],
+       "dealer": {"cards": "AH 6H", "total": 17, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "the dealer stands on a soft 17 of three cards", "hand": 1, "chips": 100, "bet": 10, "cards": "KS AH 7S 2H 4H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 100,
+       "rider": [
+         {"cards": "KS 7S", "total": 17, "bet": 10, "result": "pushed", "net": 0}
+       ],
+       "dealer": {"cards": "AH 2H 4H", "total": 17, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "the dealer draws on a soft 16 and its ace turns to 1", "hand": 1, "chips": 100, "bet": 10, "cards": "KS AH 8S 5H KD 4D", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "KS 8S", "total": 18, "bet": 10, "result": "lost", "net": -10}
+       ],
+       "dealer": {"cards": "AH 5H KD 4D", "total": 20, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "the dealer draws on 16", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 10H 8S 6H 2D", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 100,
+       "rider": [
+         {"cards": "KS 8S", "total": 18, "bet": 10, "result": "pushed", "net": 0}
+       ],
+       "dealer": {"cards": "10H 6H 2D", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "the dealer stands on 17", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 10H 6S 7H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "KS 6S", "total": 16, "bet": 10, "result": "lost", "net": -10}
+       ],
+       "dealer": {"cards": "10H 7H", "total": 17, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "the dealer goes bust", "hand": 1, "chips": 100, "bet": 10, "cards": "2S 10H 3S 6H KD", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 110,
+       "rider": [
+         {"cards": "2S 3S", "total": 5, "bet": 10, "result": "won", "net": 10}
+       ],
+       "dealer": {"cards": "10H 6H KD", "total": 26, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a hand goes bust and the dealer draws nothing", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 10H 6S 2H QD", "actions": "hit",
+     "expected": {"phase": "betting", "hand": 1, "chips": 90,
+       "rider": [
+         {"cards": "KS 6S QD", "total": 26, "bet": 10, "result": "bust", "net": -10}
+       ],
+       "dealer": {"cards": "10H 2H", "total": 12, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "a double won", "hand": 1, "chips": 100, "bet": 20, "cards": "6S 10H 5S 8H 8C", "actions": "double",
+     "expected": {"phase": "betting", "hand": 1, "chips": 140,
+       "rider": [
+         {"cards": "6S 5S 8C", "total": 19, "bet": 40, "result": "won", "net": 40}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a double lost", "hand": 1, "chips": 100, "bet": 20, "cards": "6S 10H 5S 9H 2C", "actions": "double",
+     "expected": {"phase": "betting", "hand": 1, "chips": 60,
+       "rider": [
+         {"cards": "6S 5S 2C", "total": 13, "bet": 40, "result": "lost", "net": -40}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "a double pushed", "hand": 1, "chips": 100, "bet": 20, "cards": "6S 10H 5S 9H 8C", "actions": "double",
+     "expected": {"phase": "betting", "hand": 1, "chips": 100,
+       "rider": [
+         {"cards": "6S 5S 8C", "total": 19, "bet": 40, "result": "pushed", "net": 0}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a double gone bust", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 10H 5S 2H 9C", "actions": "double",
+     "expected": {"phase": "betting", "hand": 1, "chips": 60,
+       "rider": [
+         {"cards": "KS 5S 9C", "total": 24, "bet": 40, "result": "bust", "net": -40}
+       ],
+       "dealer": {"cards": "10H 2H", "total": 12, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "a double to 21 is paid even", "hand": 1, "chips": 100, "bet": 50, "cards": "6S 10H 5S 8H KC", "actions": "double",
+     "expected": {"phase": "betting", "hand": 1, "chips": 200,
+       "rider": [
+         {"cards": "6S 5S KC", "total": 21, "bet": 100, "result": "won", "net": 100}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a double of a soft hand", "hand": 1, "chips": 100, "bet": 20, "cards": "AS 6H 5S 9H 3C 10D", "actions": "double",
+     "expected": {"phase": "betting", "hand": 1, "chips": 140,
+       "rider": [
+         {"cards": "AS 5S 3C", "total": 19, "bet": 40, "result": "won", "net": 40}
+       ],
+       "dealer": {"cards": "6H 9H 10D", "total": 25, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a double that takes every chip", "hand": 1, "chips": 100, "bet": 50, "cards": "6S 10H 5S 9H 2C", "actions": "double",
+     "expected": {"phase": "over", "hand": 1, "chips": 0,
+       "rider": [
+         {"cards": "6S 5S 2C", "total": 13, "bet": 100, "result": "lost", "net": -100}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [], "actions": ""}},
+    {"name": "a hand that no chips are left to double or split", "hand": 1, "chips": 100, "bet": 100, "cards": "8S 10H 8H 8C", "actions": "",
+     "expected": {"phase": "playing", "hand": 1, "chips": 0,
+       "rider": [
+         {"cards": "8S 8H", "total": 16, "bet": 100}
+       ],
+       "inPlay": 0, "dealer": {"cards": "10H", "total": 10, "hidden": true}, "bets": [], "actions": "hit stand"}},
+    {"name": "a double and a split five chips short", "hand": 3, "chips": 95, "bet": 50, "cards": "8S 10H 8H 8C", "actions": "",
+     "expected": {"phase": "playing", "hand": 3, "chips": 45,
+       "rider": [
+         {"cards": "8S 8H", "total": 16, "bet": 50}
+       ],
+       "inPlay": 0, "dealer": {"cards": "10H", "total": 10, "hidden": true}, "bets": [], "actions": "hit stand"}},
+    {"name": "a double and a split of the last chips", "hand": 3, "chips": 100, "bet": 50, "cards": "8S 10H 8H 8C", "actions": "",
+     "expected": {"phase": "playing", "hand": 3, "chips": 50,
+       "rider": [
+         {"cards": "8S 8H", "total": 16, "bet": 50}
+       ],
+       "inPlay": 0, "dealer": {"cards": "10H", "total": 10, "hidden": true}, "bets": [], "actions": "hit stand double split"}},
+    {"name": "a split hand whose double no chips cover", "hand": 1, "chips": 100, "bet": 50, "cards": "8S 10H 8H 8C 3S 2S", "actions": "split",
+     "expected": {"phase": "playing", "hand": 1, "chips": 0,
+       "rider": [
+         {"cards": "8S 3S", "total": 11, "bet": 50},
+         {"cards": "8H 2S", "total": 10, "bet": 50}
+       ],
+       "inPlay": 0, "dealer": {"cards": "10H", "total": 10, "hidden": true}, "bets": [], "actions": "hit stand"}},
+    {"name": "a king and a ten split take a card each", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 9H 10S 8H 5C 7D", "actions": "split",
+     "expected": {"phase": "playing", "hand": 1, "chips": 60,
+       "rider": [
+         {"cards": "KS 5C", "total": 15, "bet": 20},
+         {"cards": "10S 7D", "total": 17, "bet": 20}
+       ],
+       "inPlay": 0, "dealer": {"cards": "9H", "total": 9, "hidden": true}, "bets": [], "actions": "hit stand double"}},
+    {"name": "a split's first hand doubles alone", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 9H 10S 8H 5C 7D 6C", "actions": "split double",
+     "expected": {"phase": "playing", "hand": 1, "chips": 40,
+       "rider": [
+         {"cards": "KS 5C 6C", "total": 21, "bet": 40},
+         {"cards": "10S 7D", "total": 17, "bet": 20}
+       ],
+       "inPlay": 1, "dealer": {"cards": "9H", "total": 9, "hidden": true}, "bets": [], "actions": "hit stand double"}},
+    {"name": "a king and a ten split with the first hand doubled", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 9H 10S 8H 5C 7D 6C", "actions": "split double stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 140,
+       "rider": [
+         {"cards": "KS 5C 6C", "total": 21, "bet": 40, "result": "won", "net": 40},
+         {"cards": "10S 7D", "total": 17, "bet": 20, "result": "pushed", "net": 0}
+       ],
+       "dealer": {"cards": "9H 8H", "total": 17, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a split with the second hand doubled", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 9H 10S 8H 9C 2D 8C", "actions": "split stand double",
+     "expected": {"phase": "betting", "hand": 1, "chips": 160,
+       "rider": [
+         {"cards": "KS 9C", "total": 19, "bet": 20, "result": "won", "net": 20},
+         {"cards": "10S 2D 8C", "total": 20, "bet": 40, "result": "won", "net": 40}
+       ],
+       "dealer": {"cards": "9H 8H", "total": 17, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a split with both hands doubled and won", "hand": 1, "chips": 100, "bet": 20, "cards": "5S 9H 5H 8H 6C 6D KC KD", "actions": "split double double",
+     "expected": {"phase": "betting", "hand": 1, "chips": 180,
+       "rider": [
+         {"cards": "5S 6C KC", "total": 21, "bet": 40, "result": "won", "net": 40},
+         {"cards": "5H 6D KD", "total": 21, "bet": 40, "result": "won", "net": 40}
+       ],
+       "dealer": {"cards": "9H 8H", "total": 17, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a split with both hands doubled and lost", "hand": 1, "chips": 100, "bet": 20, "cards": "5S 9H 5H 8H 6C 6D 2C 3D", "actions": "split double double",
+     "expected": {"phase": "betting", "hand": 1, "chips": 20,
+       "rider": [
+         {"cards": "5S 6C 2C", "total": 13, "bet": 40, "result": "lost", "net": -40},
+         {"cards": "5H 6D 3D", "total": 14, "bet": 40, "result": "lost", "net": -40}
+       ],
+       "dealer": {"cards": "9H 8H", "total": 17, "hidden": false}, "bets": [10, 20], "actions": ""}},
+    {"name": "a pair in a split hand is not split again", "hand": 1, "chips": 100, "bet": 20, "cards": "8S 9H 8H 8C 8D 2D", "actions": "split",
+     "expected": {"phase": "playing", "hand": 1, "chips": 60,
+       "rider": [
+         {"cards": "8S 8D", "total": 16, "bet": 20},
+         {"cards": "8H 2D", "total": 10, "bet": 20}
+       ],
+       "inPlay": 0, "dealer": {"cards": "9H", "total": 9, "hidden": true}, "bets": [], "actions": "hit stand double"}},
+    {"name": "split aces take one card each and stand", "hand": 1, "chips": 100, "bet": 20, "cards": "AS 9H AH 8H 5C 9D", "actions": "split",
+     "expected": {"phase": "betting", "hand": 1, "chips": 100,
+       "rider": [
+         {"cards": "AS 5C", "total": 16, "bet": 20, "result": "lost", "net": -20},
+         {"cards": "AH 9D", "total": 20, "bet": 20, "result": "won", "net": 20}
+       ],
+       "dealer": {"cards": "9H 8H", "total": 17, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "split aces are paid even for 21", "hand": 1, "chips": 100, "bet": 20, "cards": "AS 9H AH 8H KC QD", "actions": "split",
+     "expected": {"phase": "betting", "hand": 1, "chips": 140,
+       "rider": [
+         {"cards": "AS KC", "total": 21, "bet": 20, "result": "won", "net": 20},
+         {"cards": "AH QD", "total": 21, "bet": 20, "result": "won", "net": 20}
+       ],
+       "dealer": {"cards": "9H 8H", "total": 17, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "split aces push against a drawn 21", "hand": 1, "chips": 100, "bet": 20, "cards": "AS 9H AH 7H KC 9D 5H", "actions": "split",
+     "expected": {"phase": "betting", "hand": 1, "chips": 80,
+       "rider": [
+         {"cards": "AS KC", "total": 21, "bet": 20, "result": "pushed", "net": 0},
+         {"cards": "AH 9D", "total": 20, "bet": 20, "result": "lost", "net": -20}
+       ],
+       "dealer": {"cards": "9H 7H 5H", "total": 21, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "a ten split to 21 stands by itself", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 9H QS 8H AC 7D", "actions": "split",
+     "expected": {"phase": "playing", "hand": 1, "chips": 60,
+       "rider": [
+         {"cards": "KS AC", "total": 21, "bet": 20},
+         {"cards": "QS 7D", "total": 17, "bet": 20}
+       ],
+       "inPlay": 1, "dealer": {"cards": "9H", "total": 9, "hidden": true}, "bets": [], "actions": "hit stand double"}},
+    {"name": "a ten split to 21 is paid even", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 9H QS 8H AC 7D", "actions": "split stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 120,
+       "rider": [
+         {"cards": "KS AC", "total": 21, "bet": 20, "result": "won", "net": 20},
+         {"cards": "QS 7D", "total": 17, "bet": 20, "result": "pushed", "net": 0}
+       ],
+       "dealer": {"cards": "9H 8H", "total": 17, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a split's last hand at 21 ends the hand", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 9H QS 8H 7D AC", "actions": "split stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 120,
+       "rider": [
+         {"cards": "KS 7D", "total": 17, "bet": 20, "result": "pushed", "net": 0},
+         {"cards": "QS AC", "total": 21, "bet": 20, "result": "won", "net": 20}
+       ],
+       "dealer": {"cards": "9H 8H", "total": 17, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "two split hands at 21 end the hand", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 9H QS 8H AD AC", "actions": "split",
+     "expected": {"phase": "betting", "hand": 1, "chips": 140,
+       "rider": [
+         {"cards": "KS AD", "total": 21, "bet": 20, "result": "won", "net": 20},
+         {"cards": "QS AC", "total": 21, "bet": 20, "result": "won", "net": 20}
+       ],
+       "dealer": {"cards": "9H 8H", "total": 17, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a split hand gone bust shows it at once", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 9H QS 8H 6D 7C 9D", "actions": "split hit",
+     "expected": {"phase": "playing", "hand": 1, "chips": 60,
+       "rider": [
+         {"cards": "KS 6D 9D", "total": 25, "bet": 20, "result": "bust", "net": -20},
+         {"cards": "QS 7C", "total": 17, "bet": 20}
+       ],
+       "inPlay": 1, "dealer": {"cards": "9H", "total": 9, "hidden": true}, "bets": [], "actions": "hit stand double"}},
+    {"name": "a split with one hand bust lets the dealer draw", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 9H QS 2H 6D 8C 9D 7H", "actions": "split hit stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 80,
+       "rider": [
+         {"cards": "KS 6D 9D", "total": 25, "bet": 20, "result": "bust", "net": -20},
+         {"cards": "QS 8C", "total": 18, "bet": 20, "result": "pushed", "net": 0}
+       ],
+       "dealer": {"cards": "9H 2H 7H", "total": 18, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "a split with every hand bust draws the dealer nothing", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 9H QS 2H 6D 5C 9D 8D", "actions": "split hit hit",
+     "expected": {"phase": "betting", "hand": 1, "chips": 60,
+       "rider": [
+         {"cards": "KS 6D 9D", "total": 25, "bet": 20, "result": "bust", "net": -20},
+         {"cards": "QS 5C 8D", "total": 23, "bet": 20, "result": "bust", "net": -20}
+       ],
+       "dealer": {"cards": "9H 2H", "total": 11, "hidden": false}, "bets": [10, 20, 50], "actions": ""}},
+    {"name": "a hand of 20 cards", "hand": 1, "chips": 100, "bet": 10, "cards": "AS 10H AH 7H AC AD AS AH AC AD AS AH 2S AC AD AS AH AC AD AS AH AC", "actions": "hit hit hit hit hit hit hit hit hit hit hit hit hit hit hit hit hit hit",
+     "expected": {"phase": "betting", "hand": 1, "chips": 110,
+       "rider": [
+         {"cards": "AS AH AC AD AS AH AC AD AS AH 2S AC AD AS AH AC AD AS AH AC", "total": 21, "bet": 10, "result": "won", "net": 10}
+       ],
+       "dealer": {"cards": "10H 7H", "total": 17, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a dealer's hand of 12 cards", "hand": 1, "chips": 100, "bet": 10, "cards": "KS AS 8S AH AC AD AS AH 6C AC AD AS AH AC", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 1, "chips": 110,
+       "rider": [
+         {"cards": "KS 8S", "total": 18, "bet": 10, "result": "won", "net": 10}
+       ],
+       "dealer": {"cards": "AS AH AC AD AS AH 6C AC AD AS AH AC", "total": 17, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "a hand that leaves 5 chips ends the run", "hand": 3, "chips": 15, "bet": 10, "cards": "KS 10H 8S 9H", "actions": "stand",
+     "expected": {"phase": "over", "hand": 3, "chips": 5,
+       "rider": [
+         {"cards": "KS 8S", "total": 18, "bet": 10, "result": "lost", "net": -10}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [], "actions": ""}},
+    {"name": "a hand that leaves exactly 10 chips goes on", "hand": 2, "chips": 20, "bet": 10, "cards": "KS 10H 8S 9H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 2, "chips": 10,
+       "rider": [
+         {"cards": "KS 8S", "total": 18, "bet": 10, "result": "lost", "net": -10}
+       ],
+       "dealer": {"cards": "10H 9H", "total": 19, "hidden": false}, "bets": [10], "actions": ""}},
+    {"name": "hand 19 is not the last", "hand": 19, "chips": 100, "bet": 10, "cards": "KS 10H 9S 8H", "actions": "stand",
+     "expected": {"phase": "betting", "hand": 19, "chips": 110,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 10, "result": "won", "net": 10}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [10, 20, 50, 100], "actions": ""}},
+    {"name": "hand 20 ends the run", "hand": 20, "chips": 100, "bet": 10, "cards": "KS 10H 9S 8H", "actions": "stand",
+     "expected": {"phase": "over", "hand": 20, "chips": 110,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 10, "result": "won", "net": 10}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [], "actions": ""}},
+    {"name": "hand 20 is played to its end", "hand": 20, "chips": 100, "bet": 10, "cards": "KS 10H 9S 8H", "actions": "",
+     "expected": {"phase": "playing", "hand": 20, "chips": 90,
+       "rider": [
+         {"cards": "KS 9S", "total": 19, "bet": 10}
+       ],
+       "inPlay": 0, "dealer": {"cards": "10H", "total": 10, "hidden": true}, "bets": [], "actions": "hit stand double"}},
+    {"name": "a natural of hand 20 ends the run", "hand": 20, "chips": 100, "bet": 10, "cards": "AS 10H KS 8H", "actions": "",
+     "expected": {"phase": "over", "hand": 20, "chips": 115,
+       "rider": [
+         {"cards": "AS KS", "total": 21, "bet": 10, "result": "blackjack", "net": 15}
+       ],
+       "dealer": {"cards": "10H 8H", "total": 18, "hidden": false}, "bets": [], "actions": ""}},
+    {"name": "the most chips a hand wins", "hand": 20, "chips": 7250, "bet": 100, "cards": "5S 9H 5H 8H 6C 6D KC KD", "actions": "split double double",
+     "expected": {"phase": "over", "hand": 20, "chips": 7650,
+       "rider": [
+         {"cards": "5S 6C KC", "total": 21, "bet": 200, "result": "won", "net": 200},
+         {"cards": "5H 6D KD", "total": 21, "bet": 200, "result": "won", "net": 200}
+       ],
+       "dealer": {"cards": "9H 8H", "total": 17, "hidden": false}, "bets": [], "actions": ""}}
+  ],
+  "refusals": [
+    {"name": "a hit before the first deal", "act": "hit", "refusal": "betting"},
+    {"name": "a split before the first deal", "act": "split", "refusal": "betting"},
+    {"name": "a deal while a hand is in play", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 10H 6S 8H", "actions": "", "act": 10, "refusal": "playing"},
+    {"name": "a deal while a hand is in play that no chips cover", "hand": 1, "chips": 100, "bet": 20, "cards": "KS 10H 6S 8H", "actions": "", "act": 100, "refusal": "playing"},
+    {"name": "a stand after a hand", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 10H 6S 8H", "actions": "stand", "act": "stand", "refusal": "betting"},
+    {"name": "a hit after a natural", "hand": 1, "chips": 100, "bet": 10, "cards": "AS 10H KS 8H", "actions": "", "act": "hit", "refusal": "betting"},
+    {"name": "a hit after a dealer's natural", "hand": 1, "chips": 100, "bet": 10, "cards": "KS AH QS KH", "actions": "", "act": "hit", "refusal": "betting"},
+    {"name": "a hit after a double", "hand": 1, "chips": 100, "bet": 10, "cards": "6S 10H 5S 8H 8C", "actions": "double", "act": "hit", "refusal": "betting"},
+    {"name": "a hit after split aces", "hand": 1, "chips": 100, "bet": 10, "cards": "AS 9H AH 8H 5C 9D", "actions": "split", "act": "hit", "refusal": "betting"},
+    {"name": "a deal after hand 20", "hand": 20, "chips": 100, "bet": 10, "cards": "KS 10H 6S 8H", "actions": "stand", "act": 10, "refusal": "over"},
+    {"name": "a hit after hand 20", "hand": 20, "chips": 100, "bet": 10, "cards": "KS 10H 6S 8H", "actions": "stand", "act": "hit", "refusal": "over"},
+    {"name": "a deal with 5 chips left", "hand": 3, "chips": 15, "bet": 10, "cards": "KS 10H 8S 9H", "actions": "stand", "act": 10, "refusal": "over"},
+    {"name": "a deal of a bet past the chips", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 10H 8S 9H", "actions": "stand", "act": 100, "refusal": "notCovered"},
+    {"name": "a deal of a bet five chips past the chips", "hand": 3, "chips": 95, "bet": 50, "cards": "KS 10H 8S 9H", "actions": "stand", "act": 50, "refusal": "notCovered"},
+    {"name": "a double after a hit", "hand": 1, "chips": 100, "bet": 10, "cards": "2S 10H 3S 8H 4C", "actions": "hit", "act": "double", "refusal": "notFirstCards"},
+    {"name": "a double after a hit that no chips cover", "hand": 1, "chips": 100, "bet": 100, "cards": "2S 10H 3S 8H 4C", "actions": "hit", "act": "double", "refusal": "notFirstCards"},
+    {"name": "a split after a hit", "hand": 1, "chips": 100, "bet": 10, "cards": "4S 10H 4H 8H 2C", "actions": "hit", "act": "split", "refusal": "notFirstCards"},
+    {"name": "a split of two cards of other values", "hand": 1, "chips": 100, "bet": 10, "cards": "KS 10H 9S 8H", "actions": "", "act": "split", "refusal": "notPair"},
+    {"name": "a split of an ace and a ten's neighbor", "hand": 1, "chips": 100, "bet": 10, "cards": "AS 10H 9S 8H", "actions": "", "act": "split", "refusal": "notPair"},
+    {"name": "a split of other values that no chips cover", "hand": 1, "chips": 100, "bet": 100, "cards": "KS 10H 9S 8H", "actions": "", "act": "split", "refusal": "notPair"},
+    {"name": "a second split", "hand": 1, "chips": 100, "bet": 20, "cards": "8S 9H 8H 8C 8D 2D", "actions": "split", "act": "split", "refusal": "alreadySplit"},
+    {"name": "a second split after a hit", "hand": 1, "chips": 100, "bet": 20, "cards": "8S 9H 8H 8C 2C 2D 3D", "actions": "split hit", "act": "split", "refusal": "alreadySplit"},
+    {"name": "a double five chips short", "hand": 3, "chips": 95, "bet": 50, "cards": "8S 10H 8H 8C", "actions": "", "act": "double", "refusal": "notCovered"},
+    {"name": "a split five chips short", "hand": 3, "chips": 95, "bet": 50, "cards": "8S 10H 8H 8C", "actions": "", "act": "split", "refusal": "notCovered"},
+    {"name": "a double of a split hand that no chips cover", "hand": 1, "chips": 100, "bet": 50, "cards": "8S 10H 8H 8C 3S 2S", "actions": "split", "act": "double", "refusal": "notCovered"}
+  ],
+  "chipsBeforeHand2": [20, 40, 50, 60, 70, 80, 90, 100, 110, 115, 120, 130, 140, 150, 160, 175, 180, 200, 250],
+  "stored": {"hand": 2, "chips": 100, "bet": 10, "cards": "2S 10H 3S 8H 4C", "actions": "hit"},
+  "storedRefusals": [
+    {"name": "a hand number of 0", "edits": [{"field": "hand", "value": 0}], "refusal": "outOfBounds"},
+    {"name": "a hand past the last", "edits": [{"field": "hand", "value": 21}], "refusal": "outOfBounds"},
+    {"name": "a hand number that is no whole number", "edits": [{"field": "hand", "value": 1.5}], "refusal": "outOfBounds"},
+    {"name": "a hand number below 0", "edits": [{"field": "hand", "value": -1}], "refusal": "outOfBounds"},
+    {"name": "a hand number that is no number", "edits": [{"field": "hand", "value": "NaN"}], "refusal": "outOfBounds"},
+    {"name": "an endless hand number", "edits": [{"field": "hand", "value": "Infinity"}], "refusal": "outOfBounds"},
+    {"name": "a hand number past every integer", "edits": [{"field": "hand", "value": 1e+300}], "refusal": "outOfBounds"},
+    {"name": "a hand number that wraps to 2", "edits": [{"field": "hand", "value": 65538}], "refusal": "outOfBounds"},
+    {"name": "chips below 0", "edits": [{"field": "chips", "value": -10}], "refusal": "outOfBounds"},
+    {"name": "chips that are no whole number", "edits": [{"field": "chips", "value": 100.5}], "refusal": "outOfBounds"},
+    {"name": "chips that are no number", "edits": [{"field": "chips", "value": "NaN"}], "refusal": "outOfBounds"},
+    {"name": "chips that wrap to 100", "edits": [{"field": "chips", "value": 65636}], "refusal": "outOfBounds"},
+    {"name": "chips that are no multiple of 5", "edits": [{"field": "chips", "value": 101}], "refusal": "impossibleChips"},
+    {"name": "chips past the most of hand 2", "edits": [{"field": "chips", "value": 255}], "refusal": "impossibleChips"},
+    {"name": "chips past the most of every hand", "edits": [{"field": "hand", "value": 20}, {"field": "chips", "value": 7255}], "refusal": "impossibleChips"},
+    {"name": "chips past the bound of a run", "edits": [{"field": "hand", "value": 20}, {"field": "chips", "value": 8105}], "refusal": "impossibleChips"},
+    {"name": "chips under the most of hand 2 that no hand leaves", "edits": [{"field": "chips", "value": 245}], "refusal": "impossibleChips"},
+    {"name": "a first hand from more than 100 chips", "edits": [{"field": "hand", "value": 1}, {"field": "chips", "value": 110}], "refusal": "impossibleChips"},
+    {"name": "a first hand from fewer than 100 chips", "edits": [{"field": "hand", "value": 1}, {"field": "chips", "value": 90}], "refusal": "impossibleChips"},
+    {"name": "a hand after the run is over", "edits": [{"field": "hand", "value": 4}, {"field": "chips", "value": 5}], "refusal": "notCovered"},
+    {"name": "a hand from no chips", "edits": [{"field": "chips", "value": 0}], "refusal": "notCovered"},
+    {"name": "a bet the chips do not cover", "edits": [{"field": "chips", "value": 90}, {"field": "bet", "value": 100}], "refusal": "notCovered"},
+    {"name": "a bet that is not taken", "edits": [{"field": "bet", "value": 30}], "refusal": "outOfBounds"},
+    {"name": "no bet", "edits": [{"field": "bet", "value": 0}], "refusal": "outOfBounds"},
+    {"name": "a bet that is no whole number", "edits": [{"field": "bet", "value": 10.5}], "refusal": "outOfBounds"},
+    {"name": "a bet that is no number", "edits": [{"field": "bet", "value": "NaN"}], "refusal": "outOfBounds"},
+    {"name": "a card missing", "edits": [{"field": "shoe", "length": 42}], "refusal": "invalidShape"},
+    {"name": "a card too many", "edits": [{"field": "shoe", "length": 44}], "refusal": "invalidShape"},
+    {"name": "no cards", "edits": [{"field": "shoe", "length": 0}], "refusal": "invalidShape"},
+    {"name": "a card past the last of a deck", "edits": [{"field": "shoe", "index": 42, "value": 52}], "refusal": "outOfBounds"},
+    {"name": "a card below 0", "edits": [{"field": "shoe", "index": 0, "value": -1}], "refusal": "outOfBounds"},
+    {"name": "a card that is no whole number", "edits": [{"field": "shoe", "index": 3, "value": 0.5}], "refusal": "outOfBounds"},
+    {"name": "a card that is no number", "edits": [{"field": "shoe", "index": 3, "value": "NaN"}], "refusal": "outOfBounds"},
+    {"name": "a card seven times", "edits": [{"field": "shoe", "index": 38, "value": 20}, {"field": "shoe", "index": 39, "value": 20}, {"field": "shoe", "index": 40, "value": 20}, {"field": "shoe", "index": 41, "value": 20}, {"field": "shoe", "index": 42, "value": 20}], "refusal": "repeatedCard"},
+    {"name": "an action that is none", "edits": [{"field": "actions", "index": 0, "value": 4}], "refusal": "outOfBounds"},
+    {"name": "an action that is no whole number", "edits": [{"field": "actions", "index": 0, "value": 0.5}], "refusal": "outOfBounds"},
+    {"name": "an action that is no number", "edits": [{"field": "actions", "index": 0, "value": "NaN"}], "refusal": "outOfBounds"},
+    {"name": "more actions than a hand takes", "edits": [{"field": "actions", "length": 34}], "refusal": "tooManyActions"},
+    {"name": "a hit after the hand's end", "edits": [{"field": "actions", "length": 3}, {"field": "actions", "index": 1, "value": 1}], "refusal": "illegalAction"},
+    {"name": "a split of two cards of other values", "edits": [{"field": "actions", "index": 0, "value": 3}], "refusal": "illegalAction"},
+    {"name": "a double after a hit", "edits": [{"field": "actions", "length": 2}, {"field": "actions", "index": 1, "value": 2}], "refusal": "illegalAction"},
+    {"name": "a double the chips do not cover", "edits": [{"field": "chips", "value": 15}, {"field": "hand", "value": 3}, {"field": "actions", "index": 0, "value": 2}], "refusal": "illegalAction"},
+    {"name": "no hand after the first", "edits": [{"field": "hand", "value": 2}, {"field": "dealt", "value": false}], "refusal": "handMissing"},
+    {"name": "no hand and other chips than a run begins with", "edits": [{"field": "hand", "value": 1}, {"field": "chips", "value": 110}, {"field": "dealt", "value": false}], "refusal": "handMissing"},
+    {"name": "no hand and a hand number that is no number", "edits": [{"field": "hand", "value": "NaN"}, {"field": "chips", "value": 100}, {"field": "dealt", "value": false}], "refusal": "outOfBounds"}
+  ],
+  "failures": [
+    {"name": "a bet that is not taken", "bet": 30, "failure": "blackjack: no such bet is taken: 30"},
+    {"name": "no bet", "bet": 0, "failure": "blackjack: no such bet is taken: 0"}
+  ],
+  "shoes": [
+    {"seed": 0, "cards": "10D AS JH 5C 2C 3C 5S 4H JH QC 10C 10S 10C 3S 9S 4H 3H JH 2C 7C 10S 4S 10S 10H 2H 5H 8D 7S JS JH 9C 2D 5C 6S 4D 6S 6C 6C QH 7H QC 4C AD"},
+    {"seed": 1, "cards": "9D 7S 5D 8H KD QH 7C 10C 10H 2S 10H 6D 4S KH 6S QC JS 3S 7C 8H 2C AS 6D AH 6S 5D 2S JC 7C 4H 10D 5D 5S JD AC 3D AH 5D JC KS 4C 9H 8C"},
+    {"seed": 522, "cards": "7H 8S 3C 10H JD 4S 3S QD 9H 5C 4C 2C 4H 2D KH 2S JD 7S AS AC KS 6S 9D 10H KH 2S KS 8C AC 4D 5H 2H 4D 9D 6D QH JS QS 10H 5S 9S 6S 4D"},
+    {"seed": 2147483648, "cards": "AC 3C 5S 9S 9S 5H 2S KC KS 2S 7S 8H AD 4H JC QD KD JS 2D KC 8C 4D AH 10D 6S 5D 10H 10S 6D 4H KD JC 4S 5D 10C 8H 3S 6S QH JH 10D QD KH"},
+    {"seed": 4294967295, "cards": "JC QC 8H 2C 5H 4S QC 9S 10D JD JH 10C 9S 6S AC JD 2H 9C 5C 6S QS 6D 6H 6H 4C QH QS KH AC 4H 4D QC KD 10C JD KD AH JD KH 4C 6D 3S QC"}
+  ]
+}

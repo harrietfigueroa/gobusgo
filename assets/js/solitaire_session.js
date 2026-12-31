@@ -20,8 +20,9 @@
 import {assertCondition, unreachable} from "#core/assert.js"
 import {AnswerKind, SolitaireActionKind, SolitaireRefusal, SolitaireReplyKind, SolitaireStateKind} from "./games_messages.js"
 import {WakeKind} from "./games_worker_sessions.js"
+import {cardsOf, textOfCards} from "./playing_card_record_text.js"
 import {NO_AGREEMENT, NO_STORED_GAME, RECORD_VERSION, StoredGameKind, isAgreedToEnd, isRecordPreferred} from "./solitaire_progress.js"
-import {cardsOf, movesOf, textOfCards, textOfMoves} from "./solitaire_record_text.js"
+import {movesOf, textOfMoves} from "./solitaire_record_text.js"
 
 const HeldKind = Object.freeze({none: "none", playing: "playing"})
 // A search makes its next attempt from a seed (`seeking`), has a deal to play

@@ -7,11 +7,11 @@
 
 import {deepStrictEqual, ok, strictEqual, throws} from "node:assert/strict"
 import {AssertionError} from "../../assets/js/core/assert.js"
-import {SolitaireStateKind, SolitaireSuit} from "../../assets/js/games_messages.js"
+import {CardSuit, SolitaireStateKind} from "../../assets/js/games_messages.js"
 import {NO_PLACE, PlaceKind} from "../../assets/js/solitaire_board.js"
 import {Direction, dropPlaceOf, layoutOf, neighborOf} from "../../assets/js/solitaire_layout.js"
 
-const {spades, hearts, clubs, diamonds} = SolitaireSuit
+const {spades, hearts, clubs, diamonds} = CardSuit
 const {up, down, left, right} = Direction
 const COLUMN_COUNT = 7
 // The board of a window 320 px and 390 px wide, less 12 px at each side.

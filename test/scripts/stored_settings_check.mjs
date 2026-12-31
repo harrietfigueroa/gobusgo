@@ -7,6 +7,8 @@
 // and stored by two tabs, across a change of date, and over a value that is
 // damaged; the best run of Train Snake read, refused, and stored by two tabs;
 // the game of Solitaire read, and stored by two tabs and over a damaged value;
+// the run of Blackjack read, stored by two tabs and over a damaged value, and
+// removed where a write of it is refused, with nothing of it in a warning;
 // whether the prompt about the games was shown, stored and read back; and
 // storage that is full and that throws. It also runs the theme
 // script of the service
@@ -29,6 +31,7 @@ import {
   migrateValues,
   openStoredSettings
 } from "../../assets/js/stored_settings.js"
+import {NO_STORED_RUN, RunWriteKind, StoredRunKind} from "../../assets/js/blackjack_progress.js"
 import {GameWriteKind, NO_AGREEMENT, NO_STORED_GAME, StoredGameKind} from "../../assets/js/solitaire_progress.js"
 import {NO_PROGRESS, ProgressChangeKind} from "../../assets/js/sudoku_progress.js"
 import {OFFLINE_SCREEN} from "../../assets/js/offline_screen.js"
@@ -38,9 +41,9 @@ const COUNT_PAST_MAX = COUNT_MAX + 1
 const VERSION_TEXT = String(SCHEMA_VERSION)
 // Under storage that throws: one warning for the migration, one per read
 // and per write, and the adds, the remove, the two Sudoku writes, the write of
-// the best run, and the write of the Solitaire game each read before they
-// write.
-const THROWING_WARNING_COUNT = 34
+// the best run, and the writes of the Solitaire game and of the Blackjack run
+// each read before they write, the last removing its key after.
+const THROWING_WARNING_COUNT = 38
 
 // Every key the module reads, the retired keys its migrations read among
 // them, each held as null until it is written, since Storage's getItem
@@ -294,6 +297,7 @@ deepStrictEqual(StorageKey.sudoku, "gobusgo:sudoku", "the Sudoku progress's key"
 deepStrictEqual(StorageKey.gamesPrompt, "gobusgo:games-prompt", "the games prompt's key")
 deepStrictEqual(StorageKey.trainSnakeBest, "gobusgo:train-snake-best", "the key of Train Snake's best run")
 deepStrictEqual(StorageKey.solitaire, "gobusgo:solitaire", "the key of the Solitaire game")
+deepStrictEqual(StorageKey.blackjack, "gobusgo:blackjack", "the key of the Blackjack run")
 
 for (const denialCase of motionDenialCases) {
   const {settings} = settingsOver(new MemoryStorage(denialCase.entries))
@@ -772,6 +776,52 @@ for (const {name, entries, stored, warningCount} of solitaireReadCases) {
   deepStrictEqual(second.readSolitaireGame(), solitaireFound, "solitaire: with the game")
 }
 
+// The run of Blackjack. A record is a stand-in, since storing one judges only
+// its shape.
+const blackjackRecord = {version: 1, runId: "run", handNumber: 2, chipsBefore: 120, hand: {bet: 20, cards: "SECRET", actions: "A"}}
+const blackjackValue = {record: blackjackRecord, madeFrom: NO_STORED_RUN}
+const blackjackFound = {kind: StoredRunKind.found, record: blackjackRecord}
+const blackjackText = JSON.stringify(blackjackRecord)
+const blackjackReadCases = [
+  {name: "a run", text: blackjackText, stored: blackjackFound, messages: []},
+  {name: "a run before its first deal", text: JSON.stringify({...blackjackRecord, hand: null}), stored: {kind: StoredRunKind.found, record: {...blackjackRecord, hand: null}}, messages: []},
+  {name: "a missing key", text: null, stored: NO_STORED_RUN, messages: []},
+  {name: "a value of another shape", text: "[1]", stored: NO_STORED_RUN, messages: []},
+  {name: "a run of another version", text: JSON.stringify({...blackjackRecord, version: 2}), stored: NO_STORED_RUN, messages: []},
+  {name: "text that is not JSON", text: blackjackText.replace("\"SECRET\"", "SECRET"), stored: NO_STORED_RUN, messages: ["the stored text is not JSON"]}
+]
+
+for (const {name, text, stored, messages} of blackjackReadCases) {
+  const errorMessages = []
+  const storage = new MemoryStorage({[StorageKey.blackjack]: text})
+  const settings = openStoredSettings({storage: () => storage, warn: (_description, error) => { errorMessages.push(error.message) }})
+  deepStrictEqual(settings.readBlackjackRun(), stored, `blackjack read: ${name}`)
+  deepStrictEqual(errorMessages, messages, `blackjack read, warnings that quote nothing: ${name}`)
+}
+
+// Two tabs over one storage keep the run stored first.
+{
+  const storage = new MemoryStorage({})
+  const {settings: first} = settingsOver(storage)
+  const {settings: second} = settingsOver(storage)
+  strictEqual(second.writeBlackjackRun(blackjackValue), RunWriteKind.stored, "blackjack: a run is stored where there is none")
+  const writeCount = storage.writeCounts.get(StorageKey.blackjack)
+  const other = {...blackjackRecord, runId: "other"}
+  strictEqual(first.writeBlackjackRun({record: other, madeFrom: NO_STORED_RUN}), RunWriteKind.behind, "blackjack: another tab's run made from none is behind")
+  strictEqual(storage.writeCounts.get(StorageKey.blackjack), writeCount, "blackjack: and writes nothing")
+  strictEqual(first.writeBlackjackRun({record: other, madeFrom: second.readBlackjackRun()}), RunWriteKind.stored, "blackjack: one made from the stored record is written over it")
+  deepStrictEqual(second.readBlackjackRun(), {kind: StoredRunKind.found, record: other}, "blackjack: with the run")
+}
+
+// A write that storage refuses, and one that does not hold, leave no run.
+for (const Storage of [FullStorage, ForgetfulStorage]) {
+  const storage = new Storage({[StorageKey.blackjack]: blackjackText, [StorageKey.schemaVersion]: VERSION_TEXT})
+  const {settings} = settingsOver(storage)
+  const next = {...blackjackRecord, handNumber: 3}
+  strictEqual(settings.writeBlackjackRun({record: next, madeFrom: blackjackFound}), RunWriteKind.failed, "blackjack: a write that is not kept says so")
+  deepStrictEqual(settings.readBlackjackRun(), NO_STORED_RUN, "blackjack: and leaves no earlier hand")
+}
+
 // The prompt about the games: its key is stored before it is shown, and by
 // an opening of the Games tab.
 const gamesPromptReadCases = [
@@ -816,6 +866,8 @@ for (const {name, storage, refusals} of unheldGamesPromptCases) {
   deepStrictEqual(warnings, ["Sudoku progress not stored", "Best run of Train Snake not stored"], "train snake: a write a full storage refuses is warned of")
   strictEqual(settings.writeSolitaireGame(solitaireValue), GameWriteKind.failed, "solitaire: a write a full storage refuses says so")
   strictEqual(warnings.pop(), "Solitaire game not stored", "solitaire: and is warned of")
+  strictEqual(settings.writeBlackjackRun(blackjackValue), RunWriteKind.failed, "blackjack: a write a full storage refuses says so")
+  strictEqual(warnings.pop(), "Blackjack run not stored", "blackjack: and is warned of")
 }
 
 for (const throwingCase of throwingCases) {
@@ -843,6 +895,8 @@ for (const throwingCase of throwingCases) {
   const trainSnakeStored = settings.storeTrainSnakeBest(TRAIN_SNAKE_RIDERS)
   const solitaireRead = settings.readSolitaireGame()
   const solitaireWritten = settings.writeSolitaireGame(solitaireValue)
+  const blackjackRead = settings.readBlackjackRun()
+  const blackjackWritten = settings.writeBlackjackRun(blackjackValue)
   const wasPromptShown = settings.readGamesPromptShown()
   const isPromptStored = settings.storeGamesPromptShown()
   const removed = settings.removeFavorite({stopId: favoriteA.stopId, countMax: COUNT_MAX})
@@ -856,6 +910,8 @@ for (const throwingCase of throwingCases) {
   deepStrictEqual(trainSnakeStored, TRAIN_SNAKE_RIDERS, `${throwingCase.name}: train snake stored`)
   deepStrictEqual(solitaireRead, NO_STORED_GAME, `${throwingCase.name}: solitaire`)
   strictEqual(solitaireWritten, GameWriteKind.failed, `${throwingCase.name}: solitaire not stored`)
+  deepStrictEqual(blackjackRead, NO_STORED_RUN, `${throwingCase.name}: blackjack`)
+  strictEqual(blackjackWritten, RunWriteKind.failed, `${throwingCase.name}: blackjack not stored`)
   deepStrictEqual(recentAdded, [tripA], `${throwingCase.name}: recent trip added`)
   deepStrictEqual(wasPromptShown, true, `${throwingCase.name}: games prompt reads as shown`)
   deepStrictEqual(isPromptStored, false, `${throwingCase.name}: games prompt not stored`)

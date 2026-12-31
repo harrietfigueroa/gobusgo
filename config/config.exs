@@ -262,6 +262,12 @@ config :gobusgo, GobusgoWeb.Games,
       title: "Solitaire",
       icon_path:
         "M9 3H18A2 2 0 0 1 20 5V17A2 2 0 0 1 18 19H9A2 2 0 0 1 7 17V5A2 2 0 0 1 9 3Z M4 7V19A2 2 0 0 0 6 21H16 M13.5 7L16.5 11L13.5 15L10.5 11Z"
+    },
+    %{
+      name: "blackjack",
+      title: "Blackjack",
+      icon_path:
+        "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M12 3V8 M12 16V21 M3 12H8 M16 12H21"
     }
   ]
 
