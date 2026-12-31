@@ -7,7 +7,7 @@
 import {ok, strictEqual} from "node:assert/strict"
 import {unreachable} from "../../assets/js/core/assert.js"
 import {FinishKind, HighScoreList} from "../../assets/js/games_messages.js"
-import {LinkKind, SILENCE_MS_MAX, ViewEffectKind, ViewEventKind, focusTargetOf, offeredListsOf, shownOf, startedPage, transition} from "../../assets/js/high_scores_state.js"
+import {FocusKind, LinkKind, SILENCE_MS_MAX, ViewEffectKind, ViewEventKind, focusTargetOf, offeredListsOf, shownOf, startedPage, transition} from "../../assets/js/high_scores_state.js"
 import {NO_TEXT} from "../../assets/js/high_scores_text.js"
 import {openUnsentScores} from "../../assets/js/high_scores_unsent.js"
 import {StorageKey, openStoredSettings} from "../../assets/js/stored_settings.js"
@@ -114,6 +114,10 @@ function isAnnouncement({kind}) {
 
 function isWords(text) {
   return text !== NO_TEXT
+}
+
+function isMarked({markText}) {
+  return isWords(markText)
 }
 
 function frozen(value) {
@@ -241,6 +245,12 @@ export function pageOver({storage = new BrowserStorage(), ids = idsFrom(0), cloc
     }
 
     strictEqual(rows.length, rowCount, "ten rows, or the field, or why there is no list")
+    const target = focusTargetOf(state)
+    strictEqual(target === FocusKind.field, entry !== null, `the field has focus where it is shown: ${target}`)
+
+    if (target === FocusKind.ownRow) {
+      strictEqual(rows.filter(isMarked).length, 1, "the rider's own row has focus where it is shown")
+    }
 
     if (isWaiting) {
       ok(timerAtMs <= clock.nowMs + SILENCE_MS_MAX, "what waits for the server ends by itself")

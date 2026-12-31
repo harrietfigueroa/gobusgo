@@ -72,6 +72,10 @@ function isRead({kind}) {
   return kind === ViewEffectKind.read
 }
 
+function isFocus({kind}) {
+  return kind === ViewEffectKind.focus
+}
+
 function isMarked({markText}) {
   return markText !== NO_TEXT
 }
@@ -268,7 +272,9 @@ function enteredFields() {
   strictEqual(page.shown().messageText, OFFLINE_TEXT, "a connection is lost")
   strictEqual(page.shown().rows.length, 0, "with its list")
   effectOf({effects: link({page}), kind: ViewEffectKind.read})
-  strictEqual(page.shown().rows.length, ROW_COUNT, "which stands again while the next is read")
+  strictEqual(page.shown().messageText, LOADING_TEXT, "which is read again once the page is live")
+  readLists({page})
+  strictEqual(page.shown().rows.length, ROW_COUNT, "before it is shown")
   hasNone({effects: link({page}), kind: ViewEffectKind.read, name: "the same link again changes nothing"})
   link({page, link: LinkKind.unserved})
   strictEqual(page.shown().messageText, UNAVAILABLE_TEXT, "an older server has no lists")
@@ -287,6 +293,8 @@ function enteredFields() {
   link({page, link: LinkKind.offline})
   const {number} = effectOf({effects: link({page}), kind: ViewEffectKind.read})
   ok(number > first, "is asked for again")
+  readLists({page, number: first})
+  strictEqual(page.shown().messageText, LOADING_TEXT, "and a reply from before the page came live is not read")
   page.pass(SILENCE_MS_MAX)
   strictEqual(page.shown().messageText, UNAVAILABLE_TEXT, "and waited for from then on")
 }
@@ -372,6 +380,9 @@ function enteredFields() {
 for (const {name, score} of [{name: "a tie with the tenth", score: TENTH_SCORE}, {name: "a worse one", score: TENTH_SCORE + 1}]) {
   const page = readyPage()
   page.finish({score})
+  strictEqual(page.unsent.read()[solitaire].open.score, score, `${name}: and is kept until its list is read`)
+  strictEqual(page.shown().outcomeText, NO_TEXT, `${name}: with nothing said of it`)
+  readLists({page})
   strictEqual(page.shown().entry, null, `${name}: asks for no initials`)
   strictEqual(page.shown().outcomeText, notEnteredText({list: solitaire, score}), `${name}: and says so`)
   strictEqual(page.unsent.read()[solitaire].open, null, `${name}: and is dropped`)
@@ -389,6 +400,108 @@ for (const {name, score} of [{name: "a tie with the tenth", score: TENTH_SCORE},
   page.act({kind: ViewEventKind.closed})
   open({page})
   strictEqual(page.shown().outcomeText, NO_TEXT, "once")
+}
+
+// A list from before the page came live judges no score: the server can have started
+// again with a list that an operator emptied.
+{
+  const page = pageOver()
+  const own = {list: solitaire, finishId: "after"}
+  const isTopTen = () => finishShownOf({state: page.state(), ...own}).isTopTen
+  link({page})
+  open({page})
+  readLists({page})
+  page.act({kind: ViewEventKind.closed})
+  link({page, link: LinkKind.offline})
+  hasNone({effects: link({page}), kind: ViewEffectKind.read, name: "a page with nothing to ask about reads no list as it comes live"})
+  const effects = page.finish({score: TENTH_SCORE + 1, finishId: own.finishId})
+  hasNone({effects, kind: ViewEffectKind.drop, name: "a score is not dropped by a list of an earlier connection"})
+  effectOf({effects, kind: ViewEffectKind.read})
+  readLists({page, reply: replyOf()})
+  deepStrictEqual(page.offeredLists(), [solitaire], "and is asked for once the list is read")
+  strictEqual(isTopTen(), true, "on the end screen too")
+  link({page, link: LinkKind.offline})
+  link({page})
+  deepStrictEqual(page.offeredLists(), [], "no list of an earlier connection has a score offered")
+  strictEqual(isTopTen(), false, "nor promises it a place")
+  open({page})
+  strictEqual(page.shown().entry, null, "nor has it asked for its initials")
+  readLists({page})
+  strictEqual(page.shown().outcomeText, notEnteredText({list: solitaire, score: TENTH_SCORE + 1}), "until the list is read, which can have filled")
+}
+
+{
+  const storage = new BrowserStorage()
+  const ids = idsFrom(0)
+  const page = readyPage({storage, ids})
+  const other = unsentOver({storage, ids})
+  page.act({kind: ViewEventKind.closed})
+  link({page, link: LinkKind.offline})
+  link({page})
+  other.note({kind: FinishKind.finished, finishId: "both", list: solitaire, score: SCORE})
+  effectOf({effects: page.act({kind: ViewEventKind.keptChanged}), kind: ViewEffectKind.read})
+}
+
+// A reply and an answer judge the scores of the lists they bring alone.
+{
+  const page = savedPage()
+  const rows = new Array(ROW_COUNT).fill({initials: OTHER_INITIALS, score: SCORE})
+  const full = {kind: "open", rows}
+  readLists({page, number: page.state().readNumber + 1, reply: replyOf({[solitaire]: {kind: "open", rows: tenRows()}, [trainSnake]: full})})
+  page.finish({list: trainSnake, score: SCORE - 1})
+  answer({page, ...enteredFields()})
+  const openScore = () => page.unsent.read()[trainSnake].open
+  strictEqual(openScore().score, SCORE - 1, "an answer drops no score of another list")
+  readLists({page, number: page.state().readNumber + 1, reply: replyOf({[trainSnake]: {kind: "unavailable"}})})
+  strictEqual(openScore().score, SCORE - 1, "nor does a list that cannot be read")
+  readLists({page, number: page.state().appliedNumber + 1, reply: replyOf({[trainSnake]: full})})
+  strictEqual(openScore(), null, "and one that is read does")
+}
+
+// Focus and the rider's own row, which goes and comes back with the list.
+{
+  const ownReply = replyOf({[solitaire]: {kind: "open", rows: enteredFields().rows}})
+  const cases = [
+    {name: "entered, then not live", happen: [(page) => answer({page, ...enteredFields()}), (page) => link({page, link: LinkKind.offline})], movedCount: 1},
+    {name: "not live, then entered", happen: [(page) => link({page, link: LinkKind.offline}), (page) => answer({page, ...enteredFields()})], movedCount: 0}
+  ]
+
+  for (const {name, happen, movedCount} of cases) {
+    const page = savedPage()
+    let count = 0
+
+    for (const step of happen) {
+      const moves = step(page).filter(isFocus)
+      count += moves.length
+    }
+
+    strictEqual(count, movedCount, `${name}: focus goes to the row as it enters, where it is shown`)
+    strictEqual(page.shown().rows.length, 0, `${name}: no row is shown`)
+    strictEqual(page.focusTarget(), FocusKind.heading, `${name}: so focus belongs on the heading`)
+    hasNone({effects: link({page}), kind: ViewEffectKind.focus, name: `${name}: a page that comes live moves no focus`})
+    hasNone({effects: readLists({page, reply: ownReply}), kind: ViewEffectKind.focus, name: `${name}: nor do the rows as they come back`})
+    strictEqual(page.shown().rows[PLACE - 1].markText, OWN_ROW_TEXT, `${name}: with the row marked`)
+    strictEqual(page.focusTarget(), FocusKind.ownRow, `${name}: which a control that goes gives focus to`)
+    const effects = page.act({kind: ViewEventKind.listPicked, list: blackjack})
+    hasNone({effects, kind: ViewEffectKind.focus, name: `${name}: another list leaves focus on its button`})
+  }
+}
+
+{
+  const page = pageOver()
+  page.finish({list: blackjack})
+  const {entryId} = page.unsent.read()[blackjack].open
+  page.unsent.giveInitials({list: blackjack, entryId, initials: INITIALS})
+  link({page})
+  open({page})
+  readLists({page})
+  page.finish()
+  save({page})
+  answer({page, ...enteredFields()})
+  const row = {initials: INITIALS, score: SCORE}
+  const effects = answer({page, list: blackjack, kind: entered, place: 1, ...row, rows: [row]})
+  strictEqual(givenOf({page, list: blackjack}), null, "a score of another list enters")
+  hasNone({effects, kind: ViewEffectKind.focus, name: "and moves no focus from where the rider is"})
 }
 
 // Skip.
@@ -828,6 +941,24 @@ const placedPages = {
   "in the list": () => {
     const page = savedPage()
     answer({page, ...enteredFields()})
+    return page
+  },
+  "in the list, the connection lost": () => {
+    const page = savedPage()
+    answer({page, ...enteredFields()})
+    link({page, link: LinkKind.offline})
+    return page
+  },
+  "in the list, live again": () => {
+    const page = savedPage()
+    answer({page, ...enteredFields()})
+    link({page, link: LinkKind.offline})
+    link({page})
+    return page
+  },
+  "a score that the list left out": () => {
+    const page = readyPage()
+    page.finish({score: TENTH_SCORE})
     return page
   },
   "not in the list": () => {

@@ -182,6 +182,12 @@ function drawOwn({root, isOwn}) {
   }
 }
 
+// Whether `target` is a row that is not, or not any more, the rider's own, which holds
+// no focus.
+function isOtherRow(target) {
+  return target.matches(".high-scores-row:not([data-own])")
+}
+
 function drawList({elements: {root, rows: rowsOfList}, rows}) {
   root.toggleAttribute("hidden", rows.length === 0)
 
@@ -312,7 +318,8 @@ function start({container}) {
     followOpening()
 
     const hadFocus = state.isOpen && root.contains(focused)
-    const isLost = hadFocus && isOutOfReach(focused)
+    const isGone = isOutOfReach(focused) || isOtherRow(focused)
+    const isLost = hadFocus && isGone
 
     if (isLost) {
       focus()

@@ -179,7 +179,10 @@ export function startedPage({atMs, kept}) {
   return {
     link: LinkKind.offline,
     kept,
-    // The rows of each list as read last, which a failed read leaves, or `null`.
+    // Whether each list has come since the page came live, with no failed read after
+    // it, and its rows as they came last, on any connection, or `null`. A server can
+    // start again with fewer scores, so rows of an earlier connection neither drop a
+    // score nor have one asked for its initials.
     lists: byList({isRead: false, rows: null}),
     readNumber: 0,
     appliedNumber: 0,
@@ -201,7 +204,8 @@ export function startedPage({atMs, kept}) {
     lines: NONE,
     said: NOTHING_SAID,
     focus: FocusKind.heading,
-    isFocusLost: false,
+    // Whether focus is to go to its target even where that is the one it was.
+    isFocusDue: false,
     timerAtMs: NEVER_MS
   }
 }
@@ -227,7 +231,7 @@ function stepOf({state, event}) {
     case ViewEventKind.linked:
       return onLinked({state, event})
     case ViewEventKind.finished:
-      return onFinished({state, event})
+      return reading({state, atMs: event.atMs})
     case ViewEventKind.opened:
       return onOpened({state, event})
     case ViewEventKind.closed:
@@ -259,10 +263,15 @@ function stepOf({state, event}) {
   }
 }
 
-/** Where focus belongs, a `FocusKind`, for the focus of a control that is gone too. */
-export function focusTargetOf({entry, outcomes, list, savedEntryId}) {
-  const {place, entryId} = outcomes[list]
-  const isSavedHere = place !== NO_PLACE && entryId === savedEntryId
+/**
+ * Where focus belongs, a `FocusKind`, for the focus of a control that is gone too: the
+ * field where `shownOf` gives an entry, the rider's own row where it gives one that is
+ * marked for the score saved last, and the heading otherwise.
+ */
+export function focusTargetOf(state) {
+  const {outcomes, list, savedEntryId} = state
+  const {entry, rows} = shownOf(state)
+  const isSavedHere = outcomes[list].entryId === savedEntryId && rows.some(isOwnRow)
 
   if (entry !== null) {
     return FocusKind.field
@@ -347,7 +356,7 @@ export function finishShownOf({state, list, finishId}) {
   return shown
 }
 
-/** The lists with a score that the Games tab offers: each takes it, as it was read last, and it waits for its initials. */
+/** The lists with a score that the Games tab offers: each takes it, as it was read since the page came live, and it waits for its initials. */
 export function offeredListsOf(state) {
   return lists.filter((list) => isOffered({state, list}))
 }
@@ -547,6 +556,10 @@ function rowsOf({list, lists: listStates, outcomes}) {
   return shown
 }
 
+function isOwnRow({markText}) {
+  return markText !== NO_TEXT
+}
+
 function isWords(text) {
   return text !== NO_TEXT
 }
@@ -598,11 +611,15 @@ function saying({state, atMs}) {
   return {state: {...next, said: {lines: spoken, text, atMs}}, effects: [{kind: ViewEffectKind.announce, text}]}
 }
 
+// Focus moves as the field comes and goes, and where it is due. The rider's row that
+// goes with the list and comes back moves none, since the rider can be elsewhere.
 function focusing(state) {
   const focus = focusTargetOf(state)
-  const isMoved = state.isFocusLost || focus !== state.focus
+  const isAtField = focus === FocusKind.field
+  const wasAtField = state.focus === FocusKind.field
+  const isMoved = state.isFocusDue || isAtField !== wasAtField
   const isDue = isMoved && state.isOpen
-  const next = {...state, focus, isFocusLost: false}
+  const next = {...state, focus, isFocusDue: false}
 
   if (isDue) {
     return {state: next, effects: [{kind: ViewEffectKind.focus}]}
@@ -620,8 +637,12 @@ function expired({state, atMs}) {
     return next
   }
 
-  next.readAtMs = NEVER_MS
-  next.lists = {}
+  return unread(next)
+}
+
+// `state` with no list read and no read on its way.
+function unread(state) {
+  const next = {...state, readAtMs: NEVER_MS, lists: {}}
 
   for (const list of lists) {
     next.lists[list] = {...state.lists[list], isRead: false}
@@ -710,14 +731,13 @@ function withOutcome({state, list, outcome}) {
   return {...state, outcomes: {...state.outcomes, [list]: outcome}}
 }
 
-// Drops each open score that its list as read does not take. The ten of a list only
-// ever get better, so none of them is taken later. The rider is told of one whose
-// list is on the screen.
-function dropping(state) {
+// Drops the open score of each list of `toldLists`, those whose rows have just come,
+// that does not take it. The rider is told of one whose list is on the screen.
+function dropping({state, toldLists}) {
   const effects = []
   let next = state
 
-  for (const list of lists) {
+  for (const list of toldLists) {
     const {open} = state.kept.unsent[list]
     const isPassed = open !== null && isPassedBy({state, list, score: open.score})
 
@@ -743,7 +763,8 @@ function onLinked({state, event}) {
   }
 
   const isReadDue = state.isOpen || isAnyUnsent({unsent})
-  const linked = {...state, link, readAtMs: NEVER_MS, dueIds: []}
+  // A reply that was asked for before this is passed over.
+  const linked = {...unread(state), link, appliedNumber: state.readNumber, dueIds: []}
 
   if (link !== LinkKind.live) {
     return stepTo(linked)
@@ -762,7 +783,8 @@ function onLinked({state, event}) {
   return stepTo(linked)
 }
 
-// A score that another window kept is judged by a list this page may not have read.
+// A score that another window kept is judged by a list this page may not have read
+// since it came live.
 function onKeptChanged({state, event}) {
   const {unsent} = state.kept
   const isUnjudged = lists.some((list) => unsent[list].open !== null && !state.lists[list].isRead)
@@ -772,14 +794,6 @@ function onKeptChanged({state, event}) {
   }
 
   return stepTo(state)
-}
-
-// The finish is judged by the lists as they were read last, and again once the
-// lists it asks for are read.
-function onFinished({state, event}) {
-  const dropped = dropping(state)
-  const read = reading({state: dropped.state, atMs: event.atMs})
-  return {state: read.state, effects: [...dropped.effects, ...read.effects]}
 }
 
 // The screen forgets what came of the list it leaves, which the rider has seen.
@@ -797,7 +811,7 @@ function closedFrom(state) {
 
 function onOpened({state, event}) {
   const {list, isFromGame, atMs} = event
-  const opened = {...closedFrom(state), isOpen: true, isFocusLost: true}
+  const opened = {...closedFrom(state), isOpen: true, isFocusDue: true}
 
   if (list !== null) {
     assertCondition(lists.includes(list), `high scores: an opening at the list ${String(list)}`)
@@ -861,7 +875,7 @@ function onSave(state) {
   const {entryId, letters: initials} = entry
 
   if (initials.length < INITIALS_LENGTH) {
-    return stepTo({...state, entry: {...entry, isShort: true}, isFocusLost: true})
+    return stepTo({...state, entry: {...entry, isShort: true}, isFocusDue: true})
   }
 
   return {
@@ -891,7 +905,7 @@ function onRetry({state, event}) {
     return stepTo(state)
   }
 
-  const next = {...state, isFocusLost: true}
+  const next = {...state, isFocusDue: true}
 
   if (isUnanswered({state, list})) {
     const {entryId} = state.kept.unsent[list].given
@@ -961,6 +975,7 @@ function onListsRead({state, event}) {
 
   const {lists: shown} = {...reply}
   const read = {...state, appliedNumber: number, lists: {}, outcomes: {}}
+  const toldLists = []
 
   for (const list of lists) {
     const {kind, rows: value} = {...{...shown}[list]}
@@ -971,6 +986,10 @@ function onListsRead({state, event}) {
 
     if (kind === OPEN_KIND) {
       read.lists[list] = {rows, ...rowsFrom({list, value})}
+    }
+
+    if (read.lists[list].isRead) {
+      toldLists.push(list)
     }
 
     const isMoved = outcome.place !== NO_PLACE && !isSame({value: read.lists[list].rows, other: rows})
@@ -984,7 +1003,7 @@ function onListsRead({state, event}) {
     read.readAtMs = NEVER_MS
   }
 
-  return dropping(read)
+  return dropping({state: read, toldLists})
 }
 
 function onAnswered({state, event}) {
@@ -1042,8 +1061,11 @@ function settledFrom({state, event, list, score: {entryId, finishId, score}, ans
 
     if (isRanked) {
       outcome = {text: enteredText({list, score: answer.score, place}), place, entryId}
-      const entered = dropping({...state, lists: {...state.lists, [list]: {isRead, rows}}})
-      return {state: withOutcome({state: entered.state, list, outcome}), effects: entered.effects}
+      const told = {...state, lists: {...state.lists, [list]: {isRead, rows}}}
+      const dropped = dropping({state: told, toldLists: [list]})
+      const entered = withOutcome({state: dropped.state, list, outcome})
+      const isOwnShown = entryId === state.savedEntryId && focusTargetOf(entered) === FocusKind.ownRow
+      return {state: {...entered, isFocusDue: isOwnShown}, effects: dropped.effects}
     }
   } else if (kind === HighScoreAnswerKind.notEntered) {
     outcome = {...NO_OUTCOME, text: notEnteredText({list, score})}

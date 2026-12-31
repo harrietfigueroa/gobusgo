@@ -1,12 +1,13 @@
 // Plays riders of the high scores at random, in one and two windows of a browser,
 // from written seeds, against a plain model of the server and of what each window has
 // been told: answers that are late and lost, connections that drop, lists that cannot
-// be read, writes that cannot be told of, an older server, pages loaded again, and
-// storage that refuses a write. The model is written from the rules and not from the
-// code. No score with initials goes but by its answer, none is sent twice at once or
+// be read, a list emptied as the server starts again, writes that cannot be told of,
+// an older server, pages loaded again, and storage that refuses a write. The model is
+// written from the rules and not from the code. No score with initials goes but by its
+// answer, no other is dropped but by a list just read, none is sent twice at once or
 // past the server's limit for a page, no screen waits for ever, and each text agrees
-// with the model. Run it with `node test/scripts/high_scores_play_check.mjs`; it
-// exits non-zero on the first case that differs.
+// with the model. Run it with `node test/scripts/high_scores_play_check.mjs`; it exits
+// non-zero on the first case that differs.
 
 import {deepStrictEqual, ok, strictEqual} from "node:assert/strict"
 import {FinishKind, HighScoreList} from "../../assets/js/games_messages.js"
@@ -102,6 +103,7 @@ const weights = {
   lose: 5,
   connect: 8,
   turnList: 2,
+  empty: 2,
   reload: 3
 }
 const steps = []
@@ -288,6 +290,8 @@ class Rider {
     this.out = new Map()
     this.sentTimes = []
     this.hadEntry = false
+    // The lists that the event at hand told of.
+    this.told = new Set()
 
     for (const list of lists) {
       this.known.set(list, {rows: null, isRead: false})
@@ -323,6 +327,10 @@ class Rider {
     this.connection.close()
     this.link = link
     this.readAtMs = NEVER_MS
+
+    for (const list of lists) {
+      this.unread(list)
+    }
 
     if (link !== LinkKind.offline) {
       this.connection = new Connection(nowMs)
@@ -368,7 +376,7 @@ class Rider {
     this.known.set(list, {rows, isRead: false})
   }
 
-  // An open score that a list leaves out, which the screen may then say.
+  // An open score that a list just told of leaves out, which the screen may then say.
   judge(list) {
     const {open} = this.keptOf(list)
     const isOut = open !== null && this.isPassed({list, score: open.score})
@@ -382,6 +390,7 @@ class Rider {
 
   learn({list, rows}) {
     this.known.set(list, {rows, isRead: true})
+    this.told.add(list)
     this.judge(list)
   }
 
@@ -674,12 +683,15 @@ class Play {
 
     this.compareKept({rider, before, ...reasons})
     this.compareShown(rider)
+    rider.told.clear()
   }
 
   compareKept({rider, before, settledId, skippedList, notedList}) {
     for (const list of lists) {
       const {open: openBefore, given: givenBefore} = before[list]
       const {open, given} = rider.keptOf(list)
+      const isJudged = openBefore !== null && rider.told.has(list)
+      const isLeftOut = isJudged && rider.isPassed({list, score: openBefore.score})
 
       if (hasChanged({before: givenBefore, after: given})) {
         strictEqual(settledId, givenBefore.entryId, `${this.at}: a score with initials goes with its answer alone`)
@@ -690,8 +702,10 @@ class Play {
         const isBeaten = open !== null && !isBetterInModel({list, score: openBefore.score, other: open.score})
         const isReturned = givenBefore !== null && givenBefore.entryId === settledId
         const isRivaled = isReturned || notedList === list
-        const reasons = [isGiven, skippedList === list, isBeaten && isRivaled, rider.isPassed({list, score: openBefore.score})]
+        const reasons = [isGiven, skippedList === list, isBeaten && isRivaled, isLeftOut]
         ok(reasons.includes(true), `${this.at}: an open score of ${list} goes for a reason`)
+      } else {
+        strictEqual(isLeftOut, false, `${this.at}: an open score that ${list} does not take goes as the list is read`)
       }
 
       for (const score of [open, given]) {
@@ -710,7 +724,8 @@ class Play {
     const isAskedStill = rider.hadEntry && rider.isWanted(list)
     const {entry, outcomeText, noteText, messageText, rows: shownRows} = page.shown()
     const hasEntry = entry !== null
-    strictEqual(page.offeredLists().includes(list), isAskedNow, `${this.at}: what the Games tab offers`)
+    const offered = lists.filter((each) => rider.isAskedNow(each))
+    deepStrictEqual(page.offeredLists(), offered, `${this.at}: what the Games tab offers`)
 
     if (!isOpen) {
       rider.asked(false)
@@ -820,11 +835,6 @@ class Play {
     this.finishCount += 1
     unsent.note({kind: FinishKind.finished, finishId: `finish ${this.finishCount}`, list, score})
     this.compareKept({rider, before, notedList: list})
-
-    for (const noted of lists) {
-      rider.judge(noted)
-    }
-
     this.act({rider, event: {kind: ViewEventKind.finished}})
   }
 
@@ -883,6 +893,18 @@ class Play {
     const list = this.anyList()
     const held = this.server.held.get(list)
     held.isAvailable = !held.isAvailable
+  }
+
+  // An operator deletes the scores of a list and starts the server again, which ends
+  // every connection.
+  empty() {
+    const list = this.anyList()
+    this.server.held.get(list).rows = []
+    count("emptied")
+
+    for (const rider of this.riders) {
+      this.linkTo({rider, link: LinkKind.offline})
+    }
   }
 
   reload(rider) {
@@ -986,6 +1008,7 @@ const expectedCounts = [
   "sent",
   "own row",
   "passed",
+  "emptied",
   "reload",
   "lost answer",
   "lost lists",
