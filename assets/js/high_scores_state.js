@@ -181,8 +181,8 @@ export function startedPage({atMs, kept}) {
     kept,
     // Whether each list has come since the page came live, with no failed read after
     // it, and its rows as they came last, on any connection, or `null`. A server can
-    // start again with fewer scores, so rows of an earlier connection neither drop a
-    // score nor have one asked for its initials.
+    // start again with fewer scores, so rows of an earlier connection drop no score and
+    // open no field. A field that is open goes by them until the list is read.
     lists: byList({isRead: false, rows: null}),
     readNumber: 0,
     appliedNumber: 0,
