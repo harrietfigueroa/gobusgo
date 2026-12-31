@@ -56,6 +56,12 @@ function refusedReply({number, reason}) {
   return {kind: SolitaireReplyKind.refused, number, reason}
 }
 
+// A deal's number is counted anew by each browser, so its cards are what tell it
+// from another.
+function finishKeyOf({deal}) {
+  return {list: HighScoreList.solitaire, finishId: textOfCards(deal)}
+}
+
 /**
  * Solitaire for the games' worker, over the rules of `binding`, the games'
  * loaded WebAssembly binding. `drawSeed` gives the seed of each search, a whole
@@ -90,7 +96,7 @@ export function solitaireGame(binding, drawSeed) {
     const piles = binding.solitairePiles(game)
     const liftableCards = binding.solitaireLiftableCards(game)
     const isChanged = game.moves.length > 0
-    return {
+    const board = {
       kind: SolitaireStateKind.board,
       dealNumber,
       phase,
@@ -103,6 +109,12 @@ export function solitaireGame(binding, drawSeed) {
       liftableCards: Array.from(liftableCards),
       reply
     }
+
+    if (phase === Phase.won) {
+      return {...board, finishKey: finishKeyOf(game)}
+    }
+
+    return board
   }
 
   function stateOf({session, reply}) {
@@ -350,14 +362,13 @@ export function solitaireGame(binding, drawSeed) {
     return drawn({session: next, reply, nowMs})
   }
 
-  // A move is what wins a game, and a won one takes no other. A deal's number is
-  // counted anew by each browser, so its cards are what tell it from another.
+  // A move is what wins a game, and a won one takes no other.
   function finishAfterChange(game) {
     if (binding.solitairePhase(game) !== Phase.won) {
       return NO_FINISH
     }
 
-    return timedFinishOf({finishId: textOfCards(game.deal), list: HighScoreList.solitaire, elapsedMs: game.elapsedMs})
+    return timedFinishOf({...finishKeyOf(game), elapsedMs: game.elapsedMs})
   }
 
   function change({session, number, rule, nowMs}) {

@@ -10,7 +10,18 @@
 
 import {GameName, HighScoreList} from "./games_messages.js"
 import {HighScoreChangeKind, NO_SCORES} from "./high_scores_progress.js"
-import {LinkKind, ViewEffectKind, ViewEventKind, isKeptChange, isTimerNeeded, offeredListsOf, startedPage, transition} from "./high_scores_state.js"
+import {
+  LinkKind,
+  NO_FINISH_SHOWN,
+  ViewEffectKind,
+  ViewEventKind,
+  finishShownOf,
+  isKeptChange,
+  isTimerNeeded,
+  offeredListsOf,
+  startedPage,
+  transition
+} from "./high_scores_state.js"
 import {unsentScores} from "./high_scores_unsent.js"
 import {assertCondition, unreachable} from "#core/assert.js"
 
@@ -45,6 +56,7 @@ function doNothing() {
 
 const NO_HOST = Object.freeze({
   readLink: () => LinkKind.offline,
+  isServed: () => false,
   push: doNothing,
   showScores: doNothing,
   showGame: doNothing,
@@ -66,16 +78,18 @@ export function openHighScores({list, isFromGame}) {
  * The high scores of a page over `unsentScores`, with `now`, the page's clock, and
  * its `timers`: `timers.start({callback, afterMs})` returns what `timers.stop` takes.
  *
- * A host is `{readLink, push, showScores, showGame, isScoresShown, offer}`: the
- * `LinkKind` of the page; a push as `pageEvents` takes it; the window opened on the
- * high scores or on the game named; whether it is open on the high scores; and the
- * lists of `offeredListsOf`, handed over at each state that is drawn.
+ * A host is `{readLink, isServed, push, showScores, showGame, isScoresShown,
+ * offer}`: the `LinkKind` of the page; whether the server of the page knows the high
+ * scores, on a page that is not live too; a push as `pageEvents` takes it; the window
+ * opened on the high scores or on the game named; whether it is open on the high
+ * scores; and the lists of `offeredListsOf`, handed over at each state that is drawn.
  *
  * A screen is `{draw, say, focus}`: what `shownOf` gives for a state, words for a
  * screen reader, and focus on the target of the state drawn last.
  */
 export function createHighScores({unsentScores: unsent, now, timers}) {
   const waiting = []
+  const watchers = new Set()
   let state = startedPage({atMs: now(), kept: {unsent: NO_SCORES.unsent, isStored: true}})
   let host = NO_HOST
   let screen = NO_SCREEN
@@ -131,6 +145,10 @@ export function createHighScores({unsentScores: unsent, now, timers}) {
     if (!step.effects.some(isKeptChange)) {
       screen.draw(state)
       host.offer(offeredListsOf(state))
+
+      for (const watcher of watchers) {
+        watcher()
+      }
     }
 
     for (const effect of step.effects) {
@@ -240,6 +258,21 @@ export function createHighScores({unsentScores: unsent, now, timers}) {
     /** Takes a pushed `high-scores:answer`. */
     takeAnswer(answer) {
       send({kind: ViewEventKind.answered, answer})
+    },
+
+    /** What `finishShownOf` gives of a finish now, or `NO_FINISH_SHOWN` on a page whose server knows no high scores. */
+    finishShown({list, finishId}) {
+      if (!host.isServed()) {
+        return NO_FINISH_SHOWN
+      }
+
+      return finishShownOf({state, list, finishId})
+    },
+
+    /** Calls `watcher` at each state that is drawn. Returns the call that ends it. */
+    watch(watcher) {
+      watchers.add(watcher)
+      return () => { watchers.delete(watcher) }
     },
 
     /** Notes the `finish` of a game, and returns the outcome of `unsentScores`. */

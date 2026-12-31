@@ -10,6 +10,7 @@
 // then asks for no frame before the next state comes.
 
 import {button, element} from "./dom_element.js"
+import {finishOffer} from "./finish_offer.js"
 import {
   HIDDEN_TEXT_CLASS_NAME,
   RESUME_TEXT,
@@ -180,7 +181,7 @@ function viewElements() {
   const body = element({tag: "div", className: "train-snake-body"})
   body.append(stage, side)
   root.append(header.root, body, status)
-  return {root, header, body, stage, board, cover, steering, status}
+  return {root, header, body, stage, side, board, cover, steering, status}
 }
 
 function riderCountOf({screen}) {
@@ -329,6 +330,7 @@ function start({container}) {
   const elements = viewElements()
   const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY)
   const opened = openedView({bestRiderCount: storedSettings.readTrainSnakeBest()})
+  const offer = finishOffer({name: GameName.trainSnake, takeFocus})
   let {state} = opened
   let session = null
   let frame = NO_FRAME
@@ -339,6 +341,7 @@ function start({container}) {
     const isHeld = elements.root.contains(focused)
     state = step.state
     draw({elements, state})
+    offer.show(state.screen.run)
     placeTrain()
 
     if (isHeld) {
@@ -363,6 +366,10 @@ function start({container}) {
     if (isMovedOn) {
       focusOn(target)
     }
+  }
+
+  function takeFocus() {
+    focusOn(focusTargetElement({elements, state}))
   }
 
   function send(event) {
@@ -425,7 +432,7 @@ function start({container}) {
         elements.status.textContent = effect.text
         break
       case ViewEffectKind.focus:
-        focusOn(focusTargetElement({elements, state}))
+        takeFocus()
         break
       default:
         unreachable(effect.kind, "train snake view: an effect of unknown kind")
@@ -519,6 +526,8 @@ function start({container}) {
   }
 
   listen()
+  elements.cover.root.append(offer.button)
+  elements.side.prepend(offer.note)
   const endKeeping = keepFocusedInView({root: elements.root, header: elements.header.root, body: elements.body})
   container.append(elements.root)
   follow(opened)
@@ -528,6 +537,7 @@ function start({container}) {
     // Every listener is on an element of this session, which leaves the page
     // with it.
     destroy() {
+      offer.end()
       cancelAnimationFrame(frame)
       endKeeping()
       session.destroy()

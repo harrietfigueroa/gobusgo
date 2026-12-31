@@ -134,12 +134,16 @@ export const SEND_BURST_COUNT = 6
 export const SEND_INTERVAL_MS = 25 * 1000
 
 /**
- * How long Skip is not heard after the field appears, since it drops the score and
- * can come under a pointer that has just pressed. It is the default time of a
- * double click on Windows.
+ * How long a button that can come under a pointer that has just pressed is not
+ * heard: Skip after the field appears, since it drops the score, and the button of a
+ * finished game after its words change. It is the default time of a double click on
+ * Windows.
  * https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setdoubleclicktime — checked 2026-12-29
  */
-export const SKIP_GUARD_MS = 500
+export const PRESS_GUARD_MS = 500
+
+/** What the end of a game shows where there is nothing to lead to, in the form of `finishShownOf`. */
+export const NO_FINISH_SHOWN = Object.freeze({buttonText: NO_TEXT, isTopTen: false, noteText: NO_TEXT})
 
 // Words written into the live region over others this soon after them would be all
 // that a screen reader says, so the two are written together.
@@ -247,6 +251,7 @@ function stepOf({state, event}) {
     case ViewEventKind.answered:
       return onAnswered({state, event})
     case ViewEventKind.keptChanged:
+      return onKeptChanged({state, event})
     case ViewEventKind.woke:
       return stepTo(state)
     default:
@@ -757,6 +762,18 @@ function onLinked({state, event}) {
   return stepTo(linked)
 }
 
+// A score that another window kept is judged by a list this page may not have read.
+function onKeptChanged({state, event}) {
+  const {unsent} = state.kept
+  const isUnjudged = lists.some((list) => unsent[list].open !== null && !state.lists[list].isRead)
+
+  if (isUnjudged) {
+    return reading({state, atMs: event.atMs})
+  }
+
+  return stepTo(state)
+}
+
 // The finish is judged by the lists as they were read last, and again once the
 // lists it asks for are read.
 function onFinished({state, event}) {
@@ -855,7 +872,7 @@ function onSave(state) {
 
 function onSkip({state, event}) {
   const {list, entry} = state
-  const isHeard = entry !== null && event.atMs - entry.sinceMs >= SKIP_GUARD_MS
+  const isHeard = entry !== null && event.atMs - entry.sinceMs >= PRESS_GUARD_MS
 
   if (isHeard) {
     return {state, effects: [{kind: ViewEffectKind.drop, list, entryId: entry.entryId}]}

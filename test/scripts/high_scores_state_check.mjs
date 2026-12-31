@@ -15,7 +15,7 @@ import {
   SEND_BURST_COUNT,
   SEND_INTERVAL_MS,
   SILENCE_MS_MAX,
-  SKIP_GUARD_MS,
+  PRESS_GUARD_MS,
   ViewEffectKind,
   ViewEventKind,
   caretIndexOf,
@@ -66,6 +66,10 @@ function isSend({kind}) {
 
 function sentIdOf({sending: {entryId}}) {
   return entryId
+}
+
+function isRead({kind}) {
+  return kind === ViewEffectKind.read
 }
 
 function isMarked({markText}) {
@@ -391,7 +395,7 @@ for (const {name, score} of [{name: "a tie with the tenth", score: TENTH_SCORE},
 {
   const page = readyPage()
   page.finish()
-  page.pass(SKIP_GUARD_MS - 1)
+  page.pass(PRESS_GUARD_MS - 1)
   page.act({kind: ViewEventKind.skipPicked})
   ok(page.shown().entry !== null, "a second press of what opened the field skips nothing")
   page.pass(1)
@@ -640,6 +644,23 @@ for (const damaged of [null, undefined, NO_LIST, "answer", [], {}, {list: "chess
   other.takeAnswer({list: solitaire, entryId, answer: {kind: entered}})
   page.act({kind: ViewEventKind.retryPicked})
   strictEqual(page.shown().noteText, NO_TEXT, "until it is settled there")
+}
+
+// A game that two windows show finished is noted by one of them, and the other hears
+// of it as a change of what is kept.
+{
+  const storage = new BrowserStorage()
+  const ids = idsFrom(0)
+  const page = pageOver({storage, ids})
+  const other = unsentOver({storage, ids})
+  link({page})
+  other.note({kind: FinishKind.finished, finishId: "both", list: solitaire, score: FIRST_ROW_SCORE - 1})
+  const reads = page.act({kind: ViewEventKind.keptChanged}).filter(isRead)
+  strictEqual(reads.length, 1, "a score that another window kept has its list read where it was not")
+  readLists({page})
+  const {isTopTen} = finishShownOf({state: page.state(), list: solitaire, finishId: "both"})
+  strictEqual(isTopTen, true, "and is asked for its initials here too")
+  hasNone({effects: page.act({kind: ViewEventKind.keptChanged}), kind: ViewEffectKind.read, name: "a list that was read"})
 }
 
 // Six kept scores on one connection, and more within the page's limit.

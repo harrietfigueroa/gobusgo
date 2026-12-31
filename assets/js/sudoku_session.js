@@ -35,6 +35,10 @@ const listOfLevel = Object.freeze({
   [SudokuLevel.hard]: HighScoreList.sudokuHard
 })
 
+function finishKeyOf({date, level}) {
+  return {list: listOfLevel[level], finishId: `${date} ${level}`}
+}
+
 function wholeSecondsOf(elapsedMs) {
   return Math.floor(elapsedMs / SECOND_MS)
 }
@@ -125,11 +129,12 @@ export function sudokuGame(binding) {
     const {game} = entry
     const {givens, digits, notes, history, elapsedMs} = recordOf(entry)
     const repeated = binding.sudokuRepeatedCells(game)
-    return {
+    const phase = binding.sudokuPhase(game)
+    const board = {
       kind: SudokuStateKind.board,
       date,
       level,
-      phase: binding.sudokuPhase(game),
+      phase,
       givens,
       digits,
       notes,
@@ -137,6 +142,12 @@ export function sudokuGame(binding) {
       elapsedMs,
       canUndo: history.length > 0
     }
+
+    if (phase === Phase.solved) {
+      return {...board, finishKey: finishKeyOf({date, level})}
+    }
+
+    return board
   }
 
   function stateAnswer(session) {
@@ -369,12 +380,12 @@ export function sudokuGame(binding) {
   }
 
   // A change is what solves a level, and a solved one takes no other.
-  function finishAfterChange({session: {date, level}, game}) {
+  function finishAfterChange({session, game}) {
     if (binding.sudokuPhase(game) !== Phase.solved) {
       return NO_FINISH
     }
 
-    return timedFinishOf({finishId: `${date} ${level}`, list: listOfLevel[level], elapsedMs: game.elapsedMs})
+    return timedFinishOf({...finishKeyOf(session), elapsedMs: game.elapsedMs})
   }
 
   function change({session, rule, nowMs}) {

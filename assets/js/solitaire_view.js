@@ -5,6 +5,7 @@
 // by a pure transition, whose effects are applied here.
 
 import {button, element} from "./dom_element.js"
+import {finishOffer} from "./finish_offer.js"
 import {timeText} from "./game_time_text.js"
 import {
   HIDDEN_TEXT_CLASS_NAME,
@@ -216,6 +217,7 @@ function start({container}) {
   const listening = new AbortController()
   const roomResizes = new ResizeObserver(() => { send({kind: ViewEventKind.dragStopped}) })
   const opened = openedView()
+  const offer = finishOffer({name: GameName.solitaire, takeFocus})
   let {state} = opened
   let session = null
   let frame = NO_FRAME
@@ -236,6 +238,7 @@ function start({container}) {
     const isHeld = elements.root.contains(focused)
     state = step.state
     draw()
+    offer.show(state.screen.board)
 
     if (isHeld) {
       settleFocus(focused)
@@ -258,6 +261,10 @@ function start({container}) {
     if (isMovedOn) {
       focusOn(target)
     }
+  }
+
+  function takeFocus() {
+    focusOn(focusTargetElement({elements, state}))
   }
 
   function send(event) {
@@ -310,7 +317,7 @@ function start({container}) {
         elements.status.textContent = effect.text
         break
       case ViewEffectKind.focus:
-        focusOn(focusTargetElement({elements, state}))
+        takeFocus()
         break
       default:
         unreachable(effect.kind, "solitaire view: an effect of unknown kind")
@@ -390,6 +397,7 @@ function start({container}) {
   }
 
   listen()
+  elements.cover.root.append(offer.button, offer.note)
   const endKeeping = keepFocusedInView({root: elements.root, header: elements.header.root, body: elements.body})
   container.append(elements.root)
   follow(opened)
@@ -399,6 +407,7 @@ function start({container}) {
     // Every other listener is on an element of this session, which leaves the
     // page with it.
     destroy() {
+      offer.end()
       listening.abort()
       cancelAnimationFrame(frame)
       roomResizes.disconnect()

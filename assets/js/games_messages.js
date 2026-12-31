@@ -74,6 +74,10 @@ export const HighScoreList = Object.freeze({
  * `finishId` is a text that no other game of that list has. Every value stored of
  * the game from its end on has its finish, and a game that storage held over has
  * none.
+ *
+ * Every state of a game that is over has a `finishKey`, the `{list, finishId}` of
+ * its finish, whichever session it ended in and whether it came to a score or not. A
+ * state of a game in play has none.
  */
 export const FinishKind = Object.freeze({none: "none", finished: "finished"})
 
@@ -116,7 +120,8 @@ export const SudokuActionKind = Object.freeze({
  * - `preparing`: the puzzle is being made.
  * - `board`: a game, with its `phase`, its `givens`, `digits`, and `notes`,
  *   a number for each of 81 cells, its `repeatedCells`, its `elapsedMs`,
- *   and `canUndo`. A level opens paused, and its clock starts at `resume`.
+ *   and `canUndo`. A level opens paused, and its clock starts at `resume`. A
+ *   solved one has its `finishKey`.
  * - `unavailable`: no puzzle was found for that date and level.
  *
  * Its value to store is `{date, level, record, isOverwriting}`, sent after
@@ -184,7 +189,7 @@ export const TrainSnakeActionKind = Object.freeze({
  * - `riderCount`, of this run, `bestRiderCount`, of the best run, this one
  *   included, and `isBestRun`, whether this run set it.
  *
- * An `over` state holds the run's `ending` too.
+ * An `over` state holds the run's `ending` and its `finishKey` too.
  *
  * Its value to store is of a `TrainSnakeValueKind`. The run is never stored.
  */
@@ -305,6 +310,7 @@ export const SolitaireActionKind = Object.freeze({
  *     foundation holds from its ace up. Cards are in lists, the top one last.
  *   - `liftableCards`, each card a move can take, with the cards on it: none in
  *     a game that is paused or won.
+ *   - `finishKey`, of a won game alone, since its id names every card of the deal.
  *
  * Each holds a `reply`, of a `SolitaireReplyKind`. No state names a card that
  * lies face down.
@@ -401,7 +407,7 @@ export const BlackjackActionKind = Object.freeze({
  *   face up.
  * - `bets`, each bet a hand takes, the lowest first, as `{bet, isOffered}`, and
  *   `moves`, those the hand in play takes.
- * - `reply`, of a `BlackjackReplyKind`.
+ * - `reply`, of a `BlackjackReplyKind`, and in an `over` state the `finishKey`.
  *
  * No state names the dealer's card that lies face down, or a card not drawn yet.
  *

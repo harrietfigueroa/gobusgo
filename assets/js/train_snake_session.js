@@ -64,7 +64,7 @@ export function trainSnakeGame({binding, drawSeed, drawRunId}) {
   }
 
   function stateOf({session, nowMs}) {
-    const {run} = session
+    const {run, finishKey} = session
     const {kind, ending} = run.phase
     const previousTrain = binding.trainSnakePreviousTrain(run)
     const state = {
@@ -81,7 +81,7 @@ export function trainSnakeGame({binding, drawSeed, drawRunId}) {
     }
 
     if (kind === PhaseKind.over) {
-      return {...state, ending}
+      return {...state, ending, finishKey}
     }
 
     return state
@@ -116,7 +116,8 @@ export function trainSnakeGame({binding, drawSeed, drawRunId}) {
   function withNewRun({riderCountToBeat, nowMs}) {
     const seed = drawSeed()
     const run = binding.trainSnakeNewRun(seed)
-    return drawn({session: {run, riderCountToBeat}, nowMs})
+    const finishKey = {list: HighScoreList.trainSnake, finishId: drawRunId()}
+    return drawn({session: {run, finishKey, riderCountToBeat}, nowMs})
   }
 
   function start({options, nowMs}) {
@@ -207,7 +208,7 @@ export function trainSnakeGame({binding, drawSeed, drawRunId}) {
       return answers
     }
 
-    const finish = finishOf({finishId: drawRunId(), list: HighScoreList.trainSnake, score: riderCount})
+    const finish = finishOf({...next.finishKey, score: riderCount})
 
     if (finish.kind === FinishKind.finished) {
       answers.push({kind: AnswerKind.store, value: {kind: TrainSnakeValueKind.none}, finish})

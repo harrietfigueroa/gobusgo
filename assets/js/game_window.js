@@ -162,6 +162,7 @@ export const GameWindow = {
     this.events.handle(ANSWER_EVENT_NAME, highScores.takeAnswer)
     this.host = {
       readLink: () => linkOf(this.el),
+      isServed: () => this.el.hasAttribute(SERVED_ATTRIBUTE_NAME),
       push: this.events.push,
       showScores: () => { this.showSession({name: HIGH_SCORES_NAME, openerId: document.activeElement.id}) },
       showGame: (name) => { this.showSession({name, openerId: OPEN_BUTTON_ID_PREFIX + name}) },

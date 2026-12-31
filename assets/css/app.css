@@ -2473,6 +2473,65 @@ a.inline-target {
   cursor: pointer;
 }
 
+/* The second button of a finished game, and the line about its score. The button has
+   the room of the longer of its texts, so a change of them moves nothing. */
+.finish-offer {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  min-height: var(--sudoku-control-height-min);
+  padding: 4px 12px;
+  border: var(--surface-border-width) solid var(--panel-sheet-rule-color);
+  border-radius: var(--surface-radius);
+  background-color: var(--panel-detail-action-fill);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.finish-offer[data-top-ten] {
+  border-color: var(--sudoku-primary-fill);
+  background-color: var(--sudoku-primary-fill);
+  color: var(--sudoku-primary-color);
+}
+
+/* Of the two buttons only one is filled. The border is a shadow, which takes no room. */
+.game-view-primary:has(+ .finish-offer[data-top-ten]) {
+  background-color: var(--panel-detail-action-fill);
+  box-shadow: inset 0 0 0 var(--surface-border-width) var(--panel-sheet-rule-color);
+  color: inherit;
+}
+
+.finish-offer::after,
+.finish-offer-note::after {
+  visibility: hidden;
+  content: attr(data-room);
+}
+
+.finish-offer::after,
+.finish-offer-text,
+.finish-offer-note::after {
+  grid-area: 1 / 1;
+  pointer-events: none;
+}
+
+.finish-offer-note {
+  display: grid;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.solitaire .finish-offer-note:has(:empty) {
+  display: none;
+}
+
+@variant max-md {
+  .finish-offer-note:not(.blackjack *):has(:empty) {
+    display: none;
+  }
+}
+
 /* The board is as wide as its window and as high as leaves the pad in view,
    between a least and a greatest size: `--sudoku-rest-height` is all the
    window holds above and below the board, its padding included. A window
@@ -2709,6 +2768,16 @@ a.inline-target {
   font-size: 0.9375rem;
 }
 
+.sudoku-solved .finish-offer {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 6px;
+}
+
+.sudoku-side .finish-offer-note {
+  margin-block: 8px;
+}
+
 .sudoku-controls {
   display: flex;
   flex-direction: column;
@@ -2807,6 +2876,12 @@ a.inline-target {
     flex-direction: column;
     justify-content: flex-end;
     min-width: 0;
+  }
+
+  /* The panel stands on the end of its column here, so the line and its room are
+     above it. */
+  .sudoku-side .finish-offer-note {
+    order: -1;
   }
 
   .sudoku-modes {
@@ -3000,12 +3075,25 @@ a.inline-target {
   touch-action: none;
 }
 
+/* No swipe steers a run that is over, whose words and two buttons can be higher
+   than their room. */
+.train-snake-cover:has(.finish-offer:not([hidden])) {
+  justify-content: safe center;
+}
+
+.train-snake-cover:has(.finish-offer:not([hidden])),
+.train-snake-cover:has(.finish-offer:not([hidden])) * {
+  touch-action: pan-y;
+}
+
 .train-snake-best {
   font-size: min(1rem, 8cqi);
   line-height: 1.3;
 }
 
-.train-snake-cover .game-view-primary {
+.train-snake-cover :is(.game-view-primary, .finish-offer) {
+  flex: none;
+  max-width: 100%;
   font-size: min(1rem, 9cqi);
 }
 
@@ -3014,6 +3102,10 @@ a.inline-target {
   flex-direction: column;
   align-items: center;
   gap: var(--train-snake-gap);
+}
+
+:is(.train-snake, .blackjack) .finish-offer-note {
+  text-align: center;
 }
 
 /* The keys are said where a keyboard is likely, and the board is described by
@@ -3367,6 +3459,17 @@ a.inline-target {
   line-height: 1.3;
 }
 
+/* The card stands in the middle of its room as high as it is with no line about the
+   score, so one that comes moves no button. */
+.solitaire-cover:has(.finish-offer:not([hidden])) {
+  align-self: start;
+  margin-top: max(0px, (var(--solitaire-room-height) - 11.5rem) / 2);
+}
+
+.solitaire-cover .finish-offer-note {
+  max-width: 18rem;
+}
+
 .solitaire-controls {
   display: flex;
   gap: 8px;
@@ -3575,8 +3678,9 @@ a.inline-target {
   outline-offset: 5px;
 }
 
-/* Each row of buttons keeps its place from the first bet to the end of a run, so
-   none comes under a pointer that has just pressed one of another row. */
+/* Each row of buttons keeps its place from the first bet to the end of a run, when
+   the last one goes up a row over the button of the high scores. The line about the
+   score has the room of the longest one, so it moves no button as it comes and goes. */
 .blackjack-controls {
   display: flex;
   flex-direction: column;
@@ -3605,6 +3709,11 @@ a.inline-target {
 
 .blackjack-controls > .blackjack-control {
   margin-top: auto;
+}
+
+.blackjack .finish-offer {
+  min-height: var(--blackjack-control-height-min);
+  font-size: 1.0625rem;
 }
 
 @media (max-height: 700px) {

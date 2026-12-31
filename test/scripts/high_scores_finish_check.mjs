@@ -6,7 +6,8 @@
 // end, from records and boards made here, and the check compares the finish that
 // is kept: once through a reload, a second window, a write that is behind, a
 // worker started again, and a page closed early, and never for a game that was
-// over before. Run it after `mix gobusgo.assets.core` with
+// over before. It compares the key by which a finished game is drawn too, which is
+// that of its finish, in whichever session draws it. Run it after `mix gobusgo.assets.core` with
 // `node test/scripts/high_scores_finish_check.mjs`; it exits non-zero on the
 // first case that differs.
 
@@ -607,6 +608,8 @@ for (const game of games) {
   const page = pageOver(storage)
   begin(page)
   assertNothingNoted({page, storage, name: `${name} in play`})
+  const inPlayState = page.state()
+  strictEqual(Object.hasOwn(inPlayState, "finishKey"), false, `${name}: a game in play is drawn with no finish key`)
   page.act(last)
   assertOver({page: page, text: `${name}: the last move ends the game`})
   const open = openIn(storage, list)
@@ -618,6 +621,10 @@ for (const game of games) {
   deepStrictEqual(endStore.finish, {kind: FinishKind.finished, finishId, list, score}, `${name}: the worker says so with what it stores`)
   const keptText = storage.getItem(StorageKey.highScores)
 
+  function assertKeyDrawn({page: shown, text}) {
+    deepStrictEqual(shown.state().finishKey, {list, finishId}, text)
+  }
+
   function assertKeptAsBefore(text) {
     strictEqual(storage.getItem(StorageKey.highScores), keptText, text)
   }
@@ -625,10 +632,12 @@ for (const game of games) {
   // The same page, a page loaded again, and the page's worker started again.
   idleOn(page)
   assertKeptAsBefore(`${name}: a finished game that is opened again is no news`)
+  assertKeyDrawn({page, text: `${name}: it is drawn with the key of its finish`})
   const reloaded = pageOver(storage)
   assertOver({page: reloaded, text: `${name}: a page loaded again draws the finished game`})
   idleOn(reloaded)
   assertKeptAsBefore(`${name}: and it is no news there`)
+  assertKeyDrawn({page: reloaded, text: `${name}: by the same key there`})
   page.startWorkerAgain()
   idleOn(page)
   assertKeptAsBefore(`${name}: nor to another worker`)
@@ -745,6 +754,7 @@ for (const [level, list] of [
   page.act(LAST_DIGIT)
   strictEqual(storage.getItem(StorageKey.sudoku), nextDay, `${level}: a window left on a day stores nothing over the next`)
   strictEqual(openIn(storage, list).finishId, `${DATE} ${level}`, `${level}: whose end is kept all the same`)
+  deepStrictEqual(page.state().finishKey, {list, finishId: `${DATE} ${level}`}, `${level}: and is drawn by the key of its own list`)
 }
 
 // A win whose first write is behind a record that the rules refuse is stored
@@ -811,6 +821,7 @@ for (const {name, key, finished, refused, action} of [
   page.act(STAND)
   deepStrictEqual([page.state().kind, page.state().chips], [BlackjackStateKind.over, 0], "blackjack: a run ends with no chips")
   assertNothingNoted({page, storage, name: "blackjack with no chips"})
+  deepStrictEqual(page.state().finishKey, {list: HighScoreList.blackjack, finishId: "the run"}, "blackjack: and is drawn with its key all the same")
   const text = storage.getItem(StorageKey.blackjack)
   deepStrictEqual(JSON.parse(text), poorRun.after, "blackjack: and is stored")
   ok(numbersOf(poorRun.after.hand.actions).length > 0 && cardsOf(poorRun.after.hand.cards).length > 0, "blackjack: the run here was played")
@@ -833,6 +844,8 @@ for (const {name, bestText, bestAfter} of [
   const last = page.stores[page.stores.length - 1]
   deepStrictEqual(last, {value: {kind: "none"}, finish: {kind: FinishKind.finished, finishId, list: HighScoreList.trainSnake, score}}, `${name}: the end is a value that holds the finish alone`)
   strictEqual(page.stores.filter(isFinishStore).length, 1, `${name}: sent once`)
+  const finishKey = {list: HighScoreList.trainSnake, finishId}
+  deepStrictEqual(page.state().finishKey, finishKey, `${name}: and drawn by its key`)
 
   if (bestAfter === null) {
     strictEqual(storage.getItem(StorageKey.trainSnakeBest), String(riderCount), `${name}: the best run is stored as it was`)
@@ -843,7 +856,10 @@ for (const {name, bestText, bestAfter} of [
   page.act({kind: TrainSnakeActionKind.reopen})
   page.act(DEPART)
   deepStrictEqual(keptIn(storage).noted[HighScoreList.trainSnake], [finishId], `${name}: a run that is opened again is no news`)
+  deepStrictEqual(page.state().finishKey, finishKey, `${name}: and keeps its key`)
   page.act({kind: TrainSnakeActionKind.newRun})
+  const inPlayState = page.state()
+  strictEqual(Object.hasOwn(inPlayState, "finishKey"), false, `${name}: a run in play is drawn with none`)
   runTrain(page)
   const ids = keptIn(storage).noted[HighScoreList.trainSnake]
   strictEqual(new Set(ids).size, SECOND_NUMBER, `${name}: the run after it is another`)
@@ -870,6 +886,7 @@ for (const {name, bestText, bestAfter} of [
   runTrain(page)
   strictEqual(page.state().riderCount, 0, "train: a run ends with no rider")
   assertNothingNoted({page, storage, name: "train with no rider"})
+  strictEqual(page.state().finishKey.list, HighScoreList.trainSnake, "train: which is drawn with a key all the same")
   deepStrictEqual(page.stores, [], "train: and nothing is sent to store")
 }
 

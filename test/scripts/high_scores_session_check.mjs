@@ -4,7 +4,7 @@
 // one change of what is kept settled before any other event, nothing sent but by the
 // page's hook as it is now, a hook replaced in one task and one that is gone, one
 // timer and none that nothing needs, a window that is closed and one that is only
-// hidden, and the lists the Games tab offers. Run it with
+// hidden, the lists the Games tab offers, and what the end of a game shows. Run it with
 // `node test/scripts/high_scores_session_check.mjs`; it exits non-zero on the first
 // case that differs.
 
@@ -12,8 +12,17 @@ import {deepStrictEqual, ok, strictEqual} from "node:assert/strict"
 import {FinishKind, GameName, HighScoreList} from "../../assets/js/games_messages.js"
 import {HighScoreAnswerKind, HighScoreChangeKind} from "../../assets/js/high_scores_progress.js"
 import {createHighScores} from "../../assets/js/high_scores_session.js"
-import {LinkKind, SILENCE_MS_MAX, SKIP_GUARD_MS, ViewEventKind, shownOf} from "../../assets/js/high_scores_state.js"
-import {LOADING_TEXT, NO_TEXT, OFFLINE_TEXT, SAVING_TEXT, UNAVAILABLE_TEXT, enteredText} from "../../assets/js/high_scores_text.js"
+import {LinkKind, NO_FINISH_SHOWN, PRESS_GUARD_MS, SILENCE_MS_MAX, ViewEventKind, shownOf} from "../../assets/js/high_scores_state.js"
+import {
+  HEADING_TEXT,
+  LOADING_TEXT,
+  NO_TEXT,
+  OFFLINE_TEXT,
+  SAVING_TEXT,
+  TOP_TEN_TEXT,
+  UNAVAILABLE_TEXT,
+  enteredText
+} from "../../assets/js/high_scores_text.js"
 import {BrowserStorage, Clock, INITIALS, ROW_COUNT, SCORE, idsFrom, lists, unsentOver} from "./high_scores_page.mjs"
 
 const {solitaire, blackjack} = HighScoreList
@@ -104,11 +113,14 @@ function pageOf({storage = new BrowserStorage()} = {}) {
       name,
       link: LinkKind.live,
       isShown: false,
+      // Whether the server knows the events of the high scores.
+      isKnown: true,
       // Whether the window's session starts.
       isStarting: true,
       // The lists of each offer to the Games tab, in order.
       offers: [],
       readLink: () => host.link,
+      isServed: () => host.isKnown,
       push(event) { log.push({kind: "push", host: name, ...event}) },
       showScores() {
         host.isShown = true
@@ -182,7 +194,7 @@ function askedPage(options) {
   page.unsent.note(finishOf())
   open({page, host})
   page.lastRead().onReply(emptyReply())
-  page.clock.moveTo(page.clock.nowMs + SKIP_GUARD_MS)
+  page.clock.moveTo(page.clock.nowMs + PRESS_GUARD_MS)
   ok(page.shown().entry !== null, "the field is shown")
   return {page, host}
 }
@@ -463,6 +475,45 @@ for (const list of lists) {
   const typedCount = next.offers.length
   page.highScores.send({kind: ViewEventKind.savePicked})
   deepStrictEqual(next.offers.slice(typedCount), [[]], "a score that is sent is offered no more")
+}
+
+// The end of a game is shown what stands at each state: its own score asked for once
+// the lists are read, kept while the page is not live, and settled by another window.
+{
+  const storage = new BrowserStorage()
+  const page = pageOf({storage})
+  const host = page.hostOf("first")
+  const {finishId, list} = finishOf()
+  const buttonTexts = []
+  const stop = page.highScores.watch(() => { buttonTexts.push(page.highScores.finishShown({list, finishId}).buttonText) })
+  const lastText = () => buttonTexts.at(LAST_INDEX)
+  deepStrictEqual(page.highScores.finishShown({list, finishId}), NO_FINISH_SHOWN, "a page with no hook shows nothing")
+  page.highScores.attach(host)
+  page.highScores.note(finishOf())
+  strictEqual(lastText(), HEADING_TEXT, "a score is not asked for before the lists are read")
+  page.lastRead().onReply(emptyReply())
+  strictEqual(lastText(), TOP_TEN_TEXT, "and is as they are")
+  strictEqual(page.highScores.finishShown({list, finishId: "another"}).buttonText, HEADING_TEXT, "by its own finish alone")
+  host.link = LinkKind.offline
+  page.highScores.follow()
+  strictEqual(lastText(), HEADING_TEXT, "nor while the page is not live")
+  ok(page.highScores.finishShown({list, finishId}).noteText !== NO_TEXT, "when a line says that it is kept")
+  host.link = LinkKind.live
+  page.highScores.follow()
+  page.lastRead().onReply(emptyReply())
+  strictEqual(lastText(), TOP_TEN_TEXT, "and is asked for again once the page is")
+
+  const other = unsentOver({storage, ids: idsFrom(100)})
+  other.drop({list, entryId: other.read()[list].open.entryId})
+  page.highScores.follow()
+  strictEqual(lastText(), HEADING_TEXT, "one that another window has settled is not")
+  host.isKnown = false
+  deepStrictEqual(page.highScores.finishShown({list, finishId}), NO_FINISH_SHOWN, "a server that does not know the events has nothing shown")
+
+  const {length: count} = buttonTexts
+  stop()
+  page.highScores.follow()
+  strictEqual(buttonTexts.length, count, "an end screen that is gone is told nothing")
 }
 
 console.log("high scores session: all cases pass")

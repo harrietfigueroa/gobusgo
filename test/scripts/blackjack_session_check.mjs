@@ -203,7 +203,7 @@ function stateOfRecord(record) {
     handBet = record.hand.bet
   }
 
-  return {
+  const state = {
     kind: phase,
     handNumber,
     chips,
@@ -215,6 +215,12 @@ function stateOfRecord(record) {
     moves: Array.from(actions),
     reply: NO_REPLY
   }
+
+  if (phase === BlackjackStateKind.over) {
+    return {...state, finishKey: {list: HighScoreList.blackjack, finishId: record.runId}}
+  }
+
+  return state
 }
 
 function withoutReply(state) {

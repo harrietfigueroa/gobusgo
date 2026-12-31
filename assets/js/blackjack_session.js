@@ -61,6 +61,10 @@ function riderHandOf({cards, total, bet, result}) {
   return {cards: Array.from(cards), total, bet, result}
 }
 
+function finishKeyOf({runId}) {
+  return {list: HighScoreList.blackjack, finishId: runId}
+}
+
 /**
  * Blackjack for the games' worker, over the rules of `binding`, the games'
  * loaded WebAssembly binding. `drawSeed` gives the seed of each hand, a whole
@@ -71,7 +75,8 @@ export function blackjackGame({binding, drawSeed, drawRunId}) {
   const Phase = binding.blackjackPhaseNames()
   const takenBets = binding.blackjackBets()
 
-  function stateOf({run, reply}) {
+  function stateOf({session, reply}) {
+    const {run} = session
     const {phase, handNumber, chips, riderHands, handInPlay, dealer, bets, actions} = binding.blackjackTable(run)
     const {faceUpCards, total, hasFaceDownCard} = dealer
     let handBet = null
@@ -80,7 +85,7 @@ export function blackjackGame({binding, drawSeed, drawRunId}) {
       handBet = run.hand.bet
     }
 
-    return {
+    const table = {
       kind: phase,
       handNumber,
       chips,
@@ -92,10 +97,16 @@ export function blackjackGame({binding, drawSeed, drawRunId}) {
       moves: Array.from(actions),
       reply
     }
+
+    if (phase === Phase.over) {
+      return {...table, finishKey: finishKeyOf(session)}
+    }
+
+    return table
   }
 
   function drawn({session, reply}) {
-    const state = stateOf({run: session.run, reply})
+    const state = stateOf({session, reply})
     return {session, answers: [{kind: AnswerKind.state, state}], wake: NO_WAKE}
   }
 
@@ -173,7 +184,7 @@ export function blackjackGame({binding, drawSeed, drawRunId}) {
       return NO_FINISH
     }
 
-    return finishOf({finishId: runId, list: HighScoreList.blackjack, score: chips})
+    return finishOf({...finishKeyOf({runId}), score: chips})
   }
 
   // The step of a deal or a move, by the `outcome` the rules gave it.
