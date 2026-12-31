@@ -4,15 +4,26 @@
 // nothing of what an event does: it asks for the next state and applies the
 // effects to the page.
 //
+// The high scores are one more session of the window, with no row in the list. Their
+// events go to the server through this hook while it is mounted.
+//
 // After an offline start LiveView mounts another instance of the hook on
 // the same list, which takes over the window's state and its live sessions,
 // so a game in play goes on.
 
+import {ConnectionKind} from "./connection_rules.js"
+import {CONNECTION_CHANGE_EVENT_NAME, connectionState} from "./connection_state"
 import {SessionKind, createGameSessions} from "./game_sessions"
-import {EffectKind, WindowEventKind, WindowKind, closedWindow, isReloadShown, isRowShown, transition} from "./game_window_state"
+import {EffectKind, WindowEventKind, WindowKind, closedWindow, isOpenOn, isReloadShown, isRowShown, transition} from "./game_window_state"
 import {games} from "./games"
+import {HIGH_SCORES_NAME, OPEN_EVENT_NAME, highScores} from "./high_scores_session.js"
+import {LinkKind} from "./high_scores_state.js"
+import {HEADING_TEXT} from "./high_scores_text.js"
+import {highScoresSession} from "./high_scores_view.js"
 import {HandoffKind, NO_HANDOFF, takeHandoffState} from "./hook_handoff"
 import {writeMessage} from "./message"
+import {pageEvents} from "./page_events"
+import {StorageKey} from "./stored_settings.js"
 import {unreachable} from "#core/assert.js"
 
 const WINDOW_ID = "game-window"
@@ -25,12 +36,69 @@ const SESSION_ID_PREFIX = "game-session-"
 const OPEN_BUTTON_SELECTOR = "button[data-game]"
 const TITLE_SELECTOR = "[data-game-title]"
 const FAILURE_CLASS_NAME = "game-window-failure"
-const FAILURE_MESSAGE = Object.freeze({headline: "This game did not start", caption: "Close it and open it again to retry."})
+const RETRY_CAPTION = "Close it and open it again to retry."
+const SERVED_ATTRIBUTE_NAME = "data-high-scores"
+const ANSWER_EVENT_NAME = "high-scores:answer"
 
+// The words of the window around a game, and around the high scores.
+const GAME_WORDS = Object.freeze({closeText: "Close the game", failureHeadline: "This game did not start"})
+const HIGH_SCORES_WORDS = Object.freeze({closeText: "Close high scores", failureHeadline: "High scores did not open"})
+
+const sessions = Object.freeze([...games, highScoresSession])
 const gameNames = Array.from(games, nameOf)
+const sessionNames = Array.from(sessions, nameOf)
 
 function nameOf(game) {
   return game.name
+}
+
+function wordsOf(name) {
+  if (name === HIGH_SCORES_NAME) {
+    return HIGH_SCORES_WORDS
+  }
+
+  return GAME_WORDS
+}
+
+function titleOf(name) {
+  if (name === HIGH_SCORES_NAME) {
+    return HEADING_TEXT
+  }
+
+  return document.getElementById(OPEN_BUTTON_ID_PREFIX + name).querySelector(TITLE_SELECTOR).textContent
+}
+
+// What the page can ask of the server behind `list`, the list of games. One of a
+// release before the high scores knows none of their events.
+function linkOf(list) {
+  if (connectionState().kind !== ConnectionKind.live) {
+    return LinkKind.offline
+  }
+
+  if (list.hasAttribute(SERVED_ATTRIBUTE_NAME)) {
+    return LinkKind.live
+  }
+
+  return LinkKind.unserved
+}
+
+// A window that clears all of storage names no key.
+function isHighScoresChange({key}) {
+  return key === StorageKey.highScores || key === null
+}
+
+function followScores() {
+  highScores.follow()
+}
+
+function followStorage(event) {
+  if (isHighScoresChange(event)) {
+    followScores()
+  }
+}
+
+function openScores({detail}) {
+  highScores.open(detail)
 }
 
 function reportFailure({name, call, message, stack}) {
@@ -59,16 +127,37 @@ export const GameWindow = {
     this.dialog.addEventListener("close", () => { this.followClose() }, {signal})
     document.addEventListener("visibilitychange", () => { this.followPage() }, {signal})
 
+    // A window that is taken over can pause at once, on a page that is hidden, which
+    // asks this instance what it shows.
+    this.hostHighScores(signal)
     const handoff = takeHandoffState(this.el.id)
 
     if (handoff.kind === HandoffKind.found) {
       this.takeOver(handoff.state)
     } else {
       this.state = closedWindow({isPageVisible: isPageVisible()})
-      this.sessions = createGameSessions({games, reportFailure})
+      this.sessions = createGameSessions({games: sessions, reportFailure})
     }
 
     this.settleRows()
+  },
+
+  // Makes this instance the one the high scores reach the server and the window by,
+  // and brings them what changes around them until `signal` aborts.
+  hostHighScores(signal) {
+    this.events = pageEvents(this)
+    this.events.handle(ANSWER_EVENT_NAME, highScores.takeAnswer)
+    this.host = {
+      readLink: () => linkOf(this.el),
+      push: this.events.push,
+      showScores: () => { this.showSession(HIGH_SCORES_NAME) },
+      showGame: (name) => { this.showSession(name) },
+      isScoresShown: () => isOpenOn({state: this.state, name: HIGH_SCORES_NAME})
+    }
+    window.addEventListener(OPEN_EVENT_NAME, openScores, {signal})
+    window.addEventListener(CONNECTION_CHANGE_EVENT_NAME, followScores, {signal})
+    window.addEventListener("storage", followStorage, {signal})
+    highScores.attach(this.host)
   },
 
   beforeUpdate() {
@@ -82,6 +171,8 @@ export const GameWindow = {
     this.focused = null
     this.settleRows()
     this.repairWindow(focused)
+    // The patch of a join can bring a server of another release.
+    highScores.follow()
   },
 
   // Goes on with the window and the sessions of the instance before this
@@ -151,8 +242,12 @@ export const GameWindow = {
       return
     }
 
+    this.showSession(button.dataset.game)
+  },
+
+  showSession(name) {
     this.followClose()
-    this.apply({kind: WindowEventKind.open, name: button.dataset.game})
+    this.apply({kind: WindowEventKind.open, name})
   },
 
   closeCallback() {
@@ -189,7 +284,7 @@ export const GameWindow = {
   },
 
   apply(event) {
-    const {state, effects} = transition({state: this.state, event, gameNames})
+    const {state, effects} = transition({state: this.state, event, gameNames: sessionNames})
     this.state = state
 
     for (const effect of effects) {
@@ -235,8 +330,8 @@ export const GameWindow = {
   // alone, before the game's code runs, since a hidden element takes no
   // focus.
   present(name) {
-    const title = document.getElementById(OPEN_BUTTON_ID_PREFIX + name).querySelector(TITLE_SELECTOR)
-    this.dialog.setAttribute("aria-label", title.textContent)
+    this.dialog.setAttribute("aria-label", titleOf(name))
+    this.closeButton.setAttribute("aria-label", wordsOf(name).closeText)
 
     for (const container of this.sessionsElement.children) {
       container.hidden = container.id !== SESSION_ID_PREFIX + name
@@ -253,19 +348,22 @@ export const GameWindow = {
     const failure = document.createElement("p")
     failure.className = FAILURE_CLASS_NAME
     failure.setAttribute("role", "alert")
-    writeMessage({element: failure, message: FAILURE_MESSAGE})
+    writeMessage({element: failure, message: {headline: wordsOf(name).failureHeadline, caption: RETRY_CAPTION}})
     document.getElementById(SESSION_ID_PREFIX + name).replaceChildren(failure)
     this.closeButton.focus()
   },
 
   destroyed() {
     this.listening.abort()
+    this.events.release()
 
     if (this.isHandedOver) {
       queueMicrotask(() => { this.endUntaken() })
     } else {
       this.endSessions()
     }
+
+    highScores.detach(this.host)
   },
 
   // LiveView mounts the next instance in the same run of the event loop, so

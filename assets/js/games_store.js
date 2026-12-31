@@ -8,7 +8,7 @@
 import {unreachable} from "#core/assert.js"
 import {RunWriteKind} from "./blackjack_progress.js"
 import {FinishKind, TrainSnakeValueKind} from "./games_messages.js"
-import {unsentScores} from "./high_scores_unsent.js"
+import {highScores} from "./high_scores_session.js"
 import {GameWriteKind} from "./solitaire_progress.js"
 import {storedSettings} from "./stored_settings.js"
 import {ProgressChangeKind} from "./sudoku_progress.js"
@@ -18,7 +18,7 @@ export const BestWriteKind = Object.freeze({settled: "settled", outdone: "outdon
 
 const SETTLED = Object.freeze({kind: BestWriteKind.settled})
 
-/** The stores of the games over `settings`, the stored settings, and `unsentScores`, the scores they keep. */
+/** The stores of the games over `settings`, the stored settings, and `unsentScores`, whose `note` keeps their scores. */
 export function createGamesStore({settings, unsentScores}) {
   function note({finish, isBehind}) {
     const isNoted = finish.kind === FinishKind.finished && !isBehind
@@ -77,4 +77,4 @@ export function createGamesStore({settings, unsentScores}) {
 }
 
 /** The stores of the games over this browser's local storage. */
-export const gamesStore = createGamesStore({settings: storedSettings, unsentScores})
+export const gamesStore = createGamesStore({settings: storedSettings, unsentScores: highScores})

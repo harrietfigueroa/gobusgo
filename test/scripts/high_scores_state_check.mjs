@@ -18,7 +18,10 @@ import {
   SKIP_GUARD_MS,
   ViewEffectKind,
   ViewEventKind,
+  caretIndexOf,
   finishShownOf,
+  isKeptChange,
+  isTimerNeeded
 } from "../../assets/js/high_scores_state.js"
 import {
   BLOCKED_TEXT,
@@ -314,6 +317,18 @@ function enteredFields() {
     strictEqual(page.shown().entry.letters, letters, name)
   }
 
+  const carets = [
+    {text: "ada", caretIndex: 1, expected: 1, name: "a letter raised in the middle leaves the caret after it"},
+    {text: "a1da", caretIndex: 2, expected: 1, name: "a character that is dropped takes the caret back"},
+    {text: "ADXA", caretIndex: 3, expected: 3, name: "a letter put in before the last stays before the caret"},
+    {text: "ADAX", caretIndex: 4, expected: 3, name: "a fourth letter leaves the caret at the end"},
+    {text: " ada", caretIndex: 0, expected: 0, name: "a caret at the start stays there"}
+  ]
+
+  for (const {text, caretIndex, expected, name} of carets) {
+    strictEqual(caretIndexOf({text, caretIndex}), expected, name)
+  }
+
   for (const text of ["", "ad"]) {
     type({page, text})
     const effects = page.act({kind: ViewEventKind.savePicked})
@@ -331,6 +346,8 @@ function enteredFields() {
   deepStrictEqual(sending, {entryId: givenOf({page}).entryId, list: solitaire, score: SCORE, initials: INITIALS}, "three letters are saved and sent")
   strictEqual(page.shown().noteText, SAVING_TEXT, "which is said")
   strictEqual(page.shown().entry, null, "and the list is back")
+  const savedState = page.state()
+  strictEqual(isTimerNeeded(savedState), true, "the timer runs for its answer")
   hasNone({effects: page.act({kind: ViewEventKind.savePicked}), kind: ViewEffectKind.send, name: "a second press sends nothing"})
   deepStrictEqual(page.offeredLists(), [], "and nothing is offered any more")
   reply({page, kind: received})
@@ -343,6 +360,8 @@ function enteredFields() {
   strictEqual(page.focusTarget(), FocusKind.ownRow, "and has focus")
   strictEqual(page.shown().noteText, NO_TEXT, "nothing is kept")
   strictEqual(givenOf({page}), null, "nor waits")
+  const answeredState = page.state()
+  strictEqual(isTimerNeeded(answeredState), false, "nor needs the timer")
 }
 
 // Scores that do not enter: a tie with the tenth, a worse one, and a list that filled.
@@ -835,6 +854,11 @@ for (const fields of [{kind: received}, {kind: busy}, {kind: unavailable}, {kind
 }
 
 const eventKinds = Array.from(events, kindOf)
+
+for (const kind of Object.values(ViewEffectKind)) {
+  const isChange = [ViewEffectKind.give, ViewEffectKind.drop, ViewEffectKind.take].includes(kind)
+  strictEqual(isKeptChange({kind}), isChange, `whether ${kind} changes what is kept`)
+}
 
 for (const kind of Object.values(ViewEventKind)) {
   ok(eventKinds.includes(kind), `the events have one that is ${kind}`)

@@ -79,6 +79,7 @@ const pairs = [
   {kind: PairKind.text, foreground: "--panel-sheet-filter-badge-color", background: "--surface-border-color"},
   {kind: PairKind.text, foreground: "--muted-text-color", background: "--surface-fill"},
   {kind: PairKind.text, foreground: "--muted-text-color", background: "--panel-detail-action-fill"},
+  {kind: PairKind.text, foreground: "--muted-text-color", background: "--panel-detail-action-pressed-fill"},
   {kind: PairKind.text, foreground: "--route-chip-count-color", background: "--route-chip-count-fill"},
   {kind: PairKind.text, foreground: "--panel-sheet-text-color", background: "--panel-detail-action-pressed-fill"},
   {kind: PairKind.text, foreground: "--panel-sheet-text-color", background: "--sudoku-peer-fill"},

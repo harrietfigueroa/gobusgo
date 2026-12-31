@@ -347,12 +347,23 @@ export function offeredListsOf(state) {
   return lists.filter((list) => isOffered({state, list}))
 }
 
-function stepTo(state) {
-  return {state, effects: NONE}
+/** Whether an effect changes what is kept, so that a `keptChanged` is to follow. */
+export function isKeptChange({kind}) {
+  return keptChanges.includes(kind)
 }
 
-function isKeptChange({kind}) {
-  return keptChanges.includes(kind)
+/** Whether the page's timer has anything to wake for. */
+export function isTimerNeeded({timerAtMs}) {
+  return timerAtMs !== NEVER_MS
+}
+
+/** Where the caret of the field goes once its `text` gives way to its letters, by the letters before it. */
+export function caretIndexOf({text, caretIndex}) {
+  return lettersOf(text.slice(0, caretIndex)).length
+}
+
+function stepTo(state) {
+  return {state, effects: NONE}
 }
 
 function choicesOf({choices, chosenText, list: shownList}) {

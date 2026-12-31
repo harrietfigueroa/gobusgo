@@ -68,24 +68,34 @@ function clockIcon(path) {
 }
 
 /**
+ * A header that stays at the top of the window: its `root`, the `heading` with
+ * `title`, and the `caption` under it.
+ */
+export function titleHeader({title}) {
+  const root = element({tag: "div", className: "game-view-header"})
+  const titles = element({tag: "div", className: "game-view-titles"})
+  const heading = element({tag: "h2", className: "game-view-title", text: title})
+  const caption = element({tag: "p", className: "game-view-caption"})
+  titles.append(heading, caption)
+  root.append(titles)
+  return {root, heading, caption}
+}
+
+/**
  * The header of a game named `title`: its `root`; the `caption` under the
  * title; the `clockButton`, which stops and starts the game, with its icon's
  * path; and the `reading` the button lies over, the time or the score, which
  * is no part of the button's name.
  */
 export function gameHeader({title}) {
-  const root = element({tag: "div", className: "game-view-header"})
-  const titles = element({tag: "div", className: "game-view-titles"})
-  const heading = element({tag: "h2", className: "game-view-title", text: title})
-  const caption = element({tag: "p", className: "game-view-caption"})
-  titles.append(heading, caption)
+  const {root, caption} = titleHeader({title})
   const clock = element({tag: "div", className: "game-view-clock"})
   const clockButton = button({className: "game-view-clock-button"})
   const clockIconPath = svgElement({tag: "path", attributes: {}})
   clockButton.append(clockIcon(clockIconPath))
   const reading = element({tag: "span", className: "game-view-reading"})
   clock.append(clockButton, reading)
-  root.append(titles, clock)
+  root.append(clock)
   return {root, caption, clockButton, clockIconPath, reading}
 }
 
