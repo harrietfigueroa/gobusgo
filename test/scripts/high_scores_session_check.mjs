@@ -3,9 +3,10 @@
 // timers, each of which notes its calls in one log: the order of an event's effects,
 // one change of what is kept settled before any other event, nothing sent but by the
 // page's hook as it is now, a hook replaced in one task and one that is gone, one
-// timer and none that nothing needs, and a window that is closed and one that is only
-// hidden. Run it with `node test/scripts/high_scores_session_check.mjs`; it exits
-// non-zero on the first case that differs.
+// timer and none that nothing needs, a window that is closed and one that is only
+// hidden, and the lists the Games tab offers. Run it with
+// `node test/scripts/high_scores_session_check.mjs`; it exits non-zero on the first
+// case that differs.
 
 import {deepStrictEqual, ok, strictEqual} from "node:assert/strict"
 import {FinishKind, GameName, HighScoreList} from "../../assets/js/games_messages.js"
@@ -105,6 +106,8 @@ function pageOf({storage = new BrowserStorage()} = {}) {
       isShown: false,
       // Whether the window's session starts.
       isStarting: true,
+      // The lists of each offer to the Games tab, in order.
+      offers: [],
       readLink: () => host.link,
       push(event) { log.push({kind: "push", host: name, ...event}) },
       showScores() {
@@ -119,7 +122,8 @@ function pageOf({storage = new BrowserStorage()} = {}) {
         log.push({kind: "game", game})
         highScores.paused()
       },
-      isScoresShown: () => host.isShown
+      isScoresShown: () => host.isShown,
+      offer(lists) { host.offers.push(lists) }
     }
     return host
   }
@@ -416,6 +420,49 @@ for (const list of lists) {
   other.drop({list: solitaire, entryId: other.read()[solitaire].open.entryId})
   page.highScores.follow()
   strictEqual(page.shown().entry, null, "a score that another window has settled is not asked for")
+}
+
+// The Games tab is told of the lists with a score to ask initials for, with the window
+// closed: of each once the lists are read, of none while the page is not live, and by
+// the hook that is there.
+{
+  const storage = new BrowserStorage()
+  const page = pageOf({storage})
+  const host = page.hostOf("first")
+  const offered = () => host.offers.at(LAST_INDEX)
+  page.unsent.note(finishOf())
+  page.unsent.note(finishOf({list: blackjack}))
+  page.highScores.attach(host)
+  deepStrictEqual(offered(), [], "nothing is offered before the lists are read")
+  page.lastRead().onReply(emptyReply())
+  deepStrictEqual(offered(), [solitaire, blackjack], "a score that was kept is offered with no screen open")
+  host.link = LinkKind.offline
+  page.highScores.follow()
+  deepStrictEqual(offered(), [], "a page that is not live offers none")
+  host.link = LinkKind.live
+  page.highScores.follow()
+  page.lastRead().onReply(emptyReply())
+  deepStrictEqual(offered(), [solitaire, blackjack], "and offers them again once it is")
+
+  const other = unsentOver({storage, ids: idsFrom(100)})
+  other.drop({list: solitaire, entryId: other.read()[solitaire].open.entryId})
+  page.highScores.follow()
+  deepStrictEqual(offered(), [blackjack], "one that another window has settled goes")
+
+  const count = host.offers.length
+  const next = page.hostOf("second")
+  page.highScores.detach(host)
+  page.highScores.attach(next)
+  await null
+  await null
+  strictEqual(host.offers.length, count, "a hook that is gone is told nothing")
+  deepStrictEqual(next.offers.at(LAST_INDEX), [blackjack], "and the one in its place what stands")
+
+  page.highScores.open({list: blackjack, isFromGame: false})
+  page.highScores.send({kind: ViewEventKind.typed, text: INITIALS})
+  const typedCount = next.offers.length
+  page.highScores.send({kind: ViewEventKind.savePicked})
+  deepStrictEqual(next.offers.slice(typedCount), [[]], "a score that is sent is offered no more")
 }
 
 console.log("high scores session: all cases pass")

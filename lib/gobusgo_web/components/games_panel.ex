@@ -1,15 +1,16 @@
 defmodule GobusgoWeb.GamesPanel do
   @moduledoc """
   The three parts of a map page that offer the games: the list the Games
-  tab holds, one button per game; the window a game is played in, a modal
-  dialog that covers the viewport below the `md` breakpoint and stands in
-  the middle of it from that breakpoint up; and the prompt that says once
-  that there are games.
+  tab holds, one button per game, with the way to the high scores under it;
+  the window a game is played in, a modal dialog that covers the viewport
+  below the `md` breakpoint and stands in the middle of it from that
+  breakpoint up; and the prompt that says once that there are games.
 
   Which games there are is the server's, from the games the list is given.
   The rest is the browser's, across patches: whether a game's row is hidden,
-  whether the line that asks for a reload is, whether the window is open, its
-  name, and what it holds. The list's `GameWindow` hook does all of it.
+  whether the line that asks for a reload is, what is offered of the high
+  scores, whether the window is open, its name, and what it holds. The
+  list's `GameWindow` hook does all of it.
   Whether the prompt is shown is its `GamesPrompt` hook's. No element here is
   bound to a server event.
   """
@@ -30,6 +31,13 @@ defmodule GobusgoWeb.GamesPanel do
   The line `games-reload` under the list is hidden. The browser shows it on a
   page whose script holds none of the games, as one left open across a
   release can be.
+
+  Under it, `high-scores-tab` holds the button that opens the high scores and
+  the line about the scores that wait for the rider's initials, rendered with
+  its words for one score. Both are hidden until the browser shows them, so a
+  page whose script does not run, or knows no high scores, offers neither.
+  The line is no live region: it comes and goes with the page's connection,
+  and each return would be read out again.
   """
   attr :games, :list, required: true
 
@@ -60,6 +68,22 @@ defmodule GobusgoWeb.GamesPanel do
     <p id="games-reload" hidden phx-mounted={JS.ignore_attributes(["hidden"])}>
       Reload the page to play the games.
     </p>
+    <div id="high-scores-tab" class="high-scores-tab" phx-update="ignore">
+      <div id="high-scores-offer" class="high-scores-offer" hidden>
+        <p id="high-scores-offer-text">You have a score for the top ten</p>
+        <button
+          id="high-scores-offer-open"
+          type="button"
+          class="game-view-primary"
+          aria-describedby="high-scores-offer-text"
+        >
+          Add your initials
+        </button>
+      </div>
+      <button id="high-scores-open" type="button" class="high-scores-control" hidden>
+        High scores
+      </button>
+    </div>
     """
   end
 

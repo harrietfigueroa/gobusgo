@@ -14,15 +14,11 @@ const SENTENCE_END = "."
 /** The text that says nothing. */
 export const NO_TEXT = ""
 
-/** The heading of the screen, and the button that opens it where no initials are asked for. */
+/** The heading of the screen, and the button of a finished game that opens it where no initials are asked for. */
 export const HEADING_TEXT = "High scores"
 
 /** The button of a finished game whose score is asked for its initials. */
 export const TOP_TEN_TEXT = "Top ten! Add your initials"
-
-/** The line of the Games tab over a score that waits for its initials, and the button beside it. */
-export const TAB_OFFER_TEXT = "You have a score for the top ten"
-export const TAB_OFFER_BUTTON_TEXT = "Add your initials"
 
 /** The names of the two rows of buttons that choose a list, and the buttons, each with the list it opens. */
 export const GAMES_LABEL = "Game"
@@ -109,9 +105,18 @@ export function scoreText({list, score}) {
   }
 }
 
+/** The line of the Games tab about `count` scores, each of another list, that wait for their initials. */
+export function offerText(count) {
+  if (count === 1) {
+    return "You have a score for the top ten"
+  }
+
+  return `You have ${count} scores for the top ten`
+}
+
 /** The place of a score in the list as it was read, which others can have entered since. */
 export function placeAsReadText(place) {
-  return `Number ${place} on the list as last read`
+  return `This would be number ${place}`
 }
 
 /** What the server says of a score that entered its list. */

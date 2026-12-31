@@ -4,12 +4,13 @@
 // the pure transition.
 //
 // What the effects need of the page is handed in. The host is the hook of the list of
-// games that is mounted now, through which every event of the server goes. The screen
-// is the view, once the window has opened on it.
+// games that is mounted now, through which every event of the server goes, and which
+// is told what the Games tab offers. The screen is the view, once the window has
+// opened on it.
 
 import {GameName, HighScoreList} from "./games_messages.js"
 import {HighScoreChangeKind, NO_SCORES} from "./high_scores_progress.js"
-import {LinkKind, ViewEffectKind, ViewEventKind, isKeptChange, isTimerNeeded, startedPage, transition} from "./high_scores_state.js"
+import {LinkKind, ViewEffectKind, ViewEventKind, isKeptChange, isTimerNeeded, offeredListsOf, startedPage, transition} from "./high_scores_state.js"
 import {unsentScores} from "./high_scores_unsent.js"
 import {assertCondition, unreachable} from "#core/assert.js"
 
@@ -47,7 +48,8 @@ const NO_HOST = Object.freeze({
   push: doNothing,
   showScores: doNothing,
   showGame: doNothing,
-  isScoresShown: () => false
+  isScoresShown: () => false,
+  offer: doNothing
 })
 const NO_SCREEN = Object.freeze({draw: doNothing, say: doNothing, focus: doNothing})
 
@@ -64,9 +66,10 @@ export function openHighScores({list, isFromGame}) {
  * The high scores of a page over `unsentScores`, with `now`, the page's clock, and
  * its `timers`: `timers.start({callback, afterMs})` returns what `timers.stop` takes.
  *
- * A host is `{readLink, push, showScores, showGame, isScoresShown}`: the `LinkKind` of
- * the page; a push as `pageEvents` takes it; the window opened on the high scores or
- * on the game named; and whether it is open on the high scores.
+ * A host is `{readLink, push, showScores, showGame, isScoresShown, offer}`: the
+ * `LinkKind` of the page; a push as `pageEvents` takes it; the window opened on the
+ * high scores or on the game named; whether it is open on the high scores; and the
+ * lists of `offeredListsOf`, handed over at each state that is drawn.
  *
  * A screen is `{draw, say, focus}`: what `shownOf` gives for a state, words for a
  * screen reader, and focus on the target of the state drawn last.
@@ -127,6 +130,7 @@ export function createHighScores({unsentScores: unsent, now, timers}) {
 
     if (!step.effects.some(isKeptChange)) {
       screen.draw(state)
+      host.offer(offeredListsOf(state))
     }
 
     for (const effect of step.effects) {

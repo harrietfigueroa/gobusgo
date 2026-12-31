@@ -5,7 +5,8 @@
 // effects to the page.
 //
 // The high scores are one more session of the window, with no row in the list. Their
-// events go to the server through this hook while it is mounted.
+// events go to the server through this hook while it is mounted, and it shows their
+// button and the line about the scores that wait for their initials under the list.
 //
 // After an offline start LiveView mounts another instance of the hook on
 // the same list, which takes over the window's state and its live sessions,
@@ -14,11 +15,12 @@
 import {ConnectionKind} from "./connection_rules.js"
 import {CONNECTION_CHANGE_EVENT_NAME, connectionState} from "./connection_state"
 import {SessionKind, createGameSessions} from "./game_sessions"
+import {isOutOfReach, writeText} from "./game_view_parts.js"
 import {EffectKind, WindowEventKind, WindowKind, closedWindow, isOpenOn, isReloadShown, isRowShown, transition} from "./game_window_state"
 import {games} from "./games"
-import {HIGH_SCORES_NAME, OPEN_EVENT_NAME, highScores} from "./high_scores_session.js"
+import {HIGH_SCORES_NAME, OPEN_EVENT_NAME, highScores, openHighScores} from "./high_scores_session.js"
 import {LinkKind} from "./high_scores_state.js"
-import {HEADING_TEXT} from "./high_scores_text.js"
+import {HEADING_TEXT, offerText} from "./high_scores_text.js"
 import {highScoresSession} from "./high_scores_view.js"
 import {HandoffKind, NO_HANDOFF, takeHandoffState} from "./hook_handoff"
 import {writeMessage} from "./message"
@@ -36,6 +38,12 @@ const SESSION_ID_PREFIX = "game-session-"
 const OPEN_BUTTON_SELECTOR = "button[data-game]"
 const TITLE_SELECTOR = "[data-game-title]"
 const FAILURE_CLASS_NAME = "game-window-failure"
+const SCORES_BUTTON_ID = "high-scores-open"
+const OFFER_ID = "high-scores-offer"
+const OFFER_TEXT_ID = "high-scores-offer-text"
+const OFFER_BUTTON_ID = "high-scores-offer-open"
+const SCORES_BUTTONS_SELECTOR = `#${SCORES_BUTTON_ID}, #${OFFER_BUTTON_ID}`
+const NO_ID = ""
 const RETRY_CAPTION = "Close it and open it again to retry."
 const SERVED_ATTRIBUTE_NAME = "data-high-scores"
 const ANSWER_EVENT_NAME = "high-scores:answer"
@@ -117,11 +125,16 @@ export const GameWindow = {
     this.isHandedOver = false
     // The element with focus when a patch began, or null.
     this.focused = null
+    // The button the window was opened by.
+    this.openerId = NO_ID
     // Another instance can mount on the same elements after this one is
     // destroyed, so every listener ends with its instance.
     this.listening = new AbortController()
     const {signal} = this.listening
     this.el.addEventListener("click", (event) => { this.rowCallback(event) }, {signal})
+    // What stands under the list can be rendered anew while this instance is mounted,
+    // and the panel around both stays.
+    this.el.parentElement.addEventListener("click", (event) => { this.scoresCallback(event) }, {signal})
     this.closeButton.addEventListener("click", () => { this.closeCallback() }, {signal})
     // Escape closes the dialog itself, which this event follows.
     this.dialog.addEventListener("close", () => { this.followClose() }, {signal})
@@ -150,9 +163,10 @@ export const GameWindow = {
     this.host = {
       readLink: () => linkOf(this.el),
       push: this.events.push,
-      showScores: () => { this.showSession(HIGH_SCORES_NAME) },
-      showGame: (name) => { this.showSession(name) },
-      isScoresShown: () => isOpenOn({state: this.state, name: HIGH_SCORES_NAME})
+      showScores: () => { this.showSession({name: HIGH_SCORES_NAME, openerId: document.activeElement.id}) },
+      showGame: (name) => { this.showSession({name, openerId: OPEN_BUTTON_ID_PREFIX + name}) },
+      isScoresShown: () => isOpenOn({state: this.state, name: HIGH_SCORES_NAME}),
+      offer: (lists) => { this.offerScores(lists) }
     }
     window.addEventListener(OPEN_EVENT_NAME, openScores, {signal})
     window.addEventListener(CONNECTION_CHANGE_EVENT_NAME, followScores, {signal})
@@ -177,9 +191,10 @@ export const GameWindow = {
 
   // Goes on with the window and the sessions of the instance before this
   // one.
-  takeOver({windowState, sessions, focused}) {
+  takeOver({windowState, sessions, focused, openerId}) {
     this.state = windowState
     this.sessions = sessions
+    this.openerId = openerId
     this.repairWindow(focused)
     this.followPage()
   },
@@ -202,8 +217,9 @@ export const GameWindow = {
     }
   },
 
-  // The window's state, its live sessions, and the element with focus, for
-  // the instance LiveView mounts on the same list.
+  // The window's state, its live sessions, the element with focus, and the
+  // button the window was opened by, for the instance LiveView mounts on the
+  // same list.
   handoffState() {
     this.followClose()
 
@@ -212,7 +228,7 @@ export const GameWindow = {
     }
 
     this.isHandedOver = true
-    return {kind: HandoffKind.found, state: {windowState: this.state, sessions: this.sessions, focused: document.activeElement}}
+    return {kind: HandoffKind.found, state: {windowState: this.state, sessions: this.sessions, focused: document.activeElement, openerId: this.openerId}}
   },
 
   // Shows the rows of the games this script holds, or the line that asks
@@ -235,6 +251,54 @@ export const GameWindow = {
     }
   },
 
+  // Shows the High scores button where the server knows their events, and the line
+  // about the scores of `lists`. A server of an older release renders neither. Focus
+  // goes nowhere but from the line's own button, which can go under a rider's hands,
+  // to the one beside it.
+  offerScores(lists) {
+    const scoresButton = document.getElementById(SCORES_BUTTON_ID)
+
+    if (scoresButton === null) {
+      return
+    }
+
+    const offer = document.getElementById(OFFER_ID)
+    const hadFocus = offer.contains(document.activeElement)
+    this.offeredLists = lists
+    scoresButton.hidden = !this.el.hasAttribute(SERVED_ATTRIBUTE_NAME)
+    offer.hidden = lists.length === 0
+    const isFocusLost = hadFocus && offer.hidden
+
+    if (lists.length > 0) {
+      writeText({target: document.getElementById(OFFER_TEXT_ID), text: offerText(lists.length)})
+    }
+
+    if (isFocusLost) {
+      scoresButton.focus()
+    }
+  },
+
+  // Opens the high scores at the list shown last or, from the line, at the first one
+  // it is about, so that its button leads from one to the next.
+  scoresCallback(event) {
+    const button = event.target.closest(SCORES_BUTTONS_SELECTOR)
+
+    if (button === null) {
+      return
+    }
+
+    let list = null
+
+    if (button.id === OFFER_BUTTON_ID) {
+      [list] = this.offeredLists
+    }
+
+    // Safari leaves focus off a button a pointer presses, and it comes back to the
+    // one that has it.
+    button.focus()
+    openHighScores({list, isFromGame: false})
+  },
+
   rowCallback(event) {
     const button = event.target.closest(OPEN_BUTTON_SELECTOR)
 
@@ -242,11 +306,16 @@ export const GameWindow = {
       return
     }
 
-    this.showSession(button.dataset.game)
+    this.showSession({name: button.dataset.game, openerId: button.id})
   },
 
-  showSession(name) {
+  showSession({name, openerId}) {
     this.followClose()
+
+    if (this.state.kind === WindowKind.closed) {
+      this.openerId = openerId
+    }
+
     this.apply({kind: WindowEventKind.open, name})
   },
 
@@ -266,12 +335,21 @@ export const GameWindow = {
       return
     }
 
-    const {name} = this.state
     this.apply({kind: WindowEventKind.close})
-    const button = document.getElementById(OPEN_BUTTON_ID_PREFIX + name)
+    this.returnFocus()
+  },
 
-    if (button !== null) {
-      button.focus()
+  // Gives focus back to the button the window was opened by, or to the High scores
+  // button where that one is gone, as the line about a score that was sent is.
+  returnFocus() {
+    for (const id of [this.openerId, SCORES_BUTTON_ID]) {
+      const target = document.getElementById(id)
+      const isInReach = target !== null && !isOutOfReach(target)
+
+      if (isInReach) {
+        target.focus()
+        return
+      }
     }
   },
 

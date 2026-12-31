@@ -2222,6 +2222,7 @@ a.inline-target {
 .favorite-stop-move:focus-visible,
 .panel-sheet-tab:focus-visible,
 .game-row:focus-visible,
+.high-scores-tab button:focus-visible,
 .sudoku button:focus-visible,
 .sudoku-cover:focus-visible,
 .train-snake button:focus-visible,
@@ -2292,6 +2293,29 @@ a.inline-target {
   min-width: 0;
   font-size: 1.0625rem;
   font-weight: 700;
+}
+
+/* What the Games tab offers of the high scores, under its list: the line
+   about the scores that wait for their initials, and the button. */
+.high-scores-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.high-scores-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px;
+  border: var(--surface-border-width) solid var(--surface-border-color);
+  border-radius: var(--surface-radius);
+  background-color: var(--panel-detail-action-pressed-fill);
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 /* The window a game is played in covers a narrow viewport and stands in the
@@ -3643,17 +3667,16 @@ a.inline-target {
   margin-inline: auto;
 }
 
-/* The ring of the focused heading stands clear of its letters, in room of its own. */
-.high-scores .game-view-titles {
-  padding: 4px;
-}
-
+/* The heading takes focus from the script. Its ring has room of its own around the
+   letters and above the caption, and the letters stand over the caption's. */
 .high-scores .game-view-title {
   width: fit-content;
+  margin-bottom: 2px;
+  padding: 4px 6px;
 }
 
-.high-scores .game-view-title:focus-visible {
-  outline-offset: 2px;
+.high-scores .game-view-caption {
+  padding-inline: 6px;
 }
 
 .high-scores-outcome {

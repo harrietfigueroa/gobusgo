@@ -15,6 +15,7 @@ import {
   enteredText,
   gameText,
   notEnteredText,
+  offerText,
   placeAsReadText,
   refusedText,
   scoreText,
@@ -25,6 +26,7 @@ import {
 
 const {sudokuEasy, sudokuMedium, sudokuHard, trainSnake, solitaire, blackjack} = HighScoreList
 const PLACE = 4
+const PAIR_COUNT = 2
 
 const listCases = [
   {list: sudokuEasy, caption: "Sudoku, fastest easy solves", game: "Sudoku"},
@@ -69,7 +71,10 @@ for (const {list, score, text} of scoreCases) {
   strictEqual(scoreText({list, score}), text, `${score} in ${list}`)
 }
 
-strictEqual(placeAsReadText(PLACE), "Number 4 on the list as last read", "a place in the list as read")
+strictEqual(offerText(1), "You have a score for the top ten", "the line of the Games tab over one score")
+strictEqual(offerText(PAIR_COUNT), "You have 2 scores for the top ten", "and over one of each of two lists")
+strictEqual(offerText(listCases.length), "You have 6 scores for the top ten", "and of every list")
+strictEqual(placeAsReadText(PLACE), "This would be number 4", "a place in the list as read")
 strictEqual(enteredText({list: solitaire, score: 312, place: PLACE}), "Number 4 of all time: 5:12.", "a place the server gave")
 strictEqual(notEnteredText({list: trainSnake, score: 1}), "Your score did not make the top ten: 1 rider.", "a score past the tenth")
 strictEqual(refusedText({list: blackjack, score: 640}), "Your score could not be added: 640 chips.", "a score that is refused")
